@@ -4,8 +4,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import (concordance, assoc, audit, auspice, conservation, diversity, evolution, forecast, genomes, gpc, isnv,
-               metadata, phylo, refs, selection, structure)
+from . import (concordance, assoc, audit, auspice, conservation, diversity, dnds, evolution, forecast,
+               genomes, gpc, isnv,
+               metadata, phylo, refs, selection, structure, treetime)
 from .seqio import read_fasta, write_fasta
 
 
@@ -246,6 +247,49 @@ def cmd_clock_signal(a):
     return 0
 
 
+def cmd_dn_ds(a):
+    """Gene-wide and per-region dN/dS from a codon alignment (Nei-Gojobori counting).
+
+    The alignment must be in frame: a frameshifted input silently measures nonsense, so the
+    length is checked and a region whose length is not a multiple of 3 is refused."""
+    aln = read_fasta(a.alignment)
+    ids = [i for i in aln if a.include_refs or not genomes.is_reference_id(i)]
+    if len(ids) < 2:
+        print("fewer than 2 sample sequences: no dN/dS computed")
+        return 0
+    sub = {i: aln[i] for i in ids}
+    out = Path(a.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    gene = dnds.gene_dnds(sub, max_pairs=a.max_pairs, jc_correction=not a.no_jc)
+    rows = [{"region": a.name, "start": 1, "end": len(next(iter(sub.values()))), **gene}]
+    if a.regions:
+        regs = [(r["region"], int(r["start"]), int(r["end"])) for r in _read(a.regions)]
+        rows += dnds.by_region(sub, regs, ids)
+    _w(rows, out / "dnds.tsv")
+    for r in rows:
+        print(f"{r['region']}: dN/dS={r.get('mean_dn_ds', '')} over {r.get('pairs_compared', 0)} pairs"
+              + (f" - {r['note']}" if r.get("note") else ""))
+    if rows[0].get("caveat"):
+        print(rows[0]["caveat"])
+    return 0
+
+
+def cmd_treetime_summary(a):
+    """Read a TreeTime output directory and check it against `clock-signal`."""
+    clock = None
+    if a.clock and Path(a.clock).exists():
+        clock = json.loads(Path(a.clock).read_text(encoding="utf-8"))
+    summary, dates = treetime.summarise(a.dir, clock)
+    out = Path(a.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    _w(summary, out / "treetime_summary.tsv")
+    if dates:
+        _w(dates, out / "treetime_dates.tsv")
+    for r in summary:
+        print(f"{r['analysis']}: {r.get('status')}" + (f" - {r['note']}" if r.get("note") else ""))
+    return 0
+
+
 def cmd_mantel(a):
     aln = read_fasta(a.alignment)
     ids = [i for i in aln if not genomes.is_reference_id(i)]
@@ -416,6 +460,20 @@ def register(sp):
 
     s = add("benchmark", "run the analyses on simulated data and score them against truth", cmd_benchmark)
     s.add_argument("--simdir", required=True); s.add_argument("--outdir", required=True)
+
+    s = add("dn-ds", "gene-wide and per-region dN/dS from a codon alignment (Nei-Gojobori)", cmd_dn_ds)
+    s.add_argument("alignment"); s.add_argument("--outdir", required=True)
+    s.add_argument("--name", default="whole_alignment", help="label for the whole-alignment row")
+    s.add_argument("--regions", help="TSV region,start,end (1-based, in codon-alignment coordinates)")
+    s.add_argument("--max-pairs", type=int, default=5000)
+    s.add_argument("--no-jc", dest="no_jc", action="store_true", help="report uncorrected pN/pS")
+    s.add_argument("--include-refs", dest="include_refs", action="store_true")
+    s.set_defaults(no_jc=False, include_refs=False)
+
+    s = add("treetime-summary", "read a TreeTime output directory and cross-check it with clock-signal",
+            cmd_treetime_summary)
+    s.add_argument("dir"); s.add_argument("--clock", help="clock_signal.json from `genosuv clock-signal`")
+    s.add_argument("--outdir", required=True)
 
     s = add("clock-signal", "temporal signal: root-to-tip regression with date-randomisation p-value", cmd_clock_signal)
     s.add_argument("tree"); s.add_argument("--table", required=True, help="sample_table.tsv (sample_id + date column)")

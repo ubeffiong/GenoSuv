@@ -14,7 +14,8 @@ nextflow.enable.dsl = 2
 include { VALIDATE; BCLCONVERT; MERGE_LANES; FASTP; HOST_DEPLETE; KRAKEN2; MAP_CONSENSUS; SAMPLE_STATS;
           GENOME_QC; NEXTCLADE; ALIGN_TREE; CLUSTERS; ASSAYS; GPC; PATHOGEN_CALL;
           SUMMARIZE; SURVEILLANCE; REPORT; EXPORT; MULTIQC } from './modules/processes.nf'
-include { NEG_AUDIT; EVOLUTION; ISNV; CONSERVATION; AUSPICE_EXPORT; FORECAST; TREETIME; GPC_SELECTION; GPC_STRUCTURE } from './modules/extras.nf'
+include { NEG_AUDIT; EVOLUTION; ISNV; CONSERVATION; AUSPICE_EXPORT; FORECAST; TREETIME; PHYLO_SIGNAL;
+          GPC_SELECTION; GPC_STRUCTURE } from './modules/extras.nf'
 
 def helpMsg() {
     log.info """
@@ -161,7 +162,14 @@ workflow {
         NEG_AUDIT(SUMMARIZE.out.table, SUMMARIZE.out.mapstats)
         ISNV(MAP_CONSENSUS.out.isnv_vcf.map { it[1] }.collect(), SUMMARIZE.out.table)
     }
-    if (Params.bool(params.run_treetime)) { TREETIME(ALIGN_TREE.out.alignments, ALIGN_TREE.out.trees, SUMMARIZE.out.table) }
+    // Temporal/spatial signal checks run on every tree: they are cheap, need no extra tool, and
+    // say whether a dated or phylogeographic analysis would mean anything.
+    PHYLO_SIGNAL(ALIGN_TREE.out.alignments, ALIGN_TREE.out.trees, SUMMARIZE.out.table,
+                 params.geo_coords ? file(params.geo_coords, checkIfExists: true) : file('NO_FILE'))
+    if (Params.bool(params.run_treetime)) {
+        TREETIME(ALIGN_TREE.out.alignments, ALIGN_TREE.out.trees, SUMMARIZE.out.table,
+                 PHYLO_SIGNAL.out.files.collect())
+    }
     if (params.ref_gpc) {
         GPC_SELECTION(GPC.out.files)
         GPC_STRUCTURE(GPC.out.files, params.epitopes ? file(params.epitopes) : file('NO_FILE'))

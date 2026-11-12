@@ -415,3 +415,31 @@ Round 1 fixes are covered by `tests/test_audit_regressions.py`; round 2 by `test
 - `beast-input`: tip-dated FASTA for BEAST, refused unless enough fully dated tips and temporal signal support it.
 - `submission-table`: ENA sample-metadata draft from the anonymised release; refuses without `--confirm-release`; lists mandatory fields still empty. Column names follow the ENA virus checklist as recalled and MUST be validated against the current checklist.
 - Not done: BEAST itself (needs the tool and an XML template), TreeTime output parsing (the built-in clock-signal replaces the need for it), CLASV (its command line is not known here; `lineage-concordance` compares its output once supplied), Pathoplexus/GenBank schemas, wiring the new commands into the Nextflow workflow (deliberately left out: that code could not be executed here).
+
+## Addendum 19 - making the new analyses reachable (2026-11-12)
+
+The previous addendum left two analyses unreachable; both were silos of exactly the kind the
+audit listed in section 5.
+
+- **dN/dS** (`genosuv/dnds.py`) existed but nothing outside the tests imported it. It now has a
+  `dn-ds` command (whole alignment plus optional per-region table, Nei-Gojobori counting with
+  the Jukes-Cantor correction, references excluded by default, out-of-frame regions refused)
+  and runs inside `GPC_SELECTION`, so a gene-wide ratio is reported from the same codon
+  alignment even when HyPhy fails. The two are complementary and are published side by side:
+  a gene-wide average cannot detect selection at a few sites, and FEL/MEME can.
+- **TreeTime** output was written to a directory no later stage opened. `genosuv/treetime.py`
+  parses `molecular_clock.txt` and `dates.tsv` (keeping the date confidence intervals) and
+  cross-checks the result against the tool-free `clock-signal`: CHECKED, DISAGREE (rates more
+  than twofold apart, or tMRCAs more than two years apart - usually different rooting),
+  NO_TEMPORAL_SIGNAL (the estimates come from the model, not the data, and must not be
+  reported) or UNCHECKED. Wording differs between TreeTime versions, so an unrecognised file
+  says so instead of being read as "no clock".
+- **Workflow wiring**: a new `PHYLO_SIGNAL` process runs `clock-signal`, `mantel` and
+  `onset-intervals` on every segment and writes `phylo_signal_status.tsv`, in which a check
+  that could not run is recorded as FAILED rather than being left as a line in a log. The
+  clock results are staged into `TREETIME` so its cross-check can actually find them.
+  New parameters: `date_column`, `clock_permutations`, `mantel_permutations`, `geo_coords`.
+
+Still not done: BEAST itself (the XML template), CLASV, Pathoplexus/GenBank submission
+schemas, a real SORMAS/DHIS2 schema, and the read-level (ART/Badread-style) simulator that
+would replace the circular benchmark. No pipeline stage has been executed on real data.

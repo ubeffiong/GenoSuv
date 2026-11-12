@@ -99,8 +99,10 @@ process TREETIME {
     path alignments
     path trees
     path table
+    path clock_files          // clock_<SEG>/clock_signal.json from PHYLO_SIGNAL, for the cross-check
     output:
-    path 'treetime_*', optional: true // needs collection dates
+    path 'treetime_*', optional: true          // needs collection dates
+    path 'treetime_summary.tsv', emit: summary, optional: true
     script:
     """
     python - <<'PY'
@@ -124,6 +126,70 @@ PY
         fi
       fi
     done
+    # Read TreeTime's own output into a table and cross-check it against the tool-free
+    # root-to-tip regression. Without this the process wrote a directory nothing opened.
+    for SEG in S L; do
+      if [ -d treetime_\$SEG ]; then
+        CLK=""
+        for C in clock_\$SEG/clock_signal.json clock_signal_\$SEG.json clock_signal.json; do
+          [ -s "\$C" ] && CLK="--clock \$C" && break
+        done
+        genosuv treetime-summary treetime_\$SEG \$CLK --outdir treetime_\$SEG
+        cat treetime_\$SEG/treetime_summary.tsv >> treetime_summary.tsv
+      fi
+    done
+    """
+}
+
+// Temporal signal, isolation by distance and onset intervals: the checks that decide whether a
+// dated or phylogeographic analysis is justified at all. Each writes its own caveats.
+process PHYLO_SIGNAL {
+    publishDir "${params.outdir}/22_phylo_signal", mode: 'copy'
+    input:
+    path alignments
+    path trees
+    path table
+    path coords
+    output:
+    path '*', emit: files
+    script:
+    def crd = coords.name != 'NO_FILE' ? "--coords ${coords}" : ''
+    """
+    set -uo pipefail
+    : > phylo_signal_status.tsv
+    printf 'segment\\tanalysis\\tstatus\\tdetail\\n' >> phylo_signal_status.tsv
+
+    # Each check writes its own verdict and caveats; a check that cannot run is recorded as
+    # FAILED in a published file, never left as a line in a log nobody reads. A missing result
+    # must be visible as missing, not as an absent finding.
+    note () { printf '%s\\t%s\\t%s\\t%s\\n' "\$1" "\$2" "\$3" "\$4" >> phylo_signal_status.tsv; }
+
+    for A in ${alignments}; do
+      SEG=\$(basename \$A .aln.fasta)
+      if [ -f \$SEG.treefile ]; then
+        if genosuv clock-signal \$SEG.treefile --table ${table} --outdir clock_\$SEG \\
+             --date-column ${params.date_column} --permutations ${params.clock_permutations} \\
+             > clock_\$SEG.log 2>&1; then
+          note "\$SEG" clock-signal OK "\$(head -c 300 clock_\$SEG.log | tr '\\n' ' ')"
+        else
+          note "\$SEG" clock-signal FAILED "\$(tail -c 300 clock_\$SEG.log | tr '\\n' ' ')"
+        fi
+      else
+        note "\$SEG" clock-signal NO_TREE "no tree was built for this segment"
+      fi
+      if genosuv mantel \$A --table ${table} --against place --place ${params.geo_level} ${crd} \\
+           --permutations ${params.mantel_permutations} --out mantel_\$SEG.json > mantel_\$SEG.log 2>&1; then
+        note "\$SEG" mantel OK "\$(head -c 300 mantel_\$SEG.log | tr '\\n' ' ')"
+      else
+        note "\$SEG" mantel FAILED "\$(tail -c 300 mantel_\$SEG.log | tr '\\n' ' ')"
+      fi
+      if genosuv onset-intervals \$A --table ${table} --snps ${params.cluster_snps} \\
+           --out onset_intervals_\$SEG.json > onset_\$SEG.log 2>&1; then
+        note "\$SEG" onset-intervals OK ""
+      else
+        note "\$SEG" onset-intervals FAILED "\$(tail -c 300 onset_\$SEG.log | tr '\\n' ' ')"
+      fi
+    done
     """
 }
 
@@ -135,6 +201,7 @@ process GPC_SELECTION {
     path gpcfiles
     output:
     path 'selection_*'
+    path 'dnds.tsv', optional: true
     script:
     """
     mafft --auto --thread ${task.cpus} gpc_proteins.faa > prot.aln.fasta
@@ -149,6 +216,9 @@ process GPC_SELECTION {
       fi
     done
     genosuv hyphy-summary --outdir . --out selection_sites.tsv
+    # Counting-based gene-wide dN/dS from the same codon alignment: it needs no tree or fit, so
+    # it is reported even when HyPhy fails, and the two can be compared.
+    genosuv dn-ds codon.aln.fasta --outdir . --name GPC
     """
 }
 
