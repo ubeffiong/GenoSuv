@@ -234,7 +234,28 @@ def test_cli_refuses_to_include_sequences_without_confirmation(tmp_path):
     t = tmp_path / "t.tsv"
     write_tsv(_table(2), t)
     with pytest.raises(SystemExit, match="data-governance"):
-        main(["fhir-export", str(t), "--outdir", str(tmp_path / "o"), "--include-sequences"])
+        main(["fhir-export", str(t), "--outdir", str(tmp_path / "o"), "--include-sequences",
+              "--confirm-internal"])
+
+
+def test_fhir_export_is_refused_without_the_internal_confirmation(tmp_path):
+    """The bundle carries lab ids, exact dates and patient references: it is identifiable, so it
+    needs the same explicit confirmation as the SORMAS and DHIS2 exports."""
+    t = tmp_path / "t.tsv"
+    write_tsv(_table(2), t)
+    with pytest.raises(SystemExit, match="identifiable"):
+        main(["fhir-export", str(t), "--outdir", str(tmp_path / "o")])
+    assert not (tmp_path / "o" / "fhir_bundle.json").exists()
+
+
+def test_s_and_l_completeness_observations_have_distinct_ids():
+    """Was: both segments produced the same resource id, which a server rejects or resolves by
+    overwriting the first."""
+    rows = [dict(r, completeness_S="0.90", completeness_L="0.80") for r in _table(1)]
+    doc = fhir.bundle(rows)
+    ids = [e["resource"]["id"] for e in doc["entry"]]
+    assert len(ids) == len(set(ids))
+    assert not [i for i in fhir.validate_bundle(doc) if i["level"] == "error"]
 
 
 def test_an_uncurated_group_is_not_written_as_a_lineage():

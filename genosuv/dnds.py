@@ -185,7 +185,17 @@ def by_region(aln: dict, regions: list, ids: list | None = None) -> list:
     """Per-region (per-gene or per-domain) dN/dS. regions: [(name, start1, end1)] 1-based,
     inclusive, in codon-alignment coordinates."""
     out = []
+    length = len(next(iter(aln.values()))) if aln else 0
     for name, a, b in regions:
+        if a < 1 or b > length or b < a:
+            out.append({"region": name, "start": a, "end": b, "dn_ds": "", "mean_dn_ds": "",
+                        "note": f"region {a}-{b} is outside the alignment (1-{length}): not analysed"})
+            continue
+        if (a - 1) % 3:
+            out.append({"region": name, "start": a, "end": b, "dn_ds": "", "mean_dn_ds": "",
+                        "note": f"region starts at {a}, which is not the first base of a codon in this "
+                                "alignment (1, 4, 7, ...): a shifted frame measures nonsense, so it is not analysed"})
+            continue
         if (b - a + 1) % 3:
             out.append({"region": name, "start": a, "end": b, "mean_dn_ds": "",
                         "note": "region length is not a multiple of 3: not an in-frame region"})

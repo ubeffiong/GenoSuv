@@ -1,0 +1,160 @@
+{
+ "assays": [
+  "--assays",
+  "--outdir"
+ ],
+ "auspice": [
+  "--out",
+  "--title"
+ ],
+ "clock-signal": [
+  "--date-column",
+  "--outdir",
+  "--permutations",
+  "--table"
+ ],
+ "cluster": [
+  "--metadata",
+  "--outdir",
+  "--snps"
+ ],
+ "codon-align": [
+  "--out"
+ ],
+ "consensus-qc": [
+  "--out",
+  "--passed",
+  "--segments-out"
+ ],
+ "conservation": [
+  "--outdir"
+ ],
+ "discordance": [
+  "--outdir"
+ ],
+ "diversity": [
+  "--group",
+  "--include-refs",
+  "--outdir",
+  "--table"
+ ],
+ "dn-ds": [
+  "--name",
+  "--outdir"
+ ],
+ "export": [
+  "--geo",
+  "--outdir",
+  "--salt"
+ ],
+ "forecast": [
+  "--outdir"
+ ],
+ "gpc": [
+  "--outdir",
+  "--ref-protein"
+ ],
+ "hyphy-summary": [
+  "--out",
+  "--outdir"
+ ],
+ "integration-export": [
+  "--confirm-internal",
+  "--confirm-release",
+  "--k",
+  "--lab",
+  "--outdir",
+  "--system"
+ ],
+ "isnv": [
+  "--min-af",
+  "--min-depth",
+  "--outdir",
+  "--table"
+ ],
+ "lineage": [
+  "--consensus-qc",
+  "--min-completeness",
+  "--out",
+  "--refs"
+ ],
+ "mantel": [
+  "--against",
+  "--out",
+  "--permutations",
+  "--place",
+  "--table"
+ ],
+ "negatives-audit": [
+  "--mapstats",
+  "--out"
+ ],
+ "onset-intervals": [
+  "--out",
+  "--snps",
+  "--table"
+ ],
+ "pathogen": [
+  "--min-reads",
+  "--min-rpm",
+  "--ntc-fold",
+  "--out",
+  "--targets"
+ ],
+ "prepare": [
+  "--metadata",
+  "--outdir",
+  "--samplesheet",
+  "--strict"
+ ],
+ "recomb": [
+  "--out"
+ ],
+ "report": [
+  "--out",
+  "--run-id"
+ ],
+ "sample-stats": [
+  "--flagstat",
+  "--mosdepth-summary",
+  "--out",
+  "--sample",
+  "--thresholds"
+ ],
+ "split-segments": [
+  "--outdir"
+ ],
+ "structure": [
+  "--chain",
+  "--model",
+  "--offset",
+  "--outdir"
+ ],
+ "summarize": [
+  "--consensus-qc",
+  "--crosswalk",
+  "--lineage",
+  "--mapstats",
+  "--metadata",
+  "--out",
+  "--run-id"
+ ],
+ "surveillance": [
+  "--outdir"
+ ],
+ "tree-input": [
+  "--genomes",
+  "--include-refs",
+  "--max-refs",
+  "--min-samples",
+  "--no-include-refs",
+  "--outdir",
+  "--refs"
+ ],
+ "treetime-summary": [
+  "--aln",
+  "--append-to",
+  "--outdir",
+  "--segment"
+ ]
+}

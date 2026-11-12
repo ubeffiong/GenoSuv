@@ -69,6 +69,17 @@ def is_curated_lineage(label: str) -> bool:
     return bool(CURATED_LINEAGE.match((label or "").strip()))
 
 
+def panel_is_curated(refs: dict) -> bool:
+    """True only when EVERY reference in the panel carries a curated lineage label (I-VII).
+
+    One rule for the whole toolkit. A panel of group labels (SG3, LG7) is not curated, an empty
+    panel is not curated, and a panel whose ids have no label field is not curated: `all([])`
+    is True in Python, which once made a label-less panel look curated."""
+    if not refs:
+        return False
+    return all(len(rid.split("|")) > 1 and is_curated_lineage(rid.split("|")[1]) for rid in refs)
+
+
 LINEAGE_MIN_COMPLETENESS = 0.70   # below this a nearest-reference label is not reported at all
 
 
@@ -92,7 +103,7 @@ def lineage_screen(genomes: dict, refs: dict, k: int = 13, divergent_below: floa
         parts = rid.split("|")
         ref_info[rid] = {"lineage": parts[1] if len(parts) > 1 else "?",
                          "segment": parts[2].upper() if len(parts) > 2 else "?", "k": kmers(rs, k)}
-    curated = all(is_curated_lineage(i["lineage"]) for i in ref_info.values()) if ref_info else False
+    curated = panel_is_curated(refs)
     label_source = "curated_lineage_panel" if curated else "panel_group_labels(not_lineages)"
     comp_by = {str(g): v for g, v in (completeness or {}).items()}
 

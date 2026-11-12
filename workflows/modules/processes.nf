@@ -7,6 +7,12 @@
 process PREFLIGHT_IMAGE {
     publishDir "${params.outdir}/00_prepare", mode: 'copy'
     cpus 1
+    // 'terminate' stops the whole run when the image is stale (the default 'finish' lets every
+    // already-submitted task run to completion first, which is the expensive thing this check exists
+    // to avoid). 'cache false' because the script is identical on every run: with -resume it would be a
+    // cache hit, which is exactly the path on which a stale image goes undetected.
+    errorStrategy 'terminate'
+    cache false
     output:
     path 'image_selftest.tsv', optional: true
     path 'image_selftest.log'
@@ -549,7 +555,14 @@ process REPORT {
 }
 
 process EXPORT {
-    publishDir "${params.outdir}/13_exports", mode: 'copy'
+    // Two folders on purpose. release/ holds what is built from the anonymised public release
+    // (aliases, month-level dates, state-level places). restricted/ holds files that carry lab ids and
+    // exact dates and belong inside the system that already holds the case. Publishing them side by side
+    // made it easy to hand the wrong folder to someone.
+    publishDir "${params.outdir}/13_exports/release", mode: 'copy', pattern: 'public_release_metadata.csv'
+    publishDir "${params.outdir}/13_exports/release", mode: 'copy', pattern: 'submission/*'
+    publishDir "${params.outdir}/13_exports/restricted", mode: 'copy', pattern: 'surveillance_linelist.csv'
+    publishDir "${params.outdir}/13_exports/restricted", mode: 'copy', pattern: 'integration/*'
     input:
     path table
     output:
@@ -557,21 +570,31 @@ process EXPORT {
     path 'submission/*', optional: true
     path 'integration/*', optional: true
     script:
-    def salt = params.salt ? "--salt '${params.salt}'" : ''
+    // The salt is quoted for the shell (a quote in it used to break the command). It still lands in this
+    // task's .command.sh and in Nextflow's reports: for a salt that must not appear there, run
+    // `genosuv export` yourself with GENOSUV_SALT set instead of passing --salt to the pipeline.
+    def q = { String v -> "'" + v.replace("'", "'\\''") + "'" }
+    def salt = params.salt ? "--salt ${q(params.salt.toString())}" : ''
     // Repository and surveillance exports are produced only when the operator has stated that
     // the governance for them is in place. The default is to produce neither: a submission
     // table that appears without anyone having agreed to publish is an invitation to upload it.
     def wantRelease = Params.bool(params.confirm_release, false) && params.salt
     def wantSormas = Params.bool(params.confirm_internal, false) && params.sormas_lab
+    // each opt-in export is allowed to fail on its own (for example k-anonymity withholding every row)
+    // without discarding the main export; the failure is written next to where the output would be
     def submission = wantRelease
         ? "mkdir -p submission\n" +
-          "    for SYS in genbank pathoplexus; do genosuv integration-export ${table} --system \$SYS " +
-          "--outdir submission --salt '${params.salt}' --k ${params.k_anonymity} --confirm-release; done"
+          "    for SYS in genbank pathoplexus; do\n" +
+          "      if ! genosuv integration-export ${table} --system \$SYS --outdir submission " +
+          "${salt} --k ${params.k_anonymity} --confirm-release > submission/\$SYS.log 2>&1; then\n" +
+          "        echo \"\$SYS export refused or failed; see \$SYS.log\" > submission/\$SYS.FAILED.txt\n" +
+          "      fi\n    done"
         : "echo 'repository submission tables not produced: confirm_release (and salt) were not given'"
     def sormas = wantSormas
         ? "mkdir -p integration\n" +
-          "    genosuv integration-export ${table} --system sormas --outdir integration " +
-          "--lab '${params.sormas_lab}' --confirm-internal"
+          "    if ! genosuv integration-export ${table} --system sormas --outdir integration " +
+          "--lab ${q(params.sormas_lab.toString())} --confirm-internal > integration/sormas.log 2>&1; then\n" +
+          "      echo 'SORMAS export refused or failed; see sormas.log' > integration/sormas.FAILED.txt\n    fi"
         : "echo 'SORMAS export not produced: confirm_internal and sormas_lab were not given'"
     """
     set -euo pipefail

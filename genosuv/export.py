@@ -15,6 +15,32 @@ def _pseudo(lab_id: str, salt: str) -> str:
 
 QUASI_IDENTIFIERS = ("region", "lga", "collection_month", "age_band", "sex")
 
+# A pseudonym is sha256(salt + lab_id). Lab IDs come from a small, guessable space (a site prefix,
+# a year and a running number), so a short or guessable salt lets anyone who sees the aliases
+# re-derive the IDs. And a k of 1 or 2 releases small cells as they are: k-anonymity then means
+# nothing. Both are refused where a release is produced, rather than documented.
+MIN_SALT_LENGTH = 12
+MIN_K = 3
+RELEASE_GROUP_COLUMNS = ("state", "lga", "region", "lineage", "ref_group", "genome_status", "sex", "age_band")
+
+
+def resolve_salt(arg: str | None = None) -> str:
+    """The salt from the command line, else the GENOSUV_SALT environment variable. Prefer the
+    variable: a salt on the command line sits in shell history, the process list and, for a
+    Nextflow task, the task's .command.sh."""
+    import os
+    return (arg or os.environ.get("GENOSUV_SALT") or "").strip()
+
+
+def check_release_params(salt: str, k: int) -> None:
+    """Raise ValueError for a salt too weak to protect the aliases or a k too small to protect cells."""
+    if len((salt or "").strip()) < MIN_SALT_LENGTH:
+        raise ValueError(f"the salt must be at least {MIN_SALT_LENGTH} characters (a short salt lets the lab IDs be "
+                         "re-derived from the aliases); generate one with `python -c \"import secrets;"
+                         "print(secrets.token_urlsafe(24))\"` and keep it private, in GENOSUV_SALT")
+    if int(k) < MIN_K:
+        raise ValueError(f"k must be at least {MIN_K}: with a smaller k single people are released as they are")
+
 
 def k_anonymise(rows: list, k: int = 5, quasi=QUASI_IDENTIFIERS) -> list:
     """Suppress quasi-identifier values in groups smaller than k (small-cell suppression).
@@ -110,8 +136,7 @@ def submission_table(rows: list, salt: str, institution: str, consent_confirmed:
                          "data-sharing agreement cover public release (--confirm-release)")
     if not (institution or "").strip():
         raise ValueError("the collecting institution is required by the checklist")
-    if not (salt or "").strip():
-        raise ValueError("a private salt is required for the sample aliases")
+    check_release_params(salt, k)
     rel = public_release(rows, salt, geo="state", k=k)
     out, issues = [], []
     for r in rel:
@@ -174,6 +199,11 @@ def federated_summary(rows: list, by: str = "state", k: int = 5, season_month: i
     sequences, and any cell below k is suppressed rather than rounded, because a count of one
     is a person."""
     import datetime as _dt
+    if int(k) < MIN_K:
+        raise ValueError(f"k must be at least {MIN_K}")
+    if by not in RELEASE_GROUP_COLUMNS:
+        raise ValueError(f"cannot aggregate by {by!r}: choose one of {', '.join(RELEASE_GROUP_COLUMNS)} "
+                         "(an identifying column such as lab_id or age would turn counts into records)")
 
     def season(d):
         try:
@@ -193,12 +223,13 @@ def federated_summary(rows: list, by: str = "state", k: int = 5, season_month: i
     out, suppressed = [], 0
     for (place, seas, lin, grp, status), n in sorted(groups.items()):
         if n < k:
-            suppressed += n
+            suppressed += 1
             continue
         out.append({by: place, "season": seas, "lineage": lin, "ref_group": grp,
                     "genome_status": status, "genomes": n})
     issues = [{"level": "info", "issue": f"cells below k={k} are suppressed",
-               "detail": f"{suppressed} genome(s) fall in cells too small to release"}]
+               "detail": f"{suppressed} cell(s) were suppressed. The number of genomes in them is deliberately "
+                         "not stated: against a known total it would reveal the suppressed counts"}]
     if not out:
         issues.append({"level": "warn", "issue": "every cell was below k: nothing can be released",
                        "detail": "aggregate over a coarser stratum (state rather than LGA, or season "

@@ -166,7 +166,7 @@ def test_cli_end_to_end(demo, tmp_path):
     assert len(rows) >= 30
     main(["surveillance", str(tmp_path / "table.tsv"), "--outdir", str(tmp_path / "surv")])
     main(["report", str(tmp_path / "table.tsv"), "--out", str(tmp_path / "report.html"), "--run-id", "DEMO"])
-    main(["export", str(tmp_path / "table.tsv"), "--outdir", str(tmp_path / "exp"), "--salt", "s3cret"])
+    main(["export", str(tmp_path / "table.tsv"), "--outdir", str(tmp_path / "exp"), "--salt", "a-long-private-test-salt-0123"])
     pub = (tmp_path / "exp" / "public_release_metadata.csv").read_text()
     assert "SYN/DEMO" not in pub and "onset" not in pub       # no identifiers/dates leak
     assert "<svg" in (tmp_path / "report.html").read_text()

@@ -32,8 +32,8 @@ def _release(rows, salt, consent_confirmed, k, geo="state"):
     if not consent_confirmed:
         raise ValueError("this export is only produced after you confirm that consent/ethics approval and the "
                          "data-sharing agreement cover public release (--confirm-release)")
-    if not (salt or "").strip():
-        raise ValueError("a private salt is required for the sample aliases")
+    from .export import check_release_params
+    check_release_params(salt, k)
     return public_release(rows, salt, geo=geo, k=k)
 
 

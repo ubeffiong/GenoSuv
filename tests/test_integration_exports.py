@@ -15,6 +15,8 @@ from genosuv import integration
 from genosuv.cli import main
 from genosuv.metadata import read_tsv
 
+STRONG_SALT = "a-long-private-test-salt-0123"
+
 
 def _rows(n=8):
     out = []
@@ -45,7 +47,7 @@ def test_repository_exports_refuse_without_a_salt():
 def test_repository_exports_are_no_finer_than_the_public_release():
     """A submission must not disclose more than the agreed release: month dates, state level,
     pseudonymous ids, and no lab id anywhere."""
-    rows, _ = integration.genbank_source_modifiers(_rows(), salt="s", consent_confirmed=True)
+    rows, _ = integration.genbank_source_modifiers(_rows(), salt=STRONG_SALT, consent_confirmed=True)
     assert rows and all(r["Sequence_ID"].startswith("GS-") for r in rows)
     blob = json.dumps(rows)
     assert "ATBU/LF/24" not in blob and "2024-01-15" not in blob
@@ -54,12 +56,12 @@ def test_repository_exports_are_no_finer_than_the_public_release():
 
 def test_unverifiable_schemas_are_flagged_not_presented_as_ready():
     for fn in (integration.genbank_source_modifiers, integration.pathoplexus_metadata):
-        _, issues = fn(_rows(), salt="s", consent_confirmed=True)
+        _, issues = fn(_rows(), salt=STRONG_SALT, consent_confirmed=True)
         assert any("MUST be checked" in i for i in issues)
 
 
 def test_pathoplexus_leaves_required_authorship_empty_and_says_so():
-    rows, issues = integration.pathoplexus_metadata(_rows(), salt="s", consent_confirmed=True)
+    rows, issues = integration.pathoplexus_metadata(_rows(), salt=STRONG_SALT, consent_confirmed=True)
     assert all(r["authors"] == "" and r["sequencedByOrganisation"] == "" for r in rows)
     assert any("authors" in i for i in issues)
     assert any("licence" in i or "open and restricted" in i for i in issues)
@@ -70,7 +72,7 @@ def test_genbank_reports_sequences_lost_to_privacy_suppression():
     rows = _rows(4) + [{"sample_id": "X", "lab_id": "L/X", "result": "POSITIVE", "genome_status": "PASS",
                         "state": "Ondo", "collection_date": "2024-09-09", "age": 71, "sex": "Female",
                         "completeness_S": 0.95, "completeness_L": 0.9}]
-    out, issues = integration.genbank_source_modifiers(rows, salt="s", consent_confirmed=True, k=5)
+    out, issues = integration.genbank_source_modifiers(rows, salt=STRONG_SALT, consent_confirmed=True, k=5)
     if any(not r["collection_date"] for r in out):
         assert any("collection date" in i for i in issues)
         assert all(r["note"] for r in out if not r["collection_date"])
@@ -151,7 +153,7 @@ def test_cli_writes_tables_and_an_issues_file(tmp_path):
     write_tsv(_rows(), t)
     out = tmp_path / "out"
     assert main(["integration-export", str(t), "--system", "genbank", "--outdir", str(out),
-                 "--salt", "s", "--confirm-release"]) == 0
+                 "--salt", STRONG_SALT, "--confirm-release"]) == 0
     assert read_tsv(out / "genbank_source_modifiers.tsv")
     assert (out / "genbank_source_modifiers.tsv.issues.txt").read_text(encoding="utf-8").strip()
 

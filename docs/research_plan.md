@@ -610,3 +610,78 @@ project cannot get.
 Still blocked by data, unchanged from addendum 22: host-read transcriptomics, host x virus
 association, persistence and reservoir genomics (the schema above is their precondition),
 phylodynamic burden reconstruction, landscape genomics, GPC structural modelling, CLASV.
+
+## Addendum 24 - independent review of addenda 19-23 and what it changed (2026-11-12)
+
+Three read-only reviews (pipeline and TreeTime wiring; the read-level benchmark; the exports, lineage
+calling and readiness) were run against the code of addenda 19-23. Findings that held up on reading
+or reproduction were fixed and are pinned by `tests/test_review_fixes.py`,
+`tests/test_treetime_and_dnds_cli.py` and the updated export tests.
+
+**Fixed**
+- *Benchmark scorer* (`readbench.score`): it passed when nothing could be compared. A consensus with
+  renamed records, a false indel, or no site to test scored as a pass. It now checks that record ids
+  match the truth, that lengths match (the simulation has substitutions only), scores both segments,
+  reads its thresholds from criteria.json, and fails a control that was not assessed. Criteria that
+  were not tested (nothing eligible, step did not run, no scorer implementation: `lineage_assignment`,
+  `host_depletion`) carry `evaluated=False` and the CLI reports "N tested criteria met; M NOT tested".
+- *TreeTime parsing*: checked against the TreeTime source. With `--confidence` the file has a comment
+  line before the header and the interval columns are `lower bound` / `upper bound`; the old parser
+  took the comment as the header and looked for a column that does not exist, and its test fixture had
+  invented both. `molecular_clock.txt` never contains a root date; the reported value is now labelled
+  the time-tree root. The pipeline passes `--confidence`. Per-segment summaries are merged with one
+  header and a `segment` column. "Could not be tested" (too few tips) is no longer reported as "no
+  temporal signal". The summary carries a `reportable` column.
+- *dN/dS*: regions must start on a codon boundary and lie inside the alignment; a non-codon alignment
+  no longer aborts the whole selection process; the headline is the ratio of means, with the caveat
+  that outbreak genomes measure polymorphism, not divergence.
+- *Privacy*: every release path now refuses a salt under 12 characters or k under 3 (the salt can come
+  from `GENOSUV_SALT`); `federated-summary` accepts only an allow-list of grouping columns and no longer
+  states the number of suppressed genomes (against a known total that number reveals the suppressed
+  cells); the FHIR export needs `--confirm-internal` like SORMAS and DHIS2; the pipeline's EXPORT
+  publishes release and restricted outputs to separate folders, quotes the salt, and lets an opt-in
+  export fail without discarding the main one.
+- *FHIR*: S and L completeness observations had the same resource id (a server rejects the bundle or
+  the second overwrites the first); the validator now warns that the LOINC/SNOMED codes were not
+  verified against a terminology server.
+- *Readiness*: READY now requires the content to support the analysis (a second compartment, a repeat
+  sample from one person, a non-human host, at least 20 outcomes with 5 per class, at least 3 places)
+  judged on the rows the analysis uses (sequenced cases, or PCR-negatives for the differential
+  diagnosis). Five rows that all say "blood / human / one LGA" were READY for four analyses.
+  **The "six blocked analyses on the real 191-case metadata" in addendum 23 predates this and has not
+  been re-run (the metadata is patient-level and stays out of the repository).**
+- *Lineage calling*: one curated-panel rule (`genomes.panel_is_curated`; an empty or label-less panel is
+  not curated); S/L group labels from different namespaces are no longer reported as reassortment; a
+  GPC window with an ambiguous margin is no longer an actionable call.
+- *Stale image*: `PREFLIGHT_IMAGE` stops the run and is never a `-resume` cache hit. The selftest table
+  is generated from the workflow's own calls (`tools/gen_workflow_requirements.py`), matches whole
+  flags, and a test fails if the committed file or the CLI drifts from the workflow.
+
+**Corrections to earlier claims**
+- Addendum 21: the benchmark uses one seed and 16 samples, never runs the real pipeline in `tools`
+  mode (a hand-copied bash chain), has no iSNVs, indels, phylogeny or codon structure in the genomes,
+  and generates no adapter read-through (so the trimming test is not exercised). A pass supports
+  "the real aligner and caller recover substitution-only consensus genomes"; it does not support
+  lineage assignment, host depletion, trimming, or the variant-outcome method.
+- Addendum 22: "the whole-segment label is WITHDRAWN" is a statement in the `action` column of
+  `lineage_clinical_calls.tsv`; no label in the sample table is removed.
+- Addendum 23: "federation" is one local command that writes a counts table; there is no protocol or
+  network, and the guarantee is per-cell suppression only.
+
+**Still open (reviewed, not fixed)**
+- Export schemas are written from memory and not validated against the current specifications:
+  SORMAS field names (`sample.sampleUuid`, `labSampleID`) and enum use, Pathoplexus columns and the
+  per-segment submission id, DHIS2 (legacy events payload with an empty `attributeOptionCombo` and a
+  `_lab_id` key; the tracker API differs), GenBank (`country` and `geo_loc_name` both emitted, no
+  `segment`). Each is flagged as unverified in its issues file; none should be submitted unchecked.
+- `lineagecall` compares window k-mers by raw coordinate without alignment, so references shorter than
+  the window are over-credited; it duplicates `genomes.lineage_screen` with a different rule and the
+  two can disagree on one genome.
+- The salt passed through the pipeline still appears in the task's `.command.sh` and Nextflow reports
+  (Nextflow secrets were not used because that path could not be executed here): for a release, run
+  `genosuv export` yourself with `GENOSUV_SALT` set.
+- `PREFLIGHT_IMAGE` runs in parallel with the first tasks; `terminate` stops the run when it fails but
+  does not stop tasks already started. `max_memory` is read from the launching host.
+- Benchmark: no replicate seeds, `lineage_assignment` and `host_depletion` still unscored, the adapter
+  and hopping paths of the read simulator are weak (reviewer findings 1, 4 in the benchmark review).
+- Nothing in addenda 19-24 has been run by Nextflow.

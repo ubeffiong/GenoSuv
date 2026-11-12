@@ -5,6 +5,8 @@ import pytest
 
 from genosuv import cli, export
 
+STRONG_SALT = "a-long-private-test-salt-0123"
+
 
 def _rows(n=8, state="Bauchi"):
     return [{"lab_id": f"ATBU/MOGID/LF/24/{i}", "result": "POSITIVE", "genome_status": "PASS", "state": state,
@@ -22,7 +24,7 @@ def test_refuses_without_consent_confirmation_institution_or_salt():
 
 
 def test_no_direct_identifiers_and_generalised_precision():
-    out, issues = export.submission_table(_rows(), "s3cret", "Abubakar Tafawa Balewa University", consent_confirmed=True)
+    out, issues = export.submission_table(_rows(), STRONG_SALT, "Abubakar Tafawa Balewa University", consent_confirmed=True)
     assert len(out) == 8
     blob = repr(out)
     for forbidden in ("ATBU/MOGID", "Toro", "2024-01-1", "2024-02-1"):
@@ -37,7 +39,7 @@ def test_no_direct_identifiers_and_generalised_precision():
 
 def test_small_cells_are_withheld_with_the_insdc_term_and_reported():
     rows = _rows(7) + _rows(1, state="Ondo")          # one row alone in its state
-    out, issues = export.submission_table(rows, "s3cret", "ATBU", consent_confirmed=True, k=5)
+    out, issues = export.submission_table(rows, STRONG_SALT, "ATBU", consent_confirmed=True, k=5)
     lonely = [r for r in out if r["geographic location (region and locality)"] == "restricted access"]
     assert lonely, "the one-of-a-kind row must not carry its state"
     assert not any(r["geographic location (region and locality)"] == "Ondo" for r in out)
@@ -47,18 +49,18 @@ def test_only_pcr_positive_sequenced_cases_are_included():
     rows = _rows(6)
     rows[0]["result"] = "NEGATIVE"
     rows[1]["genome_status"] = "FAIL"
-    out, _ = export.submission_table(rows, "s3cret", "ATBU", consent_confirmed=True)
+    out, _ = export.submission_table(rows, STRONG_SALT, "ATBU", consent_confirmed=True)
     assert len(out) == 4
 
 
 def test_cli_refuses_without_the_flag_and_writes_with_it(tmp_path, capsys):
     from genosuv import metadata
     metadata.write_tsv(_rows(), tmp_path / "t.tsv")
-    rc = cli.main(["submission-table", str(tmp_path / "t.tsv"), "--salt", "x", "--institution", "ATBU",
+    rc = cli.main(["submission-table", str(tmp_path / "t.tsv"), "--salt", STRONG_SALT, "--institution", "ATBU",
                    "--outdir", str(tmp_path / "o")])
     assert rc == 1 and not (tmp_path / "o" / "ena_sample_metadata.csv").exists()
     assert "REFUSED" in capsys.readouterr().out
-    rc = cli.main(["submission-table", str(tmp_path / "t.tsv"), "--salt", "x", "--institution", "ATBU",
+    rc = cli.main(["submission-table", str(tmp_path / "t.tsv"), "--salt", STRONG_SALT, "--institution", "ATBU",
                    "--confirm-release", "--outdir", str(tmp_path / "o")])
     assert not rc
     text = (tmp_path / "o" / "ena_sample_metadata.csv").read_text(encoding="utf-8")

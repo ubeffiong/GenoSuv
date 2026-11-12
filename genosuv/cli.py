@@ -436,8 +436,13 @@ def cmd_export(a):
     out = Path(a.outdir)
     out.mkdir(parents=True, exist_ok=True)
     export.write_csv(export.surveillance_linelist(rows), out / "surveillance_linelist.csv")
-    if a.salt:
-        export.write_csv(export.public_release(rows, a.salt, a.geo), out / "public_release_metadata.csv")
+    salt = export.resolve_salt(a.salt)
+    if salt:
+        try:
+            export.check_release_params(salt, 5)
+        except ValueError as e:
+            raise SystemExit(f"public release metadata NOT written: {e}")
+        export.write_csv(export.public_release(rows, salt, a.geo), out / "public_release_metadata.csv")
         print("public release metadata written (dates->month, age->band, IDs hashed)")
     else:
         print("no --salt given: public release metadata NOT written")

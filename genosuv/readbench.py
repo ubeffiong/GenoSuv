@@ -117,9 +117,12 @@ def _sh(use_wsl: bool, cmd: str, timeout: float = 600):
     return proc.run(["bash", "-lc", cmd], timeout=timeout)
 
 
-def _check(res: list, name: str, value, criterion: str, ok, note: str = ""):
+def _check(res: list, name: str, value, criterion: str, ok, note: str = "", evaluated: bool = True):
+    """`evaluated=False` marks a criterion that could not be tested (nothing eligible, the step did
+    not run, the scorer has no implementation for it). It does not fail the run, but it is never
+    counted as met: the summary reports how many criteria were actually tested."""
     res.append({"criterion": name, "value": value if isinstance(value, str) else round(float(value), 4),
-                "required": criterion, "pass": bool(ok), "note": note})
+                "required": criterion, "pass": bool(ok), "evaluated": bool(evaluated), "note": note})
 
 
 # ---------------------------------------------------------------- producing results
@@ -263,65 +266,88 @@ def score(sim: Path, consensus_dir: Path, criteria: dict | None = None) -> list:
         got.update(read_fasta(p))
     res: list = []
 
-    # 1. recovery of deep libraries
+    # 0. the consensus records must be the ones the truth describes. Every later check silently
+    # skipped a record whose id was not in the truth, so a renamed record scored as 'nothing
+    # called' (accuracy 0) or, worse, as 'nothing comparable' (a pass).
+    matched = [k for k in got if k in truth]
+    unmatched = [k for k in got if k not in truth]
+    covered = len(matched) / len(truth) if truth else 0.0
+    _check(res, "consensus_ids_match_truth", covered, ">= 0.5 of truth records have a consensus record",
+           bool(matched) and covered >= 0.5,
+           (f"{len(matched)} of {len(truth)} truth records found" if matched else
+            "no consensus record matches a truth id (expected '<sample>|S' / '<sample>|L'); "
+            f"first unmatched: {unmatched[:3]}" if got else "no consensus records were produced"))
+    wrong_len = [k for k in matched if len(got[k]) != len(truth[k])]
+    _check(res, "consensus_length_matches_truth", len(wrong_len), "== 0", not wrong_len,
+           "the simulated genomes carry substitutions only, so a different length is a false indel: "
+           + (", ".join(wrong_len[:3]) if wrong_len else "none"))
+
+    # 1. recovery of deep libraries, on BOTH segments
     c = criteria["recovered_genomes"]
     min_depth_x = float(c.get("min_depth_x", 60))
-    deep = [s for s, r in samples.items() if float(r.get("target_depth") or 0) >= min_depth_x]
-    recovered = 0
-    for s in deep:
-        seq = got.get(f"{s}|S", "")
-        exp = len(truth.get(f"{s}|S", "")) or 1
-        if seq and sum(1 for ch in seq if ch in "ACGT") / exp >= 0.90:
-            recovered += 1
-    if not deep:
-        # Reporting 100% when nothing was eligible would be a pass nobody earned.
-        _check(res, "recovered_genomes", "NOT_APPLICABLE", f">= {c['min_fraction']}", True,
-               f"no library in this run was simulated at >= {min_depth_x:g}x, so genome recovery "
-               "was not tested: raise --depth-scale")
-    else:
-        frac = recovered / len(deep)
-        _check(res, "recovered_genomes", frac, f">= {c['min_fraction']}", frac >= c["min_fraction"],
-               f"{recovered} of {len(deep)} libraries simulated at >= {min_depth_x:g}x")
+    min_called = float(c.get("min_called_fraction", 0.90))
+    deep = [s_ for s_, r in samples.items() if float(r.get("target_depth") or 0) >= min_depth_x]
+    for seg, name in (("S", "recovered_genomes"), ("L", "recovered_genomes_L")):
+        have = [s_ for s_ in deep if f"{s_}|{seg}" in truth]
+        if not have:
+            if seg == "S":
+                _check(res, name, "NOT_APPLICABLE", f">= {c['min_fraction']}", True,
+                       f"no library in this run was simulated at >= {min_depth_x:g}x, so genome recovery "
+                       "was not tested: raise --depth-scale", evaluated=False)
+            continue
+        recovered = 0
+        for s_ in have:
+            seq = got.get(f"{s_}|{seg}", "")
+            exp = len(truth.get(f"{s_}|{seg}", "")) or 1
+            if seq and sum(1 for ch in seq if ch in "ACGT") / exp >= min_called:
+                recovered += 1
+        frac = recovered / len(have)
+        _check(res, name, frac, f">= {c['min_fraction']}", frac >= c["min_fraction"],
+               f"{recovered} of {len(have)} {seg}-segment libraries simulated at >= {min_depth_x:g}x "
+               f"had >= {min_called:.0%} of bases called")
 
     # 2. consensus accuracy over called bases, and reference-filling at unresolved sites
     c = criteria["consensus_accuracy"]
     match = called = 0
-    ref_filled = ref_sites = 0
     refs = read_fasta(sim / "refs.fasta")
-    for key, seq in got.items():
-        t = truth.get(key)
-        if not t:
-            continue
-        for a, b in zip(seq, t):
-            if a in "ACGT":
+    for key in matched:
+        for a_, b_ in zip(got[key], truth[key]):
+            if a_ in "ACGT":
                 called += 1
-                match += a == b
+                match += a_ == b_
     ident = match / called if called else 0.0
     _check(res, "consensus_accuracy", ident, f">= {c['min_identity']}", ident >= c["min_identity"],
-           f"{called} called bases compared against the simulated genome")
+           f"{called} called bases compared against the simulated genome" if called else
+           "no called base could be compared: a consensus of all N (or no matching record) is not accurate")
 
     # 3. a dropout region must be N, not the reference base
     c = criteria["no_reference_bases_at_unresolved_sites"]
-    worst = 0.0
-    detail = "no sample had a comparable reference"
-    for key, seq in got.items():
-        t = truth.get(key)
-        if not t:
-            continue
+    worst, detail, evaluated = 0.0, "", 0
+    for key in matched:
+        seq, t = got[key], truth[key]
         nearest = _nearest_ref(refs, key, t)
         if not nearest:
             continue
         bad = tot = 0
-        for a, b, r in zip(seq, t, nearest):
-            if b != r:                     # truth differs from the reference here
+        for a_, b_, r_ in zip(seq, t, nearest):
+            if b_ != r_:                    # truth differs from the reference here
                 tot += 1
-                bad += a == r and a != b   # consensus took the reference base instead of N or truth
+                bad += a_ == r_ and a_ != b_    # consensus took the reference base instead of N or truth
         if tot >= 20:
+            evaluated += 1
             frac_bad = bad / tot
-            if frac_bad > worst:
+            if frac_bad >= worst:
                 worst, detail = frac_bad, f"{key}: {bad} of {tot} reference-differing sites"
-    _check(res, "no_reference_bases_at_unresolved_sites", worst,
-           f"<= {c['max_reference_filled_fraction']}", worst <= c["max_reference_filled_fraction"], detail)
+    if evaluated:
+        _check(res, "no_reference_bases_at_unresolved_sites", worst,
+               f"<= {c['max_reference_filled_fraction']}", worst <= c["max_reference_filled_fraction"],
+               f"worst of {evaluated} genome(s): {detail}")
+    else:
+        # The old code passed here ('no sample had a comparable reference'): a consensus with the
+        # wrong ids, a false indel or too few differing sites looked identical to a perfect one.
+        _check(res, "no_reference_bases_at_unresolved_sites", "NOT_EVALUATED", f"<= {c['max_reference_filled_fraction']}",
+               False, "no genome had >= 20 sites where the truth differs from its nearest reference and a "
+                      "consensus of the same length to compare: nothing was tested")
     return res
 
 
@@ -358,10 +384,14 @@ def score_downstream(sim: Path, results: Path, criteria: dict | None = None) -> 
     aud = _find(results, "negatives_audit.tsv")
     if aud:
         rows = {r["sample_id"]: r.get("call") for r in read_tsv(aud)}
-        call = rows.get("NTC1", "not audited")
-        _check(res, "index_hopping_not_a_detection", call, f"!= {c['must_not_equal']}",
-               call != c["must_not_equal"],
-               "the control received hopped reads from a real library by construction")
+        call = rows.get("NTC1")
+        # 'not audited' and 'no mapping data' are not the same as 'audited and not called': the
+        # criterion is only met when the control was actually assessed
+        assessed = call not in (None, "", "NO_MAPPING_DATA")
+        _check(res, "index_hopping_not_a_detection", call or "NTC1 not in the audit", f"assessed and != {c['must_not_equal']}",
+               assessed and call != c["must_not_equal"],
+               "the control received hopped reads from a real library by construction"
+               + ("" if assessed else "; the control was not assessed, which is not a pass"))
     else:
         _check(res, "index_hopping_not_a_detection", "MISSING", "negatives_audit.tsv present", False,
                "the audit did not run, so this cannot be checked")
@@ -378,7 +408,8 @@ def score_downstream(sim: Path, results: Path, criteria: dict | None = None) -> 
                "outcome was simulated from Ct and age only; any significant variant is confounding")
     else:
         _check(res, "no_spurious_variant_outcome_association", "NOT_RUN", "advisory", True,
-               "variant-outcome did not run on this cohort")
+               "variant-outcome did not run on this cohort (the simulated genomes are random sequence with no "
+               "ORF, so GPC extraction fails): this criterion was NOT tested", evaluated=False)
 
     # the sequencing-selection table must exist: the sequenced subset is not representative
     c = criteria["sequencing_selection_is_reported"]
@@ -406,9 +437,16 @@ def score_downstream(sim: Path, results: Path, criteria: dict | None = None) -> 
         _check(res, "cluster_recall", recall, f">= {c['min_recall']}", recall >= c["min_recall"],
                f"{len(biggest)} of {len(members)} planted cluster members in one cluster")
         _check(res, "cluster_false_positives", outside, f"<= {c['max_false_positive_pairs']}",
-               outside <= c["max_false_positive_pairs"], "samples outside the planted cluster joining it")
+               outside <= c["max_false_positive_pairs"],
+               "SAMPLES outside the planted cluster that joined the planted cluster's label")
     else:
         _check(res, "cluster_recall", "MISSING", "clusters_all.tsv present", False, "clustering did not run")
+    # criteria that are written down but that this scorer does not implement must be visible, not absent
+    for name in ("lineage_assignment", "host_depletion"):
+        if name in criteria:
+            _check(res, name, "NOT_SCORED", f"see criteria.json ({name})", True,
+                   "defined in criteria.json but this scorer has no implementation for it: NOT tested",
+                   evaluated=False)
     return res
 
 

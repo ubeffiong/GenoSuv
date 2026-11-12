@@ -118,7 +118,7 @@ PY
     for A in ${alignments}; do
       SEG=\$(basename \$A .aln.fasta)
       if [ -f \$SEG.treefile ]; then
-        if ! treetime --tree \$SEG.treefile --aln \$A --dates dates.csv --clock-filter 3 \\
+        if ! treetime --tree \$SEG.treefile --aln \$A --dates dates.csv --clock-filter 3 --confidence \\
                --outdir treetime_\$SEG > treetime_\$SEG.log 2>&1; then
           mkdir -p treetime_\$SEG
           cp treetime_\$SEG.log treetime_\$SEG/FAILED.log
@@ -134,8 +134,8 @@ PY
         for C in clock_\$SEG/clock_signal.json clock_signal_\$SEG.json clock_signal.json; do
           [ -s "\$C" ] && CLK="--clock \$C" && break
         done
-        genosuv treetime-summary treetime_\$SEG \$CLK --outdir treetime_\$SEG
-        cat treetime_\$SEG/treetime_summary.tsv >> treetime_summary.tsv
+        genosuv treetime-summary treetime_\$SEG \$CLK --segment \$SEG --aln \$SEG.aln.fasta \\
+            --outdir treetime_\$SEG --append-to treetime_summary.tsv
       fi
     done
     """

@@ -174,12 +174,17 @@ def gene_calls(genomes: dict, refs: dict, regions: list, k: int = 13) -> list:
     return out
 
 
-def discordance(rows: list, min_margin: float = 0.05) -> list:
+def discordance(rows: list, min_margin: float = 0.05, curated: bool = False) -> list:
     """Per genome: do its regions agree on a label?
 
     Disagreement between well-supported regions of the SAME segment is a putative recombinant;
     between segments it is a putative reassortant. Either way the whole-segment call must not
-    be used on its own."""
+    be used on its own.
+
+    The across-segment comparison needs curated lineage labels: a data-driven panel names its S
+    and L groups in separate namespaces (SG1.. / LG1..), so "S=SG1, L=LG1" is two different
+    vocabularies, not two different lineages, and calling it reassortment flagged every genome.
+    Without `curated` only the within-segment comparison is made."""
     by: dict = {}
     for r in rows:
         if not r.get("label") or r.get("flag") in ("too_few_called_bases", "no_kmers",
@@ -193,7 +198,7 @@ def discordance(rows: list, min_margin: float = 0.05) -> list:
         for r in rs:
             per_seg.setdefault(r["segment"], set()).add(r["label"])
         within = {s: labs for s, labs in per_seg.items() if len(labs) > 1}
-        across = len({l for labs in per_seg.values() for l in labs}) > 1 and len(per_seg) > 1
+        across = (curated and len({l for labs in per_seg.values() for l in labs}) > 1 and len(per_seg) > 1)
         supported = [r for r in rs if r.get("margin") not in ("", None) and r["margin"] >= min_margin]
         verdict = "concordant"
         if within:
@@ -227,13 +232,19 @@ def actionable_call(rows: list, curated: bool, clinical_region: str = CLINICAL_R
     for r in rows:
         sid = str(r["genome"]).split("|")[0]
         by.setdefault(sid, []).append(r)
-    disc = {d["sample_id"]: d for d in discordance(rows)}
+    disc = {d["sample_id"]: d for d in discordance(rows, curated=curated)}
     out = []
     for sid, rs in sorted(by.items()):
         gpc = next((r for r in rs if str(r.get("region", "")).upper() == clinical_region.upper()), None)
         d = disc.get(sid, {})
         kind = "lineage" if curated else "reference group (NOT a lineage)"
-        if gpc and gpc.get("label"):
+        if gpc and gpc.get("label") and gpc.get("flag") != "ok":
+            # a margin below the threshold means the best and second-best groups are nearly tied:
+            # that is not a call, whatever label happened to be picked
+            call = f"{clinical_region} {kind} = ambiguous ({gpc.get('label')} vs {gpc.get('runner_up_group') or '?'})"
+            basis = f"flag {gpc.get('flag')}, containment {gpc['containment']}, margin {gpc['margin']}"
+            gpc = None
+        elif gpc and gpc.get("label"):
             call = f"{clinical_region} {kind} = {gpc['label']}"
             basis = f"containment {gpc['containment']}, margin {gpc['margin']}"
         else:

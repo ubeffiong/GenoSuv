@@ -5,9 +5,9 @@ import json
 from pathlib import Path
 
 from . import (concordance, assoc, audit, auspice, conservation, diversity, dnds, evolution, forecast,
-               genomes, gpc, isnv,
+               export, genomes, gpc, isnv,
                fhir, integration, lineagecall, metadata, phylo, readbench, readcohort,
-               readiness, refs, selection, structure, treetime, vaccinematch)
+               readiness, refs, selection, structure, treetime, vaccinematch, workflowreq)
 from .seqio import read_fasta, write_fasta
 
 
@@ -289,18 +289,38 @@ def cmd_dn_ds(a):
     sub = {i: aln[i] for i in ids}
     out = Path(a.outdir)
     out.mkdir(parents=True, exist_ok=True)
-    gene = dnds.gene_dnds(sub, max_pairs=a.max_pairs, jc_correction=not a.no_jc)
+    try:
+        gene = dnds.gene_dnds(sub, max_pairs=a.max_pairs, jc_correction=not a.no_jc)
+    except ValueError as e:
+        # a failing optional statistic must not discard the HyPhy results that ran before it
+        _w([{"region": a.name, "dn_ds": "", "note": f"not computed: {e}"}], out / "dnds.tsv")
+        print(f"dN/dS not computed: {e}")
+        return 0
     rows = [{"region": a.name, "start": 1, "end": len(next(iter(sub.values()))), **gene}]
     if a.regions:
         regs = [(r["region"], int(r["start"]), int(r["end"])) for r in _read(a.regions)]
         rows += dnds.by_region(sub, regs, ids)
     _w(rows, out / "dnds.tsv")
     for r in rows:
-        print(f"{r['region']}: dN/dS={r.get('mean_dn_ds', '')} over {r.get('pairs_compared', 0)} pairs"
+        print(f"{r['region']}: dN/dS={r.get('dn_ds', '')} (ratio of mean dN to mean dS) over "
+              f"{r.get('pairs_used', 0)} pairs"
               + (f" - {r['note']}" if r.get("note") else ""))
     if rows[0].get("caveat"):
         print(rows[0]["caveat"])
+    print("NOTE: genomes from one outbreak are a sample of polymorphism, not divergence between lineages. "
+          "Nei-Gojobori counting is biased there and many pairs have dS = 0, so a gene-wide ratio near or "
+          "above 1 is expected and does not by itself indicate positive selection.")
     return 0
+
+
+def _append_union(path, rows):
+    """Add rows to a TSV whose columns may differ from theirs: the header is the union, in first-seen
+    order, written once. `cat`-ing per-segment files left a second header row in the middle of the
+    table and no way to tell S from L."""
+    existing = _read(path)
+    allrows = existing + [dict(r) for r in rows]
+    cols = list(dict.fromkeys(k for r in allrows for k in r))
+    _w([{c: r.get(c, "") for c in cols} for r in allrows], path)
 
 
 def cmd_treetime_summary(a):
@@ -308,10 +328,13 @@ def cmd_treetime_summary(a):
     clock = None
     if a.clock and Path(a.clock).exists():
         clock = json.loads(Path(a.clock).read_text(encoding="utf-8"))
-    summary, dates = treetime.summarise(a.dir, clock)
+    tips = set(read_fasta(a.aln)) if getattr(a, "aln", None) and Path(a.aln).exists() else None
+    summary, dates = treetime.summarise(a.dir, clock, tips=tips, segment=getattr(a, "segment", "") or "")
     out = Path(a.outdir)
     out.mkdir(parents=True, exist_ok=True)
     _w(summary, out / "treetime_summary.tsv")
+    if getattr(a, "append_to", None):
+        _append_union(a.append_to, summary)
     if dates:
         _w(dates, out / "treetime_dates.tsv")
     for r in summary:
@@ -330,11 +353,16 @@ def cmd_integration_export(a):
     out.mkdir(parents=True, exist_ok=True)
     sysname = a.system
     if sysname in ("genbank", "pathoplexus"):
+        a.salt = export.resolve_salt(a.salt)
         if not a.salt:
-            raise SystemExit("--salt is required: repository exports use the anonymised release")
+            raise SystemExit("a salt is required: repository exports use the anonymised release "
+                             "(set GENOSUV_SALT, or pass --salt)")
         fn = (integration.genbank_source_modifiers if sysname == "genbank"
               else integration.pathoplexus_metadata)
-        recs, issues = fn(rows, a.salt, consent_confirmed=a.confirm_release, k=a.k)
+        try:
+            recs, issues = fn(rows, a.salt, consent_confirmed=a.confirm_release, k=a.k)
+        except ValueError as e:
+            raise SystemExit(f"REFUSED: {e}")
         name = "genbank_source_modifiers.tsv" if sysname == "genbank" else "pathoplexus_metadata.tsv"
     elif sysname == "sormas":
         if not a.confirm_internal:
@@ -434,14 +462,20 @@ def cmd_read_benchmark(a):
     for r in rows:
         print(f"[{'PASS' if r['pass'] else 'FAIL'}] {r['criterion']}: {r['value']} (required {r['required']})"
               + (f" - {r['note']}" if r.get("note") else ""))
-    print(f"{len(rows) - len(failed)}/{len(rows)} criteria met")
+    untested = [r for r in rows if not r.get("evaluated", True)]
+    tested = len(rows) - len(untested)
+    print(f"{len(rows) - len(failed) - len(untested)}/{tested} tested criteria met; "
+          f"{len(untested)} NOT tested: {', '.join(r['criterion'] for r in untested) or 'none'}")
+    if untested and not failed:
+        print("a green result covers only the tested criteria: do not describe the pipeline as validated "
+              "for the others")
     return 0 if not failed else 1
 
 
 # What the Nextflow workflow calls. A container built before these existed fails deep inside a
 # task with "unrecognized arguments", after the run has spent minutes mapping - and -resume
 # cannot see that the image changed, so the same stale image is used again.
-WORKFLOW_REQUIREMENTS = [
+_STATIC_REQUIREMENTS = [
     ("prepare", ["--strict"]),
     ("consensus-qc", ["--passed", "--segments-out"]),
     ("lineage", ["--consensus-qc", "--min-completeness"]),
@@ -456,7 +490,7 @@ WORKFLOW_REQUIREMENTS = [
     ("clock-signal", []),
     ("mantel", []),
     ("onset-intervals", []),
-    ("treetime-summary", []),
+    ("treetime-summary", ["--segment", "--aln", "--append-to"]),
     ("integration-export", ["--confirm-release", "--confirm-internal"]),
     ("negatives-audit", []),
     ("assays", []),
@@ -475,6 +509,18 @@ WORKFLOW_REQUIREMENTS = [
     ("report", []),
     ("export", []),
 ]
+
+
+def _merged_requirements() -> list:
+    """The hand-written entries plus every flag the workflow's process scripts actually pass
+    (genosuv/data/workflow_requirements.json, generated by tools/gen_workflow_requirements.py)."""
+    merged = {c: set(o) for c, o in _STATIC_REQUIREMENTS}
+    for cmd, flags in workflowreq.load().items():
+        merged.setdefault(cmd, set()).update(flags)
+    return [(c, sorted(f)) for c, f in merged.items()]
+
+
+WORKFLOW_REQUIREMENTS = _merged_requirements()
 
 
 def cmd_selftest(a):
@@ -500,7 +546,10 @@ def cmd_selftest(a):
             missing.append({"command": name, "missing": "the whole subcommand"})
             continue
         help_text = buf.getvalue()
-        absent = [o for o in options if o not in help_text]
+        import re as _re
+        # a whole-word match: '--include-refs' must not be satisfied by '--include-refs-x'
+        absent = [o for o in options
+                  if not _re.search(r"(?<![\w-])" + _re.escape(o) + r"(?![\w-])", help_text)]
         if absent:
             missing.append({"command": name, "missing": ", ".join(absent)})
     rows = [{"command": c, "status": "OK"} for c, _ in WORKFLOW_REQUIREMENTS
@@ -550,8 +599,7 @@ def cmd_lineage_regions(a):
     genomes_ = _load_fasta_many(a.fasta)
     refs = read_fasta(a.refs)
     out = _out(a)
-    curated = all(genomes.is_curated_lineage(k.split("|")[1]) for k in refs if k.count("|") >= 2) \
-        if refs else False
+    curated = genomes.panel_is_curated(refs)
     rows = []
     if a.regions:
         rows += lineagecall.gene_calls(genomes_, refs, lineagecall.read_regions(a.regions), k=a.k)
@@ -559,7 +607,7 @@ def cmd_lineage_regions(a):
     _w(win, out / "lineage_windows.tsv")
     if rows:
         _w(rows, out / "lineage_regions.tsv")
-    disc = lineagecall.discordance(rows or win)
+    disc = lineagecall.discordance(rows or win, curated=curated)
     _w(disc, out / "lineage_discordance.tsv")
     if rows:
         act = lineagecall.actionable_call(rows, curated, a.clinical_region)
@@ -607,6 +655,10 @@ def cmd_fhir_export(a):
     rows = _read(a.table)
     pid = {r["lab_id"]: r["patient_id"] for r in _read(a.patient_ids)} if a.patient_ids else {}
     seqs = _load_fasta_many(a.consensus) if a.consensus else {}
+    if not a.confirm_internal:
+        raise SystemExit("the FHIR export is identifiable (lab ids, exact collection dates, patient references): "
+                         "it is for the treating facility's own record system, never for release. Confirm with "
+                         "--confirm-internal that it goes to an access-controlled system")
     if a.include_sequences and not a.confirm_sequences:
         raise SystemExit("--include-sequences puts consensus genomes into the patient record: confirm "
                          "with --confirm-sequences that your data-governance agreement covers it")
@@ -645,7 +697,10 @@ def cmd_federated_summary(a):
     """Counts only, for a federated node: aggregates may leave where records may not."""
     from . import export as _export
     rows = _read(a.table)
-    agg, issues = _export.federated_summary(rows, by=a.by, k=a.k)
+    try:
+        agg, issues = _export.federated_summary(rows, by=a.by, k=a.k)
+    except ValueError as e:
+        raise SystemExit(f"REFUSED: {e}")
     out = _out(a)
     _w(agg, out / "federated_summary.tsv")
     _w(issues, out / "federated_summary_issues.tsv")
@@ -719,7 +774,8 @@ def cmd_submission_table(a):
     from . import export
     rows = _read(a.table)
     try:
-        out, issues = export.submission_table(rows, a.salt, a.institution, consent_confirmed=a.confirm_release, k=a.k)
+        out, issues = export.submission_table(rows, export.resolve_salt(a.salt), a.institution,
+                                               consent_confirmed=a.confirm_release, k=a.k)
     except ValueError as e:
         print("REFUSED:", e)
         return 1
@@ -873,7 +929,9 @@ def register(sp):
     s.add_argument("--confirm-sequences", dest="confirm_sequences", action="store_true",
                    help="you confirm that storing genomes in the patient record is permitted")
     s.add_argument("--organisation", default="")
-    s.set_defaults(include_sequences=False, confirm_sequences=False)
+    s.add_argument("--confirm-internal", dest="confirm_internal", action="store_true",
+                   help="you confirm the bundle goes to an access-controlled record system, not to a release")
+    s.set_defaults(include_sequences=False, confirm_sequences=False, confirm_internal=False)
 
     s = add("read-sim", "simulate a confounded run at READ level (FASTQ + truth + fixed criteria)",
             cmd_read_sim)
@@ -929,6 +987,10 @@ def register(sp):
             cmd_treetime_summary)
     s.add_argument("dir"); s.add_argument("--clock", help="clock_signal.json from `genosuv clock-signal`")
     s.add_argument("--outdir", required=True)
+    s.add_argument("--segment", default="", help="S or L: written to every row, so merged tables can be told apart")
+    s.add_argument("--aln", help="the alignment TreeTime ran on: its ids identify the tips")
+    s.add_argument("--append-to", dest="append_to",
+                   help="also add the summary rows to this table (header = union of columns, written once)")
 
     s = add("clock-signal", "temporal signal: root-to-tip regression with date-randomisation p-value", cmd_clock_signal)
     s.add_argument("tree"); s.add_argument("--table", required=True, help="sample_table.tsv (sample_id + date column)")
@@ -963,7 +1025,7 @@ def register(sp):
 
     s = add("submission-table", "ENA sample-metadata draft from the anonymised release (needs --confirm-release)",
             cmd_submission_table)
-    s.add_argument("table"); s.add_argument("--salt", required=True); s.add_argument("--institution", required=True)
+    s.add_argument("table"); s.add_argument("--salt"); s.add_argument("--institution", required=True)
     s.add_argument("--confirm-release", dest="confirm_release", action="store_true",
                    help="you confirm consent/ethics and the data-sharing agreement cover public release")
     s.add_argument("--k", type=int, default=5); s.add_argument("--outdir", required=True)

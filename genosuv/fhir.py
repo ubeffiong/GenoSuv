@@ -65,8 +65,12 @@ def _id(*parts) -> str:
 
 
 def observation(row: dict, subject_ref: str, specimen_ref: str, key: str, value: dict,
-                effective: str = "") -> dict:
-    obs = {"resourceType": "Observation", "id": _id("obs", key, row.get("lab_id"), row.get("sample_id")),
+                effective: str = "", discriminator: str = "") -> dict:
+    """`discriminator` distinguishes observations of the same kind for one sample (the segment of a
+    per-segment completeness). Without it S and L produced the same resource id, which a server
+    rejects in a transaction bundle or resolves by letting the second overwrite the first."""
+    obs = {"resourceType": "Observation",
+           "id": _id("obs", key, row.get("lab_id"), row.get("sample_id"), discriminator),
            "status": "final",
            "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category",
                                      "code": "laboratory"}]}],
@@ -161,8 +165,9 @@ def bundle(rows: list, patient_ids: dict | None = None, sequences: dict | None =
                 reference=r.get("best_ref", "")))
             try:
                 entries.append(observation(r, subject_ref, specimen_ref, "genome_completeness",
-                                           {"valueQuantity": {"value": float(comp), "unit": "fraction"}},
-                                           effective=r.get("sequencing_date", "")))
+                                           {"valueQuantity": {"value": float(comp), "unit": "fraction"},
+                                            "note": [{"text": f"segment {seg}"}]},
+                                           effective=r.get("sequencing_date", ""), discriminator=seg))
             except (TypeError, ValueError):
                 pass
         if r.get("cluster") and r["cluster"] != "singleton":
@@ -192,6 +197,16 @@ def validate_bundle(doc: dict) -> list:
                                                  + ", ".join(info["local_codes"]),
                        "fix": "map these to the codes in the receiving system's implementation guide "
                               "(genosuv/fhir.py CODES) before production use"})
+    # The module's own docstring says a wrong code is worse than a local one. The two coded entries below
+    # were written from memory and have not been checked against a terminology server, so say so.
+    external = sorted({f"{c['system'].rsplit('/', 1)[-1]}:{c['code']}" for c in CODES.values()
+                       if c.get("system") not in (None, "local")})
+    if external:
+        issues.append({"level": "warn", "issue": "external codes not verified against a terminology server: "
+                                                 + ", ".join(external),
+                       "fix": "look each one up in LOINC / SNOMED CT (or the receiving system's value set) and "
+                              "confirm the code and display before production use; valueQuantity also lacks a "
+                              "UCUM unit system/code"})
     if info.get("subjects_without_a_patient_id"):
         issues.append({"level": "warn",
                        "issue": f"{info['subjects_without_a_patient_id']} subject(s) are referenced by "
