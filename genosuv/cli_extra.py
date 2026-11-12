@@ -6,7 +6,8 @@ from pathlib import Path
 
 from . import (concordance, assoc, audit, auspice, conservation, diversity, dnds, evolution, forecast,
                genomes, gpc, isnv,
-               integration, metadata, phylo, refs, selection, structure, treetime)
+               integration, metadata, phylo, readbench, readcohort, refs, selection, structure,
+               treetime)
 from .seqio import read_fasta, write_fasta
 
 
@@ -351,6 +352,53 @@ def cmd_integration_export(a):
     return 0
 
 
+def cmd_read_sim(a):
+    """Write a read-level, confounded simulated run (FASTQ + metadata + truth + criteria)."""
+    summary = readcohort.simulate_run(Path(a.outdir), n_samples=a.samples, seed=a.seed,
+                                      depth_scale=a.depth_scale, read_len=a.read_len,
+                                      host_fraction=a.host_fraction,
+                                      offtarget_fraction=a.offtarget_fraction,
+                                      hop_rate=a.hop_rate, with_ntc=not a.no_ntc)
+    print(f"{summary['samples']} libraries written to {Path(a.outdir) / 'fastq'}")
+    print(f"planted cluster: {', '.join(summary['cluster_members'])}")
+    print("criteria fixed before any analysis: " + str(Path(a.outdir) / "criteria.json"))
+    print(summary["note"])
+    return 0
+
+
+def cmd_read_benchmark(a):
+    """Run a real pipeline on simulated reads and score it against the pre-registered criteria."""
+    sim, out = Path(a.simdir), Path(a.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    if a.mode == "nextflow":
+        run = readbench.run_nextflow(sim, out / "results", profile=a.profile)
+    elif a.mode == "tools":
+        run = readbench.run_tools_pipeline(sim, out / "tools", min_depth=a.min_depth)
+    else:
+        run = readbench.run_nextflow(sim, out / "results", profile=a.profile)
+        if run["status"] == "SKIPPED":
+            run = readbench.run_tools_pipeline(sim, out / "tools", min_depth=a.min_depth)
+    (out / "run_status.json").write_text(json.dumps(run, indent=1), encoding="utf-8")
+    if run["status"] == "SKIPPED":
+        # A benchmark that could not run is never a pass: say so and exit non-zero.
+        print("SKIPPED: " + run.get("reason", "no pipeline could be run here"))
+        print("install the tools (or run inside the container) and try again")
+        return 2
+    rows = readbench.score(sim, run["consensus_dir"])
+    results = Path(a.results) if a.results else (out / "results" / "11_summary")
+    if results.exists():
+        rows += readbench.score_downstream(sim, results)
+    else:
+        print(f"note: no downstream results at {results}: only the genome-level criteria were scored")
+    _w(rows, out / "read_benchmark.tsv")
+    failed = [r for r in rows if not r["pass"]]
+    for r in rows:
+        print(f"[{'PASS' if r['pass'] else 'FAIL'}] {r['criterion']}: {r['value']} (required {r['required']})"
+              + (f" - {r['note']}" if r.get("note") else ""))
+    print(f"{len(rows) - len(failed)}/{len(rows)} criteria met")
+    return 0 if not failed else 1
+
+
 def cmd_mantel(a):
     aln = read_fasta(a.alignment)
     ids = [i for i in aln if not genomes.is_reference_id(i)]
@@ -521,6 +569,26 @@ def register(sp):
 
     s = add("benchmark", "run the analyses on simulated data and score them against truth", cmd_benchmark)
     s.add_argument("--simdir", required=True); s.add_argument("--outdir", required=True)
+
+    s = add("read-sim", "simulate a confounded run at READ level (FASTQ + truth + fixed criteria)",
+            cmd_read_sim)
+    s.add_argument("--outdir", required=True); s.add_argument("--samples", type=int, default=16)
+    s.add_argument("--seed", type=int, default=20)
+    s.add_argument("--depth-scale", dest="depth_scale", type=float, default=1.0,
+                   help="multiply every library's depth (0.05 for a quick run)")
+    s.add_argument("--read-len", dest="read_len", type=int, default=150)
+    s.add_argument("--host-fraction", dest="host_fraction", type=float, default=0.25)
+    s.add_argument("--offtarget-fraction", dest="offtarget_fraction", type=float, default=0.03)
+    s.add_argument("--hop-rate", dest="hop_rate", type=float, default=0.002,
+                   help="fraction of each library's reads that land in the next library")
+    s.add_argument("--no-ntc", dest="no_ntc", action="store_true"); s.set_defaults(no_ntc=False)
+
+    s = add("read-benchmark", "run a real pipeline on simulated reads and score it against the "
+                              "criteria fixed in advance", cmd_read_benchmark)
+    s.add_argument("--simdir", required=True); s.add_argument("--outdir", required=True)
+    s.add_argument("--mode", choices=["auto", "nextflow", "tools"], default="auto")
+    s.add_argument("--profile", default="docker"); s.add_argument("--min-depth", type=int, default=10)
+    s.add_argument("--results", help="pipeline summary directory to score downstream claims from")
 
     s = add("integration-export", "GenBank / Pathoplexus submission tables and SORMAS / DHIS2 payloads",
             cmd_integration_export)

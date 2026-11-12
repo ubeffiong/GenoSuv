@@ -473,3 +473,41 @@ drafts for a human to check, not files to upload unread.
 
 Still not done: BEAST itself, CLASV, and the read-level simulator that would replace the
 circular benchmark. No pipeline stage has been run on real data.
+
+## Addendum 21 - read-level, confounded benchmark (2026-11-12)
+
+`genosuv/readsim.py`, `genosuv/readcohort.py`, `genosuv/readbench.py`, commands `read-sim` and
+`read-benchmark`, tests `tests/test_readsim.py`.
+
+The old benchmark handed the analyses hand-written evidence files (consensus genomes, mapping
+statistics, VCFs), so it scored the Python on inputs already shaped the way the Python expects.
+It could not catch a wrong reference choice, a lost lane, broken mate pairing, a mask that
+disagrees with the caller, or a consensus that fills unresolved sites with the reference base -
+which is where the real bugs were.
+
+**What the simulator writes.** FASTQ, so every stage has to run. The model is independent of
+the analysis code (no shared thresholds, caller or distance function) and includes per-cycle
+quality decay with errors drawn at the reported probability, homopolymer-biased indels, host
+background and an off-target organism, capture bias with dropout regions, PCR duplicates,
+adapter read-through, index hopping between libraries, and library depth driven by Ct.
+
+**What is confounded on purpose.** Ct drives depth, which drives completeness, so sequencing
+success is not random with respect to cases. Outcome is generated from Ct and age ONLY - no
+genome feature affects it - so a variant-vs-outcome analysis that ignores the confounder will
+find "significant" variants, and the criteria require the pipeline not to report any. Group
+membership is correlated with state. One geographic cluster has genuinely linked cases, so
+there is a real signal to find: a benchmark whose honest answer is "nothing" can be passed by
+code that reports nothing.
+
+**Thresholds fixed in advance.** `criteria.json` is written before any analysis runs, and
+includes negative criteria (no spurious variant association; the contaminated negative control
+must not be called a missed case; unresolved sites must not carry reference bases). A criterion
+nothing was eligible for is reported NOT_APPLICABLE, never scored as 100%.
+
+**Running it.** `read-benchmark --mode nextflow` runs the real workflow (the result to quote);
+`--mode tools` runs minimap2/samtools/bcftools directly where Nextflow and Docker are not
+installed. With neither available the run is SKIPPED with its reason and exits non-zero: a
+benchmark that could not run is never a pass. Nothing here has been executed on real data, and
+the end-to-end mode has not been run in this environment - the tools are not installed on it.
+
+Still not done: BEAST itself and CLASV.
