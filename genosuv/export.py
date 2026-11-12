@@ -158,3 +158,53 @@ def write_csv(rows: list, path, delimiter=","):
                            extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
+
+FEDERATED_FIELDS = ("state", "season", "lineage", "ref_group", "genome_status")
+
+
+def federated_summary(rows: list, by: str = "state", k: int = 5, season_month: int = 10) -> tuple:
+    """(aggregate rows, issues): counts only, for a federated analysis node.
+
+    The governance problem this addresses: cross-site analysis usually means shipping
+    patient-level sequence data out of the country. For many questions - lineage frequency by
+    state and season, genome recovery rates, assay-risk shares - counts are enough, and counts
+    can leave when records cannot.
+
+    Nothing individual-level is emitted: no identifiers, no dates finer than a season, no
+    sequences, and any cell below k is suppressed rather than rounded, because a count of one
+    is a person."""
+    import datetime as _dt
+
+    def season(d):
+        try:
+            dd = _dt.date.fromisoformat((d or "")[:10])
+        except ValueError:
+            return "unknown"
+        y = dd.year if dd.month >= season_month else dd.year - 1
+        return f"{y}/{str(y + 1)[-2:]}"
+
+    groups: dict = {}
+    for r in rows:
+        if not r.get("sample_id"):
+            continue
+        key = (r.get(by) or "Unknown", season(r.get("collection_date", "")),
+               r.get("lineage") or "", r.get("ref_group") or "", r.get("genome_status") or "")
+        groups[key] = groups.get(key, 0) + 1
+    out, suppressed = [], 0
+    for (place, seas, lin, grp, status), n in sorted(groups.items()):
+        if n < k:
+            suppressed += n
+            continue
+        out.append({by: place, "season": seas, "lineage": lin, "ref_group": grp,
+                    "genome_status": status, "genomes": n})
+    issues = [{"level": "info", "issue": f"cells below k={k} are suppressed",
+               "detail": f"{suppressed} genome(s) fall in cells too small to release"}]
+    if not out:
+        issues.append({"level": "warn", "issue": "every cell was below k: nothing can be released",
+                       "detail": "aggregate over a coarser stratum (state rather than LGA, or season "
+                                 "rather than month) before trying again"})
+    issues.append({"level": "info", "issue": "counts only: no identifiers, no dates finer than a "
+                                             "season, no sequences",
+                   "detail": "for a question counts cannot answer, the analysis has to run inside the "
+                             "jurisdiction and only its parameters leave"})
+    return out, issues

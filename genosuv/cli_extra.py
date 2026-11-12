@@ -6,8 +6,8 @@ from pathlib import Path
 
 from . import (concordance, assoc, audit, auspice, conservation, diversity, dnds, evolution, forecast,
                genomes, gpc, isnv,
-               fhir, integration, lineagecall, metadata, phylo, readbench, readcohort, refs,
-               selection, structure, treetime, vaccinematch)
+               fhir, integration, lineagecall, metadata, phylo, readbench, readcohort,
+               readiness, refs, selection, structure, treetime, vaccinematch)
 from .seqio import read_fasta, write_fasta
 
 
@@ -141,7 +141,20 @@ def cmd_isnv(a):
     out = Path(a.outdir)
     out.mkdir(parents=True, exist_ok=True)
     _w(allrows, out / "isnv_calls.tsv")
-    _w(isnv.summarize(by, _read(a.table)), out / "isnv_summary.tsv")
+    table = _read(a.table)
+    _w(isnv.summarize(by, table), out / "isnv_summary.tsv")
+    # Compartment and longitudinal comparisons, when the metadata supports them. They are
+    # written only if a case has more than one sample: otherwise there is nothing to compare,
+    # and an empty file would suggest the question had been asked and answered.
+    comp, traj = isnv.compartment_tracking(by, table, min_af=a.min_af)
+    if comp:
+        _w(comp, out / "isnv_compartments.tsv")
+        _w(traj, out / "isnv_trajectories.tsv")
+        kinds = {r["comparison"] for r in comp}
+        print(f"{len(comp)} within-case comparison(s) across {', '.join(sorted(kinds))}")
+        if any("neither compartment nor timepoint" in k for k in kinds):
+            print("  repeat samples exist but specimen_type/timepoint are not recorded: record them "
+                  "to make compartment and longitudinal analysis possible")
     print(f"{sum(1 for r in allrows if r['status'] == 'PASS')} PASS / {len(allrows)} candidate")
 
 
@@ -609,6 +622,39 @@ def cmd_fhir_export(a):
     return 1 if any(i["level"] == "error" for i in issues) else 0
 
 
+def cmd_readiness(a):
+    """Which analyses this dataset supports, and what each blocked one is waiting for."""
+    rows = _read(a.table)
+    rep = readiness.report(rows)
+    out = _out(a)
+    _w(rep, out / "analysis_readiness.tsv")
+    summ = readiness.summary(rows)
+    (out / "analysis_readiness.json").write_text(json.dumps(summ, indent=1), encoding="utf-8")
+    print(f"{summ['rows']} rows: " + ", ".join(f"{k}={v}" for k, v in summ.items()
+                                               if k in ("READY", "PARTIAL", "BLOCKED")))
+    for r in rep:
+        if r["status"] != "READY":
+            print(f"  [{r['status']}] {r['analysis']}: needs {r['missing_entirely'] or r['required_fields']}")
+            if r["what_to_do"]:
+                print(f"      -> {r['what_to_do']}")
+    print(summ["note"])
+    return 0
+
+
+def cmd_federated_summary(a):
+    """Counts only, for a federated node: aggregates may leave where records may not."""
+    from . import export as _export
+    rows = _read(a.table)
+    agg, issues = _export.federated_summary(rows, by=a.by, k=a.k)
+    out = _out(a)
+    _w(agg, out / "federated_summary.tsv")
+    _w(issues, out / "federated_summary_issues.tsv")
+    print(f"{len(agg)} releasable cell(s) -> {out / 'federated_summary.tsv'}")
+    for i in issues:
+        print(f"  [{i['level']}] {i['issue']}: {i['detail']}")
+    return 0
+
+
 def cmd_mantel(a):
     aln = read_fasta(a.alignment)
     ids = [i for i in aln if not genomes.is_reference_id(i)]
@@ -783,6 +829,15 @@ def register(sp):
     s = add("selftest", "check that this installation (or container image) provides everything "
                         "the workflow calls", cmd_selftest)
     s.add_argument("--out", help="write the per-command table here")
+
+    s = add("readiness", "which analyses this dataset supports, and what each blocked one needs",
+            cmd_readiness)
+    s.add_argument("table"); s.add_argument("--outdir", required=True)
+
+    s = add("federated-summary", "aggregate counts only, for cross-site analysis without moving records",
+            cmd_federated_summary)
+    s.add_argument("table"); s.add_argument("--outdir", required=True)
+    s.add_argument("--by", default="state"); s.add_argument("--k", type=int, default=5)
 
     s = add("curate-panel", "lineage-annotate the reference panel from a Nextclade run over it",
             cmd_curate_panel)

@@ -574,3 +574,39 @@ Nextflow/container packaging and the read-level benchmark (11).
 
 Nothing in this addendum has been run on real sequence data: the project still holds only the
 0.3% pilot.
+
+## Addendum 23 - unblocking the rest: schema, readiness, compartments, federation, offline (2026-11-12)
+
+Second pass over the landscape review, implementing everything that did not require data the
+project cannot get.
+
+- **Metadata schema extension** (`metadata.COLUMN_MAP`): sequencing_date, specimen_type,
+  timepoint, host_species, collection_site, latitude/longitude, differential_diagnosis,
+  vaccination_status, pregnancy, hearing_loss. Each one gates a class of analysis, and none can
+  be back-filled, which is the whole argument for adding them before the next run rather than
+  after. Adding `collection_site` exposed a bug: "Treatment Centre" is a place, but a bare
+  /treatment/ pattern had been claiming that header and filing a facility name as a therapy.
+- **`genosuv readiness`**: per analysis, READY / PARTIAL / BLOCKED with the share of rows
+  carrying each required field and what to do about it. Run against the real 191-case metadata
+  it reports six blocked analyses (One Health, compartments, differential diagnosis of the
+  PCR-negatives, nosocomial chains, ribavirin confounding, sequelae) and names the single
+  missing field in each. 'Unknown' in a cell counts as not recorded.
+- **Compartment and longitudinal iSNV tracking** (`isnv.compartment_tracking`, wired into
+  `genosuv isnv`): shared and compartment-specific iSNVs between repeat samples of one case,
+  plus per-variant trajectories. Where repeat samples exist but specimen_type/timepoint were
+  not recorded, the output says exactly that instead of comparing them as if the compartments
+  were known.
+- **`genosuv federated-summary`**: counts only - no identifiers, no dates finer than a season,
+  no sequences - with cells below k suppressed rather than rounded, because a count of one is a
+  person. For questions counts cannot answer, the output says the analysis has to run inside
+  the jurisdiction and only its parameters leave.
+- **`-profile offline`**: one task at a time, 2 GB requests, retries, smaller alignments and
+  fewer permutations, `--network=none` so nothing is pulled mid-outbreak, and the image check
+  still runs. This is the laptop-in-an-outbreak deployment target the infrastructure section
+  calls for.
+
+387 tests pass; nf_lint OK; `genosuv selftest` 32/32.
+
+Still blocked by data, unchanged from addendum 22: host-read transcriptomics, host x virus
+association, persistence and reservoir genomics (the schema above is their precondition),
+phylodynamic burden reconstruction, landscape genomics, GPC structural modelling, CLASV.

@@ -132,3 +132,56 @@ def summarize(rows_by_sample: dict, table: list | None = None, genome_len: dict 
                     "note": "; ".join(notes + (["ribavirin exposure confounds iSNV interpretation"]
                                                if riba in ("yes", "y", "true", "1") else []))})
     return out
+
+def compartment_tracking(rows_by_sample: dict, table: list, min_af: float = 0.03) -> tuple:
+    """(compartment_rows, trajectory_rows) for survivors sampled more than once.
+
+    Two questions the landscape calls out and this toolkit could not answer:
+      * does the virus differ between compartments (blood, semen, CSF, ocular fluid)?
+      * how does it change within one person over time?
+
+    Both need the metadata to carry `specimen_type` and `timepoint` and to link repeat samples
+    to one person (the lab_id's case key). Where those are absent the result says so rather
+    than silently analysing one sample per person.
+    """
+    meta = {r["sample_id"]: r for r in table if r.get("sample_id")}
+    by_case: dict = {}
+    for sid, rows in rows_by_sample.items():
+        m = meta.get(sid, {})
+        case = (m.get("lab_id") or sid).rsplit("_", 1)[0]
+        keep = [r for r in rows if r.get("status") == "PASS" and (r.get("alt_freq") or 0) >= min_af]
+        by_case.setdefault(case, []).append({
+            "sample": sid, "compartment": (m.get("specimen_type") or "").strip() or "unrecorded",
+            "timepoint": m.get("timepoint", ""), "collection_date": m.get("collection_date", ""),
+            "isnvs": {(r["chrom"], r["pos"], r["alt"]): r["alt_freq"] for r in keep}})
+    comp_rows, traj = [], []
+    for case, samples in sorted(by_case.items()):
+        if len(samples) < 2:
+            continue
+        comps = {s["compartment"] for s in samples}
+        tps = {str(s["timepoint"]) for s in samples if str(s["timepoint"]).strip()}
+        kind = ("compartments" if len(comps) > 1 else
+                "timepoints" if len(tps) > 1 else "repeat samples (neither compartment nor timepoint recorded)")
+        for a in range(len(samples)):
+            for b in range(a + 1, len(samples)):
+                x, y = samples[a], samples[b]
+                shared = set(x["isnvs"]) & set(y["isnvs"])
+                only_x = set(x["isnvs"]) - set(y["isnvs"])
+                only_y = set(y["isnvs"]) - set(x["isnvs"])
+                comp_rows.append({
+                    "case": case, "comparison": kind,
+                    "sample_a": x["sample"], "compartment_a": x["compartment"], "timepoint_a": x["timepoint"],
+                    "sample_b": y["sample"], "compartment_b": y["compartment"], "timepoint_b": y["timepoint"],
+                    "shared_isnvs": len(shared), "only_in_a": len(only_x), "only_in_b": len(only_y),
+                    "jaccard": round(len(shared) / len(set(x["isnvs"]) | set(y["isnvs"])), 3)
+                               if (x["isnvs"] or y["isnvs"]) else "",
+                    "note": ("compartment-specific variants are a hypothesis: confirm that both samples "
+                             "had enough depth at the differing sites before interpreting them"
+                             if kind == "compartments" else
+                             "within-host change over time; ribavirin exposure is mutagenic and confounds it")})
+        for s in samples:
+            for (chrom, pos, alt), af in sorted(s["isnvs"].items()):
+                traj.append({"case": case, "sample": s["sample"], "compartment": s["compartment"],
+                             "timepoint": s["timepoint"], "collection_date": s["collection_date"],
+                             "chrom": chrom, "pos": pos, "alt": alt, "alt_freq": af})
+    return comp_rows, traj

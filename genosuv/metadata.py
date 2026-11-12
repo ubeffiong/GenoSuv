@@ -30,14 +30,30 @@ COLUMN_MAP = {
     "malaria_rdt": [r"malaria"],
     "other_tests": [r"other tests?|differential|typhoid|widal"],
     "ribavirin": [r"ribavirin"],
-    "treatment": [r"treatment|therapy"],
+    # "Treatment Centre" is a PLACE, not a therapy: a bare /treatment/ match claimed that
+    # header before collection_site could, and silently filed a facility name as a treatment.
+    "treatment": [r"^treatment$", r"treatment (given|received|started)", r"therapy", r"^drugs?$"],
     "severity": [r"severity|grade"],
     "hcw": [r"health ?care worker|^hcw"],
     "ward": [r"^ward|community|village"],
     "pre_treatment_sample": [r"before treatment|pre-?treatment"],
+    # --- fields that gate whole classes of analysis. Each one is absent from the current
+    # sheet, and each absence blocks something specific, so they are recognised now: the
+    # analyses below cannot be run retrospectively on data that was never collected.
+    "sequencing_date": [r"sequenc\w* date", r"date sequenced", r"run date"],          # turnaround
+    "specimen_type": [r"specimen type", r"sample type", r"^compartment$", r"^matrix$"],  # compartments
+    "timepoint": [r"^timepoint$", r"^visit$", r"day post|days? since onset|follow.?up day"],
+    "host_species": [r"host species", r"^host$", r"^species$"],                        # One Health
+    "collection_site": [r"facility|hospital|clinic|treatment cent(re|er)|^centre$|^center$"],  # nosocomial chains
+    "latitude": [r"^lat(itude)?$"],
+    "longitude": [r"^lon(gitude)?$", r"^long$"],                                       # isolation by distance
+    "differential_diagnosis": [r"differential diagnos|final diagnos|alternative diagnos"],
+    "vaccination_status": [r"vaccinat"],                                               # vaccine-era surveillance
+    "pregnancy": [r"pregnan"],
+    "hearing_loss": [r"hearing|audiolog|sensorineural"],                               # sequelae
 }
-DATE_COLS = ("onset_date", "hosp_date", "collection_date")
-NUM_COLS = ("age", "ct_gpc", "ct_l", "conc")
+DATE_COLS = ("onset_date", "hosp_date", "collection_date", "sequencing_date")
+NUM_COLS = ("age", "ct_gpc", "ct_l", "conc", "latitude", "longitude", "timepoint")
 
 
 def _map_columns(headers):
