@@ -527,12 +527,33 @@ process EXPORT {
     path table
     output:
     path '*.csv'
+    path 'submission/*', optional: true
+    path 'integration/*', optional: true
     script:
     def salt = params.salt ? "--salt '${params.salt}'" : ''
+    // Repository and surveillance exports are produced only when the operator has stated that
+    // the governance for them is in place. The default is to produce neither: a submission
+    // table that appears without anyone having agreed to publish is an invitation to upload it.
+    def wantRelease = Params.bool(params.confirm_release, false) && params.salt
+    def wantSormas = Params.bool(params.confirm_internal, false) && params.sormas_lab
+    def submission = wantRelease
+        ? "mkdir -p submission\n" +
+          "    for SYS in genbank pathoplexus; do genosuv integration-export ${table} --system \$SYS " +
+          "--outdir submission --salt '${params.salt}' --k ${params.k_anonymity} --confirm-release; done"
+        : "echo 'repository submission tables not produced: confirm_release (and salt) were not given'"
+    def sormas = wantSormas
+        ? "mkdir -p integration\n" +
+          "    genosuv integration-export ${table} --system sormas --outdir integration " +
+          "--lab '${params.sormas_lab}' --confirm-internal"
+        : "echo 'SORMAS export not produced: confirm_internal and sormas_lab were not given'"
     """
+    set -euo pipefail
     genosuv export ${table} --outdir . ${salt} --geo ${params.geo_level}
+    ${submission}
+    ${sormas}
     """
 }
+
 
 process MULTIQC {
     publishDir "${params.outdir}/02_qc", mode: 'copy'

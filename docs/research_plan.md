@@ -443,3 +443,33 @@ audit listed in section 5.
 Still not done: BEAST itself (the XML template), CLASV, Pathoplexus/GenBank submission
 schemas, a real SORMAS/DHIS2 schema, and the read-level (ART/Badread-style) simulator that
 would replace the circular benchmark. No pipeline stage has been executed on real data.
+
+## Addendum 20 - repository and surveillance-system exports (2026-11-12)
+
+`genosuv/integration.py` + `integration-export` (tests: `tests/test_integration_exports.py`).
+
+- **GenBank** source-modifier table and **Pathoplexus** metadata, both built from the
+  anonymised release, so a submission can never be finer-grained than what the team agreed to
+  publish (month dates, state level, salted pseudonyms, small cells suppressed). Both refuse
+  to run without `--confirm-release`. Sequences whose date was suppressed for privacy are
+  reported as a submission problem rather than quietly left blank, and Pathoplexus's required
+  authorship fields are left empty with an issue raised instead of being guessed.
+- **SORMAS** pathogen-test rows, keyed by the laboratory sample id. This export is
+  identifiable by design - it goes back into the system that already holds the case - so it
+  needs `--confirm-internal` and carries that warning in its issues file. A failed genome is
+  INDETERMINATE, never a positive result, and a nearest-reference group is never written as a
+  lineage.
+- **DHIS2**: a data element is identified by a UID that exists only in one installation, so
+  nothing is guessed. `--system dhis2-mapping` writes a template for the administrator to fill
+  in; `--system dhis2` builds events from that mapping, skips and reports any field whose UID
+  is still blank, and reports rows with no organisation-unit UID.
+- Pipeline: `EXPORT` produces these only when `confirm_release` / `confirm_internal` (and the
+  salt or SORMAS laboratory) are given. The default is to produce neither.
+
+Schemas that cannot be verified from here - the GenBank qualifier set, the Pathoplexus field
+names, the SORMAS import template for a given server version - are emitted in their best known
+form AND listed in the issues file as needing validation against the target system. They are
+drafts for a human to check, not files to upload unread.
+
+Still not done: BEAST itself, CLASV, and the read-level simulator that would replace the
+circular benchmark. No pipeline stage has been run on real data.

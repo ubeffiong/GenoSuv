@@ -6,7 +6,7 @@ from pathlib import Path
 
 from . import (concordance, assoc, audit, auspice, conservation, diversity, dnds, evolution, forecast,
                genomes, gpc, isnv,
-               metadata, phylo, refs, selection, structure, treetime)
+               integration, metadata, phylo, refs, selection, structure, treetime)
 from .seqio import read_fasta, write_fasta
 
 
@@ -290,6 +290,67 @@ def cmd_treetime_summary(a):
     return 0
 
 
+def cmd_integration_export(a):
+    """Repository (GenBank, Pathoplexus) and surveillance-system (SORMAS, DHIS2) exports.
+
+    Repository exports are built from the anonymised release and need --confirm-release.
+    Surveillance exports are identifiable by design and stay inside the system that already
+    holds the case; they are refused unless --confirm-internal states that."""
+    rows = _read(a.table)
+    out = Path(a.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    sysname = a.system
+    if sysname in ("genbank", "pathoplexus"):
+        if not a.salt:
+            raise SystemExit("--salt is required: repository exports use the anonymised release")
+        fn = (integration.genbank_source_modifiers if sysname == "genbank"
+              else integration.pathoplexus_metadata)
+        recs, issues = fn(rows, a.salt, consent_confirmed=a.confirm_release, k=a.k)
+        name = "genbank_source_modifiers.tsv" if sysname == "genbank" else "pathoplexus_metadata.tsv"
+    elif sysname == "sormas":
+        if not a.confirm_internal:
+            raise SystemExit("the SORMAS export is identifiable: confirm with --confirm-internal that it "
+                             "stays inside the surveillance system")
+        if not a.lab:
+            raise SystemExit("--lab is required (the laboratory recorded on each pathogen test)")
+        recs, issues = integration.sormas_pathogen_tests(rows, a.lab, disease=a.disease,
+                                                         id_column=a.id_column)
+        name = "sormas_pathogen_tests.csv"
+    elif sysname == "dhis2-mapping":
+        recs, issues = integration.dhis2_mapping_template(), [
+            "fill in the dataElement and programStage UIDs from your own DHIS2 instance, then run "
+            "--system dhis2 with --mapping pointing at this file"]
+        name = "dhis2_mapping_template.tsv"
+    elif sysname == "dhis2":
+        if not a.confirm_internal:
+            raise SystemExit("the DHIS2 export is identifiable: confirm with --confirm-internal that it "
+                             "stays inside the surveillance system")
+        if not a.mapping:
+            raise SystemExit("--mapping is required: generate it with --system dhis2-mapping and fill in "
+                             "your instance's UIDs")
+        org = {r["place"]: r["uid"] for r in _read(a.org_units)} if a.org_units else {}
+        events, issues = integration.dhis2_events(rows, _read(a.mapping), org_unit_column=a.org_unit_column,
+                                                  org_units=org, program=a.program, id_column=a.id_column)
+        (out / "dhis2_events.json").write_text(json.dumps({"events": events}, indent=1), encoding="utf-8")
+        (out / "dhis2_events.issues.txt").write_text("\n".join(issues) + "\n", encoding="utf-8")
+        print(f"{len(events)} DHIS2 events -> {out / 'dhis2_events.json'}")
+        for i in issues:
+            print("  !", i)
+        return 0
+    else:                                            # pragma: no cover - argparse restricts this
+        raise SystemExit("unknown system")
+    if name.endswith(".csv"):
+        from . import export as _export
+        _export.write_csv(recs, out / name)
+    else:
+        _w(recs, out / name)
+    (out / (name + ".issues.txt")).write_text("\n".join(issues) + "\n", encoding="utf-8")
+    print(f"{len(recs)} row(s) -> {out / name}")
+    for i in issues:
+        print("  !", i)
+    return 0
+
+
 def cmd_mantel(a):
     aln = read_fasta(a.alignment)
     ids = [i for i in aln if not genomes.is_reference_id(i)]
@@ -460,6 +521,27 @@ def register(sp):
 
     s = add("benchmark", "run the analyses on simulated data and score them against truth", cmd_benchmark)
     s.add_argument("--simdir", required=True); s.add_argument("--outdir", required=True)
+
+    s = add("integration-export", "GenBank / Pathoplexus submission tables and SORMAS / DHIS2 payloads",
+            cmd_integration_export)
+    s.add_argument("table")
+    s.add_argument("--system", required=True,
+                   choices=["genbank", "pathoplexus", "sormas", "dhis2-mapping", "dhis2"])
+    s.add_argument("--outdir", required=True)
+    s.add_argument("--salt", help="private salt (repository exports use the anonymised release)")
+    s.add_argument("--k", type=int, default=5, help="small-cell suppression threshold")
+    s.add_argument("--confirm-release", dest="confirm_release", action="store_true",
+                   help="you confirm consent/ethics and the data-sharing agreement cover public release")
+    s.add_argument("--confirm-internal", dest="confirm_internal", action="store_true",
+                   help="you confirm the identifiable export stays inside the surveillance system")
+    s.add_argument("--lab", help="laboratory name recorded on each SORMAS pathogen test")
+    s.add_argument("--disease", default="LASSA")
+    s.add_argument("--id-column", dest="id_column", default="lab_id")
+    s.add_argument("--mapping", help="filled-in DHIS2 mapping TSV")
+    s.add_argument("--org-units", dest="org_units", help="TSV place,uid exported from DHIS2")
+    s.add_argument("--org-unit-column", dest="org_unit_column", default="lga")
+    s.add_argument("--program", default="", help="DHIS2 program UID")
+    s.set_defaults(confirm_release=False, confirm_internal=False)
 
     s = add("dn-ds", "gene-wide and per-region dN/dS from a codon alignment (Nei-Gojobori)", cmd_dn_ds)
     s.add_argument("alignment"); s.add_argument("--outdir", required=True)
