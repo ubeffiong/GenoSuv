@@ -101,22 +101,55 @@ def lab_id_key(lab_id: str) -> str:
 
 
 # 'POSSIBLE', 'PRESUMPTIVE' and friends start with 'POS' but are NOT positive results.
+# Matching is by whole word (token prefix), never by substring: the old substring test matched
+# 'ND' inside 'UNDETECTED' and 'sECoND', so a clear negative became INDETERMINATE.
 INDETERMINATE = ("POSSIBLE", "PRESUMPT", "PROBABLE", "SUSPECT", "EQUIVOCAL", "INDETERMIN",
-                 "INCONCLUSIVE", "BORDERLINE", "PENDING", "AWAIT", "NOT DONE", "ND")
+                 "INCONCLUSIVE", "BORDERLINE", "PENDING", "AWAIT")
+_NEG_WORDS = ("NEG", "UNDETECT", "NONREACT", "ABSENT")
+_POS_WORDS = ("POS", "REACTIVE", "DETECTED", "CONFIRMED")
+
+
+def _tokens(v: str) -> list:
+    return re.findall(r"[A-Z]+", (v or "").upper())
 
 
 def norm_result(v: str) -> str:
     """Normalise a PCR result. Anything that is not clearly positive, negative or rejected is
-    INDETERMINATE or UNKNOWN - never silently promoted to POSITIVE."""
-    v = (v or "").strip().upper()
-    if not v:
+    INDETERMINATE or UNKNOWN - never silently promoted to POSITIVE. A string that carries both
+    a positive and a negative word ('positive ... negative') is INDETERMINATE."""
+    raw = (v or "").strip()
+    if not raw:
         return "UNKNOWN"
-    if any(v.startswith(p) or p in v for p in INDETERMINATE):
+    toks = _tokens(raw)
+    if not toks:
+        return "UNKNOWN"
+    joined = " ".join(toks)
+    if (any(t.startswith(p) for t in toks for p in INDETERMINATE) or "ND" in toks
+            or "NOT DONE" in joined or "NOT TESTED" in joined):
         return "INDETERMINATE"
-    for p, name in (("POS", "POSITIVE"), ("NEG", "NEGATIVE"), ("REJ", "REJECTED")):
-        if v.startswith(p):
-            return name
-    return v or "UNKNOWN"
+    neg = False
+    pos = False
+    for i, t in enumerate(toks):
+        negated = i > 0 and toks[i - 1] in ("NOT", "NON", "NO")
+        is_pos = any(t.startswith(w) for w in _POS_WORDS) and t != "NOT"
+        is_neg = any(t.startswith(w) for w in _NEG_WORDS)
+        if is_pos and negated:        # 'not detected', 'not positive'
+            neg = True
+        elif is_neg and negated:      # 'not negative'
+            pos = True
+        elif is_pos:
+            pos = True
+        elif is_neg:
+            neg = True
+    if pos and neg:
+        return "INDETERMINATE"
+    if pos:
+        return "POSITIVE"
+    if neg:
+        return "NEGATIVE"
+    if any(t.startswith("REJ") for t in toks):
+        return "REJECTED"
+    return raw.upper()
 
 
 # Outcome vocabulary: the workbooks use several words for the same two states.
@@ -132,14 +165,21 @@ def norm_outcome(v: str) -> str:
     """'Died'/'Discharged' and similar wording map onto Dead/Alive.
 
     These used to fall through to a title-cased string, so they were dropped from every
-    outcome analysis: a cohort of deaths could silently become a cohort of 'Unknown'."""
+    outcome analysis: a cohort of deaths could silently become a cohort of 'Unknown'.
+    The fallback matches whole words and refuses negated phrases: the old substring test turned
+    'not recovered' into Alive and 'not died' into Dead."""
     s = (v or "").strip().upper()
     if s in OUTCOME_MAP:
         return OUTCOME_MAP[s]
-    for k, out in OUTCOME_MAP.items():
-        if k and k in s:
-            return out
-    return "Unknown"
+    toks = _tokens(s)
+    if any(t in ("NOT", "NON", "NO", "NEVER", "WITHOUT") for t in toks):
+        return "Unknown"
+    padded = " " + " ".join(toks) + " "
+    found = {out for k, out in OUTCOME_MAP.items() if k and f" {k} " in padded}
+    found.discard("Unknown")
+    if len(found) == 1:
+        return found.pop()
+    return "Unknown"          # nothing recognised, or both Dead and Alive words present
 
 
 CT_CENSOR = re.compile(r"^\s*(>=?|<=?)\s*([0-9]+(?:\.[0-9]+)?)\s*$")

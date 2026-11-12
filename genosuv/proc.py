@@ -57,7 +57,9 @@ def run(argv, timeout: float = 60, cwd=None, input_text: str | None = None, extr
     127 not found, 126 not executable/permission denied."""
     argv = [str(a) for a in argv]
     try:
-        p = subprocess.run(argv, capture_output=True, text=True, errors="replace", timeout=timeout,
+        # encoding is explicit: text=True alone decodes with the locale codec (cp1252 on Windows),
+        # which mangles the UTF-8 that Python children and git emit
+        p = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
                            cwd=str(cwd) if cwd else None, input=input_text, env=env(extra_env),
                            creationflags=NO_WINDOW)
     except subprocess.TimeoutExpired:
@@ -94,7 +96,7 @@ def _descendants(pid: int) -> list:
     kids = []
     try:
         import signal  # noqa: F401  (import kept local: this helper is POSIX-only)
-        code, text = run(["ps", "-o", "pid=,ppid="], timeout=10)
+        code, text = run(["ps", "-A", "-o", "pid=,ppid="], timeout=10)   # -A: every process, not just this terminal's
         if code == 0:
             tree: dict = {}
             for line in text.splitlines():
@@ -135,7 +137,13 @@ def kill_tree(proc, wsl_markers: list | None = None, timeout: float = 10.0) -> d
         else:
             import signal
             try:
-                os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+                pgid = os.getpgid(proc.pid)
+                if pgid == os.getpgid(0):
+                    # The child shares THIS process's group (it was not started in its own
+                    # session). Signalling the group would signal ourselves, so fall back to
+                    # the child's descendants.
+                    raise OSError("child shares the caller's process group")
+                os.killpg(pgid, signal.SIGTERM)
                 report["posix_group"] = True
             except (ProcessLookupError, PermissionError, OSError):
                 for pid in _descendants(proc.pid) + [proc.pid]:
@@ -148,7 +156,10 @@ def kill_tree(proc, wsl_markers: list | None = None, timeout: float = 10.0) -> d
                 time.sleep(0.2)
             if proc.poll() is None:
                 try:
-                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+                    pgid = os.getpgid(proc.pid)
+                    if pgid == os.getpgid(0):
+                        raise OSError("shared process group")
+                    os.killpg(pgid, signal.SIGKILL)
                 except OSError:
                     proc.kill()
     except Exception as e:  # noqa: BLE001

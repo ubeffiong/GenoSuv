@@ -31,7 +31,10 @@ MAX_API_BODY = 4 * 1024 * 1024        # an API call is a small JSON document, ne
 # user happens to have open (or any other local process) can drive this server. The token is
 # generated per run, handed to the page that the user actually opened, and required on every
 # API call and on access to run files.
-SESSION_TOKEN = secrets.token_urlsafe(24)
+# A restarted server must keep the token the open page already holds, or every call from that page
+# is refused (403). _restart() hands it over through this variable; it is consumed here so it is
+# not inherited by the jobs this process starts.
+SESSION_TOKEN = os.environ.pop("GENOSUV_RESTART_TOKEN", "") or secrets.token_urlsafe(24)
 # Serving run files (patient-level) with a strict CSP: SVG and XML are served same-origin, so
 # a crafted file could otherwise script against this origin.
 FILE_CSP = ("default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; "
@@ -110,9 +113,27 @@ def _err(e: Exception) -> str:
 WSL_JOB_MARKERS = ["nextflow", "genosuv", "bcl-convert"]
 
 
-def _kill_tree(job_proc):
-    """Stop a job and everything it started, on both sides of WSL. See genosuv.proc."""
-    return proc_mod.kill_tree(job_proc, wsl_markers=WSL_JOB_MARKERS)
+def _job_markers(run_path) -> list:
+    """Patterns that identify THIS job's processes inside WSL: its run folder.
+
+    The generic WSL_JOB_MARKERS ('nextflow', 'genosuv', ...) match every such process in the
+    distribution, including another run's. A run folder path is on the command line of the
+    nextflow and genosuv processes the job started (-w / --outdir / cwd arguments)."""
+    if not run_path:
+        return []
+    try:
+        w = wizard.win_to_wsl(str(run_path))
+    except Exception:  # noqa: BLE001
+        w = None
+    return [w] if w else []
+
+
+def _kill_tree(job_proc, run_path=None):
+    """Stop a job and everything it started, on both sides of WSL. See genosuv.proc.
+
+    With a run path only that run's WSL processes are signalled; without one (unknown job) the
+    broad markers are used, because leaving a pipeline running after Cancel is the worse error."""
+    return proc_mod.kill_tree(job_proc, wsl_markers=_job_markers(run_path) or WSL_JOB_MARKERS)
 
 
 def _persist(job: dict, state: str | None = None):
@@ -164,7 +185,11 @@ def run_job(job_id: str, steps: list[dict], cwd: Path):
         try:
             proc = subprocess.Popen([str(x) for x in st["argv"]], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     text=True, errors="replace", env=_env(),
-                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                                    # own session/process group on POSIX: Cancel signals the group, and
+                                    # without this the job shares the SERVER's group and Cancel would
+                                    # signal the server itself
+                                    start_new_session=(os.name != "nt"))
             job["proc"] = proc
             for line in proc.stdout:
                 job["log"] += line.replace("\x00", "")
@@ -248,9 +273,10 @@ def _restart():
     args = [sys.executable, "-m", "genosuv", *SERVER_ARGV]
     if "--no-window" not in args:
         args.append("--no-window")          # the page that asked for the restart reconnects by itself
+    child_env = dict(os.environ, GENOSUV_RESTART_TOKEN=SESSION_TOKEN)   # same token: the open page keeps working
     subprocess.Popen(args, creationflags=(getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)) if os.name == "nt" else 0,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, close_fds=True,
-                     start_new_session=(os.name != "nt"))
+                     start_new_session=(os.name != "nt"), env=child_env)
     time.sleep(0.5)
     os._exit(0)
 
@@ -413,11 +439,17 @@ only: this server has no login and run folders hold patient-level data.</p>"""
             target = Path(os.path.realpath(self.runs / rel))
             if target != base and base not in target.parents:
                 return self.send(403, page("Forbidden", "<section>Forbidden.</section>"))
+            # Dot-folders hold the session log and (in older installs) a browser profile with
+            # cookies; they are not run output and are not served or listed. The one exception is
+            # the folder-tree snapshot the UI links to.
+            hidden = [x for x in target.relative_to(base).parts if x.startswith(".")] if target != base else []
+            if hidden and target.name != "folder_tree.txt":
+                return self.send(404, page("Not found", "<section>Not found.</section>"))
             if target.is_dir():
                 items = "".join(
                     f"<tr><td><a href='/files/{quote(str(c.relative_to(base)).replace(chr(92), '/'))}{'/' if c.is_dir() else ''}'>"
                     f"{html.escape(c.name)}{'/' if c.is_dir() else ''}</a></td><td>{'' if c.is_dir() else c.stat().st_size}</td></tr>"
-                    for c in sorted(target.iterdir(), key=lambda c: (not c.is_dir(), c.name)))
+                    for c in sorted((c for c in target.iterdir() if not c.name.startswith(".")), key=lambda c: (not c.is_dir(), c.name)))
                 return self.send(200, page("Files", f"<section><h2>{html.escape(rel or 'runs')}</h2><table>{items}</table>"
                                                     f"<p><a href='/'>Home</a></p></section>"))
             if not target.is_file():
@@ -825,9 +857,10 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                         return self.jsend(404, {"error": "unknown job"})
                     j["cancel"] = True
                     child = j.get("proc")
+                    run_path = j.get("run_path")
                 if SLOG:
                     SLOG.event("job_cancel", job=path[12:])
-                killed = _kill_tree(child) if child else {}
+                killed = _kill_tree(child, run_path) if child else {}
                 return self.jsend(200, {"ok": True, "stopped": killed})
             if path == "/api/wslconfig":
                 from . import wslconfig

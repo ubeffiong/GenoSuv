@@ -259,3 +259,36 @@ def test_run_files_stream_and_support_range(tmp_path):
             assert e.code == 416
     finally:
         srv.shutdown()
+
+
+def test_dot_folders_are_not_served_or_listed(tmp_path):
+    """Was: /files served and listed dot-folders, so an old runs/.app_profile (a browser profile with
+    cookies) and the session logs under runs/.genosuv were reachable by URL."""
+    runs = tmp_path / "runs"
+    (runs / "R1").mkdir(parents=True)
+    (runs / "R1" / "ok.txt").write_text("fine")
+    (runs / ".app_profile" / "Default").mkdir(parents=True)
+    (runs / ".app_profile" / "Default" / "Cookies").write_text("secret")
+    (runs / ".genosuv").mkdir()
+    (runs / ".genosuv" / "folder_tree.txt").write_text("tree")
+    (runs / ".genosuv" / "session_log.txt").write_text("log")
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path))
+    srv.no_token = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+    def code(path):
+        try:
+            return urllib.request.urlopen(base + path).status
+        except urllib.error.HTTPError as e:
+            return e.code
+    try:
+        assert code("/files/R1/ok.txt") == 200
+        assert code("/files/.app_profile/Default/Cookies") == 404
+        assert code("/files/.app_profile/") == 404
+        assert code("/files/.genosuv/session_log.txt") == 404
+        assert code("/files/.genosuv/folder_tree.txt") == 200      # the one snapshot the UI links to
+        listing = urllib.request.urlopen(base + "/files/").read().decode()
+        assert "R1" in listing and ".app_profile" not in listing and ".genosuv" not in listing
+    finally:
+        srv.shutdown()

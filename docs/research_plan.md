@@ -371,3 +371,26 @@ UI gained a lazy working-folder tree, a persistent session log (`runs/.genosuv/`
   `environment.yml` (conda for GenoSuv itself), `tools/setup_nextflow.sh` (user-space JDK 17 + Nextflow, Linux x64/aarch64, macOS).
 - Verified here: Windows 11 + WSL2 Ubuntu 24.04 (micromamba download + small environment creation, install.sh fallback). Not verified on real macOS or native Linux hardware; the macOS
   paths are unit-tested by simulation only.
+
+## Addendum 17 - audit rounds 1 and 2: what was fixed, what is still unproven (2026-11-12)
+
+Two independent code audits were run against this plan (first the toolkit as built, then the fixes themselves).
+Round 1 fixes are covered by `tests/test_audit_regressions.py`; round 2 by `tests/test_audit_round2.py`.
+
+**Fixed in round 2 (bugs introduced or exposed by the round 1 fixes)**
+- Mapping statistics: the stats BAM holds mapped reads only, so flagstat `total == mapped` and every sample looked ~100% mapped, which made the negatives audit's control comparison meaningless. The denominator is now the primary-read count of the unfiltered screening BAM.
+- `comm -23` on numerically sorted BED positions aborted the consensus task as soon as positions crossed 99 to 100; replaced by a set lookup that also works with an empty "passed" file.
+- Reference choice no longer uses the stats MAPQ cut (`screen_min_mapq`, default 0): near-identical references tie, so the true best reference's reads often have MAPQ 0.
+- A run in which too few genomes pass QC for a tree now still produces the sample table, report and exports (it exited 0 with none before).
+- Lane merge: manifest quoting fixed; a paired sample with empty R2 is refused instead of being analysed as single-end.
+- Firth profile-likelihood: the constrained fit solved the wrong Newton step (LR p ~1e-6 where the right value is ~2e-3). Now solved on the free-coefficient block; checked against a brute-force grid.
+- `norm_result` / `norm_outcome` match whole words ("UNDETECTED" was INDETERMINATE; "Not recovered" was Alive, "Not died" was Dead).
+- HyPhy site calls use a BH q-value across sites (raw p <= 0.05 would flag ~25 of ~490 GPC codons under neutrality); unrecognised columns are an error, not "no selection". Gene-wide dN/dS is a ratio of means with a seeded pair sample.
+- Web: a restarted server keeps the session token; jobs run in their own process group (Cancel signalled the server's own group on POSIX); Cancel's WSL kill is scoped to the job's run folder; dot-folders are no longer served or listed; git fetch/pull/push/clone carry the hostile-config guards.
+- BaseSpace: the i5 check records "not verified" (and can be made mandatory with `require_i5_check`) instead of passing silently, and stops when neither orientation matches; `bsdoctor` demands the exact file count like the workflow.
+
+**Still NOT done / unproven**
+- None of the changed Nextflow code has been executed by Nextflow (only static lint, text checks and the shell fragments run in bash). A real `-profile test,docker` smoke run (BCL, paired, 4-lane, FASTA) is the next required step, with a rebuilt image.
+- Real-data pilot is still 0.3% of the run; BCL Convert, host depletion, Kraken2, Nextclade, TreeTime and HyPhy have never run on real reads.
+- Open: consensus has no IUPAC/duplicate marking; optional `fixed_sheet` can skip BCLCONVERT; `-profile conda` does not install GenoSuv; no lock file or image digest; demux has no Undetermined FASTQ, OverrideCycles/UMI handling or v1 sheets; `/api/browse` and `/api/inputs/metadata` accept any path; patient-level files and `lassa_upload/` are still inside the repository tree.
+- Missing analyses: BEAST/phylodynamics, TreeTime summary, Mantel, serial interval, CLASV, primer3 thermodynamics, submission tables, a read-level benchmark.

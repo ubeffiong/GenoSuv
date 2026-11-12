@@ -143,8 +143,16 @@ workflow {
         GPC(ch_fa, file(params.ref_gpc, checkIfExists: true), params.epitopes ? file(params.epitopes) : file('NO_FILE'))
     }
 
+    // Too few sample genomes passed QC for a tree -> no alignment -> CLUSTERS never runs. That must
+    // not stop the run: SUMMARIZE, SURVEILLANCE, REPORT and EXPORT do not need clusters. Without
+    // this the run exited 0 having produced no sample table at all.
+    ch_clusters = CLUSTERS.out.clusters.ifEmpty {
+        log.warn "No tree/cluster step ran: fewer than ${params.tree_min_samples} sample genomes passed QC per segment " +
+                 "(see 07_phylo/tree_input_status.tsv). Continuing without cluster labels."
+        file('NO_FILE')
+    }
     SUMMARIZE(ch_metadata, ch_crosswalk, GENOME_QC.out.qc, GENOME_QC.out.lineage, ch_assay,
-              CLUSTERS.out.clusters, ch_mapstats, ch_nextclade)
+              ch_clusters, ch_mapstats, ch_nextclade)
     EVOLUTION(ALIGN_TREE.out.alignments, SUMMARIZE.out.table)
     CONSERVATION(ALIGN_TREE.out.alignments, params.offtarget ? file(params.offtarget) : file('NO_FILE'))
     AUSPICE_EXPORT(ALIGN_TREE.out.alignments, SUMMARIZE.out.table)

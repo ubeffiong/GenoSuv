@@ -136,9 +136,24 @@ def _firth_fit(Z, y, iters=100, tol=1e-8, fixed=None):
             q = sum(Z[i][a] * sum(Iinv[a][b] * Z[i][b] for b in range(k)) for a in range(k))
             h.append(w[i] * q)
         U = [sum((y[i] - mu[i] + h[i] * (0.5 - mu[i])) * Z[i][j] for i in range(n)) for j in range(k)]
-        step = [sum(Iinv[a][b] * U[b] for b in range(k)) for a in range(k)]
         if fixed:
-            step[fixed[0]] = 0.0
+            # Constrained Newton step: solve on the free-coefficient block only. Zeroing one
+            # component of the full-model step I^-1 U (the earlier code) is NOT the constrained
+            # step - it converges to the wrong point while still reporting convergence. The
+            # hat values h above still come from the full information matrix, because the
+            # Jeffreys penalty is defined on the full model.
+            free = [a for a in range(k) if a != fixed[0]]
+            step = [0.0] * k
+            if free:
+                sub = [[I[a][b] for b in free] for a in free]
+                try:
+                    sub_inv = _inverse(sub)
+                except ValueError:
+                    break
+                for ia, a in enumerate(free):
+                    step[a] = sum(sub_inv[ia][ib] * U[b] for ib, b in enumerate(free))
+        else:
+            step = [sum(Iinv[a][b] * U[b] for b in range(k)) for a in range(k)]
         mx = max(abs(s) for s in step)
         if mx > 5:                                  # step halving for stability
             step = [s * 5 / mx for s in step]

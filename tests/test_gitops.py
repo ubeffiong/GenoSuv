@@ -162,3 +162,15 @@ def test_remote_url_and_token_safety():
         assert G.argv("gh_create", ".", name="my-repo", visibility="private")[3:6] == ["my-repo", "--private", "--source"]
         with pytest.raises(ValueError):
             G.argv("gh_create", ".", name="bad name; rm", visibility="private")
+
+
+def test_network_operations_carry_the_hostile_config_guards(tmp_path):
+    """Was: run() disabled core.fsmonitor / hooks / ext transports, but the fetch, pull, push and
+    clone commands built by argv() did not, so a .git/config in the folder was honoured there."""
+    from genosuv import gitops
+    assert "core.fsmonitor=false" in gitops.SAFE_NET and "protocol.ext.allow=never" in gitops.SAFE_NET
+    import inspect
+    src = inspect.getsource(gitops.argv)
+    for op in ('"push"', '"pull"', '"fetch"', '"clone"'):
+        line = next(l for l in src.splitlines() if op in l and "return" in l)
+        assert "SAFE_NET" in line, f"{op} command is missing the guards: {line.strip()}"

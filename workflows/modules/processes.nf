@@ -58,11 +58,21 @@ process MERGE_LANES {
     if (r1list.isEmpty()) error "no R1 files for sample ${sid}"
     if (!r2list.isEmpty() && r1list.size() != r2list.size())
         error "sample ${sid}: ${r1list.size()} R1 file(s) but ${r2list.size()} R2 file(s) - lanes do not pair up"
+    // Built as plain single-quoted strings, not a GString nested in the template: the text is
+    // inserted verbatim, so \t, \n and "$f" reach printf and the shell exactly as written here.
+    // (The earlier nested form over-escaped: R2 rows got a literal "\t" and the file name "$f".)
+    def r2log = r2list.isEmpty() ? '' :
+        ('for f in ' + r2list.join(' ') + '; do printf \'%s\\tR2\\t%s\\n\' "' + sid + '" "$f" >> ' + sid + '.lanes.tsv; done')
+    // A paired sample whose R2 files are all empty is broken input. Left alone, the 0-byte
+    // merged R2 would later be read as the single-end placeholder and the sample silently
+    // analysed as single-end.
+    def r2check = r2list.isEmpty() ? '' :
+        ('test -s ' + sid + '.merged_R2.fastq.gz || { echo "ERROR: ' + sid + ': R2 is empty although R1 has reads; refusing to treat this sample as single-end" >&2; exit 2; }')
     """
     set -euo pipefail
     printf 'sample\\tread\\tfile\\n' > ${sid}.lanes.tsv
     for f in ${r1list.join(' ')}; do printf '%s\\tR1\\t%s\\n' "${sid}" "\$f" >> ${sid}.lanes.tsv; done
-    ${r2list.isEmpty() ? '' : "for f in ${r2list.join(' ')}; do printf '%s\\\\tR2\\\\t%s\\\\n' \"${sid}\" \"\\\$f\" >> ${sid}.lanes.tsv; done"}
+    ${r2log}
 
     cat_any () {   # gzip and plain input both end up gzipped
         for f in "\$@"; do
@@ -77,6 +87,7 @@ process MERGE_LANES {
         ? ": > ${sid}.merged_R2.fastq.gz   # single-end: an empty R2 is created only as a channel placeholder"
         : "cat_any ${r2list.join(' ')} > ${sid}.merged_R2.fastq.gz"}
     test -s ${sid}.merged_R1.fastq.gz
+    ${r2check}
     """
 }
 
@@ -195,13 +206,15 @@ process MAP_CONSENSUS {
     fi
 
     # 1. screen: map to all references, pick the best reference per segment.
-    #    Secondary/supplementary alignments and low-MAPQ reads are excluded: across a panel of
-    #    hundreds of near-identical references, idxstats counts multi-mapping reads repeatedly
-    #    and the "best" reference becomes an artefact of alignment multiplicity.
+    #    Secondary/supplementary alignments are excluded (primary alignment only), so a read counts
+    #    once. The MAPQ cut here is its own parameter (screen_min_mapq, default 0): across a panel of
+    #    hundreds of near-identical references the best reference's reads often have MAPQ 0 because
+    #    several references tie, and a MAPQ>=20 cut would discard exactly that evidence. The stricter
+    #    min_mapq is applied later, against the single chosen reference.
     minimap2 -ax sr -t ${task.cpus} ${refs} ${reads} | samtools sort -@2 -o screen.bam -
     samtools index screen.bam
     samtools view -c screen.bam -F 0x900 > ${sid}.screen_total_reads.txt
-    samtools view -F 0x904 -q ${params.min_mapq} screen.bam \\
+    samtools view -F 0x904 -q ${params.screen_min_mapq} screen.bam \\
       | awk -F'\\t' '{c[\$3]++} END {for (k in c) print k"\\t"c[k]}' | sort -k2,2nr > ref_counts.txt
     : > ${sid}.consensus.fasta
     : > ${sid}.reference_choice.tsv
@@ -237,9 +250,11 @@ process MAP_CONSENSUS {
           | awk -v OFS='\\t' '{print \$1, \$2-1, \$2}' > called_\$SEG.bed
         bcftools view -H \$SEG.flt.vcf.gz \\
           | awk -v OFS='\\t' '{print \$1, \$2-1, \$2}' > passed_\$SEG.bed
-        sort -k1,1 -k2,2n called_\$SEG.bed > c.srt.bed
-        sort -k1,1 -k2,2n passed_\$SEG.bed > p.srt.bed
-        comm -23 c.srt.bed p.srt.bed > failed_\$SEG.bed
+        # called but not passed. comm cannot be used: it needs LEXICAL order and aborts ("not in
+        # sorted order", exit 1) on numerically sorted positions such as 98, 99, 100. A set lookup
+        # needs no ordering. FILENAME==ARGV[1] (not NR==FNR) so an empty passed-file still works.
+        awk -F'\\t' 'FILENAME==ARGV[1] {p[\$1 FS \$3]=1; next} !((\$1 FS \$3) in p)' \\
+            passed_\$SEG.bed called_\$SEG.bed > failed_\$SEG.bed
         cat mask_\$SEG.bed failed_\$SEG.bed | sort -k1,1 -k2,2n > maskall_\$SEG.bed
         bcftools mpileup -Ou -f ref_\$SEG.fa -Q 20 -d 10000 -a FORMAT/AD,FORMAT/ADF,FORMAT/ADR \$SEG.bam \\
           | bcftools call -mv -A --ploidy 1 -Ov -o \$SEG.isnv.vcf
@@ -272,7 +287,11 @@ process MAP_CONSENSUS {
       samtools view -b -f 4 screen.bam > ${sid}.bam      # nothing mapped: keep an honest empty BAM
     fi
     samtools index ${sid}.bam
-    { samtools flagstat ${sid}.bam; } > ${sid}.flagstat
+    # The stats BAM holds mapped reads only, so its own flagstat reports total == mapped and every
+    # sample looks ~100% mapped. The denominator is the number of primary reads that went INTO the
+    # mapping (counted from the unfiltered screening BAM), written over the first flagstat line.
+    SCREEN_TOTAL=\$(cat ${sid}.screen_total_reads.txt)
+    samtools flagstat ${sid}.bam | sed "1s/^[0-9][0-9]* + /\${SCREEN_TOTAL} + /" > ${sid}.flagstat
     # whole-reference regions so breadth thresholds are reported per reference (mosdepth needs --by with --thresholds)
     samtools faidx ${refs}
     awk -v OFS='\\t' '{print \$1, 0, \$2, \$1}' ${refs}.fai > refs.bed
@@ -281,7 +300,7 @@ process MAP_CONSENSUS {
       # No segment could be reconstructed. Emit an explicitly empty record so the sample stays
       # visible in QC (it scores 0% complete and FAILs) and record why.
       echo ">${sid}|S" > ${sid}.consensus.fasta
-      echo "${sid}\tno reference had mapped reads above MAPQ ${params.min_mapq}" > ${sid}.no_consensus.txt
+      echo "${sid}\tno reference had primary-aligned reads (screen MAPQ >= ${params.screen_min_mapq})" > ${sid}.no_consensus.txt
     fi
     """
 }
@@ -459,6 +478,7 @@ process SUMMARIZE {
     script:
     def asy = assay.name != 'NO_FILE' ? "--assay-summary ${assay}" : ''
     def ncl = nextclade.name != 'NO_FILE' ? "--nextclade ${nextclade}" : ''
+    def cl  = clusters.name != 'NO_FILE' ? "--clusters ${clusters}" : ''
     """
     python - <<'PY'
 import csv
@@ -473,7 +493,7 @@ with open('mapstats_all.tsv', 'w', newline='') as fh:
     w = csv.DictWriter(fh, fieldnames=keys, delimiter='\\t'); w.writeheader(); w.writerows(rows)
 PY
     genosuv summarize --metadata ${metadata} --crosswalk ${crosswalk} --consensus-qc ${cqc} --lineage ${lineage} \\
-        ${asy} ${ncl} --clusters ${clusters} --mapstats mapstats_all.tsv --run-id ${params.run_id} --out sample_table.tsv
+        ${asy} ${ncl} ${cl} --mapstats mapstats_all.tsv --run-id ${params.run_id} --out sample_table.tsv
     """
 }
 

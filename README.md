@@ -14,7 +14,7 @@ Two layers:
 ## Quick start (toolkit)
 ```bash
 pip install -e .[test]
-pytest                                       # ~150 tests incl. an end-to-end benchmark on simulated truth
+pytest                                       # ~235 fast tests; the end-to-end benchmark on simulated truth runs with `pytest -m slow`
 genosuv demo --outdir tests/data --fastq     # synthetic dataset (nothing real)
 
 # real run: validate/repair the SampleSheet, clean metadata, reconcile IDs
@@ -256,14 +256,18 @@ Resulting folders: `00_prepare … 13_exports`, plus `genosuv_report.html`.
 * **The biology has not been validated on real data.** A pilot pipeline run used about 0.3% of the
   real run's reads (2 tiles): it exercises the plumbing, nothing more. No conclusion in any output
   of this repository has been confirmed against an orthogonal method.
-* Toolkit: tested (`pytest`, ~150 tests on synthetic data; the benchmark scores checks against
+* Toolkit: tested (`pytest`, ~235 tests on synthetic data; the benchmark scores checks against
   planted truth). **The benchmark is partly circular**: the simulator and the analyses share
   assumptions (uniform depth, no indels, no host background, no capture bias), so a passing
   benchmark demonstrates internal consistency, not that the pipeline is right on real reads. A
   read-level simulation is still outstanding.
 * Nextflow pipeline (incl. `modules/extras.nf`) + Dockerfile: executed end to end with
-  Nextflow 26.10.5 + Docker (WSL2) on synthetic FASTQs (`tools/smoke_test.sh`). BCL Convert is
-  untested (Illumina-licensed); Nextflow does not run on native Windows (use WSL2).
+  Nextflow 26.10.5 + Docker (WSL2) on synthetic FASTQs (`tools/smoke_test.sh`) **before the
+  2026-11-12 audit fixes** (lane merging, boolean parameters, the rewritten mapping/consensus
+  step). That code has passed the static linter and shell-level tests but has NOT been re-run by
+  Nextflow: re-run `tools/smoke_test.sh` and `tools/smoke_inputs.py` after rebuilding the image
+  before trusting it. BCL Convert is untested (Illumina-licensed); Nextflow does not run on
+  native Windows (use WSL2).
 * **"Lineage" vs `ref_group`**: the built-in k-mer screen reports the nearest reference in the
   supplied panel. When that panel carries curated lineage designations (I-VII), the label is
   reported as `lineage`. When it carries data-driven group labels (G1, G3, ...), they are

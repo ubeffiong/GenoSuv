@@ -483,6 +483,14 @@ def remove_remote(repo, name: str):
 
 
 # ---------------------------------------------------------------- long operations: argument lists for the job engine
+# Config knobs that turn "run git in this folder" into "run what the folder says". run() already
+# sets them; the long-running network operations built by argv() ran without them, so a hostile
+# .git/config (core.fsmonitor, hooks, an ext:: transport) was honoured on fetch/pull/push/clone.
+# The credential helper and ssh settings are deliberately left alone: pushing needs them.
+SAFE_NET = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.devnull,
+            "-c", "protocol.ext.allow=never", "-c", "uploadpack.packObjectsHook="]
+
+
 def argv(op: str, repo, **kw) -> list[str]:
     git = find_git()
     if op in ("fetch", "pull", "push"):
@@ -500,10 +508,10 @@ def argv(op: str, repo, **kw) -> list[str]:
             branch = i["branch"]
             if not branch or branch == "(detached)":
                 raise GitError("you are not on a branch")
-            return [git, "-C", str(repo), "push"] + ([] if i["upstream"] else ["-u", remote, branch])
+            return [git, *SAFE_NET, "-C", str(repo), "push"] + ([] if i["upstream"] else ["-u", remote, branch])
         if op == "pull":
-            return [git, "-C", str(repo), "pull", "--ff-only"]
-        return [git, "-C", str(repo), "fetch", "--all", "--prune"]
+            return [git, *SAFE_NET, "-C", str(repo), "pull", "--ff-only"]
+        return [git, *SAFE_NET, "-C", str(repo), "fetch", "--all", "--prune"]
     if op == "clone":
         url = valid_remote_url(kw["url"])
         dest = Path(kw["dest"])
@@ -511,7 +519,7 @@ def argv(op: str, repo, **kw) -> list[str]:
             raise ValueError("give the full path of the folder to clone into")
         if dest.exists() and any(dest.iterdir()):
             raise ValueError("the destination folder is not empty")
-        return [git, "clone", "--", url, str(dest)]
+        return [git, *SAFE_NET, "clone", "--", url, str(dest)]
     gh = find_gh()
     if op == "gh_login":
         if not gh:

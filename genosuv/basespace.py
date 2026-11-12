@@ -508,31 +508,53 @@ class Workflow:
         every read lands in Undetermined - after hours of upload and paid compute. The check
         reads a small slice of one lane from the local run folder, so it costs nothing."""
         c = self.cfg
-        if c.get("skip_i5_check"):
-            self.log("i5 orientation check skipped (skip_i5_check)")
+        def not_checked(reason: str, fatal_if_required: bool = True):
+            """The check did not happen. Say so loudly and keep the fact in the run state (so the
+            report can show 'orientation NOT verified'): a silent pass here let a wrongly
+            oriented sheet go to BCL Convert."""
+            self.log(f"i5 orientation NOT VERIFIED: {reason}")
+            self.state["i5_check"] = {"status": "not_verified", "reason": reason}
+            self._save()
+            if fatal_if_required and c.get("require_i5_check"):
+                raise BSError(f"The i5 orientation could not be verified ({reason}) and require_i5_check is set.")
             return None
+
+        if c.get("skip_i5_check"):
+            return not_checked("skip_i5_check is set", fatal_if_required=False)
         run_dir = Path(c.get("run_dir", ""))
         if not (run_dir / "RunInfo.xml").exists():
-            self.log("i5 orientation check skipped: the local run folder is not available here")
-            return None
+            return not_checked("the local run folder is not available here, so the index reads cannot be read")
         sheet = Path(c["corrected_sheet"]) if c.get("corrected_sheet") and not c.get("use_run_sheet") \
             else run_dir / c.get("samplesheet_name", "SampleSheet.csv")
         if not sheet.exists():
-            self.log(f"i5 orientation check skipped: {sheet.name} not found")
-            return None
+            return not_checked(f"{sheet.name} was not found")
         try:
             from . import demux
             layout = demux.read_layout(run_dir)
             if not layout.get("i2"):
-                self.log("i5 orientation check skipped: this run has no index 2")
+                self.state["i5_check"] = {"status": "not_applicable", "reason": "this run has no index 2"}
+                self._save()
+                self.log("i5 orientation check not applicable: this run has no index 2")
                 return None
             samples = demux.samples_from_sheet(sheet, strict=False)
             lanes = demux.lanes_in_run(run_dir) if hasattr(demux, "lanes_in_run") else [1]
             flip = demux.detect_i2_flip(run_dir, lanes[0], layout, samples, self.log)
-        except Exception as e:                      # noqa: BLE001 - never block the run on a probe
-            self.log(f"i5 orientation check could not run ({type(e).__name__}: {e}); continuing without it")
-            return None
+        except ValueError as e:
+            if str(e).startswith("neither i5 orientation"):
+                # Neither orientation explains the index reads: wrong sheet for this run, or wrong
+                # run. Launching would send nearly everything to Undetermined, so stop BEFORE credits.
+                raise BSError(
+                    "Neither orientation of index 2 in the sample sheet matches this run's index reads. "
+                    "BCL Convert would put almost every read in Undetermined.",
+                    [{"code": "I5_NO_MATCH", "title": "Sample sheet indexes do not match the run",
+                      "cause": str(e), "fix": "Check that this is the sample sheet for this run (index sequences, "
+                                              "lane column), then launch again.",
+                      "severity": "bad", "actions": [], "evidence": ""}])
+            return not_checked(f"{type(e).__name__}: {e}")
+        except Exception as e:                      # noqa: BLE001 - a probe failure is reported, not silent
+            return not_checked(f"{type(e).__name__}: {e}")
         self.state["i5_reverse_complement_needed"] = bool(flip)
+        self.state["i5_check"] = {"status": "verified", "reverse_complement_needed": bool(flip)}
         self._save()
         if not flip:
             self.log("i5 orientation check: the sheet matches the index reads as written")

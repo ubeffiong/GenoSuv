@@ -226,3 +226,44 @@ def test_download_modes_reports_and_subset(env, monkeypatch):
     stats.mkdir()
     (stats / "demux_stats.tsv").write_text("sample\tindex\treads\tpct_of_pf\nA\tx\t5\t0\nB\tx\t900\t0\nC\tx\t0\t0\nD\tx\t70\t0\n")
     assert B._pick_subset(stats, 2, ["A", "B", "C", "D"]) == ["B", "D"]
+
+
+# ---------------------------------------------------------------- i5 orientation check (round 2)
+def test_i5_check_that_cannot_run_is_recorded_not_silent(env):
+    """Was: a missing run folder / unreadable probe logged 'skipped' and the workflow went on as if
+    the orientation were fine, with nothing in the run state for the report to show."""
+    cfg, st = env
+    w = wf(dict(cfg, run_dir=str(Path(cfg["run_dir"]) / "gone")))
+    assert w.check_i5_orientation() is None
+    assert w.state["i5_check"]["status"] == "not_verified" and w.state["i5_check"]["reason"]
+    with pytest.raises(B.BSError, match="could not be verified"):
+        wf(dict(cfg, run_dir=str(Path(cfg["run_dir"]) / "gone"), require_i5_check=True)).check_i5_orientation()
+
+
+def test_i5_check_stops_when_neither_orientation_matches(env, monkeypatch):
+    """Was: detect_i2_flip's 'neither orientation matches' was swallowed by a blanket except, so a
+    sheet that does not belong to this run went to BCL Convert."""
+    from genosuv import demux
+    cfg, st = env
+    run = Path(cfg["run_dir"])
+    (run / "RunInfo.xml").write_text("<RunInfo/>")
+    monkeypatch.setattr(demux, "read_layout", lambda d: {"i2": 10, "i1": 10})
+    monkeypatch.setattr(demux, "samples_from_sheet", lambda *a, **k: [])
+    monkeypatch.setattr(demux, "lanes_in_run", lambda d: [1])
+    def boom(*a, **k):
+        raise ValueError("neither i5 orientation matches the index reads; check the SampleSheet / run")
+    monkeypatch.setattr(demux, "detect_i2_flip", boom)
+    with pytest.raises(B.BSError, match="Neither orientation"):
+        wf(cfg).check_i5_orientation()
+
+
+def test_i5_check_records_a_verified_result(env, monkeypatch):
+    from genosuv import demux
+    cfg, st = env
+    monkeypatch.setattr(demux, "read_layout", lambda d: {"i2": 10, "i1": 10})
+    monkeypatch.setattr(demux, "samples_from_sheet", lambda *a, **k: [])
+    monkeypatch.setattr(demux, "lanes_in_run", lambda d: [1])
+    monkeypatch.setattr(demux, "detect_i2_flip", lambda *a, **k: False)
+    w = wf(cfg)
+    assert w.check_i5_orientation() is False
+    assert w.state["i5_check"] == {"status": "verified", "reverse_complement_needed": False}

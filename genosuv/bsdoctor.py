@@ -244,7 +244,9 @@ def doctor(bs, cfg: dict, log=print) -> dict:
                 files = B.local_files(Path(cfg["run_dir"]))
                 want, size = len(files), sum(f.stat().st_size for f in files)
                 tot = int(run.get("TotalSize") or 0)
-                ok = have >= 0.98 * want and (not tot or abs(tot - size) <= 0.02 * size)
+                # every file matters (a missing tile is silently missing data): same exact-count rule
+                # as the workflow's own upload verification
+                ok = have >= want and (not tot or abs(tot - size) <= 0.02 * size)
                 add(_chk("integrity", "Upload matches the run folder", "pass" if ok else "fail",
                          f"BaseSpace lists {have:,} files / {tot / 1e9:.1f} GB; the run folder has {want:,} files / {size / 1e9:.1f} GB",
                          "" if ok else "Files are missing or incomplete: re-upload the run (delete the broken one in BaseSpace first).", [] if ok else [("upload", "Re-upload")]))
