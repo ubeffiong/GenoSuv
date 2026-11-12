@@ -10,6 +10,7 @@ from __future__ import annotations
 import gzip
 import json
 import random
+from pathlib import Path
 
 import pytest
 
@@ -242,3 +243,71 @@ def test_read_sim_command_writes_a_run(tmp_path):
     assert main(["read-sim", "--outdir", str(out), "--samples", "3", "--depth-scale", "0.03",
                  "--seed", "5"]) == 0
     assert list((out / "fastq").glob("*_R1.fastq.gz")) and (out / "criteria.json").exists()
+
+
+# ---------------------------------------------------------------- bugs found by running it
+def test_failed_pipeline_run_is_not_scored(cohort, tmp_path, monkeypatch):
+    """A failed run and a wrong answer are different findings. Scoring a failed run reported
+    '0 of 3 criteria met', which reads as 'the pipeline answered and was wrong' when in fact
+    it never produced an answer."""
+    d, _ = cohort
+    monkeypatch.setattr(readbench, "run_nextflow",
+                        lambda *a, **k: {"status": "FAILED", "exit": 1, "detail": "boom"})
+    out = tmp_path / "failed"
+    rc = main(["read-benchmark", "--simdir", str(d), "--outdir", str(out), "--mode", "nextflow"])
+    assert rc == 3
+    assert not (out / "read_benchmark.tsv").exists(), "a failed run must not produce a score sheet"
+    assert json.loads((out / "run_status.json").read_text(encoding="utf-8"))["status"] == "FAILED"
+
+
+def test_tool_detection_looks_inside_wsl_not_only_the_host_path(monkeypatch):
+    """On Windows these tools live in WSL by design; checking only the Windows PATH reported
+    'nextflow is not installed' on a machine that had it."""
+    monkeypatch.setattr(readbench.shutil, "which", lambda n: None if n != "wsl" else "wsl")
+    monkeypatch.setattr(readbench, "IS_WIN", True)
+    monkeypatch.setattr(readbench, "wsl_available", lambda: True)
+    monkeypatch.setattr(readbench, "in_wsl",
+                        lambda cmd, **k: (0, "/usr/bin/minimap2") if "minimap2" in cmd else (1, ""))
+    where = readbench.tools_available(["minimap2", "samtools"])
+    assert where["minimap2"] == "wsl" and where["samtools"] == ""
+
+
+def test_relative_paths_are_resolved_before_translation(tmp_path, monkeypatch):
+    """`genosuv read-benchmark --simdir sim_run` passes a relative path; translating one for
+    WSL is refused by design, so it must be resolved first."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "sub").mkdir()
+    got = readbench._p(False, "sub")
+    assert got == str((tmp_path / "sub").resolve())
+
+
+def test_fastq_channel_accepts_a_directory_of_only_one_extension():
+    """checkIfExists on a LIST of patterns requires EVERY pattern to match, so a directory
+    holding only .fastq.gz failed with 'no files match *.fq.gz'."""
+    nf = (Path(__file__).resolve().parent.parent / "workflows" / "main.nf").read_text(encoding="utf-8")
+    block = nf.split("params.fastq_dir)")[1][:1200]
+    assert "checkIfExists: true" not in block.split("ch_lane_files")[1][:600]
+    assert "ifEmpty" in block
+
+
+def test_memory_ceiling_is_not_hard_coded():
+    """A hard-coded ceiling above the machine's RAM means resourceLimits never caps anything
+    and tasks fail before running."""
+    cfg = (Path(__file__).resolve().parent.parent / "workflows" / "nextflow.config").read_text(encoding="utf-8")
+    assert "MemTotal" in cfg and "max_memory = '32.GB'" not in cfg
+
+
+def test_downstream_outputs_are_found_in_the_numbered_publish_directories(cohort, tmp_path):
+    """The pipeline publishes to 08_clusters, 12_surveillance, 14_negatives_audit and so on.
+    Looking in one directory found none of them and scored every criterion as missing."""
+    from genosuv.metadata import write_tsv
+    d, _ = cohort
+    results = tmp_path / "tree"
+    (results / "14_negatives_audit").mkdir(parents=True)
+    (results / "12_surveillance").mkdir(parents=True)
+    write_tsv([{"sample_id": "NTC1", "call": "NO_LASV_EVIDENCE"}],
+              results / "14_negatives_audit" / "negatives_audit.tsv")
+    write_tsv([{"group": "sequenced", "n": 3}], results / "12_surveillance" / "sequencing_selection.tsv")
+    by = {r["criterion"]: r for r in readbench.score_downstream(d, results)}
+    assert by["index_hopping_not_a_detection"]["pass"]
+    assert by["sequencing_selection_is_reported"]["pass"]

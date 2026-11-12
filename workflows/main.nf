@@ -71,9 +71,15 @@ workflow {
         // paired or single-end; .fastq.gz / .fq.gz / .fastq / .fq; BCL Convert names
         // (Sample_S1_L001_R1_001) or <id>_R1/_R2. Lanes are grouped per sample and merged:
         // taking only the first two files silently discarded lanes 2-4 of a 4-lane run.
+        // checkIfExists on a LIST of patterns requires EVERY pattern to match, so a directory
+        // holding only .fastq.gz failed with "no files match *.fq.gz". The patterns are
+        // alternatives: check that the combined channel is non-empty instead, which also gives
+        // a message naming the directory that was searched.
         ch_lane_files = Channel.fromPath(["${params.fastq_dir}/*_{R1,R2}*.fastq.gz", "${params.fastq_dir}/*_{R1,R2}*.fq.gz",
-                                          "${params.fastq_dir}/*_{R1,R2}*.fastq", "${params.fastq_dir}/*_{R1,R2}*.fq"],
-                                         checkIfExists: true)
+                                          "${params.fastq_dir}/*_{R1,R2}*.fastq", "${params.fastq_dir}/*_{R1,R2}*.fq"])
+                              .ifEmpty { error "no FASTQ files in ${params.fastq_dir}: expected names like " +
+                                               "<sample>_R1.fastq.gz or <sample>_S1_L001_R1_001.fastq.gz " +
+                                               "(.fastq/.fq, gzipped or plain)" }
     } else {
         BCLCONVERT(file(params.run_dir, checkIfExists: true), ch_fixed)
         ch_lane_files = BCLCONVERT.out.fastq.flatten().filter { !(it.name =~ /^Undetermined/) }

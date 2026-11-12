@@ -384,8 +384,19 @@ def cmd_read_benchmark(a):
         print("SKIPPED: " + run.get("reason", "no pipeline could be run here"))
         print("install the tools (or run inside the container) and try again")
         return 2
+    if run["status"] == "FAILED":
+        # Scoring a failed run reports "0 of 3 criteria" as though the pipeline had answered
+        # and been wrong, when in fact it never produced an answer. Those are different
+        # findings and must not look alike.
+        print("THE PIPELINE RUN FAILED - nothing was scored.")
+        print("  " + (run.get("reason") or f"exit {run.get('exit')}"))
+        for line in (run.get("detail") or "").strip().splitlines()[-12:]:
+            print("  | " + line)
+        print(f"full log: {out / 'nextflow_readbench.log'}")
+        return 3
     rows = readbench.score(sim, run["consensus_dir"])
-    results = Path(a.results) if a.results else (out / "results" / "11_summary")
+    # the whole published tree: its files live in numbered subdirectories
+    results = Path(a.results) if a.results else (out / "results")
     if results.exists():
         rows += readbench.score_downstream(sim, results)
     else:

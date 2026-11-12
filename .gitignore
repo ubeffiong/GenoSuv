@@ -1,5 +1,8 @@
 # --- Outputs and caches ------------------------------------------------------
 runs/
+sim_run/
+sim_bench/
+nfwork/
 work/
 results/
 .nextflow*

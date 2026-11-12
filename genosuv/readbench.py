@@ -21,18 +21,100 @@ written before any analysis ran.
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import sys
 from pathlib import Path
 
-from . import proc
+from . import paths, proc
 from .metadata import read_tsv, write_tsv
 from .seqio import read_fasta
 
 TOOLS = ("minimap2", "samtools", "bcftools")
+IS_WIN = os.name == "nt"
+# Where the project's own installer puts Nextflow and its JDK inside the distribution.
+WSL_PATH_PREFIX = 'export JAVA_HOME="$HOME/tools/jdk"; export PATH="$JAVA_HOME/bin:$HOME/tools:$PATH"; '
+
+
+def wsl_available() -> bool:
+    if not IS_WIN or not shutil.which("wsl"):
+        return False
+    code, _ = proc.run(["wsl", "-e", "true"], timeout=60)
+    return code == 0
+
+
+def in_wsl(cmd: str, timeout: float = 120, cwd=None):
+    """Run a shell command inside WSL with the project's tool paths exported."""
+    prefix = WSL_PATH_PREFIX
+    if cwd:
+        wsl_cwd = paths.to_wsl(cwd)
+        if wsl_cwd:
+            prefix += f"cd '{wsl_cwd}' && "
+    return proc.run(["wsl", "-e", "bash", "-lc", prefix + cmd], timeout=timeout)
 
 
 def tools_available(names=TOOLS) -> dict:
-    return {n: bool(shutil.which(n)) for n in names}
+    """Where each tool can be found: 'host', 'wsl', or '' when it is nowhere.
+
+    On Windows the analysis tools are not on the Windows PATH by design - this project runs
+    them inside WSL (and inside the container). Looking only at the host PATH reported
+    "not installed" for tools that were installed all along, and turned a runnable benchmark
+    into a skip."""
+    out = {}
+    have_wsl = wsl_available()
+    for n in names:
+        if shutil.which(n):
+            out[n] = "host"
+            continue
+        if have_wsl:
+            code, _ = in_wsl(f"command -v {n}", timeout=90)
+            out[n] = "wsl" if code == 0 else ""
+        else:
+            out[n] = ""
+    return out
+
+
+def prepare_inputs(sim: Path, log=print) -> dict:
+    """Make the simulated run usable as pipeline input (`genosuv ingest`).
+
+    The workflow wants a prepared directory (metadata.clean.tsv + crosswalk.tsv) and a reads
+    directory; the simulator writes raw FASTQ and a laboratory-style metadata table, which is
+    the point - the preparation stage has to run too."""
+    sim = Path(sim)
+    prep = sim / "prepared"
+    if (prep / "prepare" / "metadata.clean.tsv").exists():
+        return {"status": "ALREADY_PREPARED", "prepared_dir": str(prep / "prepare"),
+                "fastq_dir": str(prep / "reads")}
+    code, text = proc.run([sys.executable, "-m", "genosuv", "ingest",
+                           "--input", str(sim / "fastq"), "--metadata", str(sim / "metadata.tsv"),
+                           "--outdir", str(prep), "--link", "symlink"], timeout=3600)
+    if code != 0 or not (prep / "prepare" / "metadata.clean.tsv").exists():
+        return {"status": "FAILED", "exit": code, "detail": text[-600:]}
+    log(f"prepared inputs: {prep}")
+    return {"status": "PREPARED", "prepared_dir": str(prep / "prepare"),
+            "fastq_dir": str(prep / "reads")}
+
+
+def _p(use_wsl: bool, path) -> str:
+    """A path as the shell that will run the command sees it.
+
+    Resolved to absolute first: a relative path means nothing once the command runs inside
+    WSL from a different working directory, and translating one is refused by design."""
+    path = Path(path).resolve()
+    if not use_wsl:
+        return str(path)
+    w = paths.to_wsl(path)
+    if w is None:
+        raise ValueError(f"{path} cannot be reached from WSL (a network share?): "
+                         "move the run to a local disk")
+    return w
+
+
+def _sh(use_wsl: bool, cmd: str, timeout: float = 600):
+    """Run a shell pipeline, inside WSL when that is where the tools are."""
+    if use_wsl:
+        return in_wsl(cmd, timeout=timeout)
+    return proc.run(["bash", "-lc", cmd], timeout=timeout)
 
 
 def _check(res: list, name: str, value, criterion: str, ok, note: str = ""):
@@ -43,9 +125,19 @@ def _check(res: list, name: str, value, criterion: str, ok, note: str = ""):
 # ---------------------------------------------------------------- producing results
 def run_tools_pipeline(sim: Path, out: Path, min_depth: int = 10) -> dict:
     """Map, pile up and call a consensus per sample with the real aligner and caller."""
-    missing = [n for n, ok in tools_available().items() if not ok]
+    where = tools_available()
+    missing = [n for n, w in where.items() if not w]
     if missing:
-        return {"status": "SKIPPED", "reason": "not installed: " + ", ".join(missing)}
+        return {"status": "SKIPPED",
+                "reason": "not installed (checked the Windows PATH and WSL): " + ", ".join(missing),
+                "found": where}
+    use_wsl = any(w == "wsl" for w in where.values())
+    if use_wsl and any(w == "host" for w in where.values()):
+        return {"status": "SKIPPED",
+                "reason": "the tools are split between Windows and WSL (" +
+                          ", ".join(f"{k}={v}" for k, v in where.items()) +
+                          "): install them all in one place, or use --mode nextflow",
+                "found": where}
     sim, out = Path(sim), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     refs = sim / "refs.fasta"
@@ -56,16 +148,18 @@ def run_tools_pipeline(sim: Path, out: Path, min_depth: int = 10) -> dict:
     for sid in samples:
         r1, r2 = sim / "fastq" / f"{sid}_R1.fastq.gz", sim / "fastq" / f"{sid}_R2.fastq.gz"
         bam = out / f"{sid}.bam"
-        code, text = proc.run(["bash", "-lc",
-                               f"minimap2 -ax sr '{refs}' '{r1}' '{r2}' | samtools sort -o '{bam}' - "
-                               f"&& samtools index '{bam}'"], timeout=1800)
+        code, text = _sh(use_wsl,
+                         f"minimap2 -ax sr '{_p(use_wsl, refs)}' '{_p(use_wsl, r1)}' '{_p(use_wsl, r2)}' "
+                         f"| samtools sort -o '{_p(use_wsl, bam)}' - && samtools index '{_p(use_wsl, bam)}'",
+                         timeout=1800)
         if code != 0:
             log.append({"sample": sid, "stage": "map", "exit": code, "detail": text[-300:]})
             continue
         # best reference per segment by uniquely-mapped reads (MAPQ filtered), as the pipeline does
-        code, counts = proc.run(["bash", "-lc",
-                                 f"samtools view -F 0x904 -q 20 '{bam}' | awk '{{c[$3]++}} END{{for(k in c) print k\"\\t\"c[k]}}' | sort -k2,2nr"],
-                                timeout=600)
+        code, counts = _sh(use_wsl,
+                           f"samtools view -F 0x904 -q 20 '{_p(use_wsl, bam)}' | "
+                           f"awk '{{c[$3]++}} END{{for(k in c) print k\"\\t\"c[k]}}' | sort -k2,2nr",
+                           timeout=600)
         best = {}
         for line in (counts or "").splitlines():
             parts = line.split("\t")
@@ -76,25 +170,28 @@ def run_tools_pipeline(sim: Path, out: Path, min_depth: int = 10) -> dict:
         fasta_parts = []
         for seg, ref in best.items():
             rf = out / f"{sid}.{seg}.ref.fa"
-            proc.run(["bash", "-lc", f"samtools faidx '{refs}' '{ref}' > '{rf}' && samtools faidx '{rf}'"], timeout=300)
+            _sh(use_wsl, f"samtools faidx '{_p(use_wsl, refs)}' '{ref}' > '{_p(use_wsl, rf)}' "
+                         f"&& samtools faidx '{_p(use_wsl, rf)}'", timeout=300)
             sb = out / f"{sid}.{seg}.bam"
-            cmd = (f"minimap2 -ax sr '{rf}' '{r1}' '{r2}' | samtools sort -o '{sb}' - && samtools index '{sb}' && "
-                   f"samtools depth -a -J -q 13 -Q 0 -d 10000 '{sb}' | awk -v d={min_depth} "
-                   f"'$3<d {{print $1\"\\t\"$2-1\"\\t\"$2}}' > '{out}/{sid}.{seg}.mask.bed' && "
-                   f"bcftools mpileup -Ou -f '{rf}' -d 10000 -a FORMAT/AD,FORMAT/DP '{sb}' | "
-                   f"bcftools call -mv --ploidy 1 -Oz -o '{out}/{sid}.{seg}.vcf.gz' && "
-                   f"bcftools index '{out}/{sid}.{seg}.vcf.gz' && "
+            rfw, sbw, outw = _p(use_wsl, rf), _p(use_wsl, sb), _p(use_wsl, out)
+            r1w, r2w = _p(use_wsl, r1), _p(use_wsl, r2)
+            cmd = (f"minimap2 -ax sr '{rfw}' '{r1w}' '{r2w}' | samtools sort -o '{sbw}' - && samtools index '{sbw}' && "
+                   f"samtools depth -a -J -q 13 -Q 0 -d 10000 '{sbw}' | awk -v d={min_depth} "
+                   f"'$3<d {{print $1\"\\t\"$2-1\"\\t\"$2}}' > '{outw}/{sid}.{seg}.mask.bed' && "
+                   f"bcftools mpileup -Ou -f '{rfw}' -d 10000 -a FORMAT/AD,FORMAT/DP '{sbw}' | "
+                   f"bcftools call -mv --ploidy 1 -Oz -o '{outw}/{sid}.{seg}.vcf.gz' && "
+                   f"bcftools index '{outw}/{sid}.{seg}.vcf.gz' && "
                    f"bcftools filter -i 'QUAL>=30 && INFO/DP>={min_depth} && FMT/AD[0:1]/FMT/DP[0]>=0.5' "
-                   f"-Oz -o '{out}/{sid}.{seg}.flt.vcf.gz' '{out}/{sid}.{seg}.vcf.gz' && "
-                   f"bcftools index '{out}/{sid}.{seg}.flt.vcf.gz' && "
+                   f"-Oz -o '{outw}/{sid}.{seg}.flt.vcf.gz' '{outw}/{sid}.{seg}.vcf.gz' && "
+                   f"bcftools index '{outw}/{sid}.{seg}.flt.vcf.gz' && "
                    # sites with variant evidence that failed the filters are unresolved, not reference
-                   f"bcftools view -H '{out}/{sid}.{seg}.vcf.gz' | awk -v OFS='\\t' '{{print $1,$2-1,$2}}' | sort -k1,1 -k2,2n > '{out}/{sid}.{seg}.called.bed' && "
-                   f"bcftools view -H '{out}/{sid}.{seg}.flt.vcf.gz' | awk -v OFS='\\t' '{{print $1,$2-1,$2}}' | sort -k1,1 -k2,2n > '{out}/{sid}.{seg}.passed.bed' && "
-                   f"comm -23 '{out}/{sid}.{seg}.called.bed' '{out}/{sid}.{seg}.passed.bed' > '{out}/{sid}.{seg}.failed.bed' && "
-                   f"cat '{out}/{sid}.{seg}.mask.bed' '{out}/{sid}.{seg}.failed.bed' | sort -k1,1 -k2,2n > '{out}/{sid}.{seg}.maskall.bed' && "
-                   f"bcftools consensus -f '{rf}' -m '{out}/{sid}.{seg}.maskall.bed' --mask-with N "
-                   f"'{out}/{sid}.{seg}.flt.vcf.gz' | sed '1s/.*/>{sid}|{seg}/' > '{out}/{sid}.{seg}.fa'")
-            code, text = proc.run(["bash", "-lc", cmd], timeout=1800)
+                   f"bcftools view -H '{outw}/{sid}.{seg}.vcf.gz' | awk -v OFS='\\t' '{{print $1,$2-1,$2}}' | sort -k1,1 -k2,2n > '{outw}/{sid}.{seg}.called.bed' && "
+                   f"bcftools view -H '{outw}/{sid}.{seg}.flt.vcf.gz' | awk -v OFS='\\t' '{{print $1,$2-1,$2}}' | sort -k1,1 -k2,2n > '{outw}/{sid}.{seg}.passed.bed' && "
+                   f"comm -23 '{outw}/{sid}.{seg}.called.bed' '{outw}/{sid}.{seg}.passed.bed' > '{outw}/{sid}.{seg}.failed.bed' && "
+                   f"cat '{outw}/{sid}.{seg}.mask.bed' '{outw}/{sid}.{seg}.failed.bed' | sort -k1,1 -k2,2n > '{outw}/{sid}.{seg}.maskall.bed' && "
+                   f"bcftools consensus -f '{rfw}' -m '{outw}/{sid}.{seg}.maskall.bed' --mask-with N "
+                   f"'{outw}/{sid}.{seg}.flt.vcf.gz' | sed '1s/.*/>{sid}|{seg}/' > '{outw}/{sid}.{seg}.fa'")
+            code, text = _sh(use_wsl, cmd, timeout=1800)
             if code == 0 and (out / f"{sid}.{seg}.fa").exists():
                 fasta_parts.append(out / f"{sid}.{seg}.fa")
             else:
@@ -108,21 +205,50 @@ def run_tools_pipeline(sim: Path, out: Path, min_depth: int = 10) -> dict:
             "failures": len(log)}
 
 
-def run_nextflow(sim: Path, out: Path, profile: str = "docker", extra: list | None = None) -> dict:
-    """Run the real workflow on the simulated reads."""
-    if not shutil.which("nextflow"):
-        return {"status": "SKIPPED", "reason": "nextflow is not installed"}
+def run_nextflow(sim: Path, out: Path, profile: str = "docker", extra: list | None = None,
+                 log=print) -> dict:
+    """Run the real workflow on the simulated reads.
+
+    On Windows this goes through WSL, because that is where this project installs Nextflow,
+    Java and Docker: checking the Windows PATH alone reported "nextflow is not installed" on a
+    machine that had it."""
+    sim, out = Path(sim), Path(out)
+    where = tools_available(["nextflow"])["nextflow"]
+    if not where:
+        return {"status": "SKIPPED", "reason": "nextflow was not found on the Windows PATH or in WSL"}
+    use_wsl = where == "wsl"
     repo = Path(__file__).resolve().parent.parent
     main_nf = repo / "workflows" / "main.nf"
     if not main_nf.exists():
         return {"status": "SKIPPED", "reason": f"workflow not found at {main_nf}"}
-    cmd = ["nextflow", "run", str(main_nf), "-profile", profile,
-           "--fastq_dir", str(Path(sim) / "fastq"), "--lasv_refs", str(Path(sim) / "refs.fasta"),
-           "--prepared_dir", str(sim), "--outdir", str(out), "--run_id", "READBENCH"] + (extra or [])
-    code, text = proc.run(cmd, timeout=6 * 3600, cwd=out.parent)
-    (Path(out).parent / "nextflow_readbench.log").write_text(text, encoding="utf-8")
-    return {"status": "RAN" if code == 0 else "FAILED", "exit": code,
-            "consensus_dir": str(Path(out) / "04_consensus"), "detail": text[-800:]}
+
+    prep = prepare_inputs(sim, log=log)
+    if prep["status"] == "FAILED":
+        return {"status": "FAILED", "reason": "could not prepare the simulated run as pipeline input",
+                "detail": prep.get("detail", "")}
+    out.mkdir(parents=True, exist_ok=True)
+    # -ansi-log is an option of `nextflow run`, not of nextflow itself: before the
+    # subcommand it is rejected outright.
+    args = ["run", _p(use_wsl, main_nf), "-ansi-log", "false", "-profile", profile,
+            "--fastq_dir", _p(use_wsl, prep["fastq_dir"]),
+            "--lasv_refs", _p(use_wsl, sim / "refs.fasta"),
+            "--prepared_dir", _p(use_wsl, prep["prepared_dir"]),
+            "--outdir", _p(use_wsl, out), "--run_id", "READBENCH"] + (extra or [])
+    if use_wsl:
+        # The work directory must be on a native Linux path. Under /mnt/c, Docker Desktop
+        # rewrites the bind mount and the task cannot find its own .command.run (exit 127);
+        # file locking there has failed before too. tools/smoke_test.sh uses $HOME for the
+        # same reason. Published outputs still go to the Windows side, where they are scored.
+        work = "$HOME/.genosuv/nfwork/readbench"
+        quoted = " ".join(f"'{a}'" if " " in str(a) else str(a) for a in args)
+        code, text = in_wsl(f"mkdir -p {work} && cd $HOME && nextflow {quoted} -w {work}",
+                            timeout=6 * 3600)
+    else:
+        code, text = proc.run(["nextflow", *args], timeout=6 * 3600, cwd=out.parent)
+    (out.parent / "nextflow_readbench.log").write_text(text, encoding="utf-8")
+    return {"status": "RAN" if code == 0 else "FAILED", "exit": code, "ran_in": "wsl" if use_wsl else "host",
+            "consensus_dir": str(out / "04_consensus"), "summary_dir": str(out / "11_summary"),
+            "detail": text[-1500:]}
 
 
 # ---------------------------------------------------------------- scoring
@@ -207,6 +333,19 @@ def _nearest_ref(refs: dict, key: str, truth_seq: str):
     return min(cands, key=lambda s: sum(1 for a, b in zip(s, truth_seq) if a != b))
 
 
+def _find(results: Path, name: str):
+    """Locate a published output anywhere under the results tree.
+
+    The pipeline publishes to numbered directories (08_clusters, 11_summary,
+    12_surveillance, 14_negatives_audit, ...). Looking in one directory found none of them
+    and scored every downstream criterion as missing."""
+    results = Path(results)
+    direct = results / name
+    if direct.exists():
+        return direct
+    return next((p for p in sorted(results.rglob(name)) if p.is_file()), None)
+
+
 def score_downstream(sim: Path, results: Path, criteria: dict | None = None) -> list:
     """Score the claims the pipeline makes about the cohort, including what it must NOT claim."""
     sim, results = Path(sim), Path(results)
@@ -216,8 +355,8 @@ def score_downstream(sim: Path, results: Path, criteria: dict | None = None) -> 
 
     # the negative control must not be called a missed case from hopped reads
     c = criteria["index_hopping_not_a_detection"]
-    aud = results / "negatives_audit.tsv"
-    if aud.exists():
+    aud = _find(results, "negatives_audit.tsv")
+    if aud:
         rows = {r["sample_id"]: r.get("call") for r in read_tsv(aud)}
         call = rows.get("NTC1", "not audited")
         _check(res, "index_hopping_not_a_detection", call, f"!= {c['must_not_equal']}",
@@ -229,8 +368,8 @@ def score_downstream(sim: Path, results: Path, criteria: dict | None = None) -> 
 
     # no variant may be reported as associated with outcome: outcome came from Ct and age only
     c = criteria["no_spurious_variant_outcome_association"]
-    vo = results / "variant_outcome.tsv"
-    if vo.exists():
+    vo = _find(results, "variant_outcome.tsv")
+    if vo:
         rows = read_tsv(vo)
         sig = [r for r in rows
                if _f(r.get("fisher_q_bh")) is not None and _f(r["fisher_q_bh"]) < c["alpha"]]
@@ -243,15 +382,15 @@ def score_downstream(sim: Path, results: Path, criteria: dict | None = None) -> 
 
     # the sequencing-selection table must exist: the sequenced subset is not representative
     c = criteria["sequencing_selection_is_reported"]
-    sel = results / "sequencing_selection.tsv"
-    _check(res, "sequencing_selection_is_reported", "present" if sel.exists() else "MISSING",
-           "sequencing_selection.tsv present", sel.exists(),
+    sel = _find(results, "sequencing_selection.tsv")
+    _check(res, "sequencing_selection_is_reported", "present" if sel else "MISSING",
+           "sequencing_selection.tsv present", bool(sel),
            "depth was driven by Ct, so the sequenced subset differs from the case series by design")
 
     # the planted cluster must be recovered
     c = criteria["cluster_detection"]
-    clu = results / "clusters_all.tsv"
-    if clu.exists():
+    clu = _find(results, "clusters_all.tsv")
+    if clu:
         rows = read_tsv(clu)
         lab = {r["genome"].split("|")[0]: r["cluster"] for r in rows}
         members = [s for s, r in truth.items() if str(r.get("in_cluster")) == "1"]
