@@ -1,0 +1,864 @@
+"""Local web UI: `genosuv serve`.
+
+Standard library only. Binds to 127.0.0.1 by default because run folders hold patient-level data; there is no
+authentication, so do not expose it on a network. State-changing requests must come from the same origin.
+"""
+from __future__ import annotations
+
+import html
+import json
+import os
+import mimetypes
+import re
+import subprocess
+import sys
+import threading
+import time
+from email.parser import BytesParser
+from email.policy import HTTP
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, quote, unquote, urlparse
+
+from . import __version__, basespace, bsapps, bsdoctor, gitops, installer, sessionlog, sessionreport, wizard, workspace
+
+MAX_UPLOAD = 200 * 1024 * 1024
+NAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
+JOBS: dict[str, dict] = {}
+SLOG = None   # SessionLog of the active working folder (None while it is unavailable)
+WS = None     # workspace.Workspace: the active working folder
+API_LEVEL = 12   # bump whenever an endpoint the page depends on is added; the page refuses to pretend an older server works
+PAGE = b""      # wizard.html, read ONCE per server process so the page and the API code always come from the same version
+BUILD = ""
+SERVER_ARGV: list[str] = []
+LOCK = threading.Lock()
+GIT_LOCK = threading.Lock()
+
+CSS = """body{font:15px system-ui,sans-serif;margin:0;background:#f6f7f9;color:#1c2330}
+header{background:#14365d;color:#fff;padding:14px 24px}header h1{margin:0;font-size:19px}
+main{max-width:980px;margin:20px auto;padding:0 16px}
+section{background:#fff;border:1px solid #dde1e8;border-radius:8px;padding:16px 20px;margin-bottom:16px}
+h2{margin:0 0 10px;font-size:16px}label{display:block;margin:8px 0 2px;font-weight:600;font-size:13px}
+input[type=text],input[type=file],input[type=number]{width:100%;box-sizing:border-box;padding:6px}
+button{margin-top:12px;background:#14365d;color:#fff;border:0;border-radius:6px;padding:8px 16px;cursor:pointer}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e6e9ee;padding:5px 8px;text-align:left;font-size:13px}
+pre{background:#0f1722;color:#d8e1ee;padding:12px;border-radius:6px;overflow:auto;max-height:420px;font-size:12px}
+.note{color:#5a6577;font-size:13px}.err{color:#b3261e}.ok{color:#1b7a3a}a{color:#14529e}"""
+
+
+def page(title: str, body: str, refresh: int = 0) -> bytes:
+    meta = f'<meta http-equiv="refresh" content="{refresh}">' if refresh else ""
+    return (f"<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+            f"{meta}<title>{html.escape(title)}</title><style>{CSS}</style></head><body>"
+            f"<header><h1>GenoSuv <small>v{__version__}</small></h1></header><main>{body}</main></body></html>").encode()
+
+
+def safe_name(s: str, default: str = "run") -> str:
+    s = NAME_RE.sub("_", (s or "").strip()).strip("._")
+    return s[:60] or default
+
+
+def parse_multipart(headers, raw: bytes):
+    """Return (fields, files) from a multipart/form-data body. Works on Python 3.13+ (no cgi)."""
+    msg = BytesParser(policy=HTTP).parsebytes(b"Content-Type: " + headers["Content-Type"].encode() + b"\r\n\r\n" + raw)
+    fields, files = {}, {}
+    for part in msg.iter_parts():
+        name = part.get_param("name", header="content-disposition")
+        fn = part.get_filename()
+        data = part.get_payload(decode=True) or b""
+        if fn:
+            files[name] = (Path(fn).name, data)
+        elif name:
+            fields[name] = data.decode("utf-8", "replace")
+    return fields, files
+
+
+def _env():
+    env = dict(os.environ)
+    pkg = str(Path(__file__).resolve().parent.parent)
+    env["PYTHONPATH"] = pkg + os.pathsep + env.get("PYTHONPATH", "")
+    return env
+
+
+def _err(e: Exception) -> str:
+    """Expected errors (bad input, git/BaseSpace problems) are shown as plain sentences; unexpected ones keep their class name."""
+    plain = (ValueError, gitops.GitError, FileNotFoundError, PermissionError)
+    try:
+        from .basespace import BSError
+        plain += (BSError,)
+    except ImportError:
+        pass
+    return str(e) if isinstance(e, plain) else f"{type(e).__name__}: {e}"
+
+
+def _kill_tree(proc):
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+        else:
+            proc.kill()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _persist(job: dict, state: str | None = None):
+    """Write runs/<run>/run_state.json: config + status of the latest attempt, so it can be resumed after a failure or restart."""
+    try:
+        run = Path(job["run_path"])
+        st = wizard.read_state(run) or {"history": []}
+        st.update(kind=(job.get("cfg") or {}).get("kind"), cfg=job.get("cfg") or {}, state=state or job["state"],
+                  step=job.get("step", ""), started=job["started"], finished=job.get("finished"))
+        hist = [h for h in st.get("history", []) if h.get("job") != job["id"]]
+        hist.append({"job": job["id"], "state": st["state"], "started": job["started"], "finished": job.get("finished"),
+                     "step": job.get("step", ""), "steps": job.get("steps_done", [])})
+        st["history"] = hist[-20:]
+        wizard.write_state(run, st)
+    except Exception:  # noqa: BLE001  (bookkeeping must never break a run)
+        pass
+
+
+def _finish(job_id: str, job: dict):
+    job["finished"] = time.time()
+    slog = job.get("slog")
+    _persist(job, "cancelled" if job.get("cancel") else None)
+    if job.get("cfg") is not None:                       # every finished/failed/cancelled session gets an up-to-date report
+        try:
+            sessionreport.write(job["run_path"], slog.dir if slog else None)
+        except Exception:  # noqa: BLE001  (a report problem must never break the run)
+            pass
+    if slog:
+        try:
+            slog.event("job_end", job=job_id, state=job["state"], seconds=int(job["finished"] - job["started"]))
+            slog.save_job_log(job_id, job["log"])
+            slog.snapshot_tree()
+        except Exception:  # noqa: BLE001  (logging must never break a job)
+            pass
+
+
+def run_job(job_id: str, steps: list[dict], cwd: Path):
+    """Run steps one after another in a background thread, streaming output into the job log."""
+    job = JOBS[job_id]
+    job["steps"] = [s["title"] for s in steps]
+    for n, st in enumerate(steps, 1):
+        job.update(step_no=n, step=st["title"], progress_file=st.get("progress"))
+        job["log"] += "\n=== " + st["title"] + " ===\n$ " + " ".join(map(str, st["argv"]))[:300] + "\n"
+        rec = {"title": st["title"], "started": time.time(), "finished": None, "rc": None}
+        job.setdefault("steps_done", []).append(rec)
+        try:
+            proc = subprocess.Popen([str(x) for x in st["argv"]], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, errors="replace", env=_env(),
+                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            job["proc"] = proc
+            for line in proc.stdout:
+                job["log"] += line.replace("\x00", "")
+                if len(job["log"]) > 400000:
+                    job["log"] = job["log"][-200000:]
+            rc = proc.wait()
+            rec.update(finished=time.time(), rc=rc)
+        except Exception as e:  # noqa: BLE001
+            rec.update(finished=time.time(), rc=-1)
+            job["state"] = "failed"; job["log"] += "\n[" + type(e).__name__ + ": " + str(e) + "]\n"
+            _finish(job_id, job)
+            return
+        if job.get("cancel"):
+            job["state"] = "failed"; job["log"] += "\n[cancelled]\n"
+            _finish(job_id, job)
+            return
+        if rc != 0:
+            job["state"] = "failed"; job["log"] += "\n[step exited with code " + str(rc) + "]\n"
+            _finish(job_id, job)
+            return
+    job["state"] = "done"
+    _finish(job_id, job)
+
+
+def start_job(label: str, steps, run_dir: Path, cwd: Path, cfg: dict | None = None) -> str:
+    """steps: list of dicts {title, argv, progress} or legacy lists of genosuv sub-command arguments."""
+    norm = [st if isinstance(st, dict) else {"title": "genosuv " + st[0], "argv": [sys.executable, "-m", "genosuv", *st]}
+            for st in steps]
+    job_id = f"{int(time.time() * 1000)}-{safe_name(label)}"
+    with LOCK:
+        JOBS[job_id] = {"id": job_id, "slog": SLOG, "cfg": cfg, "run_path": str(run_dir),
+                        "label": label, "state": "running", "log": "", "run": run_dir.name, "started": time.time(),
+                        "steps": [], "step_no": 0, "step": "", "progress_file": None}
+    if cfg is not None:
+        _persist(JOBS[job_id])
+    if SLOG:
+        SLOG.event("job_start", job=job_id, label=label, run=run_dir.name, steps=" > ".join(st["title"] for st in norm))
+    threading.Thread(target=run_job, args=(job_id, norm, cwd), daemon=True).start()
+    return job_id
+
+
+def job_json(job_id: str, runs: Path) -> dict | None:
+    j = JOBS.get(job_id)
+    if not j:
+        return None
+    prog = None
+    if j.get("progress_file"):
+        try:
+            prog = json.loads(Path(j["progress_file"]).read_text())
+        except Exception:  # noqa: BLE001
+            prog = None
+    run = runs / j["run"]
+    rep = next((n for n in ("results/genosuv_report.html", "genosuv_report.html", "prepare/prepare_report.html") if (run / n).exists()), "")
+    refs = run / "refs" / "lasv_refs.fasta"
+    return {"label": j["label"], "state": j["state"], "log": j["log"][-30000:], "run": j["run"], "step": j["step"],
+            "step_no": j["step_no"], "steps": len(j["steps"]), "progress": prog,
+            "elapsed": int((j["finished"] if j.get("finished") else time.time()) - j["started"]), "report": rep,
+            "refs": str(refs) if refs.exists() else ""}
+
+
+def _activate():
+    """(Re)initialise per-workspace state: session log, interrupted-run marking, tree snapshot. Safe when the folder is unavailable."""
+    global SLOG
+    if not WS.available():
+        SLOG = None
+        return
+    SLOG = sessionlog.SessionLog(WS.path)
+    SLOG.event("server_start", version=__version__, root=str(WS.path))
+    for d in sorted(p for p in WS.path.iterdir() if p.is_dir() and not p.name.startswith(".")):
+        st = wizard.read_state(d)
+        if st and st.get("state") == "running":      # the previous server/PC stopped while this run was in progress
+            st["state"] = "interrupted"
+            st["finished"] = st.get("finished") or time.time()
+            wizard.write_state(d, st)
+            SLOG.event("job_interrupted", run=d.name, step=st.get("step", ""))
+    SLOG.snapshot_tree()
+
+
+def _restart():
+    """Start a fresh server with the same arguments, then exit. The new process retries binding the port until this one lets go."""
+    args = [sys.executable, "-m", "genosuv", *SERVER_ARGV]
+    if "--no-window" not in args:
+        args.append("--no-window")          # the page that asked for the restart reconnects by itself
+    subprocess.Popen(args, creationflags=(getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)) if os.name == "nt" else 0,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, close_fds=True,
+                     start_new_session=(os.name != "nt"))
+    time.sleep(0.5)
+    os._exit(0)
+
+
+def make_handler(root: Path, workdir: str | None = None, use_config: bool = False):
+    """root: legacy base (default working folder = <root>/runs). workdir/use_config: explicit or saved user choice."""
+    global WS, PAGE, BUILD
+    root = Path(root).resolve()
+    import hashlib
+    raw = (Path(__file__).parent / "data" / "wizard.html").read_bytes()
+    BUILD = hashlib.sha1(raw + str(API_LEVEL).encode() + __version__.encode()).hexdigest()[:10]
+    PAGE = raw.replace(b"__BUILD__", BUILD.encode()).replace(b"__API__", str(API_LEVEL).encode())
+    WS = workspace.resolve_start(root, workdir, use_config)
+    if not WS.available() and (WS.source == "default" or (WS.source in ("cli", "env") and workspace.check(str(WS.path), probe_wsl=False)["ok"])):
+        WS.path.mkdir(parents=True, exist_ok=True)           # the default, or a folder the user explicitly named and that is creatable
+    _activate()
+
+    class H(BaseHTTPRequestHandler):
+        server_version = "GenoSuv"
+
+        @property
+        def runs(self) -> Path:
+            return WS.path
+
+        def log_message(self, *a):  # quiet
+            pass
+
+        # ---------------------------------------------------------- helpers
+        def send(self, code: int, body: bytes, ctype="text/html; charset=utf-8"):
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def redirect(self, to: str):
+            self.send_response(303)
+            self.send_header("Location", to)
+            self.end_headers()
+
+        def same_origin(self) -> bool:
+            host = self.headers.get("Host", "")
+            org = self.headers.get("Origin")
+            return org is None or urlparse(org).netloc == host
+
+        # ---------------------------------------------------------- GET
+        NO_WS = ("/api/workspace", "/api/env", "/api/browse", "/api/detect", "/api/params", "/api/defaults", "/api/setup", "/api/envinfo", "/api/wslconfig", "/api/git", "/api/bs", "/api/inputs")
+
+        def unavailable_msg(self) -> str:
+            return (f"The working folder {WS.path} is not available (drive disconnected or folder removed). Reconnect it and press Retry, "
+                    "or choose another working folder.")
+
+        def jsend(self, code: int, obj):
+            self.send(code, json.dumps(obj).encode(), "application/json; charset=utf-8")
+
+        def host_ok(self) -> bool:
+            """Refuse requests whose Host header is not a loopback name (DNS-rebinding protection)."""
+            h = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
+            return h in ("127.0.0.1", "localhost", "::1") or getattr(self.server, "allow_remote", False)
+
+        def do_GET(self):
+            if not self.host_ok():
+                return self.send(403, page("Forbidden", "<section>Unexpected Host header.</section>"))
+            u = urlparse(self.path)
+            path = unquote(u.path)
+            if path == "/":
+                return self.send(200, PAGE)
+            if path == "/classic":
+                return self.send(200, page("GenoSuv", self.home()))
+            if path.startswith("/api/"):
+                if not WS.available() and not path.startswith(self.NO_WS):
+                    return self.jsend(503, {"error": self.unavailable_msg(), "workspace": WS.describe()})
+                try:
+                    return self.api_get(path, parse_qs(u.query))
+                except Exception as e:  # noqa: BLE001
+                    return self.jsend(400, {"error": _err(e)})
+            if path.startswith("/job/"):
+                j = JOBS.get(path[5:])
+                if not j:
+                    return self.send(404, page("Not found", "<section>Unknown job.</section>"))
+                cls = {"running": "", "done": "ok", "failed": "err"}[j["state"]]
+                body = (f"<section><h2>{html.escape(j['label'])} — <span class='{cls}'>{j['state']}</span></h2>"
+                        f"<pre>{html.escape(j['log'][-60000:])}</pre>"
+                        f"<p><a href='/files/{quote(j['run'])}/'>Open run folder</a> · <a href='/'>Home</a></p></section>")
+                return self.send(200, page("Job", body, refresh=2 if j["state"] == "running" else 0))
+            if path.startswith("/files/") or path == "/classic":
+                if not WS.available():
+                    return self.send(503, page("Unavailable", f"<section class=err>{html.escape(self.unavailable_msg())}</section>"))
+            if path.startswith("/files/"):
+                return self.files(path[7:])
+            self.send(404, page("Not found", "<section>Not found.</section>"))
+
+        def home(self) -> str:
+            rows = ""
+            for d in sorted(p for p in self.runs.iterdir() if p.is_dir() and not p.name.startswith(".")):
+                rep = [n for n in ("genosuv_report.html", "prepare_report.html", "results/genosuv_report.html",
+                                   "prepare/prepare_report.html") if (d / n).exists()]
+                link = f" · <a href='/files/{quote(d.name)}/{quote(rep[0])}'>report</a>" if rep else ""
+                rows += f"<tr><td>{html.escape(d.name)}</td><td><a href='/files/{quote(d.name)}/'>files</a>{link}</td></tr>"
+            jobs = "".join(f"<tr><td><a href='/job/{quote(k)}'>{html.escape(v['label'])}</a></td><td>{v['state']}</td></tr>"
+                           for k, v in reversed(list(JOBS.items())))
+            return f"""
+<section><h2>1. Prepare a run</h2>
+<p class=note>Validates the SampleSheet against RunInfo cycles, cleans the metadata and reconciles sample IDs.</p>
+<form method=post action=/prepare enctype=multipart/form-data>
+<label>Run name</label><input type=text name=run placeholder="261031">
+<label>SampleSheet (.csv)</label><input type=file name=samplesheet accept=.csv required>
+<label>Metadata (.xlsx)</label><input type=file name=metadata accept=.xlsx required>
+<label>RunInfo.xml (optional, enables cycle check and repaired sheet)</label><input type=file name=runinfo accept=.xml>
+<button>Run prepare</button></form></section>
+<section><h2>2. Try the synthetic demo</h2>
+<p class=note>Generates a synthetic dataset and runs prepare, QC, lineage screen, summary and report. No real data.</p>
+<form method=post action=/demo><label>Samples</label><input type=number name=n value=24 min=6 max=200>
+<button>Run demo</button></form></section>
+<section><h2>Runs</h2><table>{rows or '<tr><td class=note>No runs yet.</td></tr>'}</table></section>
+<section><h2>Jobs</h2><table>{jobs or '<tr><td class=note>No jobs yet.</td></tr>'}</table></section>
+<p class=note>The full read-level pipeline (Nextflow + Docker) is launched from the command line; see README. Local use
+only: this server has no login and run folders hold patient-level data.</p>"""
+
+        def files(self, rel: str):
+            base = Path(os.path.realpath(self.runs))
+            target = Path(os.path.realpath(self.runs / rel))
+            if target != base and base not in target.parents:
+                return self.send(403, page("Forbidden", "<section>Forbidden.</section>"))
+            if target.is_dir():
+                items = "".join(
+                    f"<tr><td><a href='/files/{quote(str(c.relative_to(base)).replace(chr(92), '/'))}{'/' if c.is_dir() else ''}'>"
+                    f"{html.escape(c.name)}{'/' if c.is_dir() else ''}</a></td><td>{'' if c.is_dir() else c.stat().st_size}</td></tr>"
+                    for c in sorted(target.iterdir(), key=lambda c: (not c.is_dir(), c.name)))
+                return self.send(200, page("Files", f"<section><h2>{html.escape(rel or 'runs')}</h2><table>{items}</table>"
+                                                    f"<p><a href='/'>Home</a></p></section>"))
+            if not target.is_file():
+                return self.send(404, page("Not found", "<section>Not found.</section>"))
+            ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+            if ctype.startswith("text/html"):  # reports: serve inert-sandboxed
+                self.send_response(200)
+                data = target.read_bytes()
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:")
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if ctype.startswith("text/") or target.suffix in (".tsv", ".csv", ".json", ".fasta", ".fa", ".txt", ".vcf"):
+                ctype = "text/plain; charset=utf-8"
+            self.send(200, target.read_bytes(), ctype)
+
+        # ---------------------------------------------------------- POST
+        def api_get(self, path: str, q: dict):
+            if path == "/api/runs":
+                out = []
+                for d in sorted(p for p in self.runs.iterdir() if p.is_dir() and not p.name.startswith(".")):
+                    rep = next((n for n in ("results/genosuv_report.html", "genosuv_report.html", "prepare/prepare_report.html")
+                                if (d / n).exists()), "")
+                    out.append({"name": d.name, "report": rep})
+                return self.jsend(200, {"runs": out, "version": __version__, "api_level": API_LEVEL, "build": BUILD})
+            if path == "/api/wslconfig":
+                from . import wslconfig
+                return self.jsend(200, wslconfig.status())
+            if path == "/api/envinfo":
+                from . import envinfo
+                info = envinfo.detect(fast=(q.get("full") or ["0"])[0] != "1")
+                rec = envinfo.recommend(info)
+                return self.jsend(200, {"info": info, "recommendation": rec, "mode": envinfo.effective_mode(info),
+                                        "saved": workspace.load_config().get("exec_mode") or "auto", "report": envinfo.report(info)})
+            if path == "/api/env":
+                return self.jsend(200, {"checks": wizard.env_check()})
+            if path == "/api/browse":
+                return self.jsend(200, wizard.browse((q.get("path") or [""])[0]))
+            if path == "/api/detect":
+                return self.jsend(200, wizard.detect_run((q.get("path") or [""])[0]))
+            if path == "/api/tree":
+                rel = (q.get("path") or [""])[0].strip("/\\")
+                base = Path(os.path.realpath(self.runs))
+                target = Path(os.path.realpath(self.runs / rel))
+                if target != base and base not in target.parents:
+                    return self.jsend(403, {"error": "outside the working folder"})
+                if not target.is_dir():
+                    return self.jsend(404, {"error": "not a folder"})
+                return self.jsend(200, {"path": rel, "root": str(self.runs), **sessionlog.children(target)})
+            if path == "/api/sessions":
+                return self.jsend(200, {"events": SLOG.tail(int((q.get("limit") or ["300"])[0])), "session": SLOG.session,
+                                        "file": str(SLOG.txt)})
+            if path == "/api/console":
+                jid = (q.get("job") or [""])[0]
+                jobs = [{"id": k, "label": v["label"], "state": v["state"], "run": v["run"]} for k, v in JOBS.items()]
+                if not jid:
+                    run = [k for k, v in JOBS.items() if v["state"] == "running"]
+                    jid = (run or list(JOBS)[-1:] or [""])[-1]
+                j = JOBS.get(jid)
+                return self.jsend(200, {"jobs": jobs[-30:], "job": jid, "run": j["run"] if j else "", "state": j["state"] if j else "",
+                                        "text": j["log"][-12000:] if j else "", "step": j.get("step", "") if j else ""})
+            if path == "/api/inputs/detect":
+                return self.jsend(200, wizard.detect_files((q.get("path") or [""])[0], (q.get("type") or ["auto"])[0], (q.get("metadata") or [""])[0] or None))
+            if path == "/api/inputs/metadata":
+                return self.jsend(200, wizard.metadata_preview((q.get("path") or [""])[0]))
+            if path.startswith("/api/bs/"):
+                return self.jsend(200, self.bs_get(path[len("/api/bs/"):], q))
+            if path == "/api/report":
+                name = wizard.run_name({"run_name": (q.get("run") or [""])[0]})
+                run = self.runs / name
+                if not run.is_dir():
+                    return self.jsend(404, {"error": "unknown run"})
+                return self.jsend(200, sessionreport.write(run, SLOG.dir if SLOG else None))
+            if path == "/api/reports":
+                out = []
+                for d in sorted(p for p in self.runs.iterdir() if p.is_dir() and not p.name.startswith(".")):
+                    st = wizard.read_state(d) or {}
+                    sm = (sessionreport._json(d / "session_report.json") or {}).get("summary") or {}
+                    out.append({"name": d.name, "state": st.get("state") or ("prepared" if (d / "prepare").exists() else "-"),
+                                "problems": sm.get("problems"), "warnings": sm.get("warnings"), "verdict": sm.get("verdict"),
+                                "has_report": (d / "session_report.html").exists()})
+                return self.jsend(200, {"runs": out})
+            if path == "/api/setup":
+                st = installer.status()
+                req = [i for i in st if i["group"] == "required"]
+                return self.jsend(200, {"items": st, "required_ok": sum(1 for i in req if i["ok"]), "required_total": len(req),
+                                        "platform": "windows" if os.name == "nt" else sys.platform})
+            if path.startswith("/api/git/"):
+                repo = self.git_repo(q)
+                what = path[len("/api/git/"):]
+                if what == "status":
+                    i = gitops.info(repo)
+                    i["gh_logged_in"] = gitops.gh_logged_in() if i.get("gh") else False
+                    i["default_repo"] = str(installer.REPO)
+                    return self.jsend(200, i)
+                if what == "log":
+                    return self.jsend(200, {"log": gitops.log(repo, int((q.get("n") or ["40"])[0]))})
+                if what == "branches":
+                    return self.jsend(200, {"branches": gitops.branches(repo)})
+                if what == "diff":
+                    return self.jsend(200, {"diff": gitops.diff(repo, (q.get("path") or [""])[0], (q.get("staged") or ["0"])[0] == "1")})
+                if what == "show":
+                    return self.jsend(200, {"text": gitops.show(repo, (q.get("rev") or [""])[0])})
+                if what == "scan":
+                    return self.jsend(200, {"findings": gitops.scan_staged(repo)})
+                return self.jsend(404, {"error": "unknown endpoint"})
+            if path == "/api/workspace":
+                return self.jsend(200, WS.describe())
+            if path == "/api/workspace/check":
+                return self.jsend(200, workspace.check((q.get("path") or [""])[0]))
+            if path == "/api/params":
+                return self.jsend(200, {"params": wizard.PARAMS, "saved": self.user_defaults()})
+            if path == "/api/resumable":
+                return self.jsend(200, {"runs": wizard.resumable(self.runs)})
+            if path == "/api/disk":
+                return self.jsend(200, {"free": wizard.free_bytes(self.runs)})
+            if path.startswith("/api/job/"):
+                j = job_json(path[9:], self.runs)
+                return self.jsend(200 if j else 404, j or {"error": "unknown job"})
+            self.jsend(404, {"error": "unknown endpoint"})
+
+        def saved_cfg(self, body: dict, run: Path) -> dict:
+            """What is stored for resume: the request plus the full effective settings, so a later resume is exact."""
+            cfg = {k: v for k, v in body.items() if not k.startswith("_")}
+            try:
+                cfg["params"] = json.loads((run / "params_used.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                pass
+            return cfg
+
+        def git_repo(self, src) -> Path:
+            """The folder git operates on: the request's `repo`, else the one the user chose last, else the project folder."""
+            raw = (src.get("repo") or [""])[0] if isinstance(src.get("repo"), list) else (src.get("repo") or "")
+            raw = raw or workspace.load_config().get("git_repo") or str(installer.REPO)
+            return gitops.valid_repo(raw)
+
+        def bs_client(self):
+            exe = basespace.find_bs("")
+            if not exe:
+                raise ValueError("The BaseSpace CLI is not installed. Install it from Set up this computer.")
+            return basespace.BS(exe)
+
+        def bs_get(self, what: str, q: dict) -> dict:
+            if what == "status":
+                exe = basespace.find_bs("")
+                if not exe:
+                    return {"found": False}
+                b = basespace.BS(exe)
+                ver = ""
+                try:
+                    ver = (subprocess.run([*exe, "--version"], capture_output=True, text=True, timeout=20).stdout or "").strip().splitlines()[0]
+                except Exception:  # noqa: BLE001
+                    pass
+                return {"found": True, "cli": exe[0], "version": ver, "logged_in": b.logged_in(), "network": bsdoctor._online()}
+            b = self.bs_client()
+            if what == "apps":
+                return {"apps": bsapps.search_apps(b, (q.get("term") or [""])[0])}
+            if what == "options":
+                return {"schema": bsapps.app_schema(b, (q.get("app") or [""])[0])}
+            if what == "account":
+                return bsapps.list_account(b, int((q.get("limit") or ["30"])[0]))
+            if what == "state":
+                name = (q.get("run") or [""])[0]
+                cfg = wizard.bs_cfg_for_run(self.runs, name)
+                return {"state": basespace.status(Path(cfg["outdir"])), "cfg": {k: cfg[k] for k in ("experiment_name", "run_dir", "outdir")}}
+            if what == "diagnose":
+                sid = (q.get("id") or [""])[0]
+                run = (q.get("run") or [""])[0]
+                out = (self.runs / wizard.run_name({"run_name": run})) if run and WS.available() else workspace.home_dir() / "setup"
+                return bsdoctor.diagnose_session(b, sid, out)
+            return {"error": "unknown endpoint"}
+
+        def bs_op(self, body: dict) -> dict:
+            """Quick actions run now; anything that sends data, spends credits or takes long runs as a job (output in the console)."""
+            op = body.get("op", "")
+            home = workspace.home_dir() / "setup"
+            home.mkdir(exist_ok=True)
+            exe = basespace.find_bs("")
+            if op == "open_license":
+                return {"url": bsapps.open_license(str(body.get("app_id", "")))}
+            if not exe:
+                raise ValueError("The BaseSpace CLI is not installed. Install it from Set up this computer.")
+            b = basespace.BS(exe)
+            if op == "login":
+                jid = start_job("bs login", [{"title": "Sign in to BaseSpace (a browser window opens)", "argv": [*exe, "auth"], "progress": None}], home, root)
+                return {"id": jid}
+            if op == "doctor":
+                cfg = wizard.bs_cfg_for_run(self.runs, body["run"]) if body.get("run") else {
+                    "run_dir": body.get("run_dir"), "samplesheet_name": body.get("samplesheet_name") or "SampleSheet.csv",
+                    "experiment_name": body.get("name") or "", "outdir": str(workspace.home_dir() / "setup"), "corrected_sheet": None}
+                m = re.search(r'<Run Id="([^"]+)"', (Path(cfg["run_dir"]) / "RunInfo.xml").read_text(errors="replace")) if cfg.get("run_dir") and (Path(cfg["run_dir"]) / "RunInfo.xml").exists() else None
+                cfg = dict(cfg, run_id=m.group(1) if m else None, download_bytes=int(body.get("download_bytes") or 0), app_name=body.get("app_name") or "BCL Convert")
+                return bsdoctor.doctor(b, cfg)
+            if op in ("fix_sheet", "resume_basespace"):
+                cfg = wizard.bs_cfg_for_run(self.runs, body["run"])
+                args = ["bs", "fix-sheet", "--variant", body.get("variant") if body.get("variant") in ("fixed", "i5rc") else "fixed"] if op == "fix_sheet" else None
+                if args is None:
+                    raise ValueError("use Resume on the run (it continues the BaseSpace steps from where they stopped)")
+                args += ["--run-dir", cfg["run_dir"], "--samplesheet-name", cfg["samplesheet_name"], "--outdir", cfg["outdir"], "--name", cfg["experiment_name"],
+                         "--confirm-cloud"] + (["--corrected-sheet", cfg["corrected_sheet"]] if cfg.get("corrected_sheet") else [])
+                jid = start_job("bs fix sheet " + cfg["run"], [wizard.genosuv_step("Create and upload the corrected sample sheet", *args)], self.runs / cfg["run"], root)
+                return {"id": jid}
+            if op == "launch_app":
+                if not body.get("confirm_cloud"):
+                    raise ValueError("Confirm that this may send work to Illumina's cloud and use iCredits.")
+                app_id = str(body.get("app_id", ""))
+                schema = bsapps.app_schema(b, app_id)
+                clean, errs = bsapps.validate_options(schema, body.get("options") or {}, body.get("app_name") or app_id)
+                if errs:
+                    raise ValueError("Check the options: " + "; ".join(errs))
+                tag = re.sub(r"[^A-Za-z0-9_.-]+", "_", (clean.get("app-session-name") or app_id))[:50]
+                base = (self.runs / "basespace_apps" / tag) if WS.available() else home / tag
+                base.mkdir(parents=True, exist_ok=True)
+                (base / "options.json").write_text(json.dumps(body.get("options") or {}), encoding="utf-8")
+                step = wizard.genosuv_step(f"Run {body.get('app_name') or app_id} on BaseSpace", "bs", "launch", "--app", app_id, "--app-name", body.get("app_name") or "",
+                                           "--options-file", base / "options.json", "--outdir", base, "--confirm-cloud")
+                return {"id": start_job("bs app " + tag, [step], base, root), "dir": str(base)}
+            if op == "abort":
+                if not body.get("confirm"):
+                    raise ValueError("Aborting stops the session for good; confirm to continue.")
+                bsapps.abort_session(b, str(body.get("id", "")))
+                return {"ok": True}
+            if op == "trash":
+                bsapps.trash(b, str(body.get("kind", "")), str(body.get("id", "")), str(body.get("confirm", "")))
+                return {"ok": True}
+            if op == "upload_fastq":
+                if not body.get("confirm_cloud"):
+                    raise ValueError("Confirm that these reads may be uploaded to Illumina's cloud.")
+                src = Path(str(body.get("src", "")))
+                if not src.is_dir():
+                    raise ValueError("choose the folder with the FASTQ files")
+                step = wizard.genosuv_step("Upload FASTQ files to BaseSpace", "bs", "upload-fastq", "--src", src, "--project", str(body.get("project", "")),
+                                           "--staging", (self.runs / "basespace_upload_staging" if WS.available() else home / "upload_staging"), "--confirm-cloud")
+                return {"id": start_job("bs upload fastq", [step], home, root)}
+            raise ValueError("unknown BaseSpace action")
+
+        def git_op(self, body: dict) -> dict:
+            """All git actions. Quick ones run now; fetch/pull/push/clone/GitHub run as jobs so the console shows their output."""
+            op = body.get("op", "")
+            repo = self.git_repo(body) if op != "clone" else None
+            if op == "repo_set":
+                cfg = workspace.load_config()
+                cfg["git_repo"] = str(repo)
+                workspace.save_config(cfg)
+                return {"repo": str(repo)}
+            with GIT_LOCK:
+                if op == "init":
+                    return gitops.init(repo, body.get("branch") or "main", bool(body.get("first_commit")), body.get("message") or "Initial commit")
+                if op == "identity":
+                    gitops.set_identity(repo, body.get("name"), body.get("email"), body.get("scope") or "local")
+                    return {"ok": True}
+                if op == "stage":
+                    gitops.stage(repo, body.get("paths") or None)
+                    return {"ok": True}
+                if op == "unstage":
+                    gitops.unstage(repo, body.get("paths") or None)
+                    return {"ok": True}
+                if op == "commit":
+                    return gitops.commit(repo, body.get("message", ""), body.get("override", ""))
+                if op == "branch_create":
+                    gitops.create_branch(repo, body.get("name", ""), bool(body.get("switch", True)))
+                    return {"ok": True}
+                if op == "checkout":
+                    gitops.checkout(repo, body.get("name", ""))
+                    return {"ok": True}
+                if op == "remote_set":
+                    gitops.set_remote(repo, body.get("name") or "origin", body.get("url", ""))
+                    return {"ok": True}
+                if op == "remote_remove":
+                    gitops.remove_remote(repo, body.get("name", ""))
+                    return {"ok": True}
+            if op in ("fetch", "pull", "push", "clone", "gh_login", "gh_setup_git", "gh_create"):
+                if op == "push" and not body.get("confirm"):
+                    i = gitops.info(repo)
+                    raise ValueError(f"confirm the push: {i.get('ahead', 0)} commit(s) on '{i.get('branch')}' will be sent to "
+                                     + (i["remotes"][0]["url"] if i.get("remotes") else "the remote"))
+                if any(v["state"] == "running" and v.get("kind") == "git" for v in JOBS.values()):
+                    raise ValueError("another git operation is still running: wait for it to finish")
+                cmd = gitops.argv(op, repo if op != "clone" else None, url=body.get("url"), dest=body.get("dest"),
+                                  name=body.get("name"), visibility=body.get("visibility"))
+                jrun = Path(body.get("dest")) if op == "clone" else (repo or workspace.home_dir())
+                jid = start_job(f"git {op}", [{"title": f"git {op}", "argv": cmd, "progress": None}], workspace.home_dir() / "setup", root)
+                JOBS[jid]["kind"] = "git"
+                if op == "clone":
+                    cfg = workspace.load_config()
+                    cfg["git_repo"] = str(body.get("dest"))
+                    workspace.save_config(cfg)
+                return {"id": jid}
+            raise ValueError("unknown git action")
+
+        def change_workspace(self, body: dict, retry: bool = False) -> dict:
+            """Switch the working folder (validated, never while a run is active). retry=True just re-checks the current one."""
+            global WS
+            with LOCK:
+                busy = [v["label"] for v in JOBS.values() if v["state"] == "running"]
+                if busy:
+                    raise ValueError("a run is in progress (" + busy[0] + "). Wait for it or cancel it before changing the working folder.")
+                if retry:
+                    if not WS.available():
+                        raise ValueError(self.unavailable_msg())
+                    _activate()
+                    return WS.describe()
+                rep = workspace.check(body.get("path", ""))
+                if not rep["ok"]:
+                    raise ValueError(rep["errors"][0] if rep["errors"] else "that folder cannot be used")
+                p = Path(rep["path"])
+                if not p.exists():
+                    if not body.get("create"):
+                        raise ValueError("that folder does not exist yet: confirm to create it")
+                    p.mkdir(parents=True, exist_ok=True)
+                workspace.remember(p)
+                old = str(WS.path)
+                WS = workspace.Workspace(p, "saved")
+                _activate()
+                if SLOG:
+                    SLOG.event("workspace_changed", previous=old, now=str(p))
+                return dict(WS.describe(), warnings=rep["warnings"])
+
+        def user_defaults(self) -> dict:
+            try:
+                return json.loads((workspace.home_dir() / "user_defaults.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return {}
+
+        def api_post(self, path: str, raw: bytes):
+            body = json.loads(raw or b"{}")
+            if path == "/api/start":
+                if body.get("resume"):                  # re-run a failed/interrupted run with its saved settings
+                    st = wizard.read_state(self.runs / wizard.run_name({"run_name": body["resume"]}))
+                    if not st or not st.get("cfg"):
+                        raise ValueError("no saved settings for that run")
+                    body = dict(st["cfg"], fresh=bool(body.get("fresh")))
+                nm = wizard.run_name(body)
+                if any(v["state"] == "running" and v["run"] == nm for v in JOBS.values()):   # before any file is touched
+                    raise ValueError(f"'{nm}' already has a run in progress. Wait for it, cancel it, "
+                                     "or use a different run name.")
+                body = dict(body, _user_defaults=self.user_defaults())
+                run, steps = wizard.build_plan(body, self.runs)
+                jid = start_job(f"{body.get('kind')} {run.name}", steps, run, root,
+                                cfg=self.saved_cfg(body, run))
+                return self.jsend(200, {"id": jid, "run": run.name})
+            if path.startswith("/api/cancel/"):
+                j = JOBS.get(path[12:])
+                if not j:
+                    return self.jsend(404, {"error": "unknown job"})
+                j["cancel"] = True
+                if SLOG:
+                    SLOG.event("job_cancel", job=path[12:])
+                if j.get("proc"):
+                    _kill_tree(j["proc"])
+                return self.jsend(200, {"ok": True})
+            if path == "/api/wslconfig":
+                from . import wslconfig
+                r = wslconfig.write(body.get("values") or {})
+                return self.jsend(200, dict(wslconfig.status(), changed=r["changed"]))
+            if path == "/api/wslconfig/shutdown":
+                from . import wslconfig
+                return self.jsend(200, wslconfig.shutdown(any(j["state"] == "running" for j in JOBS.values())))
+            if path == "/api/setup/install":
+                st = installer.status()
+                plan = installer.plan(list(body.get("ids") or []), st)
+                if not plan["steps"]:
+                    return self.jsend(200, {"id": None, "skipped": plan["skipped"], "needs_restart": plan["needs_restart"]})
+                home = workspace.home_dir() / "setup"
+                home.mkdir(exist_ok=True)
+                jid = start_job("install " + ", ".join(body.get("ids") or []), plan["steps"], home, root)
+                return self.jsend(200, {"id": jid, "skipped": plan["skipped"], "needs_restart": plan["needs_restart"]})
+            if path == "/api/bs/op":
+                return self.jsend(200, self.bs_op(body))
+            if path == "/api/git/op":
+                return self.jsend(200, self.git_op(body))
+            if path == "/api/restart":
+                busy = [v["label"] for v in JOBS.values() if v["state"] == "running"]
+                if busy:
+                    raise ValueError("a run is in progress (" + busy[0] + "). Restarting would interrupt it: wait for it or cancel it first.")
+                self.jsend(200, {"restarting": True})
+                threading.Timer(0.8, _restart).start()
+                return
+            if path in ("/api/workspace/set", "/api/workspace/retry"):
+                return self.jsend(200, self.change_workspace(body, retry=path.endswith("retry")))
+            if path == "/api/defaults":                # remember the user's own defaults (validated; {} resets to built-in)
+                vals = wizard.validate_params(body.get("params"))
+                keep = {k: v for k, v in vals.items() if v != wizard.PARAM_BY_ID[k]["default"] and k not in wizard.NO_SAVE}
+                (workspace.home_dir() / "user_defaults.json").write_text(json.dumps(keep, indent=1), encoding="utf-8")
+                SLOG.event("defaults_saved", changed=",".join(sorted(keep)) or "none")
+                return self.jsend(200, {"saved": keep})
+            if path == "/api/reveal":
+                extra = []
+                for j in JOBS.values():
+                    extra.append((j.get("cfg") or {}).get("run_dir"))
+                for d in self.runs.iterdir():
+                    st = wizard.read_state(d) if d.is_dir() else None
+                    extra.append(((st or {}).get("cfg") or {}).get("run_dir"))
+                rel = body.get("rel")
+                target = str(self.runs / rel) if rel is not None else body.get("path", "")
+                return self.jsend(200, {"opened": wizard.reveal(target, self.runs, extra)})
+            self.jsend(404, {"error": "unknown endpoint"})
+
+        def do_POST(self):
+            if not self.host_ok():
+                return self.send(403, page("Forbidden", "<section>Unexpected Host header.</section>"))
+            if self.path.startswith("/api/"):
+                if not WS.available() and not self.path.startswith(self.NO_WS):
+                    return self.jsend(503, {"error": self.unavailable_msg(), "workspace": WS.describe()})
+                if not self.same_origin() or self.headers.get("Origin") is None and "application/json" not in (self.headers.get("Content-Type") or ""):
+                    return self.jsend(403, {"error": "cross-origin request refused"})
+                try:
+                    return self.api_post(urlparse(self.path).path, self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                except Exception as e:  # noqa: BLE001
+                    return self.jsend(400, {"error": _err(e)})
+            if not self.same_origin():
+                return self.send(403, page("Forbidden", "<section>Cross-origin request refused.</section>"))
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > MAX_UPLOAD:
+                return self.send(413, page("Too large", "<section class=err>Upload too large.</section>"))
+            raw = self.rfile.read(n)
+            path = urlparse(self.path).path
+            try:
+                if path == "/prepare":
+                    return self.prepare(raw)
+                if path == "/demo":
+                    return self.demo(raw)
+            except Exception as e:  # noqa: BLE001
+                return self.send(400, page("Error", f"<section class=err>{html.escape(type(e).__name__)}: {html.escape(str(e))}</section>"))
+            self.send(404, page("Not found", "<section>Not found.</section>"))
+
+        def prepare(self, raw: bytes):
+            fields, files = parse_multipart(self.headers, raw)
+            if "samplesheet" not in files or "metadata" not in files:
+                raise ValueError("SampleSheet and metadata files are required")
+            name = safe_name(fields.get("run", ""), time.strftime("run_%Y%m%d_%H%M%S"))
+            d = self.runs / name
+            (d / "input").mkdir(parents=True, exist_ok=True)
+            ss, md = d / "input" / "SampleSheet.csv", d / "input" / "metadata.xlsx"
+            ss.write_bytes(files["samplesheet"][1]); md.write_bytes(files["metadata"][1])
+            step = ["prepare", "--samplesheet", str(ss), "--metadata", str(md), "--outdir", str(d / "prepare")]
+            if "runinfo" in files and files["runinfo"][1]:
+                ri = d / "input" / "RunInfo.xml"
+                ri.write_bytes(files["runinfo"][1])
+                step += ["--run-dir", str(d / "input")]
+            jid = start_job(f"prepare {name}", [step], d, root)
+            self.redirect(f"/job/{quote(jid)}")
+
+        def demo(self, raw: bytes):
+            fields, _ = parse_multipart(self.headers, raw) if "multipart" in (self.headers.get("Content-Type") or "") else (
+                {k: v[0] for k, v in __import__("urllib.parse", fromlist=["parse_qs"]).parse_qs(raw.decode()).items()}, {})
+            n = max(6, min(200, int(fields.get("n") or 24)))
+            name = time.strftime("demo_%Y%m%d_%H%M%S")
+            d = self.runs / name
+            ins, out = d / "input", d / "results"
+            steps = [
+                ["demo", "--outdir", str(ins), "--n", str(n)],
+                ["prepare", "--run-dir", str(ins), "--samplesheet", str(ins / "SampleSheet.csv"),
+                 "--metadata", str(ins / "metadata.xlsx"), "--outdir", str(d / "prepare")],
+                ["consensus-qc", str(ins / "consensus.fasta"), "--out", str(out / "consensus_qc.tsv")],
+                ["lineage", str(ins / "consensus.fasta"), "--refs", str(ins / "refs.fasta"), "--out", str(out / "lineage.tsv")],
+                ["summarize", "--metadata", str(d / "prepare" / "metadata.clean.tsv"), "--crosswalk", str(d / "prepare" / "crosswalk.tsv"),
+                 "--consensus-qc", str(out / "consensus_qc.tsv"), "--lineage", str(out / "lineage.tsv"),
+                 "--run-id", name, "--out", str(out / "sample_table.tsv")],
+                ["report", str(out / "sample_table.tsv"), "--out", str(out / "genosuv_report.html"), "--run-id", name],
+            ]
+            jid = start_job(f"demo {name}", steps, d, root)
+            self.redirect(f"/job/{quote(jid)}")
+
+    return H
+
+
+def serve(host: str = "127.0.0.1", port: int = 8765, root: str | Path = ".", window: bool = True, workdir: str | None = None):
+    global SERVER_ARGV
+    SERVER_ARGV = ["serve", "--host", host, "--port", str(port), "--root", str(root)] + (["--workdir", workdir] if workdir else [])
+    handler = make_handler(Path(root), workdir, use_config=True)
+    srv = None
+    for attempt in range(40):                  # after a restart the old process may still hold the port for a moment
+        try:
+            srv = ThreadingHTTPServer((host, port), handler)
+            break
+        except OSError:
+            if attempt == 39:
+                raise
+            time.sleep(0.5)
+    srv.allow_remote = host not in ("127.0.0.1", "localhost", "::1")
+    print(f"GenoSuv UI on http://{host}:{port}/  (working folder: {WS.path}" + ("" if WS.available() else "  [NOT AVAILABLE]") + "); Ctrl+C to stop")
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        print("WARNING: no authentication; anyone who can reach this port can read run data.", file=sys.stderr)
+    if window and not srv.allow_remote:
+        from . import appwindow
+        threading.Timer(0.8, lambda: print("opened:", appwindow.open_app_window(
+            f"http://127.0.0.1:{port}/", workspace.home_dir() / "app_profile"))).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    if SLOG:
+        SLOG.event("server_stop")
+    return 0

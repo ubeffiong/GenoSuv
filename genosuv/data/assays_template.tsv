@@ -1,0 +1,4 @@
+# GenoSuv assay table (tab-separated). ADD ONLY SEQUENCES YOU HAVE VERIFIED against the source paper / kit insert.
+# role: F = sense primer, R = antisense primer (5->3 as ordered), P = probe. segment: S, L or * (any).
+# IUPAC codes allowed. Commercial kits (e.g. RealStar) often do not disclose oligos: evaluate those empirically (Ct) instead.
+assay	oligo	role	segment	sequence

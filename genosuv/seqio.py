@@ -1,0 +1,85 @@
+"""FASTA I/O and small sequence utilities (standard library only)."""
+from __future__ import annotations
+
+import gzip
+import itertools
+import re
+
+IUPAC = {
+    "A": "A", "C": "C", "G": "G", "T": "T", "U": "T",
+    "R": "AG", "Y": "CT", "S": "CG", "W": "AT", "K": "GT", "M": "AC",
+    "B": "CGT", "D": "AGT", "H": "ACT", "V": "ACG", "N": "ACGT",
+}
+_COMP = str.maketrans("ACGTUWSMKRYBDHVNacgtuwsmkrybdhvn", "TGCAAWSKMYRVHDBNtgcaawskmyrvhdbn")
+
+CODON = {}
+_bases = "TCAG"
+_aas = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+for (a, b, c), aa in zip(itertools.product(_bases, repeat=3), _aas):
+    CODON[a + b + c] = aa
+
+
+def _open(path):
+    path = str(path)
+    return gzip.open(path, "rt") if path.endswith(".gz") else open(path, "rt")
+
+
+def read_fasta(path) -> dict:
+    seqs: dict = {}
+    name = None
+    with _open(path) as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith(">"):
+                name = line[1:].split()[0]
+                if name in seqs:
+                    raise ValueError(f"duplicate FASTA id {name} in {path}")
+                seqs[name] = []
+            elif name is not None:
+                seqs[name].append(line)
+    return {k: "".join(v).upper().replace("U", "T") for k, v in seqs.items()}
+
+
+def write_fasta(seqs: dict, path, width: int = 70):
+    with open(path, "w") as fh:
+        for k, s in seqs.items():
+            fh.write(f">{k}\n")
+            for i in range(0, len(s), width):
+                fh.write(s[i:i + width] + "\n")
+
+
+def revcomp(s: str) -> str:
+    return s.translate(_COMP)[::-1]
+
+
+def translate(nt: str) -> str:
+    return "".join(CODON.get(nt[i:i + 3], "X") if "N" not in nt[i:i + 3] else "X"
+                   for i in range(0, len(nt) - 2, 3))
+
+
+def base_match(oligo_base: str, target_base: str) -> bool:
+    """True if IUPAC sets overlap fully-compatibly (target base must be inside oligo set)."""
+    o = IUPAC.get(oligo_base, "")
+    t = IUPAC.get(target_base, "")
+    if not o or not t:
+        return False
+    return set(t) <= set(o)
+
+
+def kmers(s: str, k: int) -> set:
+    return {s[i:i + k] for i in range(len(s) - k + 1) if re.fullmatch(r"[ACGT]+", s[i:i + k])}
+
+
+def find_orfs(nt: str, min_aa: int = 100):
+    """Forward-strand ORFs starting with ATG: yields (start0, end0, protein)."""
+    for frame in range(3):
+        prot = translate(nt[frame:])
+        pos = 0
+        for chunk in prot.split("*"):
+            m = chunk.find("M")
+            if m != -1 and len(chunk) - m >= min_aa:
+                start = frame + (pos + m) * 3
+                yield start, start + (len(chunk) - m) * 3, chunk[m:]
+            pos += len(chunk) + 1

@@ -1,0 +1,373 @@
+# Lassa Fever Run 261031 (NS500300_0008) — Bioinformatics Research Plan
+
+## Context
+IHVN sequenced a Lassa fever (LF) batch and wants every relevant bioinformatics research avenue, plus an honest view of which of the field's named gaps (the two pasted analyses) this dataset can actually address. I inspected the run folder read-only; the plan below is grounded in what is really there, not generic.
+
+## What the data actually is (verified from the folder)
+- **Raw run only**: BCL (`.bcl.bgzf`) + InterOp, **no FASTQs/BAMs/consensus yet**. Step 0 is demultiplexing.
+- NextSeq 500 (NS500300), flowcell HV7NWBGY2, 2x145 + 2x10 UDI, completed as planned; cluster density 317 K/mm², 69.6% PF, ~175 Gb yield.
+- **Library prep: "ILMN Rapid RNA Prep with Enrichment"** (probe-capture). Consequence: good for LASV consensus genomes and for any pathogen *on the capture panel*; **not** unbiased metagenomics and **not** a host transcriptome. Panel identity must be confirmed (Illumina VSP / custom LASV / other).
+- Metadata (`Lassa_Seq_metadata.xlsx`, 190 unique samples): **136 PCR-positive, 54 PCR-negative**; states Bauchi 140, Taraba 34, Gombe 11, Plateau 5; 31 LGAs (Toro 53, Bauchi 30, Ganjuwa 16, Tafawa Balewa 12, Kirfi 12, Jalingo 10); collections Nov 2021 – Mar 2026 (IDs ATBU/MOGID/LF/21–26); age/sex mostly complete.
+- Positives: GPC Ct 17.6–33.2 (median 23.0), L Ct 15.5–36.0 → mostly high-titre, favourable for full genomes. Ct recorded only for positives.
+- Outcome: positives Dead 39 / Alive 15 / Unknown 82; **negatives Dead 28 / Alive 26** (outcome known for all 54; 52% fatal — a striking, unexplained signal).
+- Dates: onset present for 130/190 (29 of the 54 negatives); collection 173/190.
+
+## Data-quality issues to fix before analysis (blockers)
+1. **SampleSheet cycle mismatch**: `OverrideCycles Y151;I10;I10;Y151` vs run actually 145 cycles → must be `Y145;I10;I10;Y145` or BCL Convert will fail/mis-trim.
+2. **ID reconciliation**: sample sheet has ~196 unique IDs (truncated to the numeric tail, e.g. `54`, `057`, `1332_A`) vs 190 in metadata; ~8 metadata IDs absent from the sheet and ~6 sheet IDs absent from metadata (e.g. `60`, `4277`, `3285`, `3990`, `751`); one duplicate metadata ID (`…/25/8250`); the sheet contains two data blocks (BCLConvert + a cloud/second section). Build a validated sample-ID crosswalk (sheet ↔ metadata ↔ lab ID).
+3. Confirm negatives have no negative-control/ NTC wells (none identifiable in the sheet) — needed for any "detected" call.
+4. Missing metadata: 82 positives with unknown outcome, ~60 missing onset, no Ct for negatives, no treatment (ribavirin), HCW/exposure, residence ward, clinical features of the negatives.
+
+## Which pasted-gap claims this data can / cannot address
+| Gap | Verdict | Why |
+|---|---|---|
+| Geographic blind spots (7 countries w/o data) | **No** | Nigeria-only. But **sub-national** blind spot **Yes**: Bauchi/Taraba/Gombe/Plateau (NE/N-central) are far less represented than Edo/Ondo/Ebonyi. |
+| Under-characterised lineages I & VI | **Possible, uncertain** | Lineage I is historically Jos/Plateau (5 Plateau samples = candidate lineage I, check first). Lineage VI is rodent-linked in the south — unlikely here. Bauchi/Taraba/Gombe lineage unknown until called; expect II/III, possibly divergent sublineages. |
+| Cross-lineage epitope/GPC mutational maps | **Partial** | Large, well-metadata'd Nigerian GPC set from the NE → strong for lineages present; cannot give *pan-lineage* maps alone; combine with public sequences. In-silico coverage vs vaccine inserts/mAb epitopes only (no wet-lab escape data). |
+| Host–pathogen multi-omics (transcriptomics/proteomics) | **No (largely)** | Capture enrichment removes the host transcriptome; no proteomics. Only host-genetics if re-consented. Don't claim it. |
+| Aetiology of LASV-negative febrile illness | **Partial** | 54 negatives are real; but capture panel limits to panel targets. Re-prep (total RNA mNGS) needed for open-ended discovery. |
+| Diagnostic assay vs circulating diversity | **Yes (strongest)** | Positives with Ct (GPC+L) + genomes → primer/probe mismatch vs Ct; negatives to check false-negative possibility. |
+| Burden, therapeutics, CoP, vaccine acceptance, sequelae | **No** | Need serosurveys/trials/social science. |
+
+## Research workstreams (ordered by value/feasibility)
+**A. Genomic characterisation & lineage (foundation)** — demux → fastp → host depletion → map to multi-lineage LASV refs (S+L) → iVar/ivar-free capture-aware consensus (depth≥10×) → Nextclade LASV S/L/GPC datasets + CLASV → MAFFT → IQ-TREE2 → TreeTime. Output: lineage/sublineage per sample, completeness table, novel/divergent clusters, first NE-Nigeria genomic baseline (pre-vaccine).
+
+**B. Diagnostic-gap / in-silico assay evaluation (highest translational value)** — map primers/probes of assays used in NCDC network (Altona RealStar, GPC/L assays used at ATBU — the metadata names *GPC* and *L* targets) onto consensus genomes; mismatch counts/positions (3′-weighted); regress mismatch burden vs GPC/L Ct and GPC–L Ct discordance; flag samples with GPC vs L Ct divergence as probable mismatch cases; re-examine negatives with LASV reads.
+
+**C. Negative-cohort analysis (54 samples)** — (1) LASV read recovery in negatives (low-level/divergent LASV missed by PCR); (2) detection of other panel pathogens with pre-registered thresholds (RPM, breadth, control-adjusted) — requires NTC/extraction blanks; (3) describe the 28 deaths vs 26 survivors among negatives (hospital referral bias; flag, don't over-interpret); (4) decide on re-prep with unbiased mNGS for unresolved negatives.
+
+**D. Phylogeography & transmission** — BEAST X discrete trait (LGA/state), tMRCA, skygrid; spillover vs human-to-human using onset/collection dates (Toro, Bauchi, Ganjuwa clusters, year clusters 2022/2024). Needs onset dates (only 130/190) + contact data for serial-interval claims → framed as hypothesis-generating.
+
+**E. Immunoinformatics / vaccine-coverage baseline** — GPC substitutions vs rVSVΔG-LASV-GPC (lineage IV) and ChAdOx1 inserts, mAb epitope classes (37.7H, 12.1F, 8.9F, arevirumab), N-glycan site gain/loss, HLA-agnostic T-cell conservation. Frame as pre-rollout coverage assessment.
+
+**F. Intrahost diversity, reassortment, recombination** — only with both segments at adequate depth; capture bias acceptable for iSNV with caveats (≥100×, ≥3%, strand filter); S vs L tanglegram; validate recombination reads. Exploratory.
+
+**G. Outcome associations (pilot)** — viral load (Ct), lineage/sublineage, GPC variants vs fatal outcome among the 54 positives with known outcome (small n → descriptive/Firth logistic, adjust age/sex/state; note survivorship/reporting bias).
+
+**H. Infrastructure & data sharing** — containerised Nextflow pipeline (FASTQ→consensus→QC→lineage→primer-mismatch table), Nextstrain build for NE Nigeria, push lineage calls to the NCDC/SORMAS/DHIS2 line list, deposit in ENA/GenBank/Pathoplexus after ethics/ABS check.
+
+## Complete catalogue of genomic-surveillance research possible with this data
+Legend: ✅ doable now · ⚠️ doable with extra metadata/data · ❌ not with this data.
+
+**1. Pathogen characterisation**
+- ✅ Lineage/sublineage assignment (I–VII) per sample; novel/divergent cluster detection
+- ✅ Full-genome S + L segment (GPC, NP, Z, L) variant catalogue; per-gene dN/dS, site-specific selection (FEL/MEME/FUBAR/BUSTED)
+- ✅ Genome completeness/coverage vs Ct (viral-load–sequenceability relationship)
+- ✅ Amino-acid substitution mapping, N-glycosylation sites, conserved/variable regions
+- ⚠️ Intrahost iSNVs, minority variants, bottlenecks (capture data, needs depth)
+- ⚠️ Reassortment (S vs L discordance) and recombination (needs both segments at good depth)
+- ✅ Comparison with public sequences (NCBI/ENA/Pathoplexus) — context tree
+
+**2. Molecular epidemiology / phylogenetics**
+- ✅ ML and time-scaled trees; root-to-tip temporal signal; substitution rate; tMRCA per cluster
+- ✅ Cluster definition by SNP-distance thresholds; transmission-cluster size/duration
+- ✅ Phylogeography: state/LGA introductions, movement between Bauchi–Taraba–Gombe–Plateau (BEAST X/ discrete traits, TreeTime mugration)
+- ✅ Phylodynamics: effective population size (skygrid), seasonality of lineages across 2021–2026
+- ⚠️ Spillover vs human-to-human ratio (needs onset dates/contacts; 130/190 onset available)
+- ⚠️ Serial interval/generation time bounds (needs tight epi linkage)
+- ✅ Genomic-geographic risk mapping by LGA (hotspots: Toro, Bauchi, Ganjuwa, Kirfi, Tafawa Balewa, Jalingo); genetic-vs-geographic distance (Mantel test, isolation-by-distance)
+- ✅ Temporal lineage turnover and persistence/endemicity (multi-year circulation within same LGA)
+
+**3. Clinical / host–pathogen (descriptive)**
+- ✅ Viral load (Ct) vs outcome, age, sex, state
+- ✅ Genotype/lineage/GPC variant vs fatality (pilot, n≈54 with outcome)
+- ✅ Age/sex-specific distribution (children vs adults — many paediatric cases)
+- ⚠️ Delay onset→hospitalisation→collection and outcome (date-based)
+- ❌ Host transcriptomics/proteomics (capture library); ⚠️ host genetics only with new consent
+
+**4. Diagnostics & laboratory surveillance**
+- ✅ In-silico primer/probe mismatch of all circulating assays vs consensus genomes
+- ✅ GPC vs L Ct discordance as signal of target-site variation
+- ✅ Detection of LASV reads in PCR-negatives (false-negative audit)
+- ✅ Capture efficiency, on-target %, per-batch QC, library-prep/lab performance benchmarking
+- ⚠️ Contamination/index-hopping and carry-over surveillance (needs NTCs)
+
+**5. Differential diagnosis / co-infection surveillance (negatives, and positives)**
+- ✅ Panel-limited detection of other viral/bacterial pathogens in 54 symptomatic negatives (and co-infections in positives)
+- ⚠️ Open-ended pathogen discovery (needs unbiased mNGS libraries)
+- ✅ Outcome comparison in negatives (28 dead/26 alive) as an under-recognised mortality signal
+
+**6. Countermeasure surveillance**
+- ✅ GPC coverage vs vaccine inserts (rVSVΔG-LASV-GPC, ChAdOx1) and mAb epitopes
+- ✅ Antiviral/target-site variation (L polymerase — ribavirin/favipiravir-relevant residues, Z, NP exonuclease sites)
+- ✅ T-cell epitope conservation/HLA-agnostic and common-Nigerian-HLA coverage
+- ⚠️ Pre-/post-vaccine rollout baseline (the key time-bounded value)
+
+**7. One Health**
+- ⚠️ Human–rodent paired phylogenetics (needs rodent/environment sequences)
+- ✅ Comparison of human genomes against public Mastomys/rodent LASV genomes to infer likely reservoir lineages
+
+**8. Surveillance systems / public-health informatics**
+- ✅ Sequencing turnaround-time and metadata-completeness audit (onset→collection→sequencing)
+- ✅ Nextstrain NE-Nigeria build; auto-generated lineage/QC report to NCDC/state epidemiologists
+- ✅ Integration of genomic results into SORMAS/DHIS2/line list
+- ✅ Equity/capacity: Nigerian-led output, local pipeline capacity building
+- ❌ True incidence/burden, serosurvey, therapeutics trials, vaccine acceptance
+
+## Pipeline specification — covers all common bioinformatics steps
+Nextflow (DSL2) + containers (Docker/Singularity), nf-core style, sample-sheet + metadata-driven, config for local/WSL/HPC. Every module versioned, logs + MultiQC.
+
+| Stage | Module (tools) | Output |
+|---|---|---|
+| 0 Run QC | InterOp summary (Illumina `interop`), SampleSheet validator (cycles/indices/IDs) | run_qc.html, validated sheet |
+| 1 Demux | BCL Convert 4.0.3 | FASTQ, index-hopping/undetermined report |
+| 2 Read QC | FastQC, fastp (adapter/quality trim, dedup optional), MultiQC | trimmed FASTQ, QC |
+| 3 Contamination/host | Kraken2/Bracken or KrakenUniq, human read depletion (minimap2/Bowtie2 vs T2T-CHM13), rRNA removal | host %, taxonomic profile |
+| 4 Pathogen screen | Kraken2 + CZ-ID-style rule; mapping to panel references; DIAMOND/BLASTx on unclassified | per-sample pathogen table (RPM, breadth, control-adjusted) |
+| 5 LASV mapping | BWA-MEM2/minimap2 → samtools/Picard (MarkDuplicates, flagstat, mosdepth), per-segment coverage/depth, on-target % | BAM, coverage plots |
+| 6 Consensus | iVar/bcftools consensus + low-coverage masking (N<10×) with primer-clip n/a (capture); optional de novo (SPAdes/MEGAHIT/Trinity) for divergent samples | FASTA per sample, completeness |
+| 7 Variant calling | LoFreq/iVar (iSNV), bcftools, snpEff/SnpSift custom annotation on LASV GFF | VCF + annotated tables |
+| 8 Lineage & QC | Nextclade (LASV S/L/GPC), CLASV, Pangolin-style custom | lineage table, Nextclade QC |
+| 9 Alignment & trees | MAFFT/Augur align, trimAl, IQ-TREE2 (ModelFinder, UFboot, SH-aLRT), TreeTime (clock, mugration), per-segment + concatenated trees | trees, clock report |
+| 10 Phylodynamics | BEAST X/BEAST 2 XML templates (clock/coalescent/discrete-trait), Tracer/LogCombiner summaries | time trees, skygrid |
+| 11 Selection/recomb | HyPhy (FEL, MEME, BUSTED, aBSREL), GARD/RDP5, Tanglegram/discordance test | selection/recomb tables |
+| 12 Clusters/transmission | SNP-distance matrix (snp-dists), clustering (e.g., cutoff-based), TransPhylo/outbreaker2 (if dates), ggtree | cluster table, transmission trees |
+| 13 Diagnostics | Primer/probe mismatch module (seqkit/Biopython, thermodynamic via primer3), Ct correlation | assay-coverage table |
+| 14 Immunoinformatics | GPC mutation map on structure (PDB mapping, PyMOL/ChimeraX scripts), NetNGlyc/ glycan scan, epitope mapping, NetMHCpan/IEDB | epitope/vaccine-coverage report |
+| 15 Statistics | R/Python (tidyverse, lme4/glm, survival), Ct/outcome models, Mantel, PERMANOVA, Fisher/Firth | stats tables, figures |
+| 16 Geospatial/time | LGA maps (sf/geopandas), epi curves, Nextstrain/Auspice export | dashboard JSON |
+| 17 Reporting | Quarto/Rmd automated per-run and per-sample reports; MultiQC; provenance (software versions, ref hashes) | PDF/HTML reports |
+| 18 Data release | ENA/GenBank/Pathoplexus submission table generator, metadata anonymisation/date generalisation checks, FAIR manifest | submission-ready files |
+| 19 Integration | SORMAS/DHIS2 export (CSV/FHIR-ready) and NCDC line-list join | linked results |
+| 20 Optional modules | Host RNA-seq (STAR/salmon/DESeq2) [only if total RNA], metagenomic assembly/MAGs, AMR/virulence (AMRFinderPlus) for bacterial hits, haplotype/minority-variant tracking | add-ons |
+
+Design principles: reproducible (pinned containers, ref hashes), restartable (Nextflow resume), unit-tested on a 5-sample subset and a synthetic LASV truth set, same pipeline runs on future batches (surveillance-ready), and every stage emits tidy tables for the Nextstrain/R layer.
+
+## Phased timeline
+- **Weeks 0–2**: fix SampleSheet, demultiplex (BCL Convert 4.0.3), InterOp QC, ID crosswalk, confirm panel + controls.
+- **Weeks 2–6**: reads QC, consensus, completeness audit, lineage calls (A).
+- **Weeks 4–10**: phylogenetics + assay mismatch (A, B) in parallel.
+- **Weeks 8–16**: negative-cohort analysis (C), phylogeography (D), immunoinformatics (E).
+- **Month 4+**: F, G, pipeline (H), manuscripts; re-prep of negatives if C is inconclusive.
+
+## Expected outputs
+1. NE-Nigeria pre-vaccine LASV genomic baseline (descriptive genomic epi).
+2. Assay-performance / diagnostic-gap paper (strongest).
+3. Lassa-negative febrile illness (panel-limited) paper — upgradeable if mNGS re-prep done.
+4. GPC/vaccine-coverage paper; pipeline methods paper.
+
+## What we need (inputs to request)
+- Confirm: enrichment panel name/targets; whether S and L segments both captured; extraction/NTC/positive controls on the run.
+- Corrected SampleSheet + final ID crosswalk; resolve the duplicate and unmatched IDs.
+- Metadata: onset dates, ward/community, HCW/exposure, ribavirin, outcome for the 82 unknown, clinical features and differential tests (malaria, typhoid, etc.) for negatives.
+- Ethics/consent scope for secondary analyses; NCDC/ATBU/CDC agreement on authorship + data release; ABS/MTA.
+- Compute: ~175 Gb raw → server/WSL with ≥32 GB RAM; reference databases (LASV S/L all lineages, NCBI, panel pathogen refs).
+- Optional additions: unbiased mNGS or total RNA libraries for negatives; rodent/environmental samples for One Health pairing; separate consent for host genetics.
+
+## Verification (once approved)
+- Demux yields: reads/sample, % undetermined, index-hopping (UDI) check; compare to InterOp.
+- Per-sample genome completeness vs Ct (expect monotonic); positives all ≥ threshold, negatives LASV-read-free or explained.
+- Re-derive Nextclade lineage with CLASV (concordance check) and phylogenetic placement with bootstrap ≥95/UFboot.
+- Reconcile all counts against metadata (136 pos / 54 neg) in a final QC table.
+
+## Decision note
+This is a planning deliverable (no code in the repo changes). On approval, first execution steps are Workstream A prerequisites: fix SampleSheet and demultiplex.
+
+---
+
+# Addendum (2026-11-11): coverage audit and extended roadmap
+
+Audit of the built toolkit/pipeline against the literature-derived project list
+(Siddle 2018, Ehichioya 2019, Ashcroft 2022, metagenomic febrile-illness study 2023, recombination 2024, GWAS 2023).
+Status: ✅ built+tested · 🟡 partial/planned · ❌ missing.
+
+| Topic | Status | Gap to close |
+|---|---|---|
+| Lineage and genomic diversity | ✅/🟡 | Add nucleotide diversity (π), segregating sites, per-gene diversity |
+| Diagnostic mismatch | ✅/🟡 | Wire mismatch burden vs Ct analysis; mismatch = hypothesis, not proof |
+| Negative-sample audit | 🟡 | "Was Lassa missed?" report: LASV reads in negatives, Ct/onset timing, independent-assay field |
+| Other causes / co-infections | 🟡 | Co-detection summary by outcome/symptoms; "detected is not causal" caveat in report |
+| Severity vs variant | 🟡 | GPC-variant vs outcome test; adjusted model (age, Ct, care timing) |
+| Within-host diversity | ❌ | iSNV module with depth/error controls |
+| Reassortment / recombination | ❌ | S-vs-L tree discordance, recombination screen (read-level validation) |
+| Selection, TreeTime, BEAST | ❌ | HyPhy and TreeTime processes (tools already in container); BEAST XML templates |
+| Public comparator data | ❌ | Reference-panel builder (GenBank / CVSB / Nigerian refs) with lineage annotation |
+| Extra clinical fields | ❌ | Metadata schema: symptoms, malaria/other tests, treatment, sample timing vs treatment |
+| Nextstrain/Auspice export | ❌ | Auspice JSON export |
+| Simulation and learning | 🟡 | Outbreak/evolution simulator with known truth; tutorial notebooks |
+| Host GWAS (LARGE) | out of scope | Needs genotyping + separate consent |
+
+## Added workstreams (ordered)
+1. **Negatives audit + Ct-vs-mismatch** (small, high value): per-negative LASV read/breadth check, Ct/onset/collection timing, repeat/independent assay columns; regression of Ct on mismatch burden.
+2. **Diversity + variant-outcome**: π, S, per-gene diversity; GPC variant vs outcome (Fisher/Firth), adjusted logistic.
+3. **Evolution module**: S-vs-L discordance (tanglegram/tree-distance), recombination screen, HyPhy selection, TreeTime clock.
+4. **Intrahost variation**: iSNV calling (>=100x, >=3%, strand filter), exclude/flag ribavirin-exposed.
+5. **Data layer**: reference-panel builder, extended clinical schema, Auspice export.
+6. **Simulation and learning**: simulator (coalescent tree -> S/L sequences with lineages, mismatches, clusters, Ct, outcomes, reads), tutorial notebooks, each analysis validated against known truth.
+
+## Principles carried forward
+Detection of a pathogen is not causation; a primer mismatch is not proof of a false negative; phylogenetic closeness is not proof of transmission; outcome analyses are associations on a non-random subset.
+
+---
+
+# Addendum 2: third literature comparison
+
+New workstreams:
+7. **Conserved-region and assay-design module**: per-position conservation across Nigerian genomes (plus public refs), candidate RT-qPCR/RT-LAMP target windows ranked by conservation and entropy, with in-silico specificity checks against the other panel pathogens. Output is candidate regions for wet-lab validation only.
+8. **Pipeline benchmarking**: run the pipeline on simulator data with known truth (lineage, consensus errors, mismatches, clusters) and report accuracy, sensitivity and runtime; optional comparison with alternative tools.
+9. **Exploratory forecasting** (low priority): simple count-based or renewal models on monthly case counts per state. Reported as exploratory only, since about 190 samples across 4 states cannot support a credible forecast.
+
+Existing items to finish: GPC structural mapping (PDB residue mapping and ChimeraX/PyMOL scripts); a contribution to CLASV validation/retraining once curated lineage calls exist; richer severity metadata (symptom duration and grading).
+
+Constraint (explicit): host transcriptomic/proteomic biomarker and ML-classifier work is NOT supported by run 261031. The library is probe-capture (host transcripts depleted), there are no healthy controls and no proteomics. Treat it as a conditional future protocol requiring total-RNA libraries, outcome-linked metadata and controls. Similarly, open-ended pathogen discovery in negatives needs unbiased mNGS re-prep; the current data supports only panel-limited detection.
+
+Out of reach for this dataset: regional geographic blind spots outside Nigeria, and a complete seven-lineage GPC map.
+
+---
+
+# Addendum 3: implementation status (2026-11-11)
+
+All workstreams from addenda 1 and 2 are implemented in the toolkit and tested on simulated truth
+(`genosuv benchmark`: 31 checks, passing on seeds 11, 5 and 23). Pipeline processes for them are in
+`workflows/modules/extras.nf` (written, not executed).
+
+| Workstream | Implemented as | Not done / limits |
+|---|---|---|
+| 1 Negatives audit + Ct-vs-mismatch | `negatives-audit`, `ct-mismatch`, `codetect` | needs NTC on the real run; mapping stats come from the pipeline |
+| 2 Diversity + variant-outcome | `diversity`, `variant-outcome` | ridge logistic, not Firth; small-n warning |
+| 3 Evolution module | `discordance`, `recomb`, TreeTime + HyPhy processes | screens only; RDP5/GARD confirmation is manual |
+| 4 iSNV | `isnv` + VCF step in MAP_CONSENSUS | capture bias; no amplicon primer clipping |
+| 5 Data layer | `build-refs`, `fetch-refs`, `auspice`, extended metadata schema | NCBI fetch untested (network); lineage labels must be curated; Auspice tree is NJ, not time-scaled |
+| 6 Simulation and learning | `simulate`, `benchmark`, `docs/tutorial.md` | tutorial is markdown, not notebooks |
+| 7 Conservation / assay design | `conservation` | candidates only; needs Primer3 + wet-lab validation |
+| 8 Pipeline benchmarking | `benchmark` (accuracy, runtime) | no head-to-head with other tools |
+| 9 Forecasting | `forecast` (backtested vs naive) | exploratory |
+| GPC structure mapping | `structure` (ChimeraX/PyMOL scripts) | needs PDB id and residue offset from the user |
+| CLASV retraining | not done | needs curated lineage calls first |
+| Host omics, GWAS, forecasting beyond exploratory | out of scope for this run | see Addendum 2 |
+
+
+---
+
+# Addendum 4: outstanding items built (2026-11-11)
+
+| Item | Status |
+|---|---|
+| Firth regression for variant-outcome (replaces ridge; finite under separation) | done, tested |
+| Amplicon primer-site masking for iSNV (`isnv --primer-bed`) | done, tested |
+| Lineage concordance vs Nextclade/CLASV + curated-label training table | done, tested (retraining itself still needs curated labels + CLASV code) |
+| `fetch-refs` | tested with a mocked network (parsing, batching, no identifier sent unless `--email`); real NCBI call still unexercised |
+| Runnable notebook (`docs/tutorial.ipynb`) | done; all 8 code cells executed |
+| Nextflow static linter (`tools/nf_lint.py`) | done, included in the test-suite; fixed a DSL2 ternary-call in `main.nf` |
+| Nextflow runtime test, Docker image build, BCL Convert on the real run | NOT done: no runtime available / not permitted here |
+| Time-scaled Auspice, head-to-head benchmark vs other tools | NOT done: need TreeTime/other tools installed |
+| Verified primer, epitope and reference sequences | NOT supplied: user-curated by design |
+
+
+---
+
+# Addendum 5: pipeline executed (2026-11-11)
+
+Nextflow 26.10.5 and Docker were installed (Nextflow inside WSL2: it does not run on native Windows) and the pipeline was run
+end to end on synthetic FASTQs (`tools/smoke_test.sh`, `-profile test,docker`): 41 tasks succeeded. Consensus genomes matched the
+simulated truth with 0 mismatches over 91,539 called bases (18 genomes, 96-99% completeness, low-depth sites masked as N).
+
+Real-execution bugs found and fixed (none were visible to unit tests or `-preview`):
+1. conda `iqtree` is v3 and ships no `iqtree2` binary -> binary is now auto-selected.
+2. `mosdepth --thresholds` requires `--by` -> whole-reference BED added.
+3. reference-picking `awk` split idxstats lines on `|`, so every consensus was empty -> tab-aware parse.
+4. `bcftools filter` rejected the ambiguous `DP` tag -> explicit `INFO/DP` and `FMT/AD`-based alt fraction.
+5. a config boolean was templated as `true` inside Python code -> `True`/`False`.
+6. tasks could request more CPUs than the host has -> global `resourceLimits` cap.
+
+Still not done: run on real data (the run is raw BCL; BCL Convert is Illumina-licensed and untested); time-scaled Auspice;
+head-to-head comparison with other tools; curated primer/epitope/reference inputs.
+
+## Addendum 6 - web UI (2026-11-12)
+`genosuv serve` adds a local, stdlib-only web UI (prepare upload, synthetic demo, run browser, job logs). Tested over HTTP
+(demo job, multipart prepare, traversal and cross-origin refusals; 2 tests). Added `python -m genosuv`. Still open: running on
+real FASTQs (needs BCL Convert), time-scaled Auspice, tool head-to-head, curated inputs.
+
+## Addendum 7 - real-data pilot (2026-11-12)
+- Built `genosuv demux` (open-source BCL demultiplexer; BCL Convert unavailable). Validated on a simulated BCL run with planted
+  truth (both i5 orientations) and on the real run: i5 reverse-complement auto-detected; 2 tiles of lane 1 gave 94% assigned clusters.
+- `tools/build_lasv_panel.py`: panel from 1,391 GenBank LASV S/L sequences -> 166 S + 172 L representatives in data-driven
+  groups (not curated lineage names). Lineage labels still need Nextclade/CLASV or a curated list.
+- Pilot pipeline run on real reads (2 tiles of lane 1, ~0.3% of the run): 591 tasks OK, 44 min. 95/192 samples have LASV-mapping
+  reads, but depth is far too low for genomes (3 positives >50% of S). It validates the plumbing, not the biology.
+- Bugs found on real data: zero-read samples produced 0-byte FASTQs (fixed: valid empty gzip); sample table grew one column
+  group per reference (fixed: per-reference stats stay in the mapstats file).
+- Open: full demux needs ~170 GB output (F: has ~388 GB free, C: ~45 GB).
+
+## Addendum 8 - faster demux and setup window (2026-11-12)
+- Demux rewrite: lazy bgzf index, per-tile work split across all cores (memory-aware), vectorised variant-table index assignment,
+  prefetch thread, LUT-based FASTQ assembly. 2-tile pilot 61 s -> 27 s; output identical to the previous implementation on 384 files.
+  Real-machine caveats: 15 GB RAM caps workers; background load limits scaling (~2x at 4 workers).
+- Setup window (`genosuv serve`): environment check with one-click Java/Nextflow install and image build, folder browser,
+  run detection, disk-space estimate, NCBI reference download, live job log/progress/cancel, WSL execution handled automatically.
+  API tests cover detect/env/start/job, bad Host header, cross-origin POST. Found and fixed: locked-xlsx read on F: (Win32 CopyFile fallback).
+
+## Addendum 9 - tree, session log, footer console (2026-11-12)
+UI gained a lazy working-folder tree, a persistent session log (`runs/.genosuv/`), per-run saved logs, a folder-tree snapshot and a footer mini-console (live output + session log tabs). Wizard is now non-modal so the console stays live while it is open. Tested through the HTTP API (tree, traversal refusal, console, session events, files on disk); layout not visually checked.
+
+## Addendum 10 - resume, copy/reveal, settings (2026-11-12)
+- Resume: per-tile demux checkpoints (atomic JSON + file sizes; truncate-and-continue), completion marker keyed by a fingerprint of
+  run/sheet/settings, non-destructive merge; `run_state.json` per run; server marks left-running jobs 'interrupted'; Resume / Start over in UI;
+  Nextflow `-resume` per-run cache. Tested: simulated crash after a tile -> resume -> output identical to an uninterrupted run.
+- Console Copy (with clipboard fallback), Copy selection, Open folder; tree rows have show-in-file-manager (allow-listed to runs/ and chosen run folders).
+- 30 user-adjustable settings with validated defaults, saved personal defaults, `params_used.json` per run.
+- UI checked in headless Edge at the app-window size (main page, resume card, Options + advanced section) and via DevTools-driven interaction.
+
+## Addendum 11 - Illumina BaseSpace workflow integrated beside the local demultiplexer (2026-11-12)
+- `genosuv/basespace.py` + `genosuv basespace`: upload (watchdog, keep-awake, adopt existing run by name or RunInfo id), corrected sheet upload,
+  BCL Convert launch/adopt, wait, resumable download, FASTQ renaming. `genosuv demux-compare` compares local vs Illumina (counts, optional read identity).
+  Settings (10) in the setup window; consent asked every time and never saved; plan orders: local | basespace | both(+compare).
+- Facts from the user's first upload: 117.4 GB, 2,544 files, ~1.6 MB/s (~13 Mbit/s), projected ~20 h; BaseSpace run id seen via read-only listing;
+  BCL Convert 4.6.2000 available; its launch options: app-session-name, run_folder, sample_sheet, tiles, exclude_tiles.
+- Finding: the sample sheet uploaded with the run has Y151 cycles but the run is 145 cycles, so BCL Convert would fail unless the corrected sheet is supplied (handled by the sheet stage).
+- Unverified live: completed-session status strings, download layout, `sample_sheet` option semantics. Tested with a fake `bs` (tests/fake_bs.py).
+
+## Addendum 12 - user-chosen working folder; stale-server fix (2026-11-12)
+- `genosuv/workspace.py`: normalise/validate (exists-or-creatable, real write probe, system-folder refusal, drive type via GetDriveType,
+  free space, sync-folder / removable / network / path-length / WSL-visibility warnings), per-user config in ~/.genosuv, precedence
+  cli > env > saved > default; server holds a Workspace, checked on every request; unavailable folder => 503 with a clear message, no silent fallback;
+  switching refused while a run is active; personal defaults moved to ~/.genosuv so they survive a folder change.
+- UI: header folder button, folder dialog with live check, unavailable banner with Retry. Checked in headless Edge (dialog, warnings, unplugged-drive refusal).
+- "unknown endpoint" in the Working-folder card: a server process started before the tree feature served a page read fresh from disk. Fixed by reading the
+  page once per process, an API level + build id in /api/runs, a clear out-of-date banner, and an in-place Restart endpoint (refused while a run is active).
+
+## Addendum 13 - installer, Git panel with change tracking, inline panels (2026-11-12)
+- `installer.py`: item catalogue with dependencies (WSL > Docker > image; WSL > Nextflow), admin/restart flags, winget/pip/WSL-script/vendor-download steps,
+  plan() that skips installed items, explains blocked ones and stops at a required restart. BaseSpace CLI URLs verified by HEAD request
+  (win: amd64-windows/bs.exe, linux: amd64-linux/bs, mac: amd64-osx/bs); download is rejected unless it is really an executable.
+- `gitops.py`: status (porcelain v2), diff/show, stage/unstage, commit guard (data/secret/size scan), branches, remotes, push/pull/fetch/clone and GitHub CLI
+  actions as job argv lists; no shell, no prompts, tokens redacted, no force-push. Tested against real git with a local bare remote.
+- UI: Set-up card first on the page (auto-opens when something required is missing), Git card with a live change-count badge, wizard moved inline with
+  Minimise (one-line live status), inline minimisable panels. Checked in headless Edge.
+- Not exercised: real winget/WSL/Docker installs (would change this computer; the planner and commands are unit-tested), GitHub sign-in and repository creation.
+
+## Addendum 14 - report parity, full comparison, run reports (2026-11-12)
+- Local demux now writes Illumina-format Reports (Demultiplex_Stats, Quality_Metrics, Top_Unknown_Barcodes, Index_Hopping_Counts, summary JSON); verified against planted
+  truth (mismatch breakdown, Q30, unknown barcode, hopping) and across crash/resume. FASTQ output unchanged (byte-identical to the earlier version).
+- `demuxcompare.full_compare`: 9 checks with thresholds and a verdict; tolerant of missing/empty/truncated Illumina files (an empty file crashed the reader: fixed).
+- BaseSpace on the real account: `bs list runs` is a summary (no DateUploadCompleted) so the full record is read; a one-file dataset is returned as an object, not a list;
+  'Needs Attention' with a completed upload is not a failure; BCL Convert launch is refused until its license is accepted (explained in plain language, resumable).
+  Download filters verified on the real service (`--exclude '*' --include <name>` fetched 1 of 2,548 files).
+- Per-run report (`sessionreport.py`): overview, attention list, timeline (attempts, per-step durations, failure reasons), inputs, local/Illumina demux, comparison, pipeline results,
+  settings (changed flagged), files; JSON + standalone HTML + collapsible in-page container. Checked in headless Edge.
+- Full runs keep Nextflow's work folder in the run folder (chosen working folder), not in WSL's virtual disk on the system drive (35 GB free).
+- NOT yet verified: Illumina's real report files (column layouts assumed from the documented BCL Convert format; the parser is defensive) because BCL Convert has not run yet.
+
+## Addendum 15 - BaseSpace troubleshooting, generic apps, account tools (2026-11-12)
+- Real-service findings: app-session state lives in ExecutionStatus (Status is empty; the previous wait loop would have waited forever); `bs logs appsession <id>` lists log files and
+  `bs download file -i <asnID_fileID>` fetches them; an old failed FASTQ Generation session in the account failed with a NullReferenceException in GetSequencingStatistics (run statistics
+  unreadable) - now a catalog entry; `bs launch application -i ID --list -f json` gives each app's option schema (TextBox, Numeric, Select, RadioButton, CheckBox, Run/Project/Sample/File choosers).
+- New: bsdoctor (catalog, sheet preflight, health check, session diagnosis), bsapps (any app, FASTQ upload, account, abort, trash), `genosuv bs ...`, /api/bs/*, a BaseSpace panel with
+  four tabs, BaseSpace failure details in the run report. 26 new tests against a stricter fake `bs` (ExecutionStatus, summary listings, object-vs-array, logs, kill, schemas, datasets).
+- Full local split of the real run hit MemoryError at 53% (ten workers plus a busy desktop on a 15 GB PC; WSL's VM alone holds ~6 GB of commit). Checkpoints preserved all work. Fixes: chunk
+  size 262144 -> 65536, retry on failed allocations, worker count from AVAILABLE memory, and a saved worker plan (demux_plan.json) so a resume never invalidates checkpoints.
+- A tests bug found by the fake: `re.escape` of a project name is invalid in the CLI's RE2 filter (escaped space): names are now restricted and matched exactly.
+
+## Addendum 16 - any input type, any operating system (2026-11-12)
+- Input is no longer BCL-only. `genosuv detect` / `genosuv ingest` and the "Choose your data" step recognise a BCL run folder, FASTQ (.fastq/.fq, gz or plain, paired or single-end,
+  Illumina/dotted/SRA mate naming, multi-lane merged by concatenation, Undetermined/index reads ignored) and FASTA (one genome per file, or many per file; S/L chosen from the header or
+  length). No sample sheet or demultiplexing is needed for FASTQ/FASTA; a sample-information table (xlsx/csv/tsv) is optional and its columns are mapped on screen (`metadata.guess_mapping`).
+- Nextflow: `--fastq_dir` (single-end aware processes), `--fasta_dir` (genome-only branch: no read steps), `--prepared_dir` (skips VALIDATE). Statically linted (`tools/nf_lint.py`);
+  real Nextflow smoke runs (tools/smoke_inputs.py) now pass for single-end FASTQ, paired FASTQ + metadata, and FASTA genomes (~75 s / 200 s / 200 s on the synthetic data). They exposed three processes that failed when their input was legitimately empty (FORECAST, TREETIME, NEG_AUDIT with no dates/negatives); their outputs are now optional.
+- Environments: `genosuv doctor` (and a card in the setup step) reports Windows / WSL / Linux / macOS (Intel, Apple Silicon), Python kind (system, venv, conda, externally-managed),
+  Docker, Java/Nextflow, micromamba and recommends a mode. New setting `exec_mode` = auto | docker | conda. Conda mode runs the pipeline with `-profile local` and the tools from
+  `~/.genosuv/envs/genosuv-tools` (created by `tools/setup_conda_env.sh` from `containers/environment.yml` with micromamba; bioconda has no Windows builds, so on Windows it is created inside WSL).
+- Install scripts: `install.sh` (Linux/macOS/WSL; venv, falls back to micromamba Python when python3-venv is missing: verified in WSL Ubuntu 24.04), `install.ps1` (Windows),
+  `environment.yml` (conda for GenoSuv itself), `tools/setup_nextflow.sh` (user-space JDK 17 + Nextflow, Linux x64/aarch64, macOS).
+- Verified here: Windows 11 + WSL2 Ubuntu 24.04 (micromamba download + small environment creation, install.sh fallback). Not verified on real macOS or native Linux hardware; the macOS
+  paths are unit-tested by simulation only.

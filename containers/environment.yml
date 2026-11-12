@@ -1,0 +1,25 @@
+name: genosuv
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python>=3.10
+  - fastp
+  - fastqc
+  - multiqc
+  - minimap2
+  - samtools>=1.17
+  - bcftools>=1.17
+  - mosdepth
+  - kraken2
+  - bracken
+  - mafft
+  - iqtree
+  - treetime
+  - nextclade
+  - seqkit
+  - hyphy
+  - snp-dists
+  - pip
+  - pip:
+      - /opt/genosuv   # installed from this repository in the Dockerfile

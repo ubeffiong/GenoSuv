@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="genosuv-build" content="__BUILD__"><meta name="genosuv-api" content="__API__">
+<title>GenoSuv setup</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#1c2330;--card:#fff;--line:#dde1e8;--brand:#14365d;--ok:#1b7a3a;--bad:#b3261e;--warn:#9a6700;--mut:#5a6577}
+@media (prefers-color-scheme:dark){:root{--bg:#10151c;--fg:#e4e8ee;--card:#18202b;--line:#2c3746;--brand:#5b9bd5;--ok:#58c27d;--bad:#ff8a80;--warn:#e3b341;--mut:#9aa7b8}}
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+header{background:#14365d;color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:18px}main{max-width:900px;margin:18px auto;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin-bottom:14px}
+button{font:inherit;border:0;border-radius:7px;padding:8px 16px;cursor:pointer;background:var(--brand);color:#fff}
+button.sec{background:transparent;color:var(--fg);border:1px solid var(--line)}button:disabled{opacity:.45;cursor:default}
+button.big{padding:12px 26px;font-size:16px}
+dialog{border:0;border-radius:12px;padding:0;width:min(760px,96vw);max-height:92vh;background:var(--card);color:var(--fg);box-shadow:0 12px 50px #0007}
+dialog::backdrop{background:#0008}
+dialog#dlg{position:static;display:none;width:100%;max-height:none;margin:0 0 14px;box-shadow:none;border:1px solid var(--line);border-radius:10px;z-index:auto}
+dialog#dlg[open]{display:block}#dlg .db{max-height:none}#dlg.min .db,#dlg.min .df{display:none}#dlg.min .steps{display:none}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:14px}.panel[hidden]{display:none}.panel.min .pb{display:none}
+.ph{padding:12px 18px;display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line)}.panel.min .ph{border-bottom:0}.ph .sp{flex:1}.pb{padding:14px 18px}
+.dot.warn{background:var(--warn)}.dot.info{background:#14529e}.dot.skipped{background:var(--mut);opacity:.5}
+.rsec{border:1px solid var(--line);border-radius:8px;margin:8px 0;background:var(--card)}.rsec>summary{cursor:pointer;padding:9px 14px;display:flex;gap:10px;align-items:center;list-style:none}
+.rsec>summary::-webkit-details-marker{display:none}.rsec>summary:before{content:'\25B8';color:var(--mut)}.rsec[open]>summary:before{content:'\25BE'}.rsec .sm{color:var(--mut);font-size:13px;flex:1}.rb{padding:2px 14px 12px}
+.rmt{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:6px 0}.rmt div{border:1px solid var(--line);border-radius:8px;padding:7px 10px}.rmt b{display:block;font-size:16px}.rmt span{color:var(--mut);font-size:12px}
+.rmt .l-ok b{color:var(--ok)}.rmt .l-warn b{color:var(--warn)}.rmt .l-bad b{color:var(--bad)}.rtab{width:100%;border-collapse:collapse;margin:6px 0}.rtab td,.rtab th{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left;font-size:13px;vertical-align:top}.rtab th{color:var(--mut)}
+.rli{list-style:none;padding:0;margin:6px 0}.rli li{display:flex;gap:8px;padding:3px 0;font-size:13px}.lv-ok{color:var(--ok)}.lv-warn{color:var(--warn)}.lv-bad{color:var(--bad)}
+.badge{display:inline-block;min-width:18px;padding:1px 7px;border-radius:10px;background:var(--brand);color:#fff;font-size:12px;text-align:center}
+.tabs{display:flex;gap:4px;margin:8px 0;border-bottom:1px solid var(--line)}.tabs button{background:transparent;color:var(--fg);border:0;border-bottom:2px solid transparent;border-radius:0;margin:0;padding:6px 12px}.tabs button.on{border-bottom-color:var(--brand);font-weight:600}
+.diff{background:#0f1722;color:#d8e1ee;border-radius:6px;padding:8px;max-height:320px;overflow:auto;margin-top:8px;font:12px/1.4 ui-monospace,Consolas,monospace}.diff div{white-space:pre}.d-add{background:#1b7a3a33;color:#7ee2a0}.d-del{background:#b3261e33;color:#ffa9a1}.d-hunk{color:#7fb5ff}
+.fl{display:flex;gap:8px;align-items:center;padding:3px 0;font-size:13px;border-bottom:1px solid var(--line)}.fl .st{display:inline-block;width:20px;text-align:center;font-weight:700;border-radius:4px;font-size:11px;padding:1px 0}.st.M{background:#9a670033;color:var(--warn)}.st.A{background:#1b7a3a33;color:var(--ok)}.st.D{background:#b3261e33;color:var(--bad)}.st.Q{background:#5a657733}
+.fl a{cursor:pointer}.gh2{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+#shade{display:none!important}
+#shade{display:none;position:fixed;inset:0;background:#0006;z-index:10}.dh{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.db{padding:16px 20px;overflow:auto;max-height:68vh}.df{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:space-between}
+.steps{display:flex;gap:6px;font-size:12px;color:var(--mut)}.steps b{color:var(--fg)}
+.row{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--mut)}.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+.mut{color:var(--mut);font-size:13px}.err{color:var(--bad)}.warn{color:var(--warn)}.ok{color:var(--ok)}
+label{display:block;font-weight:600;font-size:13px;margin:12px 0 4px}
+input[type=text]{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+.pick{display:flex;gap:6px}.pick input{flex:1}
+.opt{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:6px 0;display:flex;gap:10px;cursor:pointer}
+.opt input{margin-top:3px}pre{background:#0f1722;color:#d8e1ee;padding:10px;border-radius:6px;overflow:auto;max-height:260px;font-size:12px;margin:8px 0 0;white-space:pre-wrap}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--brand);width:0;transition:width .5s}
+.list{border:1px solid var(--line);border-radius:8px;max-height:300px;overflow:auto}.list div{padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--line);font-size:14px}
+.list div:hover{background:var(--bg)}table{width:100%;border-collapse:collapse}td{padding:5px 8px;border-bottom:1px solid var(--line);font-size:13px}
+body{padding-bottom:calc(var(--cons,34px) + 16px)}
+#cons{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0f1722;color:#d8e1ee;border-top:2px solid var(--brand);display:flex;flex-direction:column;height:var(--cons,34px)}
+#ch{display:flex;gap:8px;align-items:center;padding:4px 10px;background:#18222f;font-size:12px;flex:none}
+#ch button{background:transparent;border:1px solid #3a4a5e;color:#d8e1ee;padding:2px 9px;border-radius:5px;font-size:12px}
+#ch button.on{background:#2b4a73}#ch select{background:#0f1722;color:#d8e1ee;border:1px solid #3a4a5e;border-radius:5px;font-size:12px;max-width:34%}
+#cb{flex:1;overflow:auto;margin:0;padding:6px 12px;font:12px/1.4 ui-monospace,Consolas,monospace;white-space:pre-wrap}
+#grip{height:5px;cursor:ns-resize;background:#2b4a73;flex:none}.sp{flex:1}
+.tn{padding:2px 0;font-size:13px;white-space:nowrap}.tn .tg{cursor:pointer;display:inline-block;width:16px;color:var(--mut)}.tn .sz{color:var(--mut);font-size:11px;margin-left:6px}
+.tk{margin-left:18px;border-left:1px dotted var(--line);padding-left:6px}
+.wdr{margin:8px 0;padding:8px 10px;border-radius:8px;border:1px solid var(--line);font-size:13px}.wdr.bad{border-color:var(--bad)}.wdr.good{border-color:var(--ok)}.wdr ul{margin:4px 0 0 18px;padding:0}.rec{cursor:pointer;padding:5px 8px;border-bottom:1px solid var(--line);font-size:13px}.rec:hover{background:var(--bg)}#wd{background:#ffffff22;color:#fff;border:1px solid #ffffff55;max-width:48vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 12px}
+.rv{cursor:pointer;margin-left:6px;opacity:.7}.rv:hover{opacity:1}#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--cons,34px) + 14px);background:#14365d;color:#fff;padding:7px 14px;border-radius:8px;font-size:13px;z-index:60;display:none}
+.resrow{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.resrow:last-child{border:0}.resrow div{flex:1}button.warn2{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+details.adv{border:1px solid var(--line);border-radius:8px;margin-top:12px;padding:0 12px}details.adv>summary{cursor:pointer;padding:10px 0;font-weight:600}.ag{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}.af{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 14px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.af label{margin:0;font-weight:500}.af input[type=text],.af input[type=number],.af select{width:100%;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}.af .h{grid-column:1/3;font-size:12px;color:var(--mut)}.af.chg label::after{content:' \2022 changed';color:var(--warn);font-size:11px}.af .rst{background:transparent;border:0;color:var(--brand);cursor:pointer;padding:0 6px}a{color:var(--brand)}@media (prefers-color-scheme:dark){a{color:#8ab8e6}}
+</style></head>
+<body>
+<header><h1>GenoSuv &middot; genomic surveillance</h1><span style="display:flex;gap:10px;align-items:center;min-width:0"><button id="wd" title="Working folder: where run data is stored. Click to change.">&#128193; <span id="wdt">…</span></button><span class="mut" style="color:#cfd8e6" id="ver"></span></span></header>
+<main>
+ <div class="card" id="stale" style="display:none;border-color:var(--bad)"><b id="stale_t"></b>
+  <p class="mut" id="stale_p" style="margin:6px 0"></p><button id="stale_b">Restart GenoSuv</button> <span class="mut" id="stale_m"></span></div>
+ <div class="card" id="wsbanner" style="display:none;border-color:var(--bad)"><b>The working folder is not available</b>
+  <p class="mut" id="wsb_p" style="margin:6px 0"></p><button id="wsb_r">Retry</button> <button class="sec" id="wsb_c">Choose another folder</button> <span class="mut" id="wsb_m"></span></div>
+ <div class="card" id="setupcard"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+  <div style="flex:1;min-width:200px"><h3 style="margin:0">Set up this computer</h3><div class="mut" id="sc_sum">Checking what is installed…</div></div>
+  <button id="sc_open">Install / fix everything</button></div></div>
+ <section class="panel" id="p_setup" hidden>
+  <div class="ph"><b>Set up this computer</b><span class="mut" id="ps_sum"></span><span class="sp"></span><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
+  <div class="pb" id="ps_body"></div></section>
+<dialog id="dlg">
+ <div class="dh"><b>GenoSuv setup</b><span id="dsum" class="mut" style="flex:1;margin:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span><div class="steps" id="steps"></div><span style="display:flex;gap:6px"><button class="sec" id="dmin" title="Collapse to a one-line status bar">Minimise</button><button class="sec" id="x">Close</button></span></div>
+ <div class="db" id="body"></div>
+ <div class="df"><button class="sec" id="back">Back</button><div><span class="mut" id="hint"></span> <button id="next">Next</button></div></div>
+</dialog>
+ <div class="card">
+  <h2 style="margin-top:0">Run an analysis without the command line</h2>
+  <p class="mut">A guided window checks your computer, asks which sequencing run to use, and then does the work for you:
+  checks the sample sheet, splits reads by sample, and runs the analysis pipeline. Everything stays on this computer.</p>
+  <button class="big" id="open">Start setup window</button>
+  <button class="sec" id="popout" style="display:none;margin-left:8px">Open as app window</button>
+ </div>
+ <div class="card" id="bscard"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+  <div style="flex:1;min-width:200px"><h3 style="margin:0">Illumina BaseSpace</h3><div class="mut" id="bc_sum">Checking…</div></div>
+  <button class="sec" id="bc_open">Open BaseSpace panel</button></div></div>
+ <section class="panel" id="p_bs" hidden>
+  <div class="ph"><b>Illumina BaseSpace</b><span class="mut" id="pb_sum"></span><span class="sp"></span><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
+  <div class="pb"><div class="tabs" id="pb_tabs"></div><div id="pb_body"></div></div></section>
+ <section class="panel" id="p_rep" hidden>
+  <div class="ph" style="flex-wrap:wrap"><b id="pr_title">Run report</b><span class="mut" id="pr_sum"></span><span class="sp"></span>
+   <button class="sec" id="pr_all">Expand all</button><button class="sec" id="pr_none">Collapse all</button><button class="sec" id="pr_refresh">Refresh</button>
+   <button class="sec" id="pr_copy">Copy summary</button><a id="pr_html" target="_blank" class="mut">Standalone HTML</a><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
+  <div class="pb" id="pr_body"></div></section>
+ <div class="card" id="gitcard"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+  <div style="flex:1;min-width:200px"><h3 style="margin:0">Version control (Git) <span class="badge" id="gc_badge" style="display:none" title="Changed files not yet committed"></span></h3><div class="mut" id="gc_sum">Not opened yet</div></div>
+  <button id="gc_open" class="sec">Open Git panel</button></div></div>
+ <section class="panel" id="p_git" hidden>
+  <div class="ph"><b>Git</b><span class="mut" id="pg_sum"></span><span class="sp"></span><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
+  <div class="pb" id="pg_body"></div></section>
+ <div class="card" id="rescard" style="display:none;border-color:var(--warn)"><h3 style="margin-top:0">Pick up where you left off</h3><p class="mut" style="margin-top:0">These runs stopped before they finished (an error, a cancel, or the PC/server restarted). Resume continues from the last saved point: finished tiles and finished pipeline tasks are not redone.</p><div id="resl"></div></div>
+ <div class="card"><h3 style="margin-top:0">Your runs</h3><table id="runs"><tr><td class="mut">loading…</td></tr></table></div>
+ <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Working folder <button class="sec" id="wdc" style="font-size:12px;padding:3px 10px;margin-left:6px">Change…</button></h3><span><button class="sec" id="trf">Refresh</button> <a id="trl" href="/files/.genosuv/folder_tree.txt" target="_blank" class="mut">tree snapshot</a></span></div>
+  <div class="mut" id="trroot" style="margin:4px 0 2px"></div><div class="mut" id="wsinfo" style="margin:0 0 8px"></div><div id="tree" style="max-height:340px;overflow:auto"></div></div>
+ <p class="mut">Local use only: this page has no login and run folders contain patient-level data. Do not expose this port on a network.</p>
+</main>
+
+
+<dialog id="wdlg" style="width:min(640px,96vw)">
+ <div class="dh"><b>Working folder</b><button class="sec" id="wdx">Cancel</button></div>
+ <div class="db">
+  <p class="mut" style="margin-top:0">Where GenoSuv keeps run folders, FASTQ files, results and logs. It can be on this PC's disk, an external drive or a network drive. A full run writes about 160 GB.</p>
+  <label>Folder</label><div class="pick"><input type="text" id="wdi" placeholder="for example D:\GenoSuvData"><button class="sec" id="wdb">Browse…</button><button class="sec" id="wdk">Check</button></div>
+  <div id="wdres"></div>
+  <div id="wdrec" style="margin-top:10px"></div>
+ </div>
+ <div class="df"><span class="mut" id="wdm"></span><button id="wdu" disabled>Use this folder</button></div>
+</dialog>
+
+<dialog id="pick">
+ <div class="dh"><b id="pt">Choose</b><button class="sec" id="px">Cancel</button></div>
+ <div class="db"><div class="pick"><input type="text" id="pp"><button class="sec" id="pg">Go</button></div>
+  <div class="list" id="pl" style="margin-top:8px"></div></div>
+ <div class="df"><span class="mut" id="pm"></span><button id="ps">Select this folder</button></div>
+</dialog>
+
+<div id="shade"></div><div id="toast"></div>
+<div id="cons"><div id="grip"></div>
+ <div id="ch"><b>Console</b><button id="tc" class="on">Live output</button><button id="ts">Session log</button><select id="cj"></select>
+  <span id="cst" class="mut" style="color:#9fb0c6"></span><span class="sp"></span>
+  <button id="ccp" title="Copy everything shown here">Copy</button><button id="csel" title="Copy only the highlighted text">Copy selection</button><button id="cfold" title="Show this run's folder in the file manager">Open folder</button><button id="cx">Expand</button></div>
+ <pre id="cb">No runs yet in this session.</pre></div>
+<script>
+const $=s=>document.querySelector(s);
+const MY_BUILD=document.querySelector('meta[name=genosuv-build]').content,NEED_API=parseInt(document.querySelector('meta[name=genosuv-api]').content)||0;
+const STALE_MSG='This window is connected to an older GenoSuv server that was started before an update, so some parts will not work.';
+function showStale(title,text,canRestart){const s=$('#stale');if(!s)return;s.style.display='block';$('#stale_t').textContent=title;$('#stale_p').textContent=text;
+  const b=$('#stale_b');b.style.display=canRestart?'':'none';b.onclick=restartServer}
+async function restartServer(){const m=$('#stale_m');m.textContent='Restarting…';
+  try{await fetch('/api/restart',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(async r=>{if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'this server cannot restart itself: close this window and start GenoSuv again')}})}
+  catch(e){m.textContent=e.message;return}
+  let down=false;for(let i=0;i<90;i++){await new Promise(r=>setTimeout(r,1000));try{const j=await fetch('/api/runs').then(r=>r.json());if(down||(j.build&&j.build!==MY_BUILD)){location.reload();return}}catch(e){down=true}}
+  m.textContent='The server did not come back. Start GenoSuv again from the command line.'}
+const api=async(p,o)=>{const r=await fetch(p,o);const j=await r.json().catch(()=>({error:'bad response'}));
+  if(!r.ok){if(r.status===404&&j.error==='unknown endpoint'){showStale('This GenoSuv server is out of date',STALE_MSG+' Close this window and start GenoSuv again (genosuv serve).',false);throw new Error('The GenoSuv server is older than this page. Close this window and start GenoSuv again.')}throw new Error(j.error||r.status)}return j};
+const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const gb=b=>b>=1e9?(b/1e9).toFixed(0)+' GB':(b/1e6).toFixed(0)+' MB';
+const S={step:0,env:null,run:null,cfg:{mode:'pilot',refs:'',samplesheet:'',metadata:'',run_dir:'',run_name:'',params:{}},job:null,timer:null};
+const NAMES=['Check setup','Choose data','Options','Run'];
+
+async function loadRuns(){
+  try{const j=await api('/api/runs');$('#ver').textContent='v'+j.version;
+   if((j.api_level||0)<NEED_API)showStale('This GenoSuv server is out of date',STALE_MSG+' Close this window and start GenoSuv again (genosuv serve).',false);
+   else if(j.build&&j.build!==MY_BUILD)showStale('GenoSuv was updated','The server now runs a newer version than this page. Reload to use it.',false),$('#stale_b').style.display='',$('#stale_b').textContent='Reload',$('#stale_b').onclick=()=>location.reload();
+   $('#runs').innerHTML=j.runs.length?j.runs.map(r=>`<tr><td>${esc(r.name)}</td><td><a href="/files/${encodeURIComponent(r.name)}/">files</a> · <a href="#" class="rvl" data-rel="${esc(r.name)}">show in folder</a>${r.report?` · <a href="/files/${encodeURIComponent(r.name)}/${r.report}">report</a>`:''}</td></tr>`).join(''):'<tr><td class="mut">No runs yet.</td></tr>';
+   $('#runs').querySelectorAll('.rvl').forEach(a=>a.onclick=e=>{e.preventDefault();reveal(a.dataset.rel)});
+  }catch(e){$('#runs').innerHTML='<tr><td class="err">'+esc(e.message)+'</td></tr>'}
+  loadResumable();loadRunReports()}
+function toast(t){const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',2200)}
+async function copyText(text,label){
+  try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(text);else throw 0}
+  catch(e){const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+   try{document.execCommand('copy')}catch(_){toast('Copy failed: select the text and press Ctrl+C');ta.remove();return}ta.remove()}
+  toast(label||'Copied to clipboard')}
+async function reveal(rel){try{await post('/api/reveal',{rel:rel||''});toast('Opened in the file manager')}catch(e){toast(e.message)}}
+async function loadResumable(){
+  try{const j=await api('/api/resumable'),c=$('#rescard');c.style.display=j.runs.length?'block':'none';
+   const why={failed:'stopped with an error',cancelled:'was cancelled',interrupted:'was interrupted (server or PC restarted)'};
+   $('#resl').innerHTML=j.runs.map(r=>`<div class="resrow"><div><b>${esc(r.name)}</b> <span class="mut">${esc(r.kind==='all'?(r.mode==='full'?'full run':'quick test'):r.kind)} · ${why[r.state]||r.state}${r.step?' during "'+esc(r.step)+'"':''}${r.when?' · '+new Date(r.when*1000).toLocaleString():''}</span></div>
+     <button data-res="${esc(r.name)}">Resume</button><button class="sec warn2" data-fresh="${esc(r.name)}" title="Ignore saved progress and start over">Start over</button></div>`).join('');
+   $('#resl').querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>resumeRun(b.dataset.res,false));
+   $('#resl').querySelectorAll('[data-fresh]').forEach(b=>b.onclick=()=>{if(confirm('Start over? Saved progress for this run (finished tiles and pipeline results) will be ignored.'))resumeRun(b.dataset.fresh,true)})
+  }catch(e){}}
+async function resumeRun(name,fresh){
+  try{const j=await post('/api/start',{resume:name,fresh});S.job=j.id;S.runName=j.run;S.step=3;S.cfg.mode='x';dots();showWiz();render()}
+  catch(e){toast(e.message)}}
+loadRuns();
+/* normal browser tab: offer an app-style popup (1/2 screen width, 3/4 height, centred; the user can maximise it) */
+if(!window.name.startsWith('genosuv')){const b=$('#popout');b.style.display='';b.onclick=()=>{
+  const w=Math.round(screen.availWidth*.5),h=Math.round(screen.availHeight*.75),l=Math.round((screen.availWidth-w)/2),t=Math.round((screen.availHeight-h)/2);
+  window.open(location.href,'genosuv_app',`popup=yes,width=${w},height=${h},left=${l},top=${t}`)}}
+function showWiz(){$('#dlg').show();$('#dlg').classList.remove('min');$('#dmin').textContent='Minimise';$('#dlg').scrollIntoView({behavior:'smooth',block:'start'})}
+$('#dmin').onclick=()=>{const m=$('#dlg').classList.toggle('min');$('#dmin').textContent=m?'Expand':'Minimise'};
+$('#open').onclick=()=>{S.step=0;S.job=null;render();showWiz()};
+$('#x').onclick=()=>{clearInterval(S.timer);$('#dlg').close();$('#shade').style.display='none';loadRuns();loadTree()};
+$('#back').onclick=()=>{if(S.step>0&&!S.job){S.step--;render()}};
+$('#next').onclick=()=>next();
+
+function dots(){ $('#steps').innerHTML=NAMES.map((n,i)=>i===S.step?`<b>${i+1}. ${n}</b>`:`${i+1}. ${n}`).join(' &rsaquo; ') }
+
+async function render(){
+  dots();$('#back').style.visibility=S.step>0&&!S.job?'visible':'hidden';$('#hint').textContent='';
+  const b=$('#body'),nx=$('#next');nx.disabled=false;nx.textContent='Next';
+  if(S.step===0){
+    b.innerHTML='<p class="mut">Checking your computer…</p>';nx.disabled=true;
+    try{S.env=(await api('/api/env')).checks}catch(e){b.innerHTML='<p class="err">'+esc(e.message)+'</p>';return}
+    let ec='';try{S.ei=await api('/api/envinfo');const e=S.ei,r=e.recommendation,i=e.info;ec=`<div class="row"><span class="dot ok"></span><div style="flex:1"><b>This computer: ${esc(i.os_label)} (${esc(i.arch)})${i.wsl?' · inside WSL':''}</b><div class="mut">${i.resources.cpus} CPUs · ${i.resources.ram_gb} GB RAM · Python ${esc(i.python.version)} (${esc(i.python.kind)}) · pipeline runs ${i.pipeline_host==='wsl'?'inside WSL2':'natively'}</div><div class="mut">Tools run with: <b>${e.mode==='conda'?'conda environment':'Docker container'}</b> — ${esc(r.summary)}</div>${(r.warnings||[]).map(w=>'<div class="warn">'+esc(w)+'</div>').join('')}<details><summary>Other ways to run here</summary><div class="mut">${(r.alternatives||[]).map(x=>'• '+esc(x)).join('<br>')}</div></details></div></div>`}catch(e){}
+    b.innerHTML=ec+S.env.map(c=>`<div class="row"><span class="dot ${c.ok?'ok':'bad'}"></span><div style="flex:1"><b>${esc(c.label)}</b><div class="mut">${esc(c.detail)}</div>${!c.ok&&c.fix&&!['setup_nextflow','build_image','bs_login'].includes(c.fix)?`<div class="warn">${esc(c.fix)}</div>`:''}</div>${!c.ok&&c.fix==='setup_nextflow'?'<button data-act="setup_nextflow">Install for me</button>':''}${!c.ok&&c.fix==='build_image'?'<button data-act="build_image">Build for me</button>':''}${!c.ok&&c.fix==='bs_login'?'<button data-act="bs_login">Sign in</button>':''}</div>`).join('')+
+     '<div style="margin-top:10px"><button class="sec" id="recheck">Re-check</button></div>';
+    b.querySelectorAll('[data-act]').forEach(x=>x.onclick=()=>runKind(x.dataset.act));
+    $('#recheck').onclick=render;
+    const need=S.env.filter(c=>!c.ok&&['python','numpy'].includes(c.id));
+    const pipeOk=S.env.filter(c=>!c.optional).every(c=>c.ok);
+    S.pipeOk=pipeOk;nx.disabled=need.length>0;
+    $('#hint').textContent=pipeOk?'Everything is ready.':'You can continue now; the full pipeline needs the red items fixed.';
+  }
+  if(S.step===1){
+    const IT=S.cfg.input_type||'auto';
+    b.innerHTML=`<label>Your data: a sequencing run folder, a folder of FASTQ reads, or FASTA genomes</label>
+     <div class="pick"><input type="text" id="rd" value="${esc(S.cfg.input_path||S.cfg.run_dir)}" placeholder="paste a path, or use Browse"><button class="sec" id="brd">Folder…</button><button class="sec" id="brf1">File…</button></div>
+     <div class="mut" style="margin-top:4px">GenoSuv recognises the type for you: BCL run folder, FASTQ (.fastq/.fq, .gz or not; paired or single-end; any file naming), FASTA (.fasta/.fa/.fna; one file per genome or many genomes in one file).</div>
+     <label>Data type</label><select id="itype"><option value="auto">Detect automatically</option><option value="bcl">Sequencing run (BCL)</option><option value="fastq">FASTQ reads</option><option value="fasta">FASTA genomes</option></select>
+     <div id="det" style="margin-top:8px"></div>
+     <div id="bclw"></div><div id="mdw"></div>`;
+    $('#itype').value=IT;$('#itype').onchange=()=>{S.cfg.input_type=$('#itype').value;detect()};
+    $('#brd').onclick=()=>pick('Choose the folder','dir',$('#rd').value,p=>{$('#rd').value=p;detect()});
+    $('#brf1').onclick=()=>pick('Choose a FASTQ or FASTA file','file',$('#rd').value,p=>{$('#rd').value=p;detect()});
+    $('#rd').onchange=detect;
+    if($('#rd').value&&!S.det)detect();else showDet();
+  }
+  if(S.step===2){
+    const r=S.run||{};if(!S.cfg.input_type||S.cfg.input_type==='auto')S.cfg.input_type='bcl';const est=r.est_fastq_bytes?gb(r.est_fastq_bytes):'unknown';
+    b.innerHTML=`<label>What do you want to do?</label>
+     <label class="opt"><input type="radio" name="m" value="check" ${S.cfg.mode==='check'?'checked':''}><span><b>Check my files only</b><br><span class="mut">Validates the sample sheet and metadata and reconciles sample IDs. Takes seconds.</span></span></label>
+     ${S.cfg.input_type==='bcl'?`<label class="opt"><input type="radio" name="m" value="pilot" ${S.cfg.mode==='pilot'?'checked':''}><span><b>Quick test run</b><br><span class="mut">Splits only the first 2 tiles of lane 1 (about 0.3% of the run) and runs the pipeline. Tens of minutes. Proves everything works; too little data for full genomes.</span></span></label>`:''}
+     <label class="opt"><input type="radio" name="m" value="full" ${S.cfg.mode==='full'?'checked':''}><span><b>${S.cfg.input_type==='fasta'?'Analyse my genomes':S.cfg.input_type==='fastq'?'Analyse my reads':'Full run'}</b><br><span class="mut">${S.cfg.input_type==='fasta'?'Lineage, alignment, tree, selection, GPC and clustering from your finished genomes (no read-level steps).':S.cfg.input_type==='fastq'?'Skips splitting: runs read QC, mapping, consensus, lineage, tree and the rest on your FASTQ files (they are linked, not copied).':`Splits all reads (about <b>${est}</b> of FASTQ files written inside this tool\'s runs folder), then runs the pipeline. Takes hours.`}</span></span></label>
+     <div id="dmw"></div>
+     <label>Run name</label><input type="text" id="rn" value="${esc(S.cfg.run_name||(r.run_dir?r.run_dir.split(/[\\/]/).pop().slice(0,40):''))}">
+     <div id="refs"></div><div id="space" class="mut" style="margin-top:8px"></div><div id="advw"></div>`;
+    b.querySelectorAll('input[name=m]').forEach(x=>x.onchange=()=>{S.cfg.mode=x.value;refsUi();advUi();dmUi()});
+    refsUi();advUi();dmUi();
+  }
+  if(S.step===3){ await startJob() }
+}
+async function refsUi(){
+  const el=$('#refs'),space=$('#space');if(!el)return;
+  const need=S.cfg.mode!=='check';
+  el.innerHTML=need?`<label>LASV reference panel (FASTA)</label><div class="pick"><input type="text" id="rf" value="${esc(S.cfg.refs)}" placeholder="not chosen yet"><button class="sec" id="brf">Browse…</button><button class="sec" id="dlr">Download from NCBI</button></div><div class="mut">The download builds a diverse, data-driven panel (needs internet; a few minutes). Groups are not curated lineage names.</div>`:'';
+  if(need){$('#brf').onclick=()=>pick('Choose the reference FASTA','file',S.cfg.refs||$('#rd')?.value||'',p=>{$('#rf').value=p;S.cfg.refs=p});
+   $('#rf').onchange=()=>S.cfg.refs=$('#rf').value;
+   $('#dlr').onclick=async()=>{S.cfg.run_name=$('#rn').value||S.cfg.run_name;try{const j=await post('/api/start',{kind:'fetch_refs',run_name:S.cfg.run_name||'run'});S.pendingRefs=j.run;S.job=j.id;S.step=3;render()}catch(e){alert(e.message)}}}
+  if(S.cfg.mode==='full'&&S.run?.est_fastq_bytes){try{const f=await api('/api/disk');space.innerHTML=f.free<S.run.est_fastq_bytes*1.1?`<span class="err">Not enough free space where runs are stored: ${gb(f.free)} free, about ${gb(S.run.est_fastq_bytes)} needed.</span>`:`Free space: ${gb(f.free)}.`}catch(e){}}
+}
+function kindOf(){const d=S.det;if(!d)return null;const t=S.cfg.input_type;return(t&&t!=='auto')?t:d.kind}
+function showDet(){const d=$('#det'),r=S.det;if(!d)return;if(!r){d.textContent='';return}
+  const k=kindOf();let h='';
+  const names={bcl:'Sequencing run (BCL)',fastq:'FASTQ reads',fasta:'FASTA genomes',mixed:'FASTQ and FASTA together',unknown:'nothing usable'};
+  h+=`<div class="row"><span class="dot ${(k==='bcl'||((k==='fastq'||k==='fasta')&&r.n_samples))?'ok':'bad'}"></span><div style="flex:1"><b>${names[r.kind]||r.kind}</b>`;
+  if(r.kind==='bcl'){const b=S.run||{};h+=`<div class="mut">${b.has_bcl?'BCL data found':'no BCL data found in this folder'} · ${b.lanes?.length||0} lanes${b.clusters?' · '+(b.clusters/1e6).toFixed(0)+' M clusters':''}</div>`+((b.notes||[]).map(n=>'<div class="mut">'+esc(n)+'</div>').join(''))}
+  else if(r.kind==='mixed')h+=`<div class="warn">${r.n_fastq} FASTQ and ${r.n_fasta} FASTA files found. Choose "Data type" above to say which to use.</div>`;
+  else if(r.n_samples!==undefined)h+=`<div class="mut">${r.n_samples} sample${r.n_samples===1?'':'s'} · ${r.layout||''} · ${r.n_files||0} files${r.bytes?' · '+gb(r.bytes):''}</div>`;
+  h+='</div></div>';
+  if(r.samples?.length)h+=`<details style="margin-top:6px"><summary>Samples found (${r.n_samples})</summary><div class="mut" style="max-height:140px;overflow:auto">`+r.samples.map(x=>`${esc(x.id)} <span style="opacity:.7">· ${esc(x.info||'')}</span>`).join('<br>')+'</div></details>';
+  if(r.id_changes?.length)h+=`<details><summary>${r.id_changes.length} sample name${r.id_changes.length===1?'':'s'} tidied for the pipeline</summary><div class="mut">`+r.id_changes.map(c=>esc(Array.isArray(c)?c.join(' → '):JSON.stringify(c))).join('<br>')+'</div></details>';
+  if(r.warnings?.length)h+=`<details open><summary class="warn">${r.n_warnings||r.warnings.length} thing${(r.n_warnings||r.warnings.length)===1?'':'s'} to know</summary><div class="mut" style="max-height:120px;overflow:auto">`+r.warnings.map(w=>'• '+esc(w)).join('<br>')+'</div></details>';
+  d.innerHTML=h;
+  const bw=$('#bclw'),mw=$('#mdw');if(!bw)return;
+  if(k==='bcl'){
+    bw.innerHTML=`<label>SampleSheet (.csv)</label><div class="pick"><input type="text" id="ss" value="${esc(S.cfg.samplesheet)}"><button class="sec" id="bss">Browse…</button></div>
+     <label>Metadata workbook (.xlsx)</label><div class="pick"><input type="text" id="md" value="${esc(S.cfg.metadata)}"><button class="sec" id="bmd">Browse…</button></div>`;
+    mw.innerHTML='';
+    if(S.run){if(!$('#ss').value&&S.run.samplesheet)$('#ss').value=S.run.samplesheet;if(!$('#md').value&&S.run.metadata)$('#md').value=S.run.metadata}
+    $('#bss').onclick=()=>pick('Choose the SampleSheet','file',$('#rd').value,p=>$('#ss').value=p);
+    $('#bmd').onclick=()=>pick('Choose the metadata workbook','file',$('#rd').value,p=>$('#md').value=p);
+  }else if(k==='fastq'||k==='fasta'){
+    bw.innerHTML='';
+    mw.innerHTML=`<label>Sample information table (optional: .xlsx, .csv or .tsv)</label><div class="pick"><input type="text" id="md" value="${esc(S.cfg.metadata)}" placeholder="not needed: only sample names are required"><button class="sec" id="bmd">Browse…</button></div>
+     <div class="mut">Adds place, date, age, sex, Ct and outcome to the report. Without it the analysis still runs; those tables are left out.</div><div id="mapw"></div>`;
+    $('#bmd').onclick=()=>pick('Choose the sample information table','file',$('#rd').value,p=>{$('#md').value=p;mapUi()});
+    $('#md').onchange=mapUi;mapUi();
+  }else{bw.innerHTML='';mw.innerHTML=''}}
+async function mapUi(){const w=$('#mapw'),p=($('#md')?.value||'').trim();if(!w)return;if(!p){w.innerHTML='';S.cfg.metadata_map={};return}
+  w.innerHTML='<div class="mut">Reading the table…</div>';
+  let m;try{m=await api('/api/inputs/metadata?path='+encodeURIComponent(p))}catch(e){w.innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
+  S.mdp=m;S.cfg.metadata_map=S.cfg.metadata_map||{};
+  const cur=h=>S.cfg.metadata_map[h]!==undefined?S.cfg.metadata_map[h]:(Object.entries(m.mapping).find(([f,hh])=>hh===h)||[''])[0];
+  w.innerHTML=`<details open><summary>Which column is which? (${m.n_rows} rows)</summary><div class="mut">${m.missing?.length?'<span class="warn">Not found: '+m.missing.map(esc).join(', ')+'</span><br>':''}Check the guesses; change any that are wrong.</div>
+   <table style="width:100%;font-size:12px;margin-top:4px"><tr><th align=left>Column in your file</th><th align=left>Example</th><th align=left>Means</th></tr>`+
+   m.headers.map((h,i)=>`<tr><td>${esc(h)}</td><td class="mut">${esc(String((m.rows[0]||[])[i]??'').slice(0,24))}</td><td><select data-h="${esc(h)}"><option value="">(ignore)</option>${m.fields.map(f=>`<option value="${f}" ${cur(h)===f?'selected':''}>${f}</option>`).join('')}</select></td></tr>`).join('')+'</table></details>';
+  w.querySelectorAll('select[data-h]').forEach(x=>x.onchange=()=>{S.cfg.metadata_map[x.dataset.h]=x.value})}
+async function detect(){const p=$('#rd').value.trim();if(!p)return;$('#det').innerHTML='<span class="mut">Looking…</span>';
+  const t=$('#itype').value;S.cfg.input_type=t;
+  try{S.det=await api('/api/inputs/detect?path='+encodeURIComponent(p)+'&type='+encodeURIComponent(t));
+    S.run=null;if(S.det.kind==='bcl'||t==='bcl'){try{S.run=await api('/api/detect?path='+encodeURIComponent(p))}catch(e){}}
+    showDet()}catch(e){S.det=null;S.run=null;$('#det').innerHTML='<span class="err">'+esc(e.message)+'</span>';$('#bclw').innerHTML='';$('#mdw').innerHTML=''}}
+async function next(){
+  if(S.step===1){const k=kindOf(),p=$('#rd').value.trim();
+    if(!p||!S.det){$('#hint').textContent='Choose your data first.';return}
+    if(k==='bcl'){S.cfg.input_type='bcl';S.cfg.run_dir=p;S.cfg.input_path='';S.cfg.samplesheet=$('#ss').value.trim();S.cfg.metadata=$('#md').value.trim();
+      if(!S.cfg.samplesheet||!S.cfg.metadata){$('#hint').textContent='Choose a SampleSheet and a metadata workbook.';return}}
+    else if(k==='fastq'||k==='fasta'){if(!S.det.n_samples){$('#hint').textContent='No usable samples were found there.';return}
+      S.cfg.input_type=k;S.cfg.input_path=p;S.cfg.run_dir='';S.cfg.samplesheet='';S.cfg.metadata=($('#md')?.value||'').trim();if(S.cfg.mode==='pilot')S.cfg.mode='full';
+      if(!S.cfg.run_name)S.cfg.run_name=p.split(/[\\/]/).filter(Boolean).pop().replace(/\.[A-Za-z0-9.]+$/,'').slice(0,40)}
+    else{$('#hint').textContent=k==='mixed'?'Choose the data type above.':'Nothing usable was found there.';return}}
+  if(S.step===2){S.cfg.run_name=$('#rn').value.trim()||'run';if(S.cfg.mode!=='check'&&!($('#rf')?.value.trim())){$('#hint').textContent='Choose or download a reference panel.';return}
+    if(S.cfg.mode!=='check')S.cfg.refs=$('#rf').value.trim()}
+  if(S.step<3){S.step++;render()}else{$('#dlg').close();$('#shade').style.display='none';loadRuns();loadTree()}
+}
+async function runKind(kind){S.job=(await post('/api/start',{kind,run_name:'setup'})).id;S.step=3;S.afterJob=()=>{S.step=0;S.job=null};render()}
+async function startJob(){
+  const b=$('#body'),nx=$('#next');nx.disabled=true;
+  if(!S.job){const kind={check:'prepare',pilot:'all',full:'all'}[S.cfg.mode];
+    try{const j=await post('/api/start',{...S.cfg,kind});S.job=j.id;S.runName=j.run}catch(e){b.innerHTML='<p class="err">'+esc(e.message)+'</p>';nx.disabled=false;S.job=null;S.step=2;return}}
+  const tick=async()=>{let j;try{j=await api('/api/job/'+encodeURIComponent(S.job))}catch(e){return}
+    const pct=j.progress&&j.progress.total?Math.round(100*j.progress.done/j.progress.total):null;
+    const ds=$('#dsum');if(ds)ds.textContent=`${j.label}: ${j.state}${j.step?' · step '+j.step_no+'/'+j.steps+' '+j.step:''}${pct!==null?' · '+pct+'%':''}`;
+    b.innerHTML=`<b>${esc(j.label)}</b> — <span class="${j.state==='done'?'ok':j.state==='failed'?'err':''}">${j.state}</span> <span class="mut">(${j.elapsed}s)</span>
+     <div class="mut">Step ${j.step_no} of ${j.steps}: ${esc(j.step||'')}</div>
+     ${pct!==null?`<div class="bar"><i style="width:${pct}%"></i></div><div class="mut">${pct}%${j.progress.stage?' · '+esc(j.progress.stage)+(j.progress.note?' '+esc(j.progress.note):''):' of clusters processed'}</div>`:'<div class="bar"><i style="width:'+(j.state==='done'?100:8)+'%"></i></div>'}
+     <pre id="log">${esc(j.log)}</pre>
+     ${j.state==='running'?'<button class="sec" id="cancel" style="margin-top:8px">Cancel</button>':''}
+     ${j.state!=='running'&&j.run?`<p><a href="#" onclick="openReport('${esc(j.run)}');return false"><b>View run report</b></a> · <a href="#" onclick="reveal('${esc(j.run)}');return false">Show folder in file manager</a> · <a href="/files/${encodeURIComponent(j.run)}/" target="_blank">Browse in page</a>${j.report?` · <a href="/files/${encodeURIComponent(j.run)}/${j.report}" target="_blank">Open the report</a>`:''}</p>`:''}`;
+    const lg=$('#log');if(lg)lg.scrollTop=lg.scrollHeight;
+    const c=$('#cancel');if(c)c.onclick=()=>post('/api/cancel/'+encodeURIComponent(S.job),{});
+    if(j.state!=='running'){clearInterval(S.timer);nx.disabled=false;nx.textContent='Finish';
+      if(S.pendingRefs&&j.state==='done'){S.cfg.refs=j.refs||'';S.pendingRefs=null;S.job=null;S.step=2;render()}
+      else if(S.afterJob){const f=S.afterJob;S.afterJob=null;$('#hint').textContent=j.state==='done'?'Done. Re-checking…':'Failed: see the log.';if(j.state==='done'){f();render()}}}};
+  clearInterval(S.timer);S.timer=setInterval(tick,1500);tick();
+}
+/* folder / file picker */
+let pickCb=null,pickMode='dir';
+async function pick(title,mode,start,cb){pickCb=cb;pickMode=mode;$('#pt').textContent=title;$('#ps').style.display=mode==='dir'?'':'none';$('#pick').showModal();
+  await list(mode==='file'&&start&&!/\.[a-z]+$/i.test(start)?start:(start||'').replace(/[\\/][^\\/]*\.[a-z0-9]+$/i,''))}
+async function list(p){try{const j=await api('/api/browse?path='+encodeURIComponent(p||''));$('#pp').value=j.path;$('#pm').textContent='';
+   $('#pl').innerHTML=(j.parent!==''||j.path?`<div data-p="${esc(j.parent)}" data-d="1">⬆ ..</div>`:'')+j.entries.map(e=>`<div data-p="${esc(e.path)}" data-d="${e.dir?1:0}">${e.dir?'📁':'📄'} ${esc(e.name)}</div>`).join('');
+   $('#pl').querySelectorAll('div').forEach(d=>d.onclick=()=>{if(d.dataset.d==='1')list(d.dataset.p);else if(pickMode==='file'){pickCb(d.dataset.p);$('#pick').close()}})}catch(e){$('#pm').textContent=e.message}}
+$('#pg').onclick=()=>list($('#pp').value);$('#px').onclick=()=>$('#pick').close();
+$('#ps').onclick=()=>{pickCb($('#pp').value);$('#pick').close()};
+
+
+
+/* ---------- splitting method: local (default) / Illumina BaseSpace / both ---------- */
+function setParam(id,val){const p=S.schema.find(x=>x.id===id);if(String(val)===String(base(p)))delete S.cfg.params[id];else S.cfg.params[id]=val}
+async function dmUi(){
+  const w=$('#dmw');if(!w)return;
+  if(S.cfg.mode==='check'||(S.cfg.input_type&&S.cfg.input_type!=='bcl')){w.innerHTML='';return}
+  try{await loadSchema()}catch(e){return}
+  if(!S.env){try{S.env=(await api('/api/env')).checks}catch(e){}}
+  const m=S.schema.find(p=>p.id==='demux_method'),cur=String(eff(m)),bsr=(S.env||[]).find(c=>c.id==='basespace');
+  const opt=(v,t,d)=>`<label class="opt"><input type="radio" name="dm" value="${v}" ${cur===v?'checked':''}><span><b>${t}</b><br><span class="mut">${d}</span></span></label>`;
+  w.innerHTML=`<label>How should reads be split by sample?</label>
+   ${opt('local','On this computer (default)','Private: nothing leaves this computer. Resumable after a failure or restart. No cost. Time depends on this computer.')}
+   ${opt('basespace','Illumina BaseSpace (BCL Convert in the cloud)','Uploads the whole run, Illumina splits it, then it is downloaded and converted. Vendor-validated. Needs internet, an account, iCredits, and permission to send the data. The quick test does not shorten this.')}
+   ${opt('both','Both, then compare','Runs both, checks they agree (read counts, optionally the reads themselves). Pick which result feeds the pipeline.')}
+   <div id="bsp"></div>`;
+  w.querySelectorAll('input[name=dm]').forEach(x=>x.onchange=()=>{setParam('demux_method',x.value);dmUi();advUi()});
+  if(cur!=='local'){
+    const conf=!!eff(S.schema.find(p=>p.id==='bs_confirm')),pf=String(eff(S.schema.find(p=>p.id==='pipeline_fastq')));
+    $('#bsp').innerHTML=`<div class="card" style="margin:8px 0;border-color:var(--warn)">
+     <div class="row" style="border:0"><span class="dot ${bsr&&bsr.ok?'ok':'bad'}"></span><div style="flex:1"><b>BaseSpace CLI</b> <span class="mut">${esc(bsr?bsr.detail:'not checked')}</span></div>${bsr&&!bsr.ok&&bsr.fix==='bs_login'?'<button id="bslogin">Sign in</button>':''}</div>
+     <label class="opt" style="margin:6px 0"><input type="checkbox" id="bsconf" ${conf?'checked':''}><span><b>I confirm this run may be uploaded to Illumina's cloud.</b><br><span class="mut">The raw run (patient-derived sequence data, possibly human reads) leaves this computer and may use iCredits and storage. Check your consent and data-sharing approvals first. This is asked every time and is never remembered.</span></span></label>
+     ${cur==='both'?`<label style="margin-top:6px">Pipeline should use</label><select id="pfq" style="width:100%;padding:6px"><option value="local" ${pf==='local'?'selected':''}>local FASTQ (pipeline starts sooner; BaseSpace is the cross-check)</option><option value="basespace" ${pf==='basespace'?'selected':''}>Illumina FASTQ (pipeline waits for the cloud)</option></select>`:''}
+     <div class="mut" style="margin-top:6px">A run already in BaseSpace under the same name or run id is reused, never uploaded twice. More options are under Advanced settings.</div></div>`;
+    $('#bsconf').onchange=e=>{setParam('bs_confirm',e.target.checked);advUi()};
+    const pfq=$('#pfq');if(pfq)pfq.onchange=()=>{setParam('pipeline_fastq',pfq.value);advUi()};
+    const bl=$('#bslogin');if(bl)bl.onclick=async()=>{try{const j=await post('/api/start',{kind:'bs_login',run_name:'setup',params:{bs_cli:eff(S.schema.find(p=>p.id==='bs_cli'))}});S.job=j.id;S.step=3;S.afterJob=()=>{S.step=2;S.job=null;S.env=null};render()}catch(e){toast(e.message)}};
+  }
+}
+
+/* ---------- advanced settings: every default is pre-filled and can be changed ---------- */
+async function loadSchema(){if(S.schema)return;const j=await api('/api/params');S.schema=j.params;S.saved=j.saved||{}}
+const eff=(p)=>p.id in S.cfg.params?S.cfg.params[p.id]:(p.id in S.saved?S.saved[p.id]:p.default);
+const base=(p)=>p.id in S.saved?S.saved[p.id]:p.default;
+function advCount(){return S.schema.filter(p=>p.id in S.cfg.params&&String(S.cfg.params[p.id])!==String(base(p))).length}
+async function advUi(){
+  const w=$('#advw');if(!w)return;
+  if(S.cfg.mode==='check'){w.innerHTML='';return}
+  try{await loadSchema()}catch(e){w.innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
+  const open=$('#adv')?.open;
+  const groups={};S.schema.forEach(p=>{if(S.cfg.mode==='pilot'||p.id!=='pilot_tiles')(groups[p.group]=groups[p.group]||[]).push(p)});
+  const field=p=>{const v=eff(p),chg=p.id in S.cfg.params&&String(S.cfg.params[p.id])!==String(base(p));let inp;
+    if(p.kind==='bool')inp=`<input type="checkbox" data-p="${p.id}" ${v?'checked':''}>`;
+    else if(p.kind==='choice')inp=`<select data-p="${p.id}">${p.choices.map(c=>`<option ${String(v)===c?'selected':''}>${c}</option>`).join('')}</select>`;
+    else if(p.kind==='int'||p.kind==='float')inp=`<input type="number" data-p="${p.id}" value="${esc(v)}" min="${p.min}" max="${p.max}" step="${p.kind==='int'?1:'any'}">`;
+    else if(p.kind==='path')inp=`<div class="pick"><input type="text" data-p="${p.id}" value="${esc(v)}" placeholder="not used"><button class="sec" data-b="${p.id}">Browse…</button></div>`;
+    else inp=`<input type="text" data-p="${p.id}" value="${esc(v)}">`;
+    return `<div class="af ${chg?'chg':''}"><label>${esc(p.label)}</label><div>${inp}${chg?` <button class="rst" data-r="${p.id}" title="Back to default (${esc(base(p)===''?'blank':base(p))})">&#8634; default</button>`:''}</div>${p.help?`<div class="h">${esc(p.help)}</div>`:''}</div>`};
+  const n=advCount();
+  w.innerHTML=`<details class="adv" id="adv" ${open?'open':''}><summary>Advanced settings <span class="mut">(defaults are pre-filled${n?` · <span class="warn">${n} changed</span>`:''})</span></summary>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><button class="sec" id="advreset">Reset all to defaults</button><button class="sec" id="advsave" title="Use the current values as the starting point next time">Save as my defaults</button><button class="sec" id="advclear" title="Forget my saved defaults">Use built-in defaults</button></div>
+   ${Object.entries(groups).map(([g,ps])=>`<div class="ag">${esc(g)}</div>`+ps.map(field).join('')).join('')}</details>`;
+  w.querySelectorAll('[data-p]').forEach(el=>{const p=S.schema.find(x=>x.id===el.dataset.p);
+    el.onchange=()=>{const val=p.kind==='bool'?el.checked:el.value;
+      if(String(val)===String(base(p)))delete S.cfg.params[p.id];else S.cfg.params[p.id]=val;advUi()}});
+  w.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{delete S.cfg.params[b.dataset.r];advUi()});
+  w.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>pick('Choose file or folder','file',$('#rd')?.value||S.cfg.run_dir||'',pp=>{S.cfg.params[b.dataset.b]=pp;advUi()}));
+  $('#advreset').onclick=()=>{S.cfg.params={};advUi();toast('All settings back to defaults')};
+  $('#advsave').onclick=async()=>{try{const all={};S.schema.forEach(p=>{all[p.id]=eff(p)});const j=await post('/api/defaults',{params:all});S.saved=j.saved;S.cfg.params={};advUi();toast('Saved as your defaults')}catch(e){toast(e.message)}};
+  $('#advclear').onclick=async()=>{try{await post('/api/defaults',{params:{}});S.saved={};S.cfg.params={};advUi();toast('Back to built-in defaults')}catch(e){toast(e.message)}};
+}
+
+
+/* ---------- working folder: choose any disk / drive, validated before use ---------- */
+const gbs=b=>b==null?'unknown':b>=1e12?(b/1e12).toFixed(1)+' TB':(b/1e9).toFixed(0)+' GB';
+const shortp=p=>p.length>46?p.slice(0,18)+'…'+p.slice(-26):p;
+async function loadWs(){
+  try{const w=await api('/api/workspace');S.ws=w;
+   $('#wdt').textContent=shortp(w.path);$('#wd').title='Working folder: '+w.path+' ('+w.kind_label+'). Click to change.';
+   $('#wsinfo').textContent=w.available?`${w.kind_label} · ${gbs(w.free)} free`+(w.source==='default'?' · default location (change it to store data on another drive)':''):'NOT AVAILABLE';
+   const bn=$('#wsbanner');bn.style.display=w.available?'none':'block';
+   if(!w.available)$('#wsb_p').textContent=w.path+' cannot be reached (drive disconnected or folder removed). Nothing is stored anywhere else: reconnect it and press Retry, or choose another folder. Runs that were in progress can be resumed once it is back.';
+   return w}catch(e){return null}}
+$('#wd').onclick=$('#wdc').onclick=$('#wsb_c').onclick=()=>openWd();
+$('#wsb_r').onclick=async()=>{$('#wsb_m').textContent='Checking…';try{await post('/api/workspace/retry',{});$('#wsb_m').textContent='';refreshAll()}catch(e){$('#wsb_m').textContent=e.message}};
+function refreshAll(){loadWs().then(()=>{loadRuns();loadTree()})}
+let wdOk=false;
+async function openWd(){$('#wdi').value=S.ws?S.ws.path:'';$('#wdres').innerHTML='';$('#wdu').disabled=true;$('#wdm').textContent='';
+  $('#wdrec').innerHTML=(S.ws&&S.ws.recent&&S.ws.recent.length)?'<div class="mut" style="margin-bottom:4px">Recent folders</div>'+S.ws.recent.map(r=>`<div class="rec" data-p="${esc(r)}">${esc(r)}</div>`).join(''):'';
+  $('#wdrec').querySelectorAll('.rec').forEach(x=>x.onclick=()=>{$('#wdi').value=x.dataset.p;checkWd()});
+  $('#wdlg').showModal()}
+async function checkWd(){const v=$('#wdi').value.trim();wdOk=false;$('#wdu').disabled=true;if(!v){$('#wdres').innerHTML='';return}
+  $('#wdres').innerHTML='<div class="mut">Checking…</div>';
+  try{const r=await api('/api/workspace/check?path='+encodeURIComponent(v));
+   const cls=r.ok?'good':'bad';
+   $('#wdres').innerHTML=`<div class="wdr ${cls}">${r.path?`<b>${esc(r.path)}</b><br>`:''}${r.ok&&r.kind_label?esc(r.kind_label)+' · ':''}${r.free!=null?gbs(r.free)+' free':''}${r.will_create?' · <span class="warn">folder will be created</span>':''}
+     ${r.errors.length?'<ul class="err">'+r.errors.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul>':''}${r.warnings.length?'<ul class="warn">'+r.warnings.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul>':''}
+     ${r.ok&&!r.errors.length&&!r.warnings.length?'<span class="ok">Looks good.</span>':''}</div>`;
+   wdOk=r.ok;$('#wdu').disabled=!r.ok;$('#wdu').textContent=r.will_create?'Create and use this folder':'Use this folder';
+  }catch(e){$('#wdres').innerHTML='<div class="wdr bad">'+esc(e.message)+'</div>'}}
+$('#wdk').onclick=checkWd;$('#wdi').onchange=checkWd;$('#wdi').onkeydown=e=>{if(e.key==='Enter')checkWd()};
+$('#wdb').onclick=()=>pick('Choose the working folder','dir',$('#wdi').value,pp=>{$('#wdi').value=pp;checkWd()});
+$('#wdx').onclick=()=>$('#wdlg').close();
+$('#wdu').onclick=async()=>{if(!wdOk)return;$('#wdm').textContent='Switching…';
+  try{const w=await post('/api/workspace/set',{path:$('#wdi').value.trim(),create:true});$('#wdlg').close();toast('Working folder: '+w.path);refreshAll()}
+  catch(e){$('#wdm').textContent='';$('#wdres').insertAdjacentHTML('beforeend','<div class="wdr bad">'+esc(e.message)+'</div>')}};
+loadWs();
+
+/* ---------- working-folder tree (lazy) ---------- */
+const sz=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':b>=1e3?(b/1e3).toFixed(0)+' KB':b+' B';
+async function treeLevel(path,el){
+  try{const j=await api('/api/tree?path='+encodeURIComponent(path));if(!path)$('#trroot').textContent=j.root;
+   el.innerHTML=j.entries.map(e=>{const rel=(path?path+'/':'')+e.name;
+     return e.dir?`<div class="tn"><span class="tg" data-rel="${esc(rel)}">&#9656;</span>&#128193; ${esc(e.name)}<span class="sz">${e.n} items</span><span class="rv" data-rv="${esc(rel)}" title="Show in file manager">&#128194;</span><div class="tk" style="display:none"></div></div>`
+      :`<div class="tn"><span class="tg"></span><a href="/files/${rel.split('/').map(encodeURIComponent).join('/')}" target="_blank">${esc(e.name)}</a><span class="sz">${sz(e.size)}</span><span class="rv" data-rv="${esc(rel)}" title="Show in file manager">&#128194;</span></div>`}).join('')+(j.more?`<div class="tn mut">… ${j.more} more</div>`:'')||'<div class="mut">empty</div>';
+   el.querySelectorAll(':scope > .tn > .rv').forEach(x=>x.onclick=()=>reveal(x.dataset.rv));
+   el.querySelectorAll(':scope > .tn > .tg[data-rel]').forEach(t=>t.onclick=async()=>{const k=t.parentElement.querySelector(':scope > .tk');
+     if(k.style.display==='none'){k.style.display='block';t.innerHTML='&#9662;';if(!k.dataset.l){k.dataset.l=1;await treeLevel(t.dataset.rel,k)}}else{k.style.display='none';t.innerHTML='&#9656;'}})
+  }catch(e){el.innerHTML='<div class="err">'+esc(e.message)+'</div>'}}
+function loadTree(){treeLevel('',$('#tree'))}
+$('#trf').onclick=loadTree;loadTree();
+
+/* ---------- footer console ---------- */
+let cTab='live',cJob='',cOpen=false,cExpanded=false;
+function setCons(h){document.documentElement.style.setProperty('--cons',h+'px')}
+function toggleCons(open,h){cOpen=open;setCons(open?(h||(cExpanded?Math.round(innerHeight*.6):190)):34);$('#cx').textContent=cExpanded?'Shrink':'Expand'}
+$('#ch').addEventListener('dblclick',e=>{if(e.target.id==='ch')toggleCons(!cOpen)});
+$('#cx').onclick=()=>{if(!cOpen){toggleCons(true);return}cExpanded=!cExpanded;toggleCons(true)};
+$('#tc').onclick=()=>{cTab='live';$('#tc').classList.add('on');$('#ts').classList.remove('on');$('#cj').style.display='';pollCons();toggleCons(true)};
+$('#ts').onclick=()=>{cTab='sess';$('#ts').classList.add('on');$('#tc').classList.remove('on');$('#cj').style.display='none';pollCons();toggleCons(true)};
+$('#cj').onchange=()=>{cJob=$('#cj').value;pollCons()};
+$('#ccp').onclick=()=>copyText($('#cb').textContent,'Console output copied');
+$('#csel').onclick=()=>{const t=String(getSelection());t?copyText(t,'Selection copied'):toast('Highlight some text in the console first')};
+$('#cfold').onclick=()=>{const r=window._cRun;r?reveal(r):toast('No run selected yet')};
+let drag=null;$('#grip').onmousedown=e=>{drag=true;e.preventDefault()};
+addEventListener('mousemove',e=>{if(drag){cOpen=true;setCons(Math.max(34,Math.min(innerHeight*.85,innerHeight-e.clientY)))}});addEventListener('mouseup',()=>drag=null);
+async function pollCons(){
+  const b=$('#cb'),atEnd=b.scrollTop+b.clientHeight>=b.scrollHeight-30;
+  try{
+   if(cTab==='live'){const j=await api('/api/console?job='+encodeURIComponent(cJob));
+     const sel=$('#cj');sel.innerHTML=j.jobs.map(x=>`<option value="${esc(x.id)}">${esc(x.label)} (${x.state})</option>`).join('')||'<option>no runs yet</option>';
+     if(j.job)sel.value=j.job;
+     window._cRun=j.run||'';$('#cst').textContent=j.job?`${j.state}${j.step?' · '+j.step:''}`:'';
+     b.textContent=j.text||'No runs yet in this session. Start one from the setup window; its live output appears here.';
+     if(j.state==='running'&&!cOpen&&!window._autoOpened){window._autoOpened=true;toggleCons(true)}}
+   else{const j=await api('/api/sessions?limit=300');$('#cst').textContent='session '+j.session;
+     b.textContent=j.events.map(e=>{const {t,session,kind,...r}=e;return `${t}  ${kind.padEnd(10)} ${Object.entries(r).map(([k,v])=>k+'='+v).join(' ')}`}).join('\n')||'No events yet.'}
+   if(atEnd)b.scrollTop=b.scrollHeight}catch(e){}}
+setInterval(pollCons,2000);pollCons();
+
+/* ===================== run reports: one collapsible report per run ===================== */
+const RP={run:'',rep:null,open:{},timer:null};
+const rcls=l=>({ok:'ok',warn:'warn',bad:'bad',info:'info',skipped:'skipped'}[l]||'info');
+function rblock(b){
+  if(b.type==='metrics')return '<div class="rmt">'+b.items.map(i=>`<div class="l-${esc(i.level||'')}"><b>${esc(i.value)}</b><span>${esc(i.label)}${i.hint?' · '+esc(i.hint):''}</span></div>`).join('')+'</div>';
+  if(b.type==='kv')return '<table class="rtab">'+b.items.map(k=>`<tr><th style="width:34%">${esc(k[0])}</th><td class="lv-${esc(k[2]||'')}">${esc(k[1])}</td></tr>`).join('')+'</table>';
+  if(b.type==='table')return `<div style="overflow:auto"><table class="rtab"><tr>${b.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${b.rows.map((r,i)=>`<tr>${r.map((c,j)=>`<td class="${b.levels&&j===1?'lv-'+esc(b.levels[i]):''}">${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>${b.note?`<div class="mut">${esc(b.note)}</div>`:''}`;
+  if(b.type==='list')return '<ul class="rli">'+b.items.map(i=>`<li><span class="dot ${rcls(i.level)}" style="margin-top:5px"></span><span>${esc(i.text)}</span></li>`).join('')+'</ul>';
+  if(b.type==='text')return b.mono?`<pre style="max-height:160px">${esc(b.text)}</pre>`:`<p style="margin:6px 0">${esc(b.text)}</p>`;
+  return ''}
+function renderReport(r){
+  $('#pr_title').textContent='Run report: '+r.run;
+  $('#pr_sum').textContent=`${r.state} · ${r.summary.problems} problem(s), ${r.summary.warnings} warning(s)${r.summary.verdict?' · comparison '+r.summary.verdict:''} · ${r.generated_text}`;
+  $('#pr_html').href='/files/'+encodeURIComponent(r.run)+'/session_report.html';
+  $('#pr_body').innerHTML=r.sections.map(s=>{const open=(s.id in RP.open)?RP.open[s.id]:(s.level==='bad'||s.level==='warn'||s.id==='overview'||s.id==='attention');
+    return `<details class="rsec" data-id="${s.id}" ${open?'open':''}><summary><span class="dot ${rcls(s.level)}"></span><b>${esc(s.title)}</b><span class="sm">${esc(s.summary)}</span></summary><div class="rb">${s.blocks.map(rblock).join('')}</div></details>`}).join('');
+  $('#pr_body').querySelectorAll('details.rsec').forEach(d=>d.ontoggle=()=>{RP.open[d.dataset.id]=d.open})}
+async function openReport(run){RP.run=run;RP.open={};panelOpen('p_rep');$('#pr_body').innerHTML='<div class="mut">Building the report…</div>';await refreshReport();
+  clearInterval(RP.timer);RP.timer=setInterval(()=>{if(!$('#p_rep').hidden&&!$('#p_rep').classList.contains('min')&&RP.rep&&['running'].includes(RP.rep.state))refreshReport()},8000)}
+async function refreshReport(){try{RP.rep=await api('/api/report?run='+encodeURIComponent(RP.run));renderReport(RP.rep)}catch(e){$('#pr_body').innerHTML='<div class="wdr bad">'+esc(e.message)+'</div>'}}
+function summaryText(r){const L=[`GenoSuv run report: ${r.run} (${r.generated_text})`,`Status: ${r.state}`];r.sections.forEach(s=>L.push(`- ${s.title}: [${s.level}] ${s.summary}`));
+  const iss=r.issues.filter(i=>i.level==='bad'||i.level==='warn');if(iss.length){L.push('Needs attention:');iss.slice(0,20).forEach(i=>L.push(`  * (${i.level}) ${i.text}`))}return L.join('\n')}
+$('#pr_all').onclick=()=>$('#pr_body').querySelectorAll('details.rsec').forEach(d=>{d.open=true});
+$('#pr_none').onclick=()=>$('#pr_body').querySelectorAll('details.rsec').forEach(d=>{d.open=false});
+$('#pr_refresh').onclick=refreshReport;
+$('#pr_copy').onclick=()=>RP.rep?copyText(summaryText(RP.rep),'Report summary copied'):0;
+panelInit('p_rep',()=>clearInterval(RP.timer));
+async function loadRunReports(){
+  try{const j=await api('/api/reports');const t=$('#runs');
+   if(!j.runs.length){t.innerHTML='<tr><td class="mut">No runs yet.</td></tr>';return}
+   const st={done:'ok',running:'info',failed:'bad',cancelled:'warn',interrupted:'warn'};
+   t.innerHTML='<tr class="mut"><td>Run</td><td>Status</td><td>Findings</td><td></td></tr>'+j.runs.map(r=>`<tr><td><b>${esc(r.name)}</b></td>
+     <td><span class="dot ${st[r.state]||'skipped'}" style="display:inline-block;margin-right:6px"></span>${esc(r.state)}</td>
+     <td>${r.problems?`<span class="err">${r.problems} problem(s)</span> `:''}${r.warnings?`<span class="warn">${r.warnings} warning(s)</span> `:''}${r.verdict?`<span class="mut">comparison ${esc(r.verdict)}</span>`:''}${!r.problems&&!r.warnings&&!r.verdict&&r.has_report?'<span class="ok">clean</span>':''}</td>
+     <td style="white-space:nowrap"><button class="sec" style="padding:3px 10px" data-rep="${esc(r.name)}">Report</button> <a href="/files/${encodeURIComponent(r.name)}/">files</a> · <a href="#" class="rvl" data-rel="${esc(r.name)}">folder</a></td></tr>`).join('');
+   t.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>openReport(b.dataset.rep));t.querySelectorAll('.rvl').forEach(a=>a.onclick=e=>{e.preventDefault();reveal(a.dataset.rel)})
+  }catch(e){}}
+loadRunReports();
+
+
+/* ===================== inline panels (minimise / close) ===================== */
+function panelInit(id,onclose){const p=$('#'+id);const b=p.querySelector('.pmin');
+  b.onclick=()=>{const m=p.classList.toggle('min');b.textContent=m?'Expand':'Minimise'};
+  p.querySelector('.pclose').onclick=()=>{p.hidden=true;onclose&&onclose()}}
+function panelOpen(id){const p=$('#'+id);p.hidden=false;p.classList.remove('min');p.querySelector('.pmin').textContent='Minimise';p.scrollIntoView({behavior:'smooth',block:'start'})}
+function watchJob(id,onTick,onDone){const t=setInterval(async()=>{try{const j=await api('/api/job/'+encodeURIComponent(id));onTick&&onTick(j);
+  if(j.state!=='running'){clearInterval(t);onDone&&onDone(j)}}catch(e){clearInterval(t)}},1500)}
+function showConsole(){cJob='';window._autoOpened=true;toggleCons(true);pollCons()}
+
+/* ===================== Set up this computer (installations) ===================== */
+const SU={items:[],sel:new Set(),running:false,autoOpened:false};
+async function loadSetup(){
+  try{const j=await api('/api/setup');SU.items=j.items;SU.j=j;
+   const miss=j.items.filter(i=>i.group==='required'&&!i.ok).length;
+   $('#sc_sum').innerHTML=miss?`<span class="warn">${j.required_ok} of ${j.required_total} required items ready</span> · ${miss} still to install`:`<span class="ok">All ${j.required_total} required items are ready.</span> Optional extras below.`;
+   $('#setupcard').style.borderColor=miss?'var(--warn)':'';
+   $('#ps_sum').textContent=`${j.required_ok}/${j.required_total} required ready`;
+   if(miss&&!SU.autoOpened){SU.autoOpened=true;panelOpen('p_setup');SU.items.forEach(i=>{if(i.group==='required'&&!i.ok&&i.auto)SU.sel.add(i.id)})}
+   renderSetup()}catch(e){$('#sc_sum').textContent=e.message}}
+async function wslUi(){const w=$('#wslcard');if(!w)return;let m;try{m=await api('/api/wslconfig')}catch(e){return}
+  if(!m.applicable){w.innerHTML='';return}
+  const v=m.values,L=m.limits;
+  w.innerHTML=`<div class="gh2">Memory and CPUs given to WSL (Windows only)</div><div class="mut">WSL2 is a virtual machine: without limits it can hold memory that Windows programs need. Leave a box empty to use WSL's default. ${esc(m.advice)}</div>
+   <div class="row" style="flex-wrap:wrap;gap:10px;align-items:flex-end">
+    <label>Memory (2–${L.mem_max} GB)<input type="text" id="wc_mem" size="7" value="${esc(v.memory||'')}" placeholder="e.g. 8GB"></label>
+    <label>CPUs (1–${L.cpus})<input type="text" id="wc_cpu" size="5" value="${esc(v.processors||'')}" placeholder="e.g. 6"></label>
+    <label>Swap (0–${L.swap_max} GB)<input type="text" id="wc_swap" size="7" value="${esc(v.swap||'')}" placeholder="e.g. 4GB"></label>
+    <label>Give idle memory back<select id="wc_rec"><option value="">(WSL default)</option>${m.reclaim_choices.map(c=>`<option ${v.autoMemoryReclaim===c?'selected':''}>${c}</option>`).join('')}</select></label>
+    <button id="wc_save">Save</button><button class="sec" id="wc_restart">Restart WSL to apply</button></div>
+   <div class="mut" id="wc_msg">File: ${esc(m.path)} · your other lines and comments are kept; a backup is made before each change.</div>`;
+  $('#wc_save').onclick=async()=>{try{const r=await post('/api/wslconfig',{values:{memory:$('#wc_mem').value,processors:$('#wc_cpu').value,swap:$('#wc_swap').value,autoMemoryReclaim:$('#wc_rec').value}});
+    $('#wc_msg').innerHTML=r.changed?'<span class="ok">Saved.</span> It takes effect after WSL restarts (button on the right). Do this when no run is in progress.':'Nothing changed.'}catch(e){$('#wc_msg').innerHTML='<span class="err">'+esc(e.message)+'</span>'}};
+  $('#wc_restart').onclick=async()=>{if(!confirm('Restart WSL now? This stops anything running inside it (including the Docker engine). Do not do this during a run.'))return;
+    try{await post('/api/wslconfig/shutdown',{});$('#wc_msg').innerHTML='<span class="ok">WSL was stopped; it starts again the next time it is needed, with the new limits.</span>'}catch(e){$('#wc_msg').innerHTML='<span class="err">'+esc(e.message)+'</span>'}}}
+function renderSetup(){
+  const b=$('#ps_body');if(!b||!SU.items.length)return;const lab=id=>(SU.items.find(i=>i.id===id)||{}).label||id;
+  const row=i=>{const blocked=i.blocked_by.filter(d=>!SU.sel.has(d));
+    return `<div class="row"><input type="checkbox" data-sel="${i.id}" ${SU.sel.has(i.id)?'checked':''} ${i.ok||!i.auto||SU.running?'disabled':''}>
+     <span class="dot ${i.ok?'ok':'bad'}"></span><div style="flex:1"><b>${esc(i.label)}</b> <span class="mut">· ${esc(i.why)}</span>
+      <div class="mut">${i.ok?esc(i.detail):esc(i.note||'')}</div>
+      ${!i.ok&&blocked.length?`<div class="warn">needs ${blocked.map(d=>esc(lab(d))).join(', ')} first</div>`:''}
+      ${!i.ok&&!i.auto&&i.manual?`<div class="warn">${esc(i.manual)}</div>`:''}</div>
+     ${!i.ok&&i.auto&&!SU.running?`<button class="sec" data-one="${i.id}">Install</button>`:''}</div>`};
+  const grp=g=>SU.items.filter(i=>i.group===g).map(row).join('');
+  const n=[...SU.sel].filter(id=>SU.items.find(i=>i.id===id&&!i.ok)).length;
+  b.innerHTML=`<p class="mut" style="margin-top:0">Tick what you want installed and press the button. Items already installed are skipped. Windows may ask for administrator approval; WSL and Docker need a restart, after which you press the same button again for the rest.</p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button id="su_go" ${n&&!SU.running?'':'disabled'}>Install selected (${n})</button><button class="sec" id="su_all" ${SU.running?'disabled':''}>Select everything missing</button><button class="sec" id="su_req" ${SU.running?'disabled':''}>Select required only</button><button class="sec" id="su_re" ${SU.running?'disabled':''}>Re-check</button></div>
+   <div class="gh2">Required to run analyses</div>${grp('required')}<div class="gh2">Optional extras</div>${grp('optional')}<div id="wslcard"></div><div id="su_job" style="margin-top:12px"></div>`;
+  b.querySelectorAll('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SU.sel.add(c.dataset.sel):SU.sel.delete(c.dataset.sel);renderSetup()});
+  b.querySelectorAll('[data-one]').forEach(x=>x.onclick=()=>installSetup([x.dataset.one]));
+  $('#su_go').onclick=()=>installSetup([...SU.sel]);
+  wslUi();
+  $('#su_all').onclick=()=>{SU.items.forEach(i=>{if(!i.ok&&i.auto)SU.sel.add(i.id)});renderSetup()};
+  $('#su_req').onclick=()=>{SU.sel.clear();SU.items.forEach(i=>{if(i.group==='required'&&!i.ok&&i.auto)SU.sel.add(i.id)});renderSetup()};
+  $('#su_re').onclick=()=>{$('#ps_body').insertAdjacentHTML('afterbegin','<p class="mut">Checking…</p>');loadSetup()};
+  if(SU.last)showSetupJob(SU.last)}
+function showSetupJob(j){const el=$('#su_job');if(!el)return;SU.last=j;
+  const skipped=(SU.skipped||[]).filter(s=>s.reason!=='already installed');
+  el.innerHTML=`<div class="card" style="margin:0"><b>${esc(j.label||'Installation')}</b> — <span class="${j.state==='done'?'ok':j.state==='failed'?'err':''}">${j.state}</span> <span class="mut">${j.elapsed||0}s · ${esc(j.step||'')}</span>
+   <div class="bar"><i style="width:${j.state==='done'?100:j.state==='failed'?100:30}%"></i></div><pre style="max-height:200px">${esc((j.log||'').split('\n').slice(-25).join('\n'))}</pre>
+   ${SU.restart?'<div class="wdr bad"><b>Restart your computer now.</b> WSL/Docker finish installing after a restart. Then open GenoSuv and press <b>Install selected</b> again: the remaining steps continue automatically.</div>':''}
+   ${skipped.length?'<div class="mut" style="margin-top:6px">Not done in this run:<ul>'+skipped.map(s=>`<li><b>${esc((SU.items.find(i=>i.id===s.id)||{}).label||s.id)}</b>: ${esc(s.reason)}</li>`).join('')+'</ul></div>':''}</div>`}
+async function installSetup(ids){
+  if(SU.running||!ids.length)return;
+  try{const r=await post('/api/setup/install',{ids});SU.skipped=r.skipped;SU.restart=r.needs_restart;
+   if(!r.id){SU.last={label:'Nothing to install',state:'done',log:r.skipped.map(s=>s.id+': '+s.reason).join('\n'),elapsed:0,step:''};renderSetup();return}
+   SU.running=true;SU.last={label:'Installing',state:'running',log:'',elapsed:0,step:''};renderSetup();showConsole();
+   watchJob(r.id,j=>{showSetupJob(j);const d=$('#dsum');},j=>{SU.running=false;showSetupJob(j);toast(j.state==='done'?'Installation finished':'Installation stopped: see the log');SU.sel.clear();loadSetup()})}
+  catch(e){toast(e.message)}}
+$('#sc_open').onclick=()=>{panelOpen('p_setup');loadSetup()};
+panelInit('p_setup');
+loadSetup();
+
+/* ===================== Git (with track changes) ===================== */
+const G={repo:'',info:null,tab:'changes',sel:new Set(),diff:null,timer:null,msg:'',override:false,detail:''};
+const q=o=>Object.entries(o).filter(([k,v])=>v!==''&&v!=null).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
+const gget=(w,extra={})=>api('/api/git/'+w+'?'+q({repo:G.repo,...extra}));
+const gop=(op,extra={})=>post('/api/git/op',{op,repo:G.repo,...extra});
+function stLetter(f){const c=f.untracked?'?':(f.staged?f.x:f.y);return c==='?'?'Q':c==='R'?'M':c}
+async function gitLoad(quiet){
+  try{G.info=await gget('status');if(!G.repo)G.repo=G.info.repo;gitSummary();if(!$('#p_git').hidden&&!$('#p_git').classList.contains('min')&&!G.busy)gitRender()}
+  catch(e){if(!quiet)$('#pg_body').innerHTML='<div class="wdr bad">'+esc(e.message)+'</div>'}}
+function gitSummary(){const i=G.info;if(!i)return;const n=i.n_files||0;
+  const txt=!i.installed?'Git is not installed':!i.is_repo?'This folder is not tracked by Git yet':`branch ${i.branch||'?'}${i.upstream?` · ${i.ahead} ahead, ${i.behind} behind`:' · no remote tracking'}${n?` · ${n} changed file${n>1?'s':''}`:' · no uncommitted changes'}`;
+  $('#gc_sum').textContent=txt;$('#pg_sum').textContent=i.is_repo?`${i.branch||''}${n?' · '+n+' changed':''}`:'';
+  const b=$('#gc_badge');b.style.display=n?'':'none';b.textContent=n}
+function startGitPoll(){clearInterval(G.timer);G.timer=setInterval(()=>{if(document.hidden)return;if(!$('#p_git').hidden||G.info)gitLoad(true)},6000)}
+function dline(l){const c=l.startsWith('+')&&!l.startsWith('+++')?'d-add':l.startsWith('-')&&!l.startsWith('---')?'d-del':l.startsWith('@@')?'d-hunk':'';return `<div class="${c}">${esc(l)||' '}</div>`}
+function diffHtml(t){return '<div class="diff">'+(t?t.split('\n').map(dline).join(''):'<div>(no differences to show)</div>')+'</div>'}
+function gitRender(){
+  const b=$('#pg_body'),i=G.info;if(!i)return;
+  const repoBar=`<div class="pick" style="margin-bottom:8px"><input type="text" id="g_repo" value="${esc(G.repo)}"><button class="sec" id="g_browse">Browse…</button><button class="sec" id="g_use">Open</button></div>`;
+  if(!i.installed){b.innerHTML=repoBar+`<div class="wdr bad"><b>Git is not installed.</b> <button id="g_inst">Install Git</button></div>`;$('#g_inst').onclick=()=>{SU.sel.add('git');panelOpen('p_setup');loadSetup()};gitBind();return}
+  if(!i.is_repo){b.innerHTML=repoBar+`<div class="wdr"><b>This folder is not tracked by Git yet.</b><p class="mut">Starting tracking creates a hidden .git folder and adds a protective .gitignore, so run data, FASTQ/BAM files, spreadsheets, logs and credentials are never committed by accident.</p>
+     <label>First branch name</label><input type="text" id="g_branch" value="main" style="max-width:240px">
+     <label class="opt" style="margin:8px 0"><input type="checkbox" id="g_first"><span>Also make a first commit of the current files</span></label>
+     <button id="g_init">Start tracking with Git</button></div>
+     <div class="wdr"><b>Or download an existing repository</b><div class="pick" style="margin-top:6px"><input type="text" id="g_url" placeholder="https://github.com/your-org/your-repo.git"></div>
+      <div class="pick" style="margin-top:6px"><input type="text" id="g_dest" placeholder="folder to download into (must be empty)"><button class="sec" id="g_dbrowse">Browse…</button></div><button id="g_clone" style="margin-top:8px">Download (clone)</button></div>`;
+    gitBind();$('#g_init').onclick=()=>gitAct(async()=>{const r=await gop('init',{branch:$('#g_branch').value,first_commit:$('#g_first').checked});toast('Git tracking started'+(r.gitignore_updated?' (protective .gitignore added)':''));});
+    $('#g_dbrowse').onclick=()=>pick('Choose an empty folder','dir',G.repo,p=>$('#g_dest').value=p);
+    $('#g_clone').onclick=()=>gitJob('clone',{url:$('#g_url').value.trim(),dest:$('#g_dest').value.trim()});return}
+  const staged=i.files.filter(f=>f.staged),uns=i.files.filter(f=>f.unstaged&&!f.untracked),unt=i.files.filter(f=>f.untracked);
+  const needId=!i.user.name||!i.user.email;
+  const frow=(f,sec)=>`<div class="fl"><input type="checkbox" data-f="${esc(f.path)}" data-sec="${sec}" ${G.sel.has(sec+':'+f.path)?'checked':''}><span class="st ${stLetter(f)}">${stLetter(f)==='Q'?'?':stLetter(f)}</span><a data-d="${esc(f.path)}" data-staged="${sec==='s'?1:0}">${esc(f.path)}</a></div>`;
+  const tabs=['changes','history','branches','remote'].map(t=>`<button data-tab="${t}" class="${G.tab===t?'on':''}">${{changes:'Changes'+(i.n_files?' ('+i.n_files+')':''),history:'History',branches:'Branches',remote:'Remote'}[t]}</button>`).join('');
+  let body='';
+  if(G.tab==='changes'){
+    body=`${needId?`<div class="wdr bad"><b>Git needs to know who you are</b> (written into each commit)<div class="pick" style="margin-top:6px"><input type="text" id="g_name" placeholder="Your name" value="${esc(i.user.name)}"><input type="text" id="g_mail" placeholder="you@example.org" value="${esc(i.user.email)}"></div><button id="g_id" style="margin-top:6px">Save</button></div>`:''}
+     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px"><button class="sec" id="g_stall">Stage all</button><button class="sec" id="g_stsel">Stage selected</button><button class="sec" id="g_unsel">Unstage selected</button><button class="sec" id="g_ref">Refresh</button></div>
+     ${i.state?`<div class="wdr bad">A ${esc(i.state)} is in progress: finish it on the command line.</div>`:''}
+     ${!i.files.length?'<div class="mut">No changes: everything is committed.</div>':''}
+     ${staged.length?'<div class="gh2">Staged (will be in the next commit)</div>'+staged.map(f=>frow(f,'s')).join(''):''}
+     ${uns.length?'<div class="gh2">Changed, not staged</div>'+uns.map(f=>frow(f,'u')).join(''):''}
+     ${unt.length?'<div class="gh2">New files, not tracked yet</div>'+unt.map(f=>frow(f,'t')).join(''):''}
+     <div id="g_diff"></div>
+     <div class="gh2">Commit</div><textarea id="g_msg" rows="2" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit" placeholder="Describe what changed">${esc(G.msg)}</textarea>
+     <div id="g_scan"></div><div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap"><button id="g_commit" ${staged.length&&!needId?'':'disabled'}>Commit ${staged.length?staged.length+' staged file'+(staged.length>1?'s':''):''}</button></div>
+     <div id="g_override"></div>`}
+  if(G.tab==='history')body='<div id="g_hist" class="mut">Loading…</div><div id="g_show"></div>';
+  if(G.tab==='branches')body='<div id="g_br" class="mut">Loading…</div>';
+  if(G.tab==='remote'){
+    const r=i.remotes[0];
+    body=`<div class="gh2">Remote repository</div>${i.remotes.length?i.remotes.map(x=>`<div class="fl"><b>${esc(x.name)}</b> <span class="mut" style="flex:1">${esc(x.url)}</span><button class="sec" data-rmr="${esc(x.name)}">Remove</button></div>`).join(''):'<div class="mut">No remote yet.</div>'}
+     <div class="pick" style="margin-top:8px"><input type="text" id="g_rurl" placeholder="https://github.com/your-org/your-repo.git" value="${r?esc(r.url):''}"><button class="sec" id="g_rset">${r?'Change address':'Add remote'}</button></div>
+     <div class="mut">Do not put a password or token in the address: use Sign in below.</div>
+     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="sec" id="g_fetch" ${r?'':'disabled'}>Fetch</button><button class="sec" id="g_pull" ${r?'':'disabled'}>Pull (fast-forward only)</button><button id="g_push" ${r?'':'disabled'}>Push${i.ahead?' ('+i.ahead+')':''}</button></div>
+     <div class="gh2">GitHub</div>${i.gh?`<div class="mut">GitHub CLI: ${i.gh_logged_in?'<span class="ok">signed in</span>':'<span class="warn">not signed in</span>'}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><button class="sec" id="g_ghlogin">Sign in to GitHub</button><button class="sec" id="g_ghsetup" title="Let git use your GitHub sign-in">Use it for git</button></div>
+      <div class="pick"><input type="text" id="g_ghname" placeholder="new repository name"><select id="g_ghvis" style="padding:6px"><option value="private">private</option><option value="public">public</option></select><button class="sec" id="g_ghcreate">Create on GitHub</button></div>
+      <div class="mut">Creates the repository and adds it as the remote 'origin'; then press Push.</div>`
+      :`<div class="mut">GitHub CLI is not installed. <a href="#" id="g_ghinst">Install it</a> to sign in and create repositories here, or paste an address above.</div>`}`}
+  b.innerHTML=repoBar+`<div class="tabs">${tabs}</div>`+body;
+  gitBind();
+  b.querySelectorAll('[data-tab]').forEach(t=>t.onclick=()=>{G.tab=t.dataset.tab;gitRender()});
+  if(G.tab==='changes'){
+    b.querySelectorAll('[data-f]').forEach(c=>c.onchange=()=>{const k=c.dataset.sec+':'+c.dataset.f;c.checked?G.sel.add(k):G.sel.delete(k)});
+    b.querySelectorAll('[data-d]').forEach(a=>a.onclick=async()=>{try{const j=await gget('diff',{path:a.dataset.d,staged:a.dataset.staged});$('#g_diff').innerHTML=`<div class="gh2">Changes in ${esc(a.dataset.d)}</div>`+diffHtml(j.diff)}catch(e){toast(e.message)}});
+    const sel=sec=>[...G.sel].filter(k=>sec.includes(k[0])).map(k=>k.slice(2));
+    $('#g_ref').onclick=()=>gitLoad();$('#g_stall').onclick=()=>gitAct(()=>gop('stage'));
+    $('#g_stsel').onclick=()=>{const p=sel('ut');if(!p.length)return toast('Tick some files first');G.sel.clear();gitAct(()=>gop('stage',{paths:p}))};
+    $('#g_unsel').onclick=()=>{const p=sel('s');if(!p.length)return toast('Tick some staged files first');G.sel.clear();gitAct(()=>gop('unstage',{paths:p}))};
+    const id=$('#g_id');if(id)id.onclick=()=>gitAct(()=>gop('identity',{name:$('#g_name').value,email:$('#g_mail').value,scope:'local'}));
+    $('#g_msg').oninput=e=>G.msg=e.target.value;
+    if(staged.length)gget('scan').then(j=>{if(!j.findings.length)return;$('#g_scan').innerHTML='<div class="wdr bad" style="margin-top:6px"><b>Check before committing</b><ul>'+j.findings.map(f=>`<li class="${f.level==='block'?'err':'warn'}"><b>${esc(f.path)}</b>: ${esc(f.why)}</li>`).join('')+'</ul></div>'}).catch(()=>{});
+    $('#g_commit').onclick=()=>doCommit('');}
+  if(G.tab==='history')gget('log').then(j=>{$('#g_hist').innerHTML=j.log.map(c=>`<div class="fl"><code>${esc(c.short)}</code><a data-c="${esc(c.short)}" style="flex:1">${esc(c.subject)}</a><span class="mut">${esc(c.author)} · ${esc(c.when)}</span></div>`).join('')||'No commits yet.';
+    $('#g_hist').querySelectorAll('[data-c]').forEach(a=>a.onclick=async()=>{const t=await gget('show',{rev:a.dataset.c});$('#g_show').innerHTML=diffHtml(t.text)})}).catch(e=>$('#g_hist').textContent=e.message);
+  if(G.tab==='branches')gget('branches').then(j=>{$('#g_br').innerHTML=j.branches.map(x=>`<div class="fl"><b style="flex:1">${esc(x.name)}${x.current?' <span class="ok">(current)</span>':''}</b><span class="mut">${esc(x.upstream)}</span>${x.current?'':`<button class="sec" data-co="${esc(x.name)}">Switch</button>`}</div>`).join('')+
+    `<div class="pick" style="margin-top:10px"><input type="text" id="g_nb" placeholder="new branch name"><button class="sec" id="g_mkb">Create and switch</button></div>`;
+    $('#g_br').querySelectorAll('[data-co]').forEach(x=>x.onclick=()=>gitAct(()=>gop('checkout',{name:x.dataset.co})));$('#g_mkb').onclick=()=>gitAct(()=>gop('branch_create',{name:$('#g_nb').value}))}).catch(e=>$('#g_br').textContent=e.message);
+  if(G.tab==='remote'){
+    const set=$('#g_rset');if(set)set.onclick=()=>gitAct(()=>gop('remote_set',{name:'origin',url:$('#g_rurl').value}));
+    b.querySelectorAll('[data-rmr]').forEach(x=>x.onclick=()=>{if(confirm('Remove remote '+x.dataset.rmr+'?'))gitAct(()=>gop('remote_remove',{name:x.dataset.rmr}))});
+    ['fetch','pull'].forEach(o=>{const e=$('#g_'+o);if(e)e.onclick=()=>gitJob(o)});
+    const pu=$('#g_push');if(pu)pu.onclick=()=>{const r=i.remotes[0];if(confirm(`Send ${i.ahead} commit(s) on '${i.branch}' to ${r.url} ?\n\nOnly committed files are sent. Check that nothing private is in them.`))gitJob('push',{confirm:true})};
+    const li=$('#g_ghlogin');if(li){li.onclick=()=>gitJob('gh_login');$('#g_ghsetup').onclick=()=>gitJob('gh_setup_git');$('#g_ghcreate').onclick=()=>gitJob('gh_create',{name:$('#g_ghname').value.trim(),visibility:$('#g_ghvis').value})}
+    const gi=$('#g_ghinst');if(gi)gi.onclick=e=>{e.preventDefault();SU.sel.add('gh');panelOpen('p_setup');loadSetup()}}}
+function gitBind(){const r=$('#g_repo');if(!r)return;
+  $('#g_browse').onclick=()=>pick('Choose the folder to track','dir',G.repo,p=>{r.value=p;useRepo()});$('#g_use').onclick=useRepo;r.onkeydown=e=>{if(e.key==='Enter')useRepo()}}
+async function useRepo(){const v=$('#g_repo').value.trim();if(!v)return;try{G.repo=v;await post('/api/git/op',{op:'repo_set',repo:v});G.sel.clear();G.tab='changes';await gitLoad()}catch(e){toast(e.message)}}
+async function gitAct(fn){G.busy=true;try{await fn();G.busy=false;await gitLoad()}catch(e){G.busy=false;toast(e.message);$('#g_override')&&showOverrideIfNeeded(e.message)}}
+function showOverrideIfNeeded(m){const o=$('#g_override');if(!o||!/blocked to protect/.test(m))return;const sentence='I UNDERSTAND THIS MAY EXPOSE PATIENT DATA OR SECRETS';
+  o.innerHTML=`<div class="wdr bad" style="margin-top:8px"><b>Commit blocked</b><div>${esc(m)}</div><p class="mut">The safe choice is to unstage those files. To commit them anyway, type this sentence exactly:</p><code>${sentence}</code>
+   <div class="pick" style="margin-top:6px"><input type="text" id="g_ovr" placeholder="type the sentence"><button class="sec warn2" id="g_ovrgo">Commit anyway</button></div></div>`;
+  $('#g_ovrgo').onclick=()=>doCommit($('#g_ovr').value)}
+async function doCommit(ov){G.busy=true;try{const r=await gop('commit',{message:G.msg,override:ov});G.msg='';G.busy=false;toast('Committed '+r.committed+(r.overridden?' (protection overridden)':''));await gitLoad()}
+  catch(e){G.busy=false;toast(e.message.slice(0,140));showOverrideIfNeeded(e.message)}}
+async function gitJob(op,extra={}){try{const r=await gop(op,extra);showConsole();toast('Running git '+op+'… output is in the console below');
+  watchJob(r.id,null,j=>{toast(j.state==='done'?'git '+op+' finished':'git '+op+' failed: see the console');gitLoad()})}catch(e){toast(e.message)}}
+$('#gc_open').onclick=()=>{panelOpen('p_git');gitLoad();startGitPoll()};
+panelInit('p_git');
+gitLoad(true).then(startGitPoll);
+
+
+/* ===================== Illumina BaseSpace: health check, BCL Convert run, apps, account ===================== */
+const BS={tab:'check',status:null,runs:[],run:'',apps:[],app:null,schema:[],account:null,doctor:null,state:null,diag:null};
+const BSTABS=[['check','Health check'],['run','BCL Convert run'],['apps','Apps & analyses'],['acct','Sessions & account']];
+async function bsStatus(){
+  try{BS.status=await api('/api/bs/status');const s=BS.status;
+   $('#bc_sum').innerHTML=!s.found?'<span class="warn">BaseSpace CLI not installed</span> · use Set up this computer':
+     `${s.logged_in?'<span class="ok">signed in</span>':'<span class="warn">not signed in</span>'} · ${s.network?'online':'<span class="err">cannot reach BaseSpace</span>'} · ${esc(s.version||'')}`;
+   $('#pb_sum').textContent=s.found?(s.logged_in?'signed in':'not signed in'):'CLI missing'}catch(e){$('#bc_sum').textContent=e.message}}
+function bsTabs(){$('#pb_tabs').innerHTML=BSTABS.map(([k,l])=>`<button data-bt="${k}" class="${BS.tab===k?'on':''}">${l}</button>`).join('');
+  $('#pb_tabs').querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>{BS.tab=b.dataset.bt;bsTabs();bsRender()})}
+async function bsOpen(){panelOpen('p_bs');bsTabs();try{const j=await api('/api/reports');BS.runs=j.runs.map(r=>r.name);if(!BS.run)BS.run=BS.runs.slice(-1)[0]||''}catch(e){}bsStatus();bsRender()}
+$('#bc_open').onclick=bsOpen;panelInit('p_bs');bsStatus();
+const bsRunSel=()=>`<label>Run</label><select id="bs_run" style="width:100%;padding:6px">${BS.runs.map(r=>`<option ${r===BS.run?'selected':''}>${esc(r)}</option>`).join('')||'<option value="">(no runs yet: start one in the setup window)</option>'}</select>`;
+function bsRender(){const b=$('#pb_body');
+  if(BS.tab==='check')return bsCheck(b);if(BS.tab==='run')return bsRun(b);if(BS.tab==='apps')return bsApps(b);return bsAcct(b)}
+function bsBindRun(){const r=$('#bs_run');if(r)r.onchange=()=>{BS.run=r.value;BS.doctor=null;BS.state=null;bsRender()}}
+/* a finding from the troubleshooting catalog: what it means, why, what to do, one-click actions */
+function findingHtml(f){return `<div class="wdr ${f.severity==='bad'?'bad':''}" style="margin:6px 0"><b>${esc(f.title)}</b>
+  <div class="mut" style="margin:3px 0">${esc(f.cause)}</div><div><b>What to do:</b> ${esc(f.fix)}</div>
+  ${f.evidence?`<div class="mut" style="font-family:ui-monospace,Consolas,monospace;font-size:12px;margin-top:4px">${esc(f.evidence)}</div>`:''}
+  <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${(f.actions||[]).map(a=>`<button class="sec" data-bsact="${esc(a.id)}">${esc(a.label)}</button>`).join('')}</div></div>`}
+function bindActs(root){root.querySelectorAll('[data-bsact]').forEach(b=>b.onclick=()=>bsAction(b.dataset.bsact))}
+async function bsJob(body,msg){try{const r=await post('/api/bs/op',body);showConsole();toast(msg||'Started: output is in the console below');
+  watchJob(r.id,null,j=>{toast(j.state==='done'?'Finished':'Stopped: see the console');if(BS.tab==='run')bsRender()});return r}catch(e){toast(e.message)}}
+async function bsAction(a){
+  try{
+   if(a==='bs_login')return bsJob({op:'login'},'A browser window opens: sign in there').then(()=>setTimeout(bsStatus,15000));
+   if(a==='open_license'){const app=BS.app?BS.app.id:'19017999';const r=await post('/api/bs/op',{op:'open_license',app_id:app});return toast('Opened '+r.url+' in your browser. Accept the license there, then retry.')}
+   if(a==='fix_sheet'||a==='i5rc'){if(!BS.run)return toast('Choose a run first');return bsJob({op:'fix_sheet',run:BS.run,variant:a==='i5rc'?'i5rc':'fixed'},'Creating and uploading the corrected sheet…')}
+   if(a==='install_bs'){SU.sel.add('basespace');panelOpen('p_setup');return loadSetup()}
+   if(a==='change_workspace')return openWd();
+   if(a==='upload'){showWiz();return toast('Choose "Illumina BaseSpace" as the splitting method in the setup window: it uploads the run for you.')}
+   if(a==='unarchive')return toast('Open the run in BaseSpace and press Unarchive (restoring can take hours).');
+   if(a==='retry'||a==='doctor'||a==='recheck'){BS.tab=a==='retry'?'run':'check';bsTabs();return a==='retry'?bsRender():bsDoctor()}
+   if(a.startsWith('diagnose:'))return bsDiagnose(a.slice(9))
+  }catch(e){toast(e.message)}}
+/* ---- tab 1: health check */
+function bsCheck(b){
+  b.innerHTML=`<p class="mut" style="margin-top:0">Checks everything before credits are spent: the CLI, sign-in, the network, the app, your uploaded run and its statistics, the sample sheet against the run's real cycles, disk space and earlier sessions.</p>${bsRunSel()}
+   <div style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap"><button id="bs_chk">Run health check</button></div><div id="bs_res"></div>`;
+  bsBindRun();$('#bs_chk').onclick=bsDoctor;if(BS.doctor)bsShowDoctor()}
+async function bsDoctor(){if(!BS.run)return toast('Choose a run first (start one in the setup window)');$('#bs_res').innerHTML='<div class="mut">Checking… this takes several seconds.</div>';
+  try{BS.doctor=await post('/api/bs/op',{op:'doctor',run:BS.run});bsShowDoctor()}catch(e){$('#bs_res').innerHTML='<div class="wdr bad">'+esc(e.message)+'</div>'}}
+function bsShowDoctor(){const d=BS.doctor,el=$('#bs_res');if(!el||!d)return;const col={pass:'ok',warn:'warn',fail:'bad',info:'info',skipped:'skipped'};
+  el.innerHTML=`<div class="mut" style="margin-bottom:6px">${d.summary.pass} passed · ${d.summary.warn} warning(s) · ${d.summary.fail} problem(s)</div>`+d.checks.map(c=>`<div class="row"><span class="dot ${col[c.status]||'info'}"></span><div style="flex:1"><b>${esc(c.title)}</b>
+     ${c.detail?`<div class="mut">${esc(c.detail)}</div>`:''}${c.fix?`<div class="${c.status==='fail'?'err':'warn'}">${esc(c.fix)}</div>`:''}
+     <div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">${(c.actions||[]).map(a=>`<button class="sec" data-bsact="${esc(a.id)}">${esc(a.label)}</button>`).join('')}</div></div></div>`).join('');bindActs(el)}
+/* ---- tab 2: the BCL Convert run of a chosen run */
+async function bsRun(b){
+  b.innerHTML=`${bsRunSel()}<div id="bs_rs" class="mut" style="margin-top:8px">Loading…</div>`;bsBindRun();
+  if(!BS.run){$('#bs_rs').textContent='No runs yet.';return}
+  try{BS.state=await api('/api/bs/state?run='+encodeURIComponent(BS.run))}catch(e){$('#bs_rs').innerHTML='<div class="wdr bad">'+esc(e.message)+'</div>';return}
+  const st=BS.state.state||{},done=st.done||{},stages=[['upload','Upload the run'],['sheet','Corrected sample sheet'],['preflight','Pre-launch checks (no credits spent yet)'],['launch','Launch BCL Convert'],['wait','BCL Convert runs in the cloud'],['download','Download results'],['normalise','Convert to GenoSuv layout']];
+  const nxt=stages.find(([k])=>!done[k]);
+  $('#bs_rs').className='';$('#bs_rs').innerHTML=`<div style="margin:6px 0">${stages.map(([k,l])=>`<div class="row"><span class="dot ${done[k]?'ok':(nxt&&nxt[0]===k?'info':'skipped')}"></span><div style="flex:1"><b>${l}</b> <span class="mut">${done[k]||(nxt&&nxt[0]===k?'next':'pending')}</span></div></div>`).join('')}</div>
+   <div class="mut">BaseSpace run ${esc(st.run_id||'-')} · app session ${esc(st.appsession_id||'-')} · ${esc((st.app||{}).version||'')}</div>
+   ${st.last_error?`<div class="wdr bad" style="margin-top:8px"><b>Stopped at "${esc(st.last_error.stage)}"</b> (${esc(st.last_error.when)})<div style="margin-top:4px">${esc(st.last_error.message)}</div>${(st.last_error.findings||[]).map(findingHtml).join('')}</div>`:''}
+   ${st.diagnosis&&(st.diagnosis.log_lines||[]).length?`<div class="gh2">What the app's own log says</div><pre style="max-height:160px;background:#0f1722;color:#d8e1ee;padding:8px;border-radius:6px;font-size:12px;white-space:pre-wrap">${esc(st.diagnosis.log_lines.join('\n'))}</pre>`:''}
+   <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button id="bs_resume">Resume the run</button><button class="sec" data-bsact="fix_sheet">Fix the sample sheet and relaunch</button>
+    <button class="sec" data-bsact="i5rc" title="Use this when most reads end up undetermined: index 2 is reverse-complemented">Try the i5 reverse-complement sheet</button>
+    <button class="sec" data-bsact="open_license">Open the license page</button>${st.appsession_id?'<button class="sec warn2" id="bs_abort">Abort the running session</button>':''}</div>`;
+  bindActs($('#bs_rs'));
+  $('#bs_resume').onclick=async()=>{try{const r=await post('/api/start',{resume:BS.run,fresh:false});showConsole();toast('Resumed: continuing from the last finished step');watchJob(r.id,null,()=>bsRender())}catch(e){toast(e.message)}};
+  const ab=$('#bs_abort');if(ab)ab.onclick=async()=>{if(!confirm('Abort session '+st.appsession_id+'? It stops for good and no further credits are used.'))return;try{await post('/api/bs/op',{op:'abort',id:st.appsession_id,confirm:true});toast('Aborted');bsRender()}catch(e){toast(e.message)}}}
+/* ---- tab 3: any app, and FASTQ upload */
+async function bsApps(b){
+  b.innerHTML=`<div class="pick"><input type="text" id="ba_term" placeholder="search apps: metagenomics, BCL Convert, 16S, FASTQ…" value="${esc(BS.term||'')}"><button class="sec" id="ba_go">Search</button></div><div id="ba_list" style="margin-top:8px"></div><div id="ba_form"></div>
+   <details class="adv" style="margin-top:14px"><summary>Send FASTQ files to BaseSpace (so apps can analyse them)</summary><div style="padding:6px 0 12px">
+    <label>Folder with &lt;Sample&gt;_R1/R2.fastq.gz</label><div class="pick"><input type="text" id="bu_src" value="${esc(BS.fqdir||'')}"><button class="sec" id="bu_b">Browse…</button></div>
+    <label>BaseSpace project name</label><input type="text" id="bu_proj" placeholder="GenoSuv reads">
+    <label class="opt" style="margin:8px 0"><input type="checkbox" id="bu_ok"><span><b>I confirm these reads may be uploaded to Illumina's cloud.</b><br><span class="mut">They are patient-derived (possibly human reads). Samples with no reads are skipped; files are renamed to Illumina's pattern with hard links (no copy).</span></span></label>
+    <button id="bu_go">Upload</button></div></details>`;
+  const go=async()=>{BS.term=$('#ba_term').value;$('#ba_list').innerHTML='<div class="mut">Searching…</div>';
+    try{BS.apps=(await api('/api/bs/apps?term='+encodeURIComponent(BS.term))).apps;$('#ba_list').innerHTML=BS.apps.length?BS.apps.map(a=>`<div class="fl"><b style="flex:1">${esc(a.name)} <span class="mut">${esc(a.version||'')} · ${esc(a.category||'')}</span></b><button class="sec" data-app="${esc(a.id)}">Use</button></div>`).join(''):'<div class="mut">No app matches.</div>';
+     $('#ba_list').querySelectorAll('[data-app]').forEach(x=>x.onclick=()=>bsPick(BS.apps.find(a=>a.id===x.dataset.app)))}catch(e){$('#ba_list').innerHTML='<div class="wdr bad">'+esc(e.message)+'</div>'}};
+  $('#ba_go').onclick=go;$('#ba_term').onkeydown=e=>{if(e.key==='Enter')go()};if(BS.apps.length)go();if(BS.app)bsForm();
+  $('#bu_b').onclick=()=>pick('Choose the FASTQ folder','dir',$('#bu_src').value,p=>$('#bu_src').value=p);
+  $('#bu_go').onclick=()=>{BS.fqdir=$('#bu_src').value;bsJob({op:'upload_fastq',src:$('#bu_src').value.trim(),project:$('#bu_proj').value.trim(),confirm_cloud:$('#bu_ok').checked})}}
+async function bsPick(a){BS.app=a;BS.vals={};$('#ba_form').innerHTML='<div class="mut" style="margin-top:8px">Loading the options of this app…</div>';
+  try{BS.schema=(await api('/api/bs/options?app='+encodeURIComponent(a.id))).schema;bsForm()}catch(e){$('#ba_form').innerHTML='<div class="wdr bad">'+esc(e.message)+'</div>'}}
+function bsForm(){const a=BS.app,el=$('#ba_form');if(!el||!a)return;
+  const field=o=>{const v=(BS.vals||{})[o.name];let inp;
+    if(o.kind==='check')inp=`<input type="checkbox" data-o="${esc(o.name)}" ${v?'checked':''}>`;
+    else if(o.kind==='select'||o.kind==='radio')inp=`<select data-o="${esc(o.name)}"><option value=""></option>${(o.choices||[]).map(c=>`<option ${String(v??o.default)===String(c)?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
+    else if(o.kind==='textarea')inp=`<textarea data-o="${esc(o.name)}" rows="2" style="width:100%">${esc(v??o.default)}</textarea>`;
+    else inp=`<input type="${o.kind==='number'?'number':'text'}" data-o="${esc(o.name)}" value="${esc(v??(o.kind==='project'||o.kind==='sample'||o.kind==='run'||o.kind==='file'?'':o.default))}" ${['project','sample','run','file'].includes(o.kind)?`placeholder="BaseSpace ${o.kind} id${o.multiselect?'s, comma separated':''}"`:''}>`;
+    return `<div class="af"><label>${esc(o.name)}${o.required?' <span class="err">*</span>':''}</label><div>${inp}</div>${o.help?`<div class="h">${esc(o.help)}</div>`:''}</div>`};
+  el.innerHTML=`<div class="card" style="margin-top:10px"><b>${esc(a.name)}</b> <span class="mut">${esc(a.version||'')}</span> <a href="#" id="ba_lic" class="mut" style="margin-left:8px">license page</a>
+   <p class="mut" style="margin:4px 0">The form comes from BaseSpace itself. Fields marked * are required. Project/sample/run/file fields take BaseSpace ids (see the Sessions &amp; account tab). Agreements marked required are never ticked for you.</p>
+   ${BS.schema.map(field).join('')}
+   <label class="opt" style="margin:10px 0"><input type="checkbox" id="ba_ok"><span><b>I confirm this may send work to Illumina's cloud and use iCredits.</b></span></label><button id="ba_launch">Launch, wait and download the results</button></div>`;
+  el.querySelectorAll('[data-o]').forEach(x=>x.onchange=()=>{BS.vals[x.dataset.o]=x.type==='checkbox'?x.checked:x.value});
+  $('#ba_lic').onclick=e=>{e.preventDefault();post('/api/bs/op',{op:'open_license',app_id:a.id}).then(r=>toast('Opened '+r.url)).catch(er=>toast(er.message))};
+  $('#ba_launch').onclick=()=>{const opts={};el.querySelectorAll('[data-o]').forEach(x=>{const v=x.type==='checkbox'?x.checked:x.value;if(v!==''&&v!==false)opts[x.dataset.o]=v});
+    bsJob({op:'launch_app',app_id:a.id,app_name:a.name,options:opts,confirm_cloud:$('#ba_ok').checked},'Launched: progress and output appear in the console')}}
+/* ---- tab 4: account, diagnose, abort, trash */
+async function bsAcct(b){
+  b.innerHTML='<div style="display:flex;gap:8px"><button class="sec" id="bx_re">Refresh</button></div><div id="bx_body" class="mut" style="margin-top:8px">Loading…</div><div id="bx_diag"></div>';$('#bx_re').onclick=()=>bsAcct(b);
+  try{BS.account=await api('/api/bs/account?limit=25')}catch(e){$('#bx_body').innerHTML='<div class="wdr bad">'+esc(e.message)+'</div>';return}
+  const A=BS.account,sc=s=>/complete|ready/i.test(s)?'ok':/abort|fail|attention/i.test(s)?'bad':'info';
+  const tbl=(title,rows,kind)=>`<div class="gh2">${title}</div>${rows.length?rows.map(r=>`<div class="fl"><span class="dot ${sc(r.state)}"></span><span style="flex:1"><b>${esc(r.name)}</b> <span class="mut">${esc(r.app||r.detail||'')} · ${esc(r.state)} ${esc(r.summary||'')} · ${esc(r.date)} · id ${esc(r.id)}</span></span>
+     ${kind==='appsession'?`<button class="sec" data-dg="${esc(r.id)}">Diagnose</button>${/running|pending|queued/i.test(r.state)?`<button class="sec warn2" data-ab="${esc(r.id)}">Abort</button>`:''}`:''}<button class="sec" data-tr="${esc(kind)}|${esc(r.id)}">Trash</button></span></div>`).join(''):'<div class="mut">none</div>'}`;
+  $('#bx_body').className='';$('#bx_body').innerHTML=tbl('App sessions',A.sessions,'appsession')+tbl('Runs',A.runs,'run')+tbl('Projects',A.projects,'project');
+  $('#bx_body').querySelectorAll('[data-dg]').forEach(x=>x.onclick=()=>bsDiagnose(x.dataset.dg));
+  $('#bx_body').querySelectorAll('[data-ab]').forEach(x=>x.onclick=async()=>{if(!confirm('Abort session '+x.dataset.ab+'? It stops for good and no further credits are used.'))return;try{await post('/api/bs/op',{op:'abort',id:x.dataset.ab,confirm:true});toast('Aborted');bsAcct(b)}catch(e){toast(e.message)}});
+  $('#bx_body').querySelectorAll('[data-tr]').forEach(x=>x.onclick=async()=>{const [k,id]=x.dataset.tr.split('|');const t=prompt(`Move this ${k} to the BaseSpace trash (you can restore it there).\nType its id to confirm: ${id}`);if(t===null)return;
+    try{await post('/api/bs/op',{op:'trash',kind:k,id,confirm:t});toast('Moved to the trash');bsAcct(b)}catch(e){toast(e.message)}})}
+async function bsDiagnose(id){BS.tab='acct';bsTabs();if(!$('#bx_diag'))await bsAcct($('#pb_body'));const el=$('#bx_diag');el.innerHTML='<div class="mut" style="margin-top:10px">Reading the session and its log files…</div>';el.scrollIntoView({behavior:'smooth'});
+  try{const d=await api('/api/bs/diagnose?id='+encodeURIComponent(id)+(BS.run?'&run='+encodeURIComponent(BS.run):''));
+   el.innerHTML=`<div class="gh2">Diagnosis of session ${esc(id)}</div><div class="mut">${esc(d.app||'')} · ${esc(d.execution_status||'')} · ${esc(d.summary||'')} · ${d.duration_s??'?'} s</div>
+    ${d.findings.length?d.findings.map(findingHtml).join(''):'<div class="wdr">No known cause matched. Read the log lines below or open the session in BaseSpace.</div>'}
+    ${d.log_lines.length?`<pre style="max-height:200px;background:#0f1722;color:#d8e1ee;padding:8px;border-radius:6px;font-size:12px;white-space:pre-wrap">${esc(d.log_lines.join('\n'))}</pre>`:''}
+    <div class="mut">Log files in BaseSpace: ${esc((d.logs||[]).map(l=>l.name).join(', ')||'none')}</div>`;bindActs(el)}catch(e){el.innerHTML='<div class="wdr bad">'+esc(e.message)+'</div>'}}
+</script></body></html>

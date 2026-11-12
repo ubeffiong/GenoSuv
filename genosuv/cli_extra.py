@@ -1,0 +1,311 @@
+"""Additional subcommands (analysis modules added after the first release)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from . import (concordance, assoc, audit, auspice, conservation, diversity, evolution, forecast, genomes, gpc, isnv,
+               metadata, refs, selection, structure)
+from .seqio import read_fasta, write_fasta
+
+
+def _w(rows, path):
+    metadata.write_tsv(rows, path)
+
+
+def _read(p):
+    return metadata.read_tsv(p) if p and Path(p).exists() else []
+
+
+def cmd_hyphy_summary(a):
+    sites, summary = selection.summarise(a.outdir, a.fel, a.meme, a.p)
+    _w(sites, a.out)
+    _w(summary, Path(a.out).with_name("selection_summary.tsv"))
+    for r in summary:
+        print(r["analysis"], "sites=", r.get("sites"), r.get("gene_dn_ds", ""), r.get("caveat", ""))
+
+
+def cmd_negatives_audit(a):
+    hop = None
+    if getattr(a, "hopping", None):
+        hop = {r.get("sample_id") or r.get("sample"): r.get("hopped_read_fraction") or r.get("fraction")
+               for r in _read(a.hopping)}
+    rows = audit.negatives_audit(_read(a.table), _read(a.mapstats), a.ntc or [], a.min_breadth10, a.min_breadth1,
+                                 a.min_fold, hopping=hop)
+    _w(rows, a.out)
+    from collections import Counter
+    print(dict(Counter(r["call"] for r in rows)))
+
+
+def cmd_ct_mismatch(a):
+    amap = dict(x.split("=") for x in (a.assay_ct or []))
+    rows = audit.ct_vs_mismatch(_read(a.table), _read(a.assay_summary), amap)
+    _w(rows, a.out)
+    for r in rows:
+        print(r["assay"], "n=", r["n"], "rho=", r["spearman_rho_weighted_vs_ct"], "p=", r["spearman_p"])
+
+
+def cmd_codetect(a):
+    rows = audit.codetection(_read(a.pathogen_calls), _read(a.table))
+    _w(rows, a.out)
+    print(f"{len(rows)} taxa")
+
+
+def cmd_diversity(a):
+    aln = read_fasta(a.alignment)
+    if not a.include_refs:
+        dropped = [i for i in aln if genomes.is_reference_id(i)]
+        aln = {k: v for k, v in aln.items() if k not in dropped}
+        if dropped:
+            print(f"{len(dropped)} reference sequences excluded from diversity statistics "
+                  f"(pi/Tajima over references measures GenBank, not this outbreak; --include-refs to keep)")
+    if len(aln) < 2:
+        print("fewer than 2 sample sequences: no diversity statistics computed")
+        Path(a.outdir).mkdir(parents=True, exist_ok=True)
+        _w([{"group": "ALL", "n": len(aln), "note": "too few sample sequences after excluding references"}],
+           Path(a.outdir) / "diversity_groups.tsv")
+        return 0
+    table = {r["sample_id"]: r for r in _read(a.table) if r.get("sample_id")} if a.table else {}
+    out = Path(a.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    groups = {i: (table.get(i.split("|")[0], {}).get(a.group) or "NA") for i in aln} if a.group and table else {}
+    rows = [diversity.summarize_group(aln, list(aln), "ALL")]
+    for g in sorted(set(groups.values())):
+        ids = [i for i in aln if groups[i] == g]
+        if len(ids) >= 2:
+            rows.append(diversity.summarize_group(aln, ids, f"{a.group}={g}"))
+    _w(rows, out / "diversity_groups.tsv")
+    _w(diversity.windowed(aln, None, a.window, a.step), out / "diversity_windows.tsv")
+    if groups:
+        _w(diversity.between_within(aln, groups), out / "diversity_between_within.tsv")
+    if a.regions:
+        regs = [(r["region"], int(r["start"]), int(r["end"])) for r in _read(a.regions)]
+        _w(diversity.regions(aln, None, regs), out / "diversity_regions.tsv")
+    print(f"{rows[0]}")
+
+
+def cmd_variant_outcome(a):
+    muts = _read(a.mutations)
+    qc = _read(a.consensus_qc) if getattr(a, "consensus_qc", None) else []
+    rows = assoc.variant_outcome(muts, _read(a.table), a.min_carriers, genome_qc=qc or None,
+                                 min_completeness=a.min_completeness)
+    _w(rows, a.out)
+    risk = len(assoc.sequenced_samples(muts, qc or None, a.min_completeness))
+    print(f"{len(rows)} variants tested; risk set = {risk} sequenced samples "
+          f"(unsequenced cases are NOT counted as non-carriers)")
+    for r in rows[:3]:
+        print(r["variant"], "fisher_p", r["fisher_p"], "adjOR", r["adj_odds_ratio"])
+
+
+def cmd_discordance(a):
+    S, L = read_fasta(a.aln_s), read_fasta(a.aln_l)
+    Path(a.outdir).mkdir(parents=True, exist_ok=True)
+    rows = evolution.nn_discordance(S, L, a.factor)
+    _w(rows, Path(a.outdir) / "reassortment_screen.tsv")
+    td = evolution.tree_discordance(S, L)
+    Path(a.outdir, "tree_discordance.json").write_text(json.dumps(td))
+    print(td, sum(1 for r in rows if r["flag"] != "concordant"), "flagged")
+
+
+def cmd_recomb(a):
+    rows = evolution.recomb_scan(read_fasta(a.alignment), a.window, a.step)
+    _w(rows, a.out)
+    print(sum(1 for r in rows if r["flag"] != "no_evidence"), "flagged")
+
+
+def cmd_isnv(a):
+    by = {}
+    allrows = []
+    sites = isnv.load_primer_bed(a.primer_bed) if a.primer_bed else None
+    for p in a.vcf:
+        sid = Path(p).name.split(".")[0]
+        by[sid] = isnv.call_vcf(p, sid, a.min_depth, a.min_af, a.min_alt, primer_sites=sites)
+        allrows += by[sid]
+    out = Path(a.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    _w(allrows, out / "isnv_calls.tsv")
+    _w(isnv.summarize(by, _read(a.table)), out / "isnv_summary.tsv")
+    print(f"{sum(1 for r in allrows if r['status'] == 'PASS')} PASS / {len(allrows)} candidate")
+
+
+def cmd_build_refs(a):
+    seqs = read_fasta(a.fasta)
+    panel, rep = refs.build(seqs, refs.load_annotations(a.annot))
+    write_fasta(panel, a.out)
+    _w(rep, str(a.out) + ".report.tsv")
+    print(f"kept {len(panel)} / {len(seqs)}")
+
+
+def cmd_fetch_refs(a):
+    acc = [l.strip() for l in open(a.accessions) if l.strip() and not l.startswith("#")]
+    write_fasta(refs.fetch_genbank(acc, a.email), a.out)
+
+
+def cmd_auspice(a):
+    doc = auspice.build(read_fasta(a.alignment), _read(a.table), a.title)
+    auspice.write(a.out, doc)
+    print(f"wrote {a.out}")
+
+
+def cmd_conservation(a):
+    aln = read_fasta(a.alignment)
+    cols = conservation.column_stats(aln)
+    rows = conservation.annotate_coverage(conservation.candidates(aln, cols, top=a.top), aln)
+    if a.offtarget:
+        rows = conservation.specificity(rows, read_fasta(a.offtarget))
+    out = Path(a.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    _w(rows, out / "candidate_targets.tsv")
+    _w([{k: (round(v, 4) if isinstance(v, float) else v) for k, v in c.items()} for c in cols], out / "column_conservation.tsv")
+    print(f"{len(rows)} candidate windows")
+
+
+def cmd_forecast(a):
+    ev, fc = forecast.forecast(_read(a.table), a.horizon, by=a.by, result=a.result)
+    out = Path(a.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    _w(ev, out / "forecast_backtest.tsv")
+    _w(fc, out / "forecast.tsv")
+    print(f"{len(ev)} backtest rows, {len(fc)} forecast rows (exploratory)")
+
+
+def cmd_structure(a):
+    sites = _read(a.sites)
+    out = Path(a.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    ep = None
+    if a.epitopes:
+        ep = set()
+        for e in gpc.load_epitopes(a.epitopes):
+            ep |= e["pos_set"]
+    (out / "gpc_variation.cxc").write_text(structure.chimerax(sites, a.model, a.chain, a.offset, ep))
+    (out / "gpc_variation.pml").write_text(structure.pymol(sites, a.pymol_object, a.chain, a.offset))
+    print(f"wrote ChimeraX and PyMOL scripts for {len(sites)} sites")
+
+
+def cmd_codon_align(a):
+    aln = gpc.backtranslate(read_fasta(a.protein_alignment), read_fasta(a.cds))
+    write_fasta(aln, a.out)
+
+
+def cmd_lineage_concordance(a):
+    rep = concordance.compare(_read(a.screen), _read(a.external), a.id_col, a.label_col, a.segment)
+    out = Path(a.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    _w(rep["rows"], out / "lineage_concordance.tsv")
+    _w(rep["confusion"], out / "lineage_confusion.tsv")
+    print(f"n={rep['n']} agreement={rep['accuracy']:.3f}; only_screen={len(rep['only_internal'])} only_external={len(rep['only_external'])}")
+
+
+def cmd_training_table(a):
+    labels = {r["accession"].split(".")[0]: r["lineage"] for r in _read(a.annot)}
+    rows, dropped = concordance.training_table(read_fasta(a.fasta), labels)
+    _w(rows, Path(a.outdir) / "training_labels.tsv")
+    _w(dropped, Path(a.outdir) / "training_dropped.tsv")
+    print(f"{len(rows)} labelled, {len(dropped)} dropped")
+
+
+def cmd_simulate(a):
+    from .simulate import simulate
+    print(simulate(a.outdir, a.n_pos, a.n_neg, a.seed))
+
+
+def cmd_benchmark(a):
+    from .benchmark import run
+    rows = run(Path(a.simdir), Path(a.outdir))
+    ok = all(r["pass"] for r in rows)
+    print("ALL PASS" if ok else "SOME FAILED")
+    return 0 if ok else 1
+
+
+def register(sp):
+    def add(name, help, f):
+        s = sp.add_parser(name, help=help)
+        s.set_defaults(f=f)
+        return s
+
+    s = add("negatives-audit", "was LASV missed? control-adjusted read evidence + timing for PCR-negatives", cmd_negatives_audit)
+    s.add_argument("table"); s.add_argument("--mapstats", required=True); s.add_argument("--ntc", nargs="*")
+    s.add_argument("--min-breadth10", type=float, default=0.5); s.add_argument("--min-breadth1", type=float, default=0.10)
+    s.add_argument("--min-fold", type=float, default=10.0); s.add_argument("--out", required=True)
+    s.add_argument("--hopping", help="TSV sample_id<TAB>hopped_read_fraction from the demux reports")
+
+    s = add("hyphy-summary", "parse HyPhy FEL/MEME JSON into per-site tables and a dN/dS summary",
+            cmd_hyphy_summary)
+    s.add_argument("--outdir", default="."); s.add_argument("--fel", default="selection_fel.json")
+    s.add_argument("--meme", default="selection_meme.json"); s.add_argument("--p", type=float, default=0.05)
+    s.add_argument("--out", required=True)
+
+    s = add("ct-mismatch", "Ct vs primer/probe mismatch burden", cmd_ct_mismatch)
+    s.add_argument("table"); s.add_argument("assay_summary"); s.add_argument("--assay-ct", nargs="*", help="assay=ct_column")
+    s.add_argument("--out", required=True)
+
+    s = add("codetect", "non-LASV detections by PCR result/outcome", cmd_codetect)
+    s.add_argument("pathogen_calls"); s.add_argument("table"); s.add_argument("--out", required=True)
+
+    s = add("diversity", "pi, Tajima's D, windows, regions, within/between groups", cmd_diversity)
+    s.add_argument("alignment"); s.add_argument("--table"); s.add_argument("--group", default="lineage")
+    s.add_argument("--window", type=int, default=300); s.add_argument("--step", type=int, default=150)
+    s.add_argument("--regions", help="TSV: region,start,end"); s.add_argument("--outdir", required=True)
+    s.add_argument("--include-refs", dest="include_refs", action="store_true",
+                   help="keep reference sequences in the diversity statistics (off by default)")
+    s.set_defaults(include_refs=False)
+
+    s = add("variant-outcome", "GPC variant vs outcome (Fisher + adjusted logistic)", cmd_variant_outcome)
+    s.add_argument("mutations"); s.add_argument("table"); s.add_argument("--min-carriers", type=int, default=3)
+    s.add_argument("--consensus-qc", dest="consensus_qc",
+                   help="consensus_qc.tsv: restrict the risk set to genomes above --min-completeness")
+    s.add_argument("--min-completeness", dest="min_completeness", type=float, default=0.0)
+    s.add_argument("--out", required=True)
+
+    s = add("discordance", "S-vs-L neighbour/topology discordance (reassortment screen)", cmd_discordance)
+    s.add_argument("aln_s"); s.add_argument("aln_l"); s.add_argument("--factor", type=float, default=10.0); s.add_argument("--outdir", required=True)
+
+    s = add("recomb", "window-wise recombination screen", cmd_recomb)
+    s.add_argument("alignment"); s.add_argument("--window", type=int, default=300); s.add_argument("--step", type=int, default=150)
+    s.add_argument("--out", required=True)
+
+    s = add("isnv", "intrahost SNVs from VCFs with AD/ADF/ADR", cmd_isnv)
+    s.add_argument("vcf", nargs="+"); s.add_argument("--table"); s.add_argument("--min-depth", type=int, default=100)
+    s.add_argument("--min-af", type=float, default=0.03); s.add_argument("--min-alt", type=int, default=5)
+    s.add_argument("--primer-bed", help="amplicon primer sites to mask (required for amplicon data)")
+    s.add_argument("--outdir", required=True)
+
+    s = add("build-refs", "format/filter a lineage-annotated reference panel", cmd_build_refs)
+    s.add_argument("fasta"); s.add_argument("--annot", required=True); s.add_argument("--out", required=True)
+
+    s = add("fetch-refs", "download accessions from NCBI (network)", cmd_fetch_refs)
+    s.add_argument("accessions"); s.add_argument("--email"); s.add_argument("--out", required=True)
+
+    s = add("auspice", "Auspice v2 JSON from an alignment + sample table", cmd_auspice)
+    s.add_argument("alignment"); s.add_argument("table"); s.add_argument("--title", default="GenoSuv"); s.add_argument("--out", required=True)
+
+    s = add("conservation", "conservation scan + candidate assay-target windows", cmd_conservation)
+    s.add_argument("alignment"); s.add_argument("--offtarget"); s.add_argument("--top", type=int, default=10)
+    s.add_argument("--outdir", required=True)
+
+    s = add("forecast", "exploratory monthly forecasts with naive baselines", cmd_forecast)
+    s.add_argument("table"); s.add_argument("--horizon", type=int, default=3); s.add_argument("--by")
+    s.add_argument("--result", default="POSITIVE"); s.add_argument("--outdir", required=True)
+
+    s = add("structure", "ChimeraX/PyMOL scripts from GPC site frequencies", cmd_structure)
+    s.add_argument("sites"); s.add_argument("--model", default="#1"); s.add_argument("--chain", default="A")
+    s.add_argument("--offset", type=int, default=0); s.add_argument("--epitopes"); s.add_argument("--pymol-object", default="gpc")
+    s.add_argument("--outdir", required=True)
+
+    s = add("codon-align", "protein alignment + CDS -> codon alignment", cmd_codon_align)
+    s.add_argument("protein_alignment"); s.add_argument("cds"); s.add_argument("--out", required=True)
+
+    s = add("lineage-concordance", "compare the lineage screen with Nextclade/CLASV output", cmd_lineage_concordance)
+    s.add_argument("screen"); s.add_argument("external"); s.add_argument("--id-col", default="seqName")
+    s.add_argument("--label-col", default="clade"); s.add_argument("--segment", default="S"); s.add_argument("--outdir", required=True)
+
+    s = add("training-table", "pair sequences with curated lineage labels for classifier (re)training", cmd_training_table)
+    s.add_argument("fasta"); s.add_argument("--annot", required=True); s.add_argument("--outdir", required=True)
+
+    s = add("simulate", "synthetic outbreak with known truth", cmd_simulate)
+    s.add_argument("--outdir", required=True); s.add_argument("--n-pos", type=int, default=70)
+    s.add_argument("--n-neg", type=int, default=26); s.add_argument("--seed", type=int, default=11)
+
+    s = add("benchmark", "run the analyses on simulated data and score them against truth", cmd_benchmark)
+    s.add_argument("--simdir", required=True); s.add_argument("--outdir", required=True)

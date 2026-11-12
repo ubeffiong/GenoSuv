@@ -1,0 +1,239 @@
+"""Consensus-genome QC, k-mer lineage screening, SNP distances and clustering."""
+from __future__ import annotations
+
+import re
+from itertools import combinations
+
+from .seqio import kmers
+
+# approximate full-length LASV segment sizes (nt); overridable
+EXPECTED_LEN = {"S": 3400, "L": 7200}
+PASS_FRAC, PARTIAL_FRAC = 0.90, 0.70
+
+
+def detect_segment(gid: str, seq: str) -> str:
+    if "|" in gid:
+        tag = gid.split("|")[-1].upper()
+        if tag in ("S", "L"):
+            return tag
+    m = re.search(r"[_\-.](S|L)$", gid)
+    if m:
+        return m.group(1)
+    return "L" if len(seq) > 5000 else "S"
+
+
+def consensus_qc(genomes: dict, expected: dict | None = None) -> list:
+    expected = expected or EXPECTED_LEN
+    rows = []
+    for gid, seq in genomes.items():
+        seg = detect_segment(gid, seq)
+        n = len(seq)
+        called = sum(1 for c in seq if c in "ACGT")
+        amb = sum(1 for c in seq if c not in "ACGTN-")
+        nn = sum(1 for c in seq if c in "N-")
+        exp = expected.get(seg, n) or n
+        comp = min(called / exp, 1.0)          # a longer-than-reference assembly is not >100% complete
+        status = "PASS" if comp >= PASS_FRAC else "PARTIAL" if comp >= PARTIAL_FRAC else "FAIL"
+        rows.append({"genome": gid, "segment": seg, "length": n, "called_bases": called, "n_bases": nn,
+                     "ambiguous_bases": amb, "completeness": round(comp, 4), "expected_length": exp,
+                     "status": status,
+                     "note": "completeness is called_bases/expected_segment_length; expected lengths are "
+                             "approximate defaults, override with --expected-length"})
+    return rows
+
+
+def segment_presence(qc_rows: list) -> list:
+    """Per sample: which segments are present at all.
+
+    An absent segment is a result, not a blank: a sample with an S genome and no L row is
+    reported as MISSING_L, so 'completeness_L' being empty cannot be read as 'not assessed'."""
+    by: dict = {}
+    for r in qc_rows:
+        sid = str(r.get("genome", "")).split("|")[0]
+        by.setdefault(sid, {})[str(r.get("segment", "")).upper()] = r
+    out = []
+    for sid, segs in sorted(by.items()):
+        present = [s for s in ("S", "L") if s in segs]
+        missing = [s for s in ("S", "L") if s not in segs]
+        out.append({"sample_id": sid, "segments_present": ",".join(present) or "none",
+                    "segments_missing": ",".join(missing),
+                    "status": "BOTH_SEGMENTS" if not missing else f"MISSING_{'_'.join(missing)}"})
+    return out
+
+
+# A curated LASV lineage designation looks like a roman numeral I-VII (optionally "lineage II").
+CURATED_LINEAGE = re.compile(r"^(?:LINEAGE[\s_-]*)?(VII|VI|IV|V|III|II|I)$", re.IGNORECASE)
+
+
+def is_curated_lineage(label: str) -> bool:
+    return bool(CURATED_LINEAGE.match((label or "").strip()))
+
+
+LINEAGE_MIN_COMPLETENESS = 0.70   # below this a nearest-reference label is not reported at all
+
+
+def lineage_screen(genomes: dict, refs: dict, k: int = 13, divergent_below: float = 0.25,
+                   completeness: dict | None = None,
+                   min_completeness: float = LINEAGE_MIN_COMPLETENESS) -> list:
+    """Alignment-free nearest-reference screen.
+
+    refs: id -> sequence, id format 'accession|label|segment'.
+
+    The second field of a reference id is only a *lineage* when it carries a curated designation
+    (I-VII). Panels built by clustering carry data-driven group labels (G1, G3, ...), which are
+    NOT lineages; those are reported as `ref_group` and `lineage` is left empty, so nothing
+    downstream can present a clustering artefact as a lineage assignment. Authoritative calls
+    come from Nextclade/CLASV.
+
+    `completeness` maps genome id -> completeness fraction (from consensus_qc). Genomes below
+    `min_completeness` get no label: a 11%-complete genome has no meaningful nearest reference."""
+    ref_info = {}
+    for rid, rs in refs.items():
+        parts = rid.split("|")
+        ref_info[rid] = {"lineage": parts[1] if len(parts) > 1 else "?",
+                         "segment": parts[2].upper() if len(parts) > 2 else "?", "k": kmers(rs, k)}
+    curated = all(is_curated_lineage(i["lineage"]) for i in ref_info.values()) if ref_info else False
+    label_source = "curated_lineage_panel" if curated else "panel_group_labels(not_lineages)"
+    comp_by = {str(g): v for g, v in (completeness or {}).items()}
+
+    def row(gid, seg, group, **kw):
+        base = {"genome": gid, "segment": seg, "ref_group": group,
+                "lineage": group if curated else "", "label_source": label_source,
+                "best_ref": "", "containment": "", "runner_up_group": "", "margin": "", "flag": ""}
+        base.update(kw)
+        return base
+
+    out = []
+    for gid, seq in genomes.items():
+        seg = detect_segment(gid, seq)
+        comp = comp_by.get(gid, comp_by.get(gid.split("|")[0]))
+        if comp is not None and float(comp) < min_completeness:
+            out.append(row(gid, seg, "", lineage="",
+                           flag=f"not_called:completeness_{float(comp):.2f}_below_{min_completeness:g}"))
+            continue
+        gk = kmers(seq, k)
+        scores = []
+        for rid, info in ref_info.items():
+            if info["segment"] not in (seg, "?") or not info["k"] or not gk:
+                continue
+            inter = len(gk & info["k"])
+            scores.append((inter / min(len(gk), len(info["k"])), rid))
+        scores.sort(reverse=True)
+        if not scores:
+            out.append(row(gid, seg, "", lineage="", flag="no_reference"))
+            continue
+        best = scores[0]
+        bl = ref_info[best[1]]["lineage"]
+        ru = next((s for s in scores[1:] if ref_info[s[1]]["lineage"] != bl), None)
+        flag = []
+        if best[0] < divergent_below:
+            flag.append("divergent")
+        if ru and best[0] - ru[0] < 0.05:
+            flag.append("ambiguous_group")
+        if not curated:
+            flag.append("uncurated_panel_labels:not_a_lineage_call")
+        out.append(row(gid, seg, bl, best_ref=best[1], containment=round(best[0], 4),
+                       runner_up_group=ref_info[ru[1]]["lineage"] if ru else "",
+                       margin=round(best[0] - ru[0], 4) if ru else "",
+                       flag=";".join(flag) or "ok"))
+    return out
+
+
+def snp_distance(a: str, b: str) -> tuple:
+    """Pairwise differences over positions where both are unambiguous ACGT. Returns (snps, compared)."""
+    d = c = 0
+    for x, y in zip(a, b):
+        if x in "ACGT" and y in "ACGT":
+            c += 1
+            if x != y:
+                d += 1
+    return d, c
+
+
+MIN_OVERLAP_FRACTION = 0.5   # pairs compared over less than this share of the alignment are not usable
+
+
+def distance_matrix(aln: dict, min_overlap_fraction: float = MIN_OVERLAP_FRACTION) -> list:
+    """Pairwise SNP distances with an explicit overlap requirement.
+
+    Two N-heavy genomes can share only a handful of called sites; without a minimum overlap
+    they look identical and chain whole clusters together. Such pairs are reported with
+    usable=0 and are ignored by `cluster`."""
+    ids = list(aln)
+    L = {len(s) for s in aln.values()}
+    if len(L) != 1:
+        raise ValueError("sequences are not aligned (unequal lengths)")
+    aln_len = L.pop()
+    need = int(min_overlap_fraction * aln_len)
+    rows = []
+    for a, b in combinations(ids, 2):
+        d, c = snp_distance(aln[a], aln[b])
+        rows.append({"a": a, "b": b, "snps": d, "compared": c, "alignment_length": aln_len,
+                     "overlap_fraction": round(c / aln_len, 4) if aln_len else "",
+                     "usable": int(c >= need and c > 0),
+                     "pdist": round(d / c, 6) if c else ""})
+    return rows
+
+
+def cluster(ids: list, pairs: list, max_snps: int, exclude: set | None = None) -> dict:
+    """Single-linkage clusters at <= max_snps (union-find). Returns id -> cluster label.
+
+    `exclude` (e.g. reference tips) are kept out of the clustering entirely: a reference in a
+    cluster would make an outbreak cluster out of two samples that merely resemble GenBank."""
+    exclude = exclude or set()
+    ids = [i for i in ids if i not in exclude]
+    parent = {i: i for i in ids}
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for p in pairs:
+        if p["a"] in exclude or p["b"] in exclude or p["a"] not in parent or p["b"] not in parent:
+            continue
+        if int(p.get("usable", 1 if p["compared"] else 0)) and p["snps"] <= max_snps:
+            parent[find(p["a"])] = find(p["b"])
+    groups: dict = {}
+    for i in ids:
+        groups.setdefault(find(i), []).append(i)
+    ordered = sorted(groups.values(), key=lambda g: (-len(g), g[0]))
+    label = {}
+    for n, g in enumerate(ordered, 1):
+        for i in g:
+            label[i] = f"C{n:03d}" if len(g) > 1 else "singleton"
+    return label
+
+
+def epi_linked_pairs(pairs: list, meta_by_id: dict, max_snps: int, max_days: int = 60) -> list:
+    """Genetically close pairs with temporal/spatial context (hypothesis-generating)."""
+    import datetime as dt
+    out = []
+    for p in pairs:
+        if not int(p.get("usable", 1 if p["compared"] else 0)) or p["snps"] > max_snps:
+            continue
+        ma, mb = meta_by_id.get(p["a"], {}), meta_by_id.get(p["b"], {})
+
+        def d(m):
+            s = m.get("onset_date") or m.get("collection_date")
+            return dt.date.fromisoformat(s) if s else None
+
+        da, db = d(ma), d(mb)
+        days = abs((da - db).days) if da and db else ""
+        out.append({"a": p["a"], "b": p["b"], "snps": p["snps"], "days_apart": days,
+                    "same_lga": int(bool(ma.get("lga")) and ma.get("lga") == mb.get("lga")),
+                    "same_state": int(bool(ma.get("state")) and ma.get("state") == mb.get("state")),
+                    "temporally_close": int(days != "" and days <= max_days)})
+    return out
+
+
+def is_reference_id(gid: str) -> bool:
+    """True for reference-panel ids ('accession|label|segment'); sample ids are 'sample|segment'."""
+    return str(gid).count("|") >= 2
+
+
+def split_samples_refs(ids) -> tuple:
+    """(sample_ids, reference_ids) for an alignment or genome dict."""
+    ids = list(ids)
+    return [i for i in ids if not is_reference_id(i)], [i for i in ids if is_reference_id(i)]

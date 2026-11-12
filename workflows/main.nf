@@ -1,0 +1,165 @@
+#!/usr/bin/env nextflow
+/*
+ * GenoSuv - genomic surveillance pipeline for capture/amplicon/metagenomic LASV runs
+ *
+ *  BCL (or FASTQ) -> validate/crosswalk -> demux -> fastp -> [host depletion] -> [kraken2]
+ *  -> per-segment best-reference mapping -> consensus + coverage -> consensus QC -> lineage screen
+ *  -> [Nextclade] -> alignment/IQ-TREE/[TreeTime] -> SNP clusters -> primer/probe mismatch -> GPC analysis
+ *  -> sample table -> surveillance tables -> HTML report -> SORMAS/DHIS2 + public-release exports
+ *
+ * Not run on real data in the authoring environment: validate with `-profile test` and `-preview` first.
+ */
+nextflow.enable.dsl = 2
+
+include { VALIDATE; BCLCONVERT; MERGE_LANES; FASTP; HOST_DEPLETE; KRAKEN2; MAP_CONSENSUS; SAMPLE_STATS;
+          GENOME_QC; NEXTCLADE; ALIGN_TREE; CLUSTERS; ASSAYS; GPC; PATHOGEN_CALL;
+          SUMMARIZE; SURVEILLANCE; REPORT; EXPORT; MULTIQC } from './modules/processes.nf'
+include { NEG_AUDIT; EVOLUTION; ISNV; CONSERVATION; AUSPICE_EXPORT; FORECAST; TREETIME; GPC_SELECTION; GPC_STRUCTURE } from './modules/extras.nf'
+
+def helpMsg() {
+    log.info """
+    GenoSuv pipeline
+      --run_dir        Illumina run folder (BCL)            [or --fastq_dir / --fasta_dir]
+      --fastq_dir      Folder with <id>_R1/_R2 FASTQ (paired or single-end; .fastq/.fq, .gz or plain; skips BCL Convert)
+      --fasta_dir      Folder with <id>.consensus.fasta (headers >id|S and >id|L): genome stages only, no reads
+      --prepared_dir   Folder from `genosuv ingest` (metadata.clean.tsv, crosswalk.tsv): replaces --samplesheet/--metadata
+      --samplesheet    Illumina v2 SampleSheet.csv          (BCL runs)
+      --metadata       Metadata workbook (.xlsx)            (BCL runs)
+      --lasv_refs      Multi-FASTA of references, ids 'accession|lineage|segment' (S/L)
+      --outdir         Output directory (default: results)
+    Optional: --host_ref  --kraken_db  --kraken_targets  --ntc_ids  --assays  --ref_gpc  --epitopes
+              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --run_treetime  --salt
+    """.stripIndent()
+}
+
+workflow {
+    if (Params.bool(params.help)) { helpMsg(); exit 0 }
+    // Booleans arrive as strings from the command line; fail loudly on '--flag maybe'
+    // rather than silently treating it as true.
+    Params.validateBooleans(params, ['help', 'strict_validation', 'include_refs_in_tree', 'run_treetime'])
+    if (!params.lasv_refs) error "missing --lasv_refs"
+    if (!params.prepared_dir) {
+        ['samplesheet', 'metadata'].each { if (!params[it]) error "missing --${it} (or give --prepared_dir from `genosuv ingest`)" }
+    }
+    if (!params.run_dir && !params.fastq_dir && !params.fasta_dir) error "provide --run_dir (BCL), --fastq_dir (reads) or --fasta_dir (genomes)"
+
+    ch_refs = Channel.value(file(params.lasv_refs, checkIfExists: true))
+
+    // metadata + sample-ID crosswalk: from the sample sheet/workbook (BCL runs), or already prepared by `genosuv ingest` (FASTQ/FASTA input)
+    if (params.prepared_dir) {
+        ch_metadata  = Channel.value(file("${params.prepared_dir}/metadata.clean.tsv", checkIfExists: true))
+        ch_crosswalk = Channel.value(file("${params.prepared_dir}/crosswalk.tsv", checkIfExists: true))
+        ch_fixed     = Channel.value(file('NO_FILE'))
+    } else {
+        ch_ss   = Channel.value(file(params.samplesheet, checkIfExists: true))
+        ch_meta = Channel.value(file(params.metadata, checkIfExists: true))
+        ch_runinfo = params.run_dir ? Channel.value(file("${params.run_dir}/RunInfo.xml", checkIfExists: true))
+                                    : Channel.value(file('NO_FILE'))
+        VALIDATE(ch_ss, ch_meta, ch_runinfo)
+        ch_metadata  = VALIDATE.out.metadata
+        ch_crosswalk = VALIDATE.out.crosswalk
+        ch_fixed     = VALIDATE.out.fixed_sheet
+    }
+
+    if (params.fasta_dir) {
+        // genomes in, no reads: skip fastp / mapping / consensus and start at genome QC
+        ch_fa = Channel.fromPath("${params.fasta_dir}/*.consensus.fasta", checkIfExists: true).collect()
+        ch_mapstats = Channel.value(file('NO_FILE'))
+    } else {
+    if (params.fastq_dir) {
+        // paired or single-end; .fastq.gz / .fq.gz / .fastq / .fq; BCL Convert names
+        // (Sample_S1_L001_R1_001) or <id>_R1/_R2. Lanes are grouped per sample and merged:
+        // taking only the first two files silently discarded lanes 2-4 of a 4-lane run.
+        ch_lane_files = Channel.fromPath(["${params.fastq_dir}/*_{R1,R2}*.fastq.gz", "${params.fastq_dir}/*_{R1,R2}*.fq.gz",
+                                          "${params.fastq_dir}/*_{R1,R2}*.fastq", "${params.fastq_dir}/*_{R1,R2}*.fq"],
+                                         checkIfExists: true)
+    } else {
+        BCLCONVERT(file(params.run_dir, checkIfExists: true), ch_fixed)
+        ch_lane_files = BCLCONVERT.out.fastq.flatten().filter { !(it.name =~ /^Undetermined/) }
+    }
+
+    // sample id / read number / lane from the file name, then one group per sample
+    ch_grouped = ch_lane_files
+        .map { f ->
+            def n = f.name
+            def read = (n =~ /_(R[12])[_.]/) ? (n =~ /_(R[12])[_.]/)[0][1] : 'R1'
+            def sid = n.replaceAll(/\.(fastq|fq)(\.gz)?$/, '')
+                       .replaceAll(/_(R[12])(_001)?$/, '')
+                       .replaceAll(/_L\d{3}$/, '')
+                       .replaceAll(/_S\d+$/, '')
+            tuple(sid, read, f)
+        }
+        .groupTuple(by: 0)
+        .map { sid, reads, files ->
+            def r1 = []
+            def r2 = []
+            [reads, files].transpose().each { rd, f -> (rd == 'R2' ? r2 : r1) << f }
+            tuple(sid, r1.sort { it.name }, r2.sort { it.name })
+        }
+
+    MERGE_LANES(ch_grouped)
+    // single-end samples carry a zero-byte R2 placeholder; downstream the convention is NO_FILE
+    ch_reads = MERGE_LANES.out.reads.map { sid, r1, r2 ->
+        tuple(sid, r1, r2.size() > 0 ? r2 : file('NO_FILE'))
+    }
+
+    FASTP(ch_reads)
+    ch_clean = FASTP.out.reads
+    if (params.host_ref) {
+        HOST_DEPLETE(ch_clean, file(params.host_ref, checkIfExists: true))
+        ch_clean = HOST_DEPLETE.out.reads
+    }
+    if (params.kraken_db) {
+        KRAKEN2(ch_clean, file(params.kraken_db, checkIfExists: true))
+        if (params.kraken_targets) {
+            PATHOGEN_CALL(KRAKEN2.out.report.map { it[1] }.collect(), file(params.kraken_targets, checkIfExists: true))
+        }
+    }
+
+    MAP_CONSENSUS(ch_clean, ch_refs)
+    SAMPLE_STATS(MAP_CONSENSUS.out.stats)
+    ch_fa = MAP_CONSENSUS.out.consensus.map { it[1] }.collect()
+    ch_mapstats = SAMPLE_STATS.out.table.collect()
+    }   // end of the reads-based branch
+
+    GENOME_QC(ch_fa, ch_refs)
+    if (params.nextclade_s || params.nextclade_l) {
+        NEXTCLADE(ch_fa, params.nextclade_s ? file(params.nextclade_s) : file('NO_FILE'),
+                  params.nextclade_l ? file(params.nextclade_l) : file('NO_FILE'))
+        ch_nextclade = NEXTCLADE.out.calls
+    } else {
+        ch_nextclade = Channel.value(file('NO_FILE'))
+    }
+    ALIGN_TREE(GENOME_QC.out.passed, ch_refs)
+    CLUSTERS(ALIGN_TREE.out.alignments, ch_metadata)
+
+    if (params.assays) {
+        ASSAYS(ch_fa, file(params.assays, checkIfExists: true))
+        ch_assay = ASSAYS.out.summary
+    } else {
+        ch_assay = Channel.value(file('NO_FILE'))
+    }
+    if (params.ref_gpc) {
+        GPC(ch_fa, file(params.ref_gpc, checkIfExists: true), params.epitopes ? file(params.epitopes) : file('NO_FILE'))
+    }
+
+    SUMMARIZE(ch_metadata, ch_crosswalk, GENOME_QC.out.qc, GENOME_QC.out.lineage, ch_assay,
+              CLUSTERS.out.clusters, ch_mapstats, ch_nextclade)
+    EVOLUTION(ALIGN_TREE.out.alignments, SUMMARIZE.out.table)
+    CONSERVATION(ALIGN_TREE.out.alignments, params.offtarget ? file(params.offtarget) : file('NO_FILE'))
+    AUSPICE_EXPORT(ALIGN_TREE.out.alignments, SUMMARIZE.out.table)
+    FORECAST(SUMMARIZE.out.table)
+    if (!params.fasta_dir) {   // these need reads
+        NEG_AUDIT(SUMMARIZE.out.table, SUMMARIZE.out.mapstats)
+        ISNV(MAP_CONSENSUS.out.isnv_vcf.map { it[1] }.collect(), SUMMARIZE.out.table)
+    }
+    if (Params.bool(params.run_treetime)) { TREETIME(ALIGN_TREE.out.alignments, ALIGN_TREE.out.trees, SUMMARIZE.out.table) }
+    if (params.ref_gpc) {
+        GPC_SELECTION(GPC.out.files)
+        GPC_STRUCTURE(GPC.out.files, params.epitopes ? file(params.epitopes) : file('NO_FILE'))
+    }
+    SURVEILLANCE(SUMMARIZE.out.table)
+    REPORT(SUMMARIZE.out.table)
+    EXPORT(SUMMARIZE.out.table)
+    if (!params.fasta_dir) { MULTIQC(FASTP.out.json.collect()) }
+}

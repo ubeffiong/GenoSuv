@@ -1,0 +1,3 @@
+# GenoSuv epitope / functional-site table (tab-separated). Curate from primary literature; none are hard-coded.
+# positions: GPC residue numbers in the reference numbering, comma list and ranges (e.g. 120,155-160).
+name	class	positions	source

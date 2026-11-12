@@ -1,0 +1,807 @@
+"""Open-source demultiplexer for Illumina NextSeq BCL (bgzf) runs: a stand-in when BCL Convert is not available.
+
+Reads Data/Intensities/BaseCalls/L00N/<cycle>.bcl.bgzf (+ s_N.bci tile index, s_N.filter PF flags), splits clusters by
+dual index (<= `mismatches` per index read, ties -> undetermined) and writes <Sample_ID>_R1/R2.fastq.gz.
+
+Speed design
+  * every BCL file gets a lazy bgzf block index, so any cluster range is read and decompressed on its own;
+  * all (lane, tile) work is split into equal-sized contiguous groups, one per worker process (all CPUs, not one per lane);
+  * index assignment is ONE vectorised lookup: every <=1-mismatch variant of every sample's index pair is precomputed into
+    a sorted table of 3-bit-packed keys (no per-read or per-unique-key Python loop);
+  * clusters are processed in bounded chunks, grouped per sample with a single stable argsort + one gather,
+    and FASTQ text is assembled as fixed-width records with numpy.
+
+Honest scope: validated against a simulated BCL run (tests), against the previous implementation's output on the real run
+(identical reads), and NOT against BCL Convert. Quality values pass through as stored (NextSeq binned Q scores); no-calls are
+N with Q2. Headers carry the in-tile cluster ordinal instead of x:y. mismatches must be 0 or 1 (BCL Convert default is 1).
+"""
+from __future__ import annotations
+
+import bisect
+import gzip
+import json
+import os
+import re
+import struct
+import time
+import zlib
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+from . import samplesheet
+
+LUT_BASE = np.frombuffer(b"ACGT", np.uint8)
+COMP = str.maketrans("ACGTN", "TGCAN")
+CODE = {"A": 0, "C": 1, "G": 2, "T": 3}
+_b = np.arange(256)
+LUT_SEQ = np.where(_b == 0, ord("N"), LUT_BASE[_b & 3]).astype(np.uint8)   # BCL byte -> base (0 = no-call -> N)
+LUT_QUAL = (np.where(_b == 0, 2, _b >> 2) + 33).astype(np.uint8)            # BCL byte -> Phred+33 (no-call -> Q2)
+GZIP_MAGIC = bytes([0x1F, 0x8B])
+CHUNK = 65536   # clusters per processing chunk: bounds memory (~cycles x CHUNK bytes per array). 4x smaller than before: ten workers fit a 15 GB PC that is also running a browser and an editor.
+
+
+def revcomp(s: str) -> str:
+    return s.translate(COMP)[::-1]
+
+
+# ---------------------------------------------------------------- run metadata
+def read_layout(run_dir: Path) -> dict:
+    """Cycle ranges per read from RunInfo.xml -> {'r1':(a,b),'i1':..,'i2':..,'r2':..} (1-based inclusive)."""
+    xml = (run_dir / "RunInfo.xml").read_text(errors="replace")
+    reads = [(int(n), int(c), i == "Y") for n, c, i in
+             re.findall(r'<Read Number="(\d+)" NumCycles="(\d+)" IsIndexedRead="([YN])"', xml)]
+    reads.sort()
+    out, start, idx, seq = {}, 1, 0, 0
+    for _, n, is_idx in reads:
+        if is_idx:
+            idx += 1; out[f"i{idx}"] = (start, start + n - 1)
+        else:
+            seq += 1; out[f"r{seq}"] = (start, start + n - 1)
+        start += n
+    if not {"r1", "r2", "i1", "i2"} <= set(out):
+        raise ValueError(f"expected 2 sequencing + 2 index reads, got {reads}")
+    meta = dict(zip(("run", "fc", "inst"), (re.search(r'<Run Id="([^"]+)"', xml), re.search(r"<Flowcell>([^<]+)", xml),
+                                            re.search(r"<Instrument>([^<]+)", xml))))
+    out["_names"] = {k: (m.group(1) if m else "NA") for k, m in meta.items()}
+    return out
+
+
+def read_bci(path: Path):
+    u = np.frombuffer(path.read_bytes(), "<u4")
+    return [(int(u[i]), int(u[i + 1])) for i in range(0, len(u) - 1, 2)]
+
+
+def read_filter(path: Path) -> np.ndarray:
+    b = path.read_bytes()
+    _, ver, n = struct.unpack("<3I", b[:12])
+    if ver != 3 or len(b) - 12 != n:
+        raise ValueError(f"unexpected filter file {path} (version {ver}, {len(b) - 12} flags for {n} clusters)")
+    return np.frombuffer(b, np.uint8, offset=12) & 1
+
+
+def samples_from_sheet(path: Path):
+    rows = samplesheet.SampleSheet.read(path).table("BCLConvert_Data")
+    out = []
+    for r in rows:
+        i1 = (r.get("Index") or r.get("index") or "").strip().upper()
+        i2 = (r.get("Index2") or r.get("index2") or "").strip().upper()
+        sid = (r.get("Sample_ID") or "").strip()
+        if sid and i1:
+            out.append({"sample": sid, "i1": i1, "i2": i2})
+    return out
+
+
+# ---------------------------------------------------------------- bgzf random access
+class BgzfCycle:
+    """One .bcl.bgzf file with a LAZY block index: the block chain is walked only as far as a requested range needs
+    (a worker reads its tiles in increasing order, so each file is touched once, forward), and a range is read with a
+    single contiguous read and decompressed block by block."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.f = open(path, "rb", buffering=0)
+        self.size = os.fstat(self.f.fileno()).st_size
+        self.comp, self.unc = [0], [0]          # block start offsets (compressed / uncompressed); last = next unseen block
+        self.count = struct.unpack("<I", self._range(0, 4))[0]
+
+    def _extend(self, until_u: int):
+        f, comp, unc = self.f, self.comp, self.unc
+        while unc[-1] < until_u and comp[-1] < self.size:
+            off = comp[-1]
+            f.seek(off)
+            h = f.read(18)
+            if h[:2] != GZIP_MAGIC or len(h) < 18:
+                raise ValueError(f"{self.path}: not a bgzf block at {off}")
+            bsize = struct.unpack_from("<H", h, 16)[0] + 1
+            f.seek(off + bsize - 4)
+            isize = struct.unpack("<I", f.read(4))[0]
+            comp.append(off + bsize); unc.append(unc[-1] + isize)
+
+    def _range(self, a: int, b: int) -> bytes:
+        """Uncompressed bytes [a, b)."""
+        self._extend(b)
+        unc = self.unc
+        i0 = bisect.bisect_right(unc, a) - 1
+        i1 = min(bisect.bisect_left(unc, b), len(unc) - 1)
+        if i1 <= i0:
+            raise ValueError(f"{self.path}: range {a}-{b} beyond end of file")
+        c0 = self.comp[i0]
+        self.f.seek(c0)
+        buf = self.f.read(self.comp[i1] - c0)
+        parts = [zlib.decompress(buf[self.comp[i] - c0:self.comp[i + 1] - c0], 31) for i in range(i0, i1)]
+        blob = parts[0] if len(parts) == 1 else b"".join(parts)
+        s0 = a - unc[i0]
+        out = blob[s0:s0 + (b - a)]
+        if len(out) != b - a:
+            raise ValueError(f"{self.path}: truncated read {a}-{b}")
+        return out
+
+    def read(self, start: int, n: int) -> np.ndarray:
+        """Cluster calls [start, start+n) (after the 4-byte count header)."""
+        return np.frombuffer(self._range(4 + start, 4 + start + n), np.uint8)
+
+    def close(self):
+        self.f.close()
+
+
+class Lane:
+    def __init__(self, run_dir: Path, lane: int, layout: dict):
+        self.dir = run_dir / "Data" / "Intensities" / "BaseCalls" / f"L{lane:03d}"
+        self.lane = lane
+        self.ncyc = max(v[1] for k, v in layout.items() if k != "_names")
+        self.tiles = read_bci(self.dir / f"s_{lane}.bci")
+        self.pf = read_filter(self.dir / f"s_{lane}.filter")
+        self.cyc = [BgzfCycle(self.dir / f"{c:04d}.bcl.bgzf") for c in range(1, self.ncyc + 1)]
+        for c, h in enumerate(self.cyc, 1):
+            if h.count != len(self.pf):
+                raise ValueError(f"cycle {c}: {h.count} clusters, filter has {len(self.pf)}")
+
+    def matrix(self, start: int, n: int, keep: np.ndarray | None = None) -> np.ndarray:
+        """(cycles, kept clusters) uint8 for clusters [start, start+n); `keep` = boolean mask over those clusters."""
+        k = n if keep is None else int(keep.sum())
+        m = np.empty((self.ncyc, k), np.uint8)
+        for i, h in enumerate(self.cyc):
+            r = h.read(start, n)
+            m[i] = r if keep is None else r[keep]
+        return m
+
+    def close(self):
+        for h in self.cyc:
+            h.close()
+
+
+# ---------------------------------------------------------------- index assignment (vectorised table lookup)
+def _codes(s: str) -> np.ndarray:
+    return np.array([CODE.get(c, 4) for c in s], np.int64)
+
+
+def _pack_rows(rows: np.ndarray) -> np.ndarray:
+    """(L, n) BCL bytes -> int64 keys, 3 bits/base (A,C,G,T=0..3, N=4); L <= 21."""
+    key = np.zeros(rows.shape[1], np.int64)
+    for j in range(rows.shape[0]):
+        key = (key << 3) | np.where(rows[j] == 0, 4, rows[j] & 3)
+    return key
+
+
+def build_table(targets: list, l1: int, l2: int, mismatches: int):
+    """Sorted (keys, owner) of every pair within `mismatches` per index read. owner -1 = ambiguous (equal best distance)."""
+    if mismatches not in (0, 1):
+        raise ValueError("mismatches must be 0 or 1")
+    L = l1 + l2
+    shifts = [3 * (L - 1 - j) for j in range(L)]
+    keys, owners, dists = [], [], []
+    for si, t in enumerate(targets):
+        base = int(sum(int(c) << sh for c, sh in zip(t, shifts)))
+        d1 = [(0, 0)]
+        d2 = [(0, 0)]
+        if mismatches:
+            for j in range(L):
+                for v in range(5):
+                    if v != t[j]:
+                        (d1 if j < l1 else d2).append(((v - int(t[j])) << shifts[j], 1))
+        keys.append(np.array([base + a + b for a, _ in d1 for b, _ in d2], np.int64))
+        dists.append(np.array([x + y for _, x in d1 for _, y in d2], np.int8))
+        owners.append(np.full(len(keys[-1]), si, np.int32))
+    k, o, d = np.concatenate(keys), np.concatenate(owners), np.concatenate(dists)
+    order = np.lexsort((d, k))              # by key, then distance
+    k, o, d = k[order], o[order], d[order]
+    idx = np.flatnonzero(np.r_[True, k[1:] != k[:-1]])
+    ends = np.r_[idx[1:], len(k)]
+    uk, uo = k[idx], o[idx].copy()
+    for n in np.flatnonzero(ends - idx > 1):  # only keys that occur more than once
+        a, b = idx[n], ends[n]
+        if ((d[a:b] == d[a]) & (o[a:b] != o[a])).any():
+            uo[n] = -1                       # best distance shared by two samples -> ambiguous
+    return uk, uo, d[idx]                    # keys, owner (-1 ambiguous), mismatch count of the best match
+
+
+def lookup(table, keys: np.ndarray) -> np.ndarray:
+    uk, uo = table[0], table[1]
+    pos = np.minimum(np.searchsorted(uk, keys), len(uk) - 1)
+    return np.where(uk[pos] == keys, uo[pos], -1).astype(np.int32)
+
+
+def lookup_dist(table, keys: np.ndarray):
+    """(owner, mismatches) per key; owner -1 = unassigned."""
+    uk, uo, ud = table
+    pos = np.minimum(np.searchsorted(uk, keys), len(uk) - 1)
+    hit = uk[pos] == keys
+    return np.where(hit, uo[pos], -1).astype(np.int32), np.where(hit, ud[pos], 0).astype(np.int64)
+
+
+# ---------------------------------------------------------------- FASTQ text
+def _fastq_block(mat: np.ndarray, prefix: bytes, ordinals: np.ndarray, mate: int, idx_str: bytes) -> bytes:
+    """Fixed-width FASTQ text for (m, L) BCL bytes."""
+    m, L = mat.shape
+    seq, qual = LUT_SEQ[mat], LUT_QUAL[mat]
+    digits = np.empty((m, 9), np.uint8)
+    o = ordinals.astype(np.int64).copy()
+    for j in range(8, -1, -1):
+        digits[:, j] = o % 10 + 48
+        o //= 10
+    head = np.frombuffer(prefix, np.uint8)
+    tail = np.frombuffer(b" %d:N:0:" % mate + idx_str + b"\n", np.uint8)
+    rec = np.empty((m, len(head) + 9 + len(tail) + L + 3 + L + 1), np.uint8)
+    p = 0
+    rec[:, p:p + len(head)] = head; p += len(head)
+    rec[:, p:p + 9] = digits; p += 9
+    rec[:, p:p + len(tail)] = tail; p += len(tail)
+    rec[:, p:p + L] = seq; p += L
+    rec[:, p:p + 3] = np.frombuffer(b"\n+\n", np.uint8); p += 3
+    rec[:, p:p + L] = qual; p += L
+    rec[:, p] = 10
+    return rec.tobytes()
+
+
+
+class Stats:
+    """Per-lane statistics gathered while demultiplexing (they feed the Illumina-style report files).
+
+    reads[(lane, sample, mismatches)]  assigned reads split by number of index mismatches (0, 1, 2)
+    q[(lane, sample, mate)]            [yield bases, bases >= Q30, sum of quality scores]
+    unk[(lane, packed key)]            unassigned index pairs (kept as the most frequent ones)
+    hop[(lane, sample_i7, sample_i5)]  unassigned reads whose i7 belongs to one sample and i5 to ANOTHER (index hopping)
+    """
+
+    def __init__(self):
+        self.lane_pf, self.reads, self.unk, self.hop = Counter(), Counter(), Counter(), Counter()
+        self.q: dict = {}
+
+    def add_q(self, lane, si, mate, blk):
+        qv = blk >> 2
+        e = self.q.setdefault((lane, si, mate), [0, 0, 0])
+        e[0] += int(qv.size)
+        e[1] += int(np.count_nonzero(qv >= 30))
+        e[2] += int(qv.sum(dtype=np.int64))
+
+    def add_hops(self, lane, ukeys, ucounts, hm):
+        u1, s1, u2, s2, l2 = hm
+        if not len(u1) or not len(u2):
+            return
+        i1p, i2p = ukeys >> (3 * l2), ukeys & ((1 << (3 * l2)) - 1)
+        p1, p2 = np.minimum(np.searchsorted(u1, i1p), len(u1) - 1), np.minimum(np.searchsorted(u2, i2p), len(u2) - 1)
+        f = (u1[p1] == i1p) & (u2[p2] == i2p) & (s1[p1] != s2[p2])
+        for j in np.flatnonzero(f):
+            self.hop[(lane, int(s1[p1[j]]), int(s2[p2[j]]))] += int(ucounts[j])
+
+    def prune(self, keep=2000, limit=5000):
+        per: dict = {}
+        for (lane, k), n in self.unk.items():
+            per.setdefault(lane, []).append((n, k))
+        for lane, rows in per.items():
+            if len(rows) > limit:
+                for n, k in sorted(rows, reverse=True)[keep:]:
+                    del self.unk[(lane, k)]
+
+    def to_json(self) -> dict:
+        j = lambda c: {"|".join(map(str, k)): v for k, v in c.items()}
+        return {"lane_pf": {str(k): v for k, v in self.lane_pf.items()}, "reads": j(self.reads), "unk": j(self.unk), "hop": j(self.hop),
+                "q": {"|".join(map(str, k)): v for k, v in self.q.items()}}
+
+    @classmethod
+    def from_json(cls, d):
+        st = cls()
+        if not d:
+            return st
+        sp = lambda k: tuple(int(x) for x in k.split("|"))
+        st.lane_pf.update({int(k): v for k, v in d["lane_pf"].items()})
+        st.reads.update({sp(k): v for k, v in d["reads"].items()})
+        st.unk.update({sp(k): v for k, v in d["unk"].items()})
+        st.hop.update({sp(k): v for k, v in d["hop"].items()})
+        st.q = {sp(k): list(v) for k, v in d["q"].items()}
+        return st
+
+    def merge(self, other: "Stats"):
+        self.lane_pf.update(other.lane_pf); self.reads.update(other.reads); self.unk.update(other.unk); self.hop.update(other.hop)
+        for k, v in other.q.items():
+            e = self.q.setdefault(k, [0, 0, 0])
+            for i in range(3):
+                e[i] += v[i]
+
+
+def _hop_maps(targets, l1, l2):
+    """Sorted exact-index lookups (i7 code -> sample, i5 code -> sample) for codes owned by exactly one sample."""
+    c1 = np.array([sum(int(c) << (3 * (l1 - 1 - j)) for j, c in enumerate(t[:l1])) for t in targets], np.int64)
+    c2 = np.array([sum(int(c) << (3 * (l2 - 1 - j)) for j, c in enumerate(t[l1:])) for t in targets], np.int64)
+
+    def uniq(c):
+        u, inv, cnt = np.unique(c, return_inverse=True, return_counts=True)
+        owner = np.full(len(u), -1, np.int64)
+        owner[inv] = np.arange(len(c))
+        return u[cnt == 1], owner[cnt == 1]
+    u1, s1 = uniq(c1)
+    u2, s2 = uniq(c2)
+    return u1, s1, u2, s2, l2
+
+
+def write_reports(outdir: Path, samples: list, results: list, layout: dict, flip: bool, lanes: list) -> dict:
+    """Illumina BCL Convert-style reports: Demultiplex_Stats.csv, Quality_Metrics.csv, Top_Unknown_Barcodes.csv,
+    Index_Hopping_Counts.csv and a JSON summary, all in <outdir>/Reports. Same column names as Illumina's files so one reader
+    handles both (see demuxcompare). Index 2 is written in sample-sheet orientation."""
+    import csv
+    st = Stats()
+    for r in results:
+        st.merge(Stats.from_json(r.get("stats")))
+    rep = Path(outdir) / "Reports"
+    rep.mkdir(exist_ok=True)
+    l1 = layout["i1"][1] - layout["i1"][0] + 1
+    l2 = layout["i2"][1] - layout["i2"][0] + 1
+    L = l1 + l2
+    idx = lambda s: s["i1"] + "+" + s["i2"]
+    summary: dict = {"lanes": {}, "i2_revcomp": flip, "samples": len(samples)}
+
+    def sheet_i2(read_i2: str) -> str:
+        return revcomp(read_i2) if flip else read_i2
+
+    with open(rep / "Demultiplex_Stats.csv", "w", newline="", encoding="utf-8") as f1, \
+            open(rep / "Quality_Metrics.csv", "w", newline="", encoding="utf-8") as f2, \
+            open(rep / "Top_Unknown_Barcodes.csv", "w", newline="", encoding="utf-8") as f3, \
+            open(rep / "Index_Hopping_Counts.csv", "w", newline="", encoding="utf-8") as f4:
+        w1, w2, w3, w4 = csv.writer(f1), csv.writer(f2), csv.writer(f3), csv.writer(f4)
+        w1.writerow(["Lane", "SampleID", "Index", "# Reads", "# Perfect Index Reads", "# One Mismatch Index Reads", "# Two Mismatch Index Reads",
+                     "% Reads", "% Perfect Index Reads", "% One Mismatch Index Reads", "% Two Mismatch Index Reads"])
+        w2.writerow(["Lane", "SampleID", "index", "index2", "ReadNumber", "Yield", "YieldQ30", "QualityScoreSum", "Mean Quality Score (PF)", "% Q30"])
+        w3.writerow(["Lane", "index", "index2", "# Reads", "% of Unknown Barcodes", "% of All Reads"])
+        w4.writerow(["Lane", "SampleID", "index", "index2", "# Reads", "% of Reads"])
+        pct = lambda a, b: round(100.0 * a / b, 6) if b else 0.0
+        for lane in lanes:
+            pf = st.lane_pf.get(lane, 0)
+            per = {si: [st.reads.get((lane, si, d), 0) for d in range(3)] for si in range(len(samples))}
+            assigned = sum(sum(v) for v in per.values())
+            und = pf - assigned
+            for si, smp in enumerate(samples):
+                d0, d1, d2 = per[si]
+                n = d0 + d1 + d2
+                w1.writerow([lane, smp["sample"], idx(smp), n, d0, d1, d2, pct(n, pf), pct(d0, n), pct(d1, n), pct(d2, n)])
+                for mate in (1, 2):
+                    y, q30, qs = st.q.get((lane, si, mate), [0, 0, 0])
+                    w2.writerow([lane, smp["sample"], smp["i1"], smp["i2"], mate, y, q30, qs, round(qs / y, 4) if y else 0.0, pct(q30, y)])
+                w4.writerow([lane, smp["sample"], smp["i1"], smp["i2"], n, pct(n, pf)])
+            w1.writerow([lane, "Undetermined", "", und, "", "", "", pct(und, pf), "", "", ""])
+            unk = sorted(((n, k) for (ln, k), n in st.unk.items() if ln == lane), reverse=True)[:1000]
+            for n, k in unk:
+                s_ = _key_str(k, L)
+                w3.writerow([lane, s_[:l1], sheet_i2(s_[l1:]), n, pct(n, und), pct(n, pf)])
+            hops = sorted(((n, a, b) for (ln, a, b), n in st.hop.items() if ln == lane), reverse=True)[:1000]
+            for n, a, b in hops:
+                w4.writerow([lane, "", samples[a]["i1"], samples[b]["i2"], n, pct(n, pf)])
+            hopped = sum(n for n, _, _ in hops)
+            tq = [sum(st.q.get((lane, si, m), [0, 0, 0])[i] for si in range(len(samples)) for m in (1, 2)) for i in range(3)]
+            tot = [sum(v[d] for v in per.values()) for d in range(3)]
+            summary["lanes"][str(lane)] = {
+                "pf_clusters": pf, "assigned": assigned, "undetermined": und, "pct_undetermined": pct(und, pf),
+                "pct_perfect_index": pct(tot[0], assigned), "pct_one_mismatch": pct(tot[1], assigned), "pct_two_mismatch": pct(tot[2], assigned),
+                "yield_bases": tq[0], "pct_q30": pct(tq[1], tq[0]), "mean_quality": round(tq[2] / tq[0], 3) if tq[0] else 0.0,
+                "hopped_reads": hopped, "pct_hopped_of_assigned_plus_hopped": pct(hopped, assigned + hopped),
+                "top_unknown": [{"index": _key_str(k, L)[:l1], "index2": sheet_i2(_key_str(k, L)[l1:]), "reads": n} for n, k in unk[:10]]}
+    tot_pf = sum(v["pf_clusters"] for v in summary["lanes"].values())
+    tot_as = sum(v["assigned"] for v in summary["lanes"].values())
+    summary["total"] = {"pf_clusters": tot_pf, "assigned": tot_as, "undetermined": tot_pf - tot_as,
+                        "pct_undetermined": round(100.0 * (tot_pf - tot_as) / tot_pf, 4) if tot_pf else 0.0}
+    (rep / "demux_run_summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    return summary
+
+
+# ---------------------------------------------------------------- worker
+def _atomic_json(path: Path, obj):
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(obj), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _wipe(tmp: Path):
+    for f in list(tmp.glob("*.fastq.gz")) + [tmp / "checkpoint.json", tmp / "result.json"]:
+        if f.exists():
+            f.unlink()
+
+
+def _worker(args):
+    """Process one contiguous group of tiles, checkpointing after every tile so an interrupted run can resume.
+
+    Checkpoint (tmp/checkpoint.json, written atomically after every tile with all gzip members closed) holds the number of
+    finished tiles, the counters, and each output file's byte size at that moment. On resume, files are truncated back to
+    those sizes (discarding any half-written tile) and processing continues from the next tile.
+    """
+    (run_dir, wid, tasks, sheet_samples, outdir, mismatches, flip_i2, layout, progress_dir, fp, crash) = args
+    run_dir, outdir = Path(run_dir), Path(outdir)
+    r1, r2, i1, i2 = layout["r1"], layout["r2"], layout["i1"], layout["i2"]
+    l1, l2 = i1[1] - i1[0] + 1, i2[1] - i2[0] + 1
+    tmp = outdir / f"_w{wid:03d}"
+    tmp.mkdir(parents=True, exist_ok=True)
+    ck_p, res_p = tmp / "checkpoint.json", tmp / "result.json"
+
+    state = None
+    if ck_p.exists():
+        try:
+            state = json.loads(ck_p.read_text(encoding="utf-8"))
+        except ValueError:
+            state = None
+        if state and state.get("fp") != fp:
+            state = None
+    if state is None:
+        _wipe(tmp)
+        state = {"fp": fp, "done_tasks": 0, "counts": {}, "und": {}, "pf": 0, "sizes": {}}
+    else:                                          # resume: roll every file back to its checkpointed size
+        for f in tmp.glob("*.fastq.gz"):
+            if f.name not in state["sizes"]:
+                f.unlink()
+            elif f.stat().st_size != state["sizes"][f.name]:
+                with open(f, "r+b") as fh:
+                    fh.truncate(state["sizes"][f.name])
+    resumed = state["done_tasks"]
+    if resumed == len(tasks) and res_p.exists():
+        r = json.loads(res_p.read_text(encoding="utf-8"))
+        r["und_keys"] = [(int(k), c) for k, c in r["und_keys"]]
+        r["resumed_tasks"] = resumed
+        return r
+
+    targets = [np.concatenate([_codes(s["i1"][:l1]), _codes((revcomp(s["i2"]) if flip_i2 else s["i2"])[:l2])])
+               for s in sheet_samples]
+    table = build_table(targets, l1, l2, mismatches)
+    names = layout["_names"]
+    writers: dict = {}
+    counts = Counter({int(k): v for k, v in state["counts"].items()})
+    und_keys = Counter({int(k): v for k, v in state["und"].items()})
+    pf_total = state["pf"]
+    st = Stats.from_json(state.get("stats"))
+    S = len(sheet_samples)
+    hop_maps = _hop_maps(targets, l1, l2)
+    idx_strs = [(s["i1"] + "+" + s["i2"]).encode() for s in sheet_samples]
+    lanes: dict = {}
+
+    def w(si, mate):
+        k = (si, mate)
+        if k not in writers:
+            writers[k] = gzip.open(tmp / f"{si:04d}_R{mate}.fastq.gz", "ab", compresslevel=1)
+        return writers[k]
+
+    def checkpoint(done_tasks: int):
+        for f in writers.values():
+            f.close()
+        writers.clear()
+        if len(und_keys) > 5000:                   # keep heavy hitters only: bounded memory on full runs
+            keep = und_keys.most_common(2000)
+            und_keys.clear(); und_keys.update(dict(keep))
+        st.prune()
+        _atomic_json(ck_p, {"fp": fp, "done_tasks": done_tasks, "counts": {str(k): v for k, v in counts.items()},
+                            "und": {str(k): v for k, v in und_keys.items()}, "pf": pf_total, "stats": st.to_json(),
+                            "sizes": {f.name: f.stat().st_size for f in tmp.glob("*.fastq.gz")}})
+
+    total = sum(t[3] for t in tasks)
+    chunks = []                                    # (lane, tile, start, c0, cn, task_index, last_chunk_of_task)
+    for ti, (lane, tile, start, n, _) in enumerate(tasks):
+        if ti < resumed:
+            continue
+        cs = list(range(0, n, CHUNK))
+        for j, c0 in enumerate(cs):
+            chunks.append((lane, tile, start, c0, min(CHUNK, n - c0), ti, j == len(cs) - 1))
+    for lane in {c[0] for c in chunks}:
+        lanes[lane] = Lane(run_dir, lane, layout)
+
+    def load(ch):                                  # runs in the prefetch thread: file reads + zlib release the GIL
+        lane, tile, start, c0, cn = ch[:5]
+        ln = lanes[lane]
+        pf = ln.pf[start + c0:start + c0 + cn].astype(bool)
+        return (ch, pf, ln.matrix(start + c0, cn, pf) if pf.any() else None)
+
+    def load_safe(ch):
+        """Reading a chunk allocates ~80 MB per cycle batch; when the machine is short of memory (other programs, other workers) wait and
+        try again instead of killing this worker. Nothing has been written for the chunk yet, so a retry is always safe."""
+        import gc
+        for attempt in range(12):
+            try:
+                return load(ch)
+            except MemoryError:
+                gc.collect()
+                time.sleep(min(60, 5 * (attempt + 1)))
+        return load(ch)
+
+    done = sum(t[3] for t in tasks[:resumed])
+    with ThreadPoolExecutor(1) as pre:
+        fut = pre.submit(load_safe, chunks[0]) if chunks else None
+        for i in range(len(chunks)):
+            (lane, tile, start, c0, cn, ti, last), pf, mat = fut.result()
+            fut = pre.submit(load_safe, chunks[i + 1]) if i + 1 < len(chunks) else None
+            if mat is not None:
+                prefix = f"@{names['inst']}:{lane}:{names['fc']}:{lane}:{tile}:".encode()
+                ords = np.flatnonzero(pf).astype(np.int64) + c0
+                pf_total += mat.shape[1]
+                keys = _pack_rows(np.concatenate([mat[i1[0] - 1:i1[1]], mat[i2[0] - 1:i2[1]]]))
+                own, dist = lookup_dist(table, keys)
+                st.lane_pf[lane] += int(mat.shape[1])
+                okm = own >= 0
+                if okm.any():
+                    bc = np.bincount(own[okm].astype(np.int64) * 3 + dist[okm], minlength=S * 3)
+                    for z in np.flatnonzero(bc):
+                        st.reads[(lane, int(z) // 3, int(z) % 3)] += int(bc[z])
+                order = np.argsort(own, kind="stable")
+                own_s = own[order]
+                rows = np.ascontiguousarray(mat[:, order].T)             # grouped by sample, contiguous rows
+                ords = ords[order]
+                bounds = np.flatnonzero(np.r_[True, own_s[1:] != own_s[:-1], True])
+                for a, b in zip(bounds[:-1], bounds[1:]):
+                    si = int(own_s[a])
+                    if si < 0:
+                        uk_, uc_ = np.unique(keys[order[a:b]], return_counts=True)
+                        for kk, cc in zip(uk_.tolist(), uc_.tolist()):
+                            und_keys[kk] += cc
+                            st.unk[(lane, kk)] += cc
+                        st.add_hops(lane, uk_, uc_, hop_maps)
+                        continue
+                    counts[si] += int(b - a)
+                    w(si, 1).write(_fastq_block(rows[a:b, r1[0] - 1:r1[1]], prefix, ords[a:b], 1, idx_strs[si]))
+                    w(si, 2).write(_fastq_block(rows[a:b, r2[0] - 1:r2[1]], prefix, ords[a:b], 2, idx_strs[si]))
+                    st.add_q(lane, si, 1, rows[a:b, r1[0] - 1:r1[1]])
+                    st.add_q(lane, si, 2, rows[a:b, r2[0] - 1:r2[1]])
+            done += cn
+            if last:
+                if crash and crash[0] == ti:       # test hook: die after writing the tile but BEFORE its checkpoint
+                    for f in writers.values():
+                        f.close()
+                    raise RuntimeError("simulated crash")
+                checkpoint(ti + 1)
+            if progress_dir:
+                Path(progress_dir, f"w{wid}.json").write_text(json.dumps({"done": done, "total": total}))
+    checkpoint(len(tasks))
+    for ln in lanes.values():
+        ln.close()
+    res = {"wid": wid, "pf": pf_total, "counts": dict(counts), "undetermined": pf_total - sum(counts.values()),
+           "und_keys": und_keys.most_common(30), "resumed_tasks": resumed, "stats": st.to_json()}
+    _atomic_json(res_p, res)
+    return res
+
+
+def _key_str(k: int, L: int) -> str:
+    return "".join("ACGTN"[(k >> 3 * (L - 1 - j)) & 7] for j in range(L))
+
+
+def plan_tasks(run_dir: Path, lanes, max_tiles: int, workers: int):
+    """Split all (lane, tile) work into `workers` contiguous groups with near-equal cluster counts."""
+    items = []
+    for lane in lanes:
+        d = run_dir / "Data" / "Intensities" / "BaseCalls" / f"L{lane:03d}"
+        off = 0
+        for ti, (tile, n) in enumerate(read_bci(d / f"s_{lane}.bci")):
+            if not max_tiles or ti < max_tiles:
+                items.append((lane, tile, off, n, ti))
+            off += n
+    total = sum(i[3] for i in items)
+    groups, cur, acc, goal = [], [], 0, total / max(1, workers)
+    for it in items:
+        cur.append(it); acc += it[3]
+        if acc >= goal * (len(groups) + 1) and len(groups) < workers - 1:
+            groups.append(cur); cur = []
+    groups.append(cur)
+    return [g for g in groups if g]
+
+
+WORKER_RAM = 450 * 2**20   # per worker with CHUNK=65536 (a few 20 MB cycle-matrices + FASTQ buffers + interpreter)
+
+
+def total_ram() -> int:
+    """Physical RAM in bytes (0 if unknown)."""
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class MS(ctypes.Structure):
+                _fields_ = [("l", ctypes.c_ulong), ("load", ctypes.c_ulong), ("tp", ctypes.c_ulonglong),
+                            ("ap", ctypes.c_ulonglong), ("tpf", ctypes.c_ulonglong), ("apf", ctypes.c_ulonglong),
+                            ("tv", ctypes.c_ulonglong), ("av", ctypes.c_ulonglong), ("ae", ctypes.c_ulonglong)]
+            ms = MS(); ms.l = ctypes.sizeof(MS)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(ms))
+            return int(ms.tp)
+        for line in open("/proc/meminfo"):
+            if line.startswith("MemTotal"):
+                return int(line.split()[1]) * 1024
+    except Exception:  # noqa: BLE001
+        pass
+    return 0
+
+
+def avail_ram() -> int:
+    """Memory that is free right now, in bytes (0 if unknown)."""
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class MS(ctypes.Structure):
+                _fields_ = [("l", ctypes.c_ulong), ("load", ctypes.c_ulong), ("tp", ctypes.c_ulonglong),
+                            ("ap", ctypes.c_ulonglong), ("tpf", ctypes.c_ulonglong), ("apf", ctypes.c_ulonglong),
+                            ("tv", ctypes.c_ulonglong), ("av", ctypes.c_ulonglong), ("ae", ctypes.c_ulonglong)]
+            ms = MS(); ms.l = ctypes.sizeof(MS)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(ms))
+            return int(ms.ap)
+        for line in open("/proc/meminfo"):
+            if line.startswith("MemAvailable"):
+                return int(line.split()[1]) * 1024
+    except Exception:  # noqa: BLE001
+        pass
+    return 0
+
+
+def default_workers() -> int:
+    """CPUs - 1, but never more workers than fit in 60% of the machine's memory AND 75% of what is free right now."""
+    cpu = max(1, (os.cpu_count() or 2) - 1)
+    ram, free = total_ram(), avail_ram()
+    if not ram:
+        return cpu
+    budget = min(0.6 * ram, 0.75 * free) if free else 0.6 * ram
+    return max(1, min(cpu, int(budget // WORKER_RAM)))
+
+
+def _fingerprint(run_dir, sheet, mismatches, max_tiles, flip, groups) -> str:
+    import hashlib
+    h = hashlib.sha1()
+    h.update(json.dumps({"run": str(run_dir), "mm": mismatches, "max_tiles": max_tiles, "flip": flip,
+                         "groups": [[t[:4] for t in g] for g in groups], "v": 3}).encode())
+    h.update(Path(sheet).read_bytes())
+    return h.hexdigest()
+
+
+def lanes_in_run(run_dir) -> list:
+    """Lane numbers present in the run folder, in order."""
+    return [int(p.name[1:]) for p in sorted((Path(run_dir) / "Data/Intensities/BaseCalls").glob("L00*"))]
+
+
+def demux(run_dir, sheet, outdir, lanes=None, mismatches=1, max_tiles=0, i2_orientation="auto", workers=None,
+          log=print, progress_file=None, fresh=False, _crash=None):
+    t0 = time.time()
+    run_dir, outdir = Path(run_dir), Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    layout = read_layout(run_dir)
+    samples = samples_from_sheet(Path(sheet))
+    lanes = lanes or lanes_in_run(run_dir)
+    plan_p = outdir / "demux_plan.json"
+    saved = None
+    if not workers and not fresh and plan_p.exists():
+        try:
+            saved = json.loads(plan_p.read_text(encoding="utf-8"))
+            if saved.get("run") != str(run_dir) or saved.get("max_tiles") != max_tiles or saved.get("mismatches") != mismatches or saved.get("lanes") != lanes:
+                saved = None
+        except ValueError:
+            saved = None
+    if saved:
+        workers = int(saved["workers"])
+        log(f"demux: continuing with the original plan of {workers} workers so the saved progress stays valid")
+    workers = workers or default_workers()
+    flip = i2_orientation == "revcomp"
+    if i2_orientation == "auto":
+        flip = detect_i2_flip(run_dir, lanes[0], layout, samples, log)
+    groups = plan_tasks(run_dir, lanes, max_tiles, workers)
+    fp = _fingerprint(run_dir, sheet, mismatches, max_tiles, flip, groups)
+    plan_p.write_text(json.dumps({"run": str(run_dir), "max_tiles": max_tiles, "mismatches": mismatches, "lanes": lanes, "workers": workers}), encoding="utf-8")
+    done_p = outdir / "demux.complete.json"
+    if fresh:
+        import shutil
+        for d in outdir.glob("_w*"):
+            shutil.rmtree(d, ignore_errors=True)
+        if done_p.exists():
+            done_p.unlink()
+    elif done_p.exists():
+        try:
+            prev = json.loads(done_p.read_text(encoding="utf-8"))
+            if prev.get("fp") == fp and all((outdir / f"{s['sample']}_R1.fastq.gz").exists() for s in samples):
+                log("demux: already complete for these inputs and settings: skipping (use --fresh to redo)")
+                return prev["result"]
+        except ValueError:
+            pass
+        done_p.unlink()
+    pdir = outdir / "_progress"
+    pdir.mkdir(exist_ok=True)
+    jobs = [(str(run_dir), k, g, samples, str(outdir), mismatches, flip, layout, str(pdir), fp,
+             _crash if (_crash and _crash[1] == k) else None) for k, g in enumerate(groups)]
+    log(f"demux: {len(jobs)} workers, {sum(len(g) for g in groups)} lane-tiles")
+    with ProcessPoolExecutor(max_workers=len(jobs)) as ex:
+        futs = [ex.submit(_worker, j) for j in jobs]
+        while not all(f.done() for f in futs):
+            time.sleep(2)
+            if progress_file:
+                _write_progress(pdir, progress_file, t0)
+        results = [f.result() for f in futs]
+    if progress_file:
+        _write_progress(pdir, progress_file, t0, finished=True)
+    # merge worker files per sample, in worker (= lane/tile) order; gzip members concatenate
+    stats = []
+    for si, s in enumerate(samples):
+        n = sum(r["counts"].get(si, 0) for r in results)
+        for mate in (1, 2):
+            dest = outdir / f"{s['sample']}_R{mate}.fastq.gz"
+            part = dest.with_name(dest.name + ".part")
+            with open(part, "wb") as out:
+                for r in sorted(results, key=lambda r: r["wid"]):
+                    p = outdir / f"_w{r['wid']:03d}" / f"{si:04d}_R{mate}.fastq.gz"
+                    if p.exists():
+                        with open(p, "rb") as src:
+                            while blk := src.read(8 << 20):
+                                out.write(blk)
+                if out.tell() == 0:
+                    out.write(gzip.compress(b""))  # valid empty gzip so downstream tools do not choke
+            os.replace(part, dest)                 # worker files are kept until every sample is merged (merge is re-runnable)
+        stats.append({"sample": s["sample"], "index": s["i1"] + "+" + s["i2"], "reads": n})
+    import shutil
+    for r in results:
+        shutil.rmtree(outdir / f"_w{r['wid']:03d}", ignore_errors=True)
+    shutil.rmtree(pdir, ignore_errors=True)
+    l1 = layout["i1"][1] - layout["i1"][0] + 1
+    L = l1 + layout["i2"][1] - layout["i2"][0] + 1
+    report = write_reports(outdir, samples, results, layout, flip, lanes)
+    tot_pf = sum(r["pf"] for r in results)
+    und = sum(r["undetermined"] for r in results)
+    for s in stats:
+        s["pct_of_pf"] = round(100 * s["reads"] / tot_pf, 4) if tot_pf else 0
+    with open(outdir / "demux_stats.tsv", "w") as f:
+        f.write("sample\tindex\treads\tpct_of_pf\n")
+        for s in stats:
+            f.write(f"{s['sample']}\t{s['index']}\t{s['reads']}\t{s['pct_of_pf']}\n")
+    agg = Counter()
+    for r in results:
+        for k, c in r["und_keys"]:
+            agg[_key_str(k, L)] += c
+    secs = round(time.time() - t0, 1)
+    with open(outdir / "demux_summary.txt", "w") as f:
+        f.write(f"lanes\t{lanes}\npf_clusters\t{tot_pf}\nassigned\t{tot_pf - und}\nundetermined\t{und}\n"
+                f"pct_undetermined\t{round(100 * und / tot_pf, 3) if tot_pf else 0}\ni2_revcomp\t{flip}\nmismatches\t{mismatches}\n"
+                f"max_tiles_per_lane\t{max_tiles or 'all'}\nworkers\t{len(jobs)}\nseconds\t{secs}\n"
+                "top_undetermined_index_pairs (i1+i2 as read; i2 not reverse-complemented)\n")
+        for k, c in agg.most_common(20):
+            f.write(f"{k[:l1]}+{k[l1:]}\t{c}\n")
+    resumed = sum(r.get("resumed_tasks", 0) for r in results)
+    out = {"pf": tot_pf, "undetermined": und, "i2_revcomp": flip, "samples": stats, "seconds": secs, "resumed_tiles": resumed, "report": report["total"]}
+    done_p.write_text(json.dumps({"fp": fp, "result": out}), encoding="utf-8")
+    return out
+
+
+def _write_progress(pdir: Path, dest, t0, finished=False):
+    done = total = 0
+    for p in pdir.glob("w*.json"):
+        try:
+            j = json.loads(p.read_text()); done += j["done"]; total += j["total"]
+        except Exception:  # noqa: BLE001  (file mid-write)
+            pass
+    Path(dest).write_text(json.dumps({"done": done, "total": total, "elapsed": round(time.time() - t0),
+                                      "finished": finished}))
+
+
+def detect_i2_flip(run_dir, lane, layout, samples, log=print, ntile_clusters=200000):
+    """Compare exact-match rate of i5 as written vs reverse-complemented on the first clusters of one lane."""
+    ln = Lane(run_dir, lane, layout)
+    try:
+        n = min(ntile_clusters, ln.tiles[0][1])
+        mat = ln.matrix(0, n, ln.pf[:n].astype(bool))
+    finally:
+        ln.close()
+    i1, i2 = layout["i1"], layout["i2"]
+    l1, l2 = i1[1] - i1[0] + 1, i2[1] - i2[0] + 1
+    keys = _pack_rows(np.concatenate([mat[i1[0] - 1:i1[1]], mat[i2[0] - 1:i2[1]]]))
+    sc = {}
+    for flip in (False, True):
+        tg = [np.concatenate([_codes(s["i1"][:l1]), _codes((revcomp(s["i2"]) if flip else s["i2"])[:l2])]) for s in samples]
+        sc[flip] = int((lookup(build_table(tg, l1, l2, 0), keys) >= 0).sum())
+    log(f"i5 orientation test on {len(keys)} clusters: as-written {sc[False]}, reverse-complement {sc[True]}")
+    if max(sc.values()) < 0.05 * len(keys):
+        raise ValueError("neither i5 orientation matches the index reads; check the SampleSheet / run")
+    return sc[True] > sc[False]

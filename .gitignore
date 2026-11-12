@@ -1,0 +1,44 @@
+# --- Outputs and caches ------------------------------------------------------
+runs/
+work/
+results/
+.nextflow*
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+build/
+dist/
+
+# --- Patient data: NEVER commit -----------------------------------------------
+# Real metadata workbooks, cleaned metadata and the ID crosswalk are patient-level data.
+# They belong in the secure run folder, not in version control.
+*.xlsx
+*.xls
+metadata.clean.tsv
+crosswalk.tsv
+*metadata*.tsv
+!tests/data/*
+!genosuv/data/*
+
+# --- Run-identifying and operational artefacts --------------------------------
+lassa_upload/
+*SampleSheet*.csv
+!tests/data/SampleSheet.csv
+RunInfo.xml
+*.bcl
+*.cbcl
+*.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
+*.bam
+*.bam.bai
+*.cram
+
+# --- Secrets ------------------------------------------------------------------
+.env
+*.pem
+*.key
+salt.txt
+configs/params_*.json

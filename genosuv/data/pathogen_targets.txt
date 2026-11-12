@@ -1,0 +1,15 @@
+# Taxon names must match your Kraken2 database taxonomy exactly (names changed with ICTV/NCBI renaming).
+# Example differential-diagnosis targets for febrile illness in West Africa - edit to your capture panel.
+Yellow fever virus
+Dengue virus
+Chikungunya virus
+West Nile virus
+Zika virus
+Crimean-Congo hemorrhagic fever orthonairovirus
+Hepatitis B virus
+Hepatitis E virus
+Human immunodeficiency virus 1
+Measles virus
+Plasmodium falciparum
+Salmonella enterica
+Leptospira interrogans

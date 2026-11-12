@@ -1,0 +1,11 @@
+# conda environment for GenoSuv itself (the program and its web page; NOT the bioinformatics tools: see containers/environment.yml)
+#   conda env create -f environment.yml && conda activate genosuv-app && genosuv serve
+name: genosuv-app
+channels:
+  - conda-forge
+dependencies:
+  - python>=3.10
+  - numpy
+  - pip
+  - pip:
+      - -e .

@@ -1,0 +1,202 @@
+import urllib.parse
+import threading, time, urllib.request, urllib.error
+from http.server import ThreadingHTTPServer
+from genosuv import web
+
+
+def _start(tmp_path):
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}"
+
+
+def test_demo_job_and_security(tmp_path):
+    srv, base = _start(tmp_path)
+    try:
+        assert b"Prepare a run" in urllib.request.urlopen(base + "/classic").read()
+        req = urllib.request.Request(base + "/demo", data=b"n=8", method="POST")
+        opener = urllib.request.build_opener(urllib.request.HTTPRedirectHandler())
+        r = opener.open(req)
+        jobpath = r.geturl()
+        for _ in range(120):
+            body = urllib.request.urlopen(jobpath).read().decode()
+            if "running" not in body.split("</h2>")[0]:
+                break
+            time.sleep(1)
+        assert "done" in body.split("</h2>")[0], body[-1500:]
+        runs = [p for p in (tmp_path / "runs").iterdir() if not p.name.startswith(".")]
+        assert (runs[0] / "results" / "genosuv_report.html").exists()
+        # path traversal refused, cross-origin POST refused
+        for bad in ("/files/../pyproject.toml", "/files/%2e%2e/x"):
+            try:
+                urllib.request.urlopen(base + bad); assert False
+            except urllib.error.HTTPError as e:
+                assert e.code in (403, 404)
+        req = urllib.request.Request(base + "/demo", data=b"n=8", method="POST", headers={"Origin": "http://evil.example"})
+        try:
+            urllib.request.urlopen(req); assert False
+        except urllib.error.HTTPError as e:
+            assert e.code == 403
+    finally:
+        srv.shutdown()
+
+
+def test_prepare_upload(tmp_path):
+    from pathlib import Path
+    d = Path(__file__).parent / "data"
+    srv, base = _start(tmp_path)
+    try:
+        b = "XBOUNDARYX"
+        parts = [("run", None, b"t1")] + [(k, f, (d / f).read_bytes()) for k, f in
+                 (("samplesheet", "SampleSheet.csv"), ("metadata", "metadata.xlsx"), ("runinfo", "RunInfo.xml"))]
+        body = b""
+        for k, f, v in parts:
+            body += f'--{b}\r\nContent-Disposition: form-data; name="{k}"'.encode()
+            body += (f'; filename="{f}"'.encode() if f else b"") + b"\r\n\r\n" + v + b"\r\n"
+        body += f"--{b}--\r\n".encode()
+        req = urllib.request.Request(base + "/prepare", data=body, method="POST",
+                                     headers={"Content-Type": f"multipart/form-data; boundary={b}"})
+        jobpath = urllib.request.urlopen(req).geturl()
+        for _ in range(60):
+            page = urllib.request.urlopen(jobpath).read().decode()
+            if "running" not in page.split("</h2>")[0]:
+                break
+            time.sleep(1)
+        assert "done" in page.split("</h2>")[0], page[-1200:]
+        assert (tmp_path / "runs" / "t1" / "prepare" / "prepare_report.html").exists()
+    finally:
+        srv.shutdown()
+
+
+def test_wizard_api(tmp_path):
+    import json
+    from pathlib import Path
+    d = Path(__file__).parent / "data"
+    srv, base = _start(tmp_path)
+    try:
+        assert b"Start setup window" in urllib.request.urlopen(base + "/").read()
+        get = lambda p: json.loads(urllib.request.urlopen(base + p).read())
+        det = get("/api/detect?path=" + urllib.parse.quote(str(d)))
+        assert det["metadata"].endswith("metadata.xlsx") and det["samplesheet"].endswith("SampleSheet.csv")
+        assert get("/api/browse?path=" + urllib.parse.quote(str(d)))["entries"]
+        assert {c["id"] for c in get("/api/env")["checks"]} >= {"python", "numpy", "docker", "nextflow"}
+        # start a 'check my files' job through the API and follow it
+        body = json.dumps({"kind": "prepare", "run_name": "api1", "run_dir": str(d),
+                           "samplesheet": det["samplesheet"], "metadata": det["metadata"]}).encode()
+        req = urllib.request.Request(base + "/api/start", data=body, method="POST", headers={"Content-Type": "application/json"})
+        jid = json.loads(urllib.request.urlopen(req).read())["id"]
+        for _ in range(60):
+            j = get("/api/job/" + urllib.parse.quote(jid))
+            if j["state"] != "running":
+                break
+            time.sleep(1)
+        assert j["state"] == "done", j["log"][-800:]
+        assert j["report"].endswith("prepare_report.html")
+        # protections: bad Host header, cross-origin API POST, full run without refs
+        for hdr, path, data in (({"Host": "evil.example"}, "/api/runs", None),
+                                ({"Origin": "http://evil.example", "Content-Type": "application/json"}, "/api/start", b"{}")):
+            try:
+                urllib.request.urlopen(urllib.request.Request(base + path, data=data, headers=hdr)); assert False
+            except urllib.error.HTTPError as e:
+                assert e.code == 403
+        req = urllib.request.Request(base + "/api/start", data=json.dumps({"kind": "all", "run_name": "x", "run_dir": str(d),
+                                     "samplesheet": det["samplesheet"], "metadata": det["metadata"]}).encode(),
+                                     method="POST", headers={"Content-Type": "application/json"})
+        try:
+            urllib.request.urlopen(req); assert False
+        except urllib.error.HTTPError as e:
+            assert e.code == 400 and b"reference" in e.read()
+    finally:
+        srv.shutdown()
+
+
+def test_wsl_path_and_script():
+    from genosuv import wizard
+    assert wizard.win_to_wsl(r"F:\IRCE Project Drive\a b\c.csv") == "/mnt/f/IRCE Project Drive/a b/c.csv"
+    assert wizard.win_to_wsl("/already/posix") == "/already/posix"
+
+
+def test_app_window_geometry():
+    from genosuv import appwindow
+    w, h, x, y = appwindow.window_geometry(1920, 1080)
+    assert (w, h) == (960, 810) and (x, y) == (480, 135)       # 1/2 width, 3/4 height, centred
+    assert appwindow.window_geometry(800, 600)[0] >= 720         # never smaller than a usable minimum
+
+
+def test_tree_sessions_console(tmp_path):
+    import json
+    srv, base = _start(tmp_path)
+    try:
+        (tmp_path / "runs" / "r1" / "sub").mkdir(parents=True)
+        (tmp_path / "runs" / "r1" / "sub" / "a.txt").write_text("hello")
+        get = lambda p: json.loads(urllib.request.urlopen(base + p).read())
+        t = get("/api/tree?path=")
+        assert any(e["name"] == "r1" and e["dir"] for e in t["entries"])
+        assert not any(e["name"].startswith(".") for e in t["entries"])          # .genosuv stays hidden
+        assert get("/api/tree?path=r1/sub")["entries"][0]["name"] == "a.txt"
+        for bad in ("/api/tree?path=..", "/api/tree?path=../../"):
+            try:
+                urllib.request.urlopen(base + bad); assert False
+            except urllib.error.HTTPError as e:
+                assert e.code in (403, 404)
+        # run a job, then check console, session log, saved job log and folder-tree snapshot
+        req = urllib.request.Request(base + "/demo", data=b"n=8", method="POST")
+        jobpath = urllib.request.build_opener().open(req).geturl()
+        for _ in range(120):
+            if "running" not in urllib.request.urlopen(jobpath).read().decode().split("</h2>")[0]:
+                break
+            time.sleep(1)
+        con = get("/api/console")
+        assert con["state"] == "done" and "demo" in con["text"] and con["jobs"]
+        ev = get("/api/sessions")["events"]
+        kinds = [e["kind"] for e in ev]
+        assert kinds[0] == "server_start" and "job_start" in kinds and "job_end" in kinds
+        d = tmp_path / "runs" / ".genosuv"
+        assert list((d / "job_logs").glob("*.log")) and "demo_" in (d / "folder_tree.txt").read_text()
+        assert "job_end" in (d / "session_log.txt").read_text()
+    finally:
+        srv.shutdown()
+
+
+def test_pipeline_script_uses_own_run_dir(tmp_path):
+    from genosuv import wizard
+    run = tmp_path / "r1"
+    cfg = {"fastq_dir": str(run / "fastq"), "samplesheet": str(tmp_path / "s.csv"), "metadata": str(tmp_path / "m.xlsx"),
+           "refs": str(tmp_path / "refs.fa")}
+    sh = wizard.nextflow_script(cfg, run)
+    cd_lines = [l for l in sh.splitlines() if l.startswith("mkdir -p") or l.startswith("cd ")]
+    assert cd_lines and "r1" in cd_lines[-1]           # cwd = the run folder, not the shared repo folder
+    assert str(wizard.REPO).replace("\\", "/") not in cd_lines[-1].replace("\\", "/")
+    assert "-w $HOME/nfwork_r1" in sh                  # work dir also per run
+
+
+def test_page_and_api_come_from_the_same_version(tmp_path):
+    import json
+    srv, base = _start(tmp_path)
+    try:
+        page = urllib.request.urlopen(base + "/").read().decode()
+        runs = json.loads(urllib.request.urlopen(base + "/api/runs").read())
+        assert "__BUILD__" not in page and "__API__" not in page                       # placeholders filled in once, at server start
+        assert f'name="genosuv-build" content="{runs["build"]}"' in page and f'content="{runs["api_level"]}"' in page
+        assert runs["api_level"] >= 6
+        # the page is served from the process's own copy, so editing the file on disk cannot desynchronise page and API
+        from pathlib import Path as P
+        f = P(web.__file__).parent / "data" / "wizard.html"
+        assert urllib.request.urlopen(base + "/").read() == web.PAGE and web.PAGE.startswith(b"<!doctype html>")
+        # an unknown endpoint is reported as such (the page turns this into a clear 'server is out of date' message)
+        try:
+            urllib.request.urlopen(base + "/api/nope"); assert False
+        except urllib.error.HTTPError as e:
+            assert e.code == 404 and json.loads(e.read())["error"] == "unknown endpoint"
+        # restart is refused while a run is active (it would interrupt it)
+        web.JOBS["fake-running"] = {"label": "demo", "state": "running", "run": "x", "log": "", "started": 0}
+        try:
+            req = urllib.request.Request(base + "/api/restart", data=b"{}", method="POST", headers={"Content-Type": "application/json"})
+            try:
+                urllib.request.urlopen(req); assert False
+            except urllib.error.HTTPError as e:
+                assert e.code == 400 and b"in progress" in e.read()
+        finally:
+            web.JOBS.pop("fake-running")
+    finally:
+        srv.shutdown()
