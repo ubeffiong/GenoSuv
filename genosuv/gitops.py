@@ -424,7 +424,7 @@ AI_ATTRIBUTION = re.compile(
 def strip_ai_attribution(message: str) -> str:
     """Remove AI co-author / 'generated with' trailers.
 
-    Project rule (CLAUDE.md): no AI model is ever recorded as an author or co-author of this
+    Project rule (CONTRIBUTING.md): no AI model is ever recorded as an author or co-author of this
     repository, whatever tool produced the message."""
     kept = [l for l in (message or "").splitlines() if not AI_ATTRIBUTION.match(l)]
     while kept and not kept[-1].strip():
