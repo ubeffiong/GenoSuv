@@ -394,3 +394,24 @@ Round 1 fixes are covered by `tests/test_audit_regressions.py`; round 2 by `test
 - Real-data pilot is still 0.3% of the run; BCL Convert, host depletion, Kraken2, Nextclade, TreeTime and HyPhy have never run on real reads.
 - Open: consensus has no IUPAC/duplicate marking; optional `fixed_sheet` can skip BCLCONVERT; `-profile conda` does not install GenoSuv; no lock file or image digest; demux has no Undetermined FASTQ, OverrideCycles/UMI handling or v1 sheets; `/api/browse` and `/api/inputs/metadata` accept any path; patient-level files and `lassa_upload/` are still inside the repository tree.
 - Missing analyses: BEAST/phylodynamics, TreeTime summary, Mantel, serial interval, CLASV, primer3 thermodynamics, submission tables, a read-level benchmark.
+
+## Addendum 18 - demux gaps, consolidation and tool-free phylogenetic analyses (2026-11-12)
+
+**Demultiplexer** (`genosuv demux`; covered by `tests/test_demux_gaps.py`)
+- Undetermined reads are written (`Undetermined_R1/R2.fastq.gz`, observed index in the header, sheet orientation); `--no-undetermined` switches it off.
+- OverrideCycles: index masks (`I8N2`) and read trims (`N2Y143`) are applied; UMI cycles (`U`) are refused with a clear message rather than kept as sequence; totals that disagree with RunInfo are an error. An index shorter than its read is masked automatically (logged), a longer one is an error.
+- v1 `[Data]` sheets are read; `samplesheet.upgrade_to_v2` / `repair` convert them for BCL Convert. `validate` compares cycles per read, so a valid masked override is no longer reported as a mismatch (and `repair` no longer overwrites it).
+- FASTQ header carries the run number (it held the lane); no-calls count as Q2 in the quality metrics.
+- Still not done: x:y coordinates in the header (a cluster ordinal is written instead), UMI splitting, adapter trimming, per-lane output files, cbcl (NextSeq 1000/2000, NovaSeq). The read-by-read comparison with BCL Convert still cannot account for adapter trimming.
+
+**Consolidation** (`tests/test_shared_modules.py`)
+- One WSL path translator (`paths.translate`; refuses UNC shares and drive-relative paths), one RunInfo parser, one reverse-complement, one TSV reader, version probes through `proc.run`.
+- Still duplicated: about ten other subprocess call sites with special needs (streaming, stdin, retry), non-atomic JSON writes in a few modules, per-module float parsers (`_f`/`_num`: their blank/comma handling differs, so they were not merged blindly), stage lists.
+
+**New analyses** (`genosuv/phylo.py`, `tests/test_phylo.py`, `tests/test_submission.py`)
+- `clock-signal`: root-to-tip regression with a best-fitting root and a date-randomisation p-value that re-optimises the root each shuffle; checked against a simulated strict-clock tree (rate within 5%, root within 0.3 years, also after exact unrooting) and a shuffled-date null.
+- `mantel`: genetic vs geographic (place, or great-circle km with a coordinates file) or sampling-date distance, label-permutation p-value.
+- `onset-intervals`: days between onsets of genetically close pairs. Descriptive only, not a serial interval.
+- `beast-input`: tip-dated FASTA for BEAST, refused unless enough fully dated tips and temporal signal support it.
+- `submission-table`: ENA sample-metadata draft from the anonymised release; refuses without `--confirm-release`; lists mandatory fields still empty. Column names follow the ENA virus checklist as recalled and MUST be validated against the current checklist.
+- Not done: BEAST itself (needs the tool and an XML template), TreeTime output parsing (the built-in clock-signal replaces the need for it), CLASV (its command line is not known here; `lineage-concordance` compares its output once supplied), Pathoplexus/GenBank schemas, wiring the new commands into the Nextflow workflow (deliberately left out: that code could not be executed here).

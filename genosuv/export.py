@@ -79,6 +79,68 @@ def public_release(rows: list, salt: str, geo: str = "state", k: int = 5,
     return k_anonymise(out, k) if suppress_small_cells else out
 
 
+# ---------------------------------------------------------------- repository submission (sample metadata)
+# Column names follow the ENA virus pathogen sample checklist (ERC000033) as recalled when this
+# was written. Checklists change: validate the file against the CURRENT checklist in the
+# repository's own validator before submitting. Pathoplexus and GenBank use different schemas
+# and are not produced here.
+ENA_COLUMNS = ("sample_alias", "tax_id", "scientific_name", "collecting institution", "collection date",
+               "geographic location (country and/or sea)", "geographic location (region and locality)",
+               "host common name", "host scientific name", "host health state", "host sex",
+               "isolate", "isolation source host-associated", "note")
+ENA_MANDATORY = ("collecting institution", "collection date", "geographic location (country and/or sea)",
+                 "host common name", "host health state", "host scientific name", "host sex", "isolate",
+                 "isolation source host-associated")
+_MISSING_WITHHELD = "restricted access"        # INSDC missing-value term for data held back on purpose
+_MISSING_UNKNOWN = "not collected"
+
+
+def submission_table(rows: list, salt: str, institution: str, consent_confirmed: bool = False,
+                     k: int = 5, scientific_name: str = "Lassa mammarenavirus", tax_id: str = "11620") -> tuple:
+    """(rows, issues): sample metadata for an ENA submission, built from the anonymised public release.
+
+    Refuses to run unless the caller states that ethics approval / consent covers public release
+    and the data-sharing agreement (NCDC, ATBU, funders) has been checked. Dates are month
+    precision and locations state level, small cells are suppressed (k-anonymity), IDs are salted
+    pseudonyms: this is the same disclosure level as `public_release`, never finer.
+    `issues` lists mandatory fields that are empty or withheld, so a submission is not attempted
+    blind."""
+    if not consent_confirmed:
+        raise ValueError("submission tables are only produced after you confirm that consent/ethics approval and the "
+                         "data-sharing agreement cover public release (--confirm-release)")
+    if not (institution or "").strip():
+        raise ValueError("the collecting institution is required by the checklist")
+    if not (salt or "").strip():
+        raise ValueError("a private salt is required for the sample aliases")
+    rel = public_release(rows, salt, geo="state", k=k)
+    out, issues = [], []
+    for r in rel:
+        month = r.get("collection_month", "")
+        withheld = "withheld" in (month, r.get("region"))
+        sex = (r.get("sex") or "").strip().lower()
+        rec = {
+            "sample_alias": r["sample_alias"], "tax_id": tax_id, "scientific_name": scientific_name,
+            "collecting institution": institution.strip(),
+            "collection date": (_MISSING_WITHHELD if month in ("withheld", "unknown", "") else month),
+            "geographic location (country and/or sea)": r.get("country") or _MISSING_UNKNOWN,
+            "geographic location (region and locality)": (_MISSING_WITHHELD if r.get("region") == "withheld"
+                                                          else (r.get("region") or _MISSING_UNKNOWN)),
+            "host common name": "human", "host scientific name": "Homo sapiens",
+            "host health state": "diseased",
+            "host sex": sex if sex in ("male", "female") else (_MISSING_WITHHELD if r.get("sex") == "withheld" else _MISSING_UNKNOWN),
+            "isolate": r["sample_alias"], "isolation source host-associated": "blood or serum (confirm per sample)",
+            "note": "locations/dates generalised for privacy" if withheld or month else "",
+        }
+        out.append(rec)
+        for col in ENA_MANDATORY:
+            if not rec.get(col) or rec[col] in (_MISSING_UNKNOWN,):
+                issues.append({"sample_alias": rec["sample_alias"], "field": col, "problem": "empty or 'not collected'"})
+    if out:
+        issues.append({"sample_alias": "", "field": "isolation source host-associated",
+                       "problem": "set from a default: replace with the real specimen type per sample before submitting"})
+    return out, issues
+
+
 def surveillance_linelist(rows: list) -> list:
     """Genomic results keyed by lab ID for joining into SORMAS/DHIS2/NCDC line list."""
     cols = ("lab_id", "result", "lineage", "lineage_source", "ref_group", "lineage_screen_flag",

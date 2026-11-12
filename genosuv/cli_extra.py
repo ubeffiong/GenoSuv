@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from . import (concordance, assoc, audit, auspice, conservation, diversity, evolution, forecast, genomes, gpc, isnv,
-               metadata, refs, selection, structure)
+               metadata, phylo, refs, selection, structure)
 from .seqio import read_fasta, write_fasta
 
 
@@ -218,6 +218,110 @@ def cmd_benchmark(a):
     return 0 if ok else 1
 
 
+# ---------------------------------------------------------------- phylogenetic signal, Mantel, BEAST input
+def _tip_dates(table_path, date_col):
+    """sample_id -> date from the sample table (collection date by default; onset with --date-column)."""
+    out = {}
+    for r in _read(table_path):
+        sid, d = r.get("sample_id"), (r.get(date_col) or "").strip()
+        if sid and d:
+            out[sid] = d
+    return out
+
+
+def cmd_clock_signal(a):
+    dates = _tip_dates(a.table, a.date_column)
+    tree = Path(a.tree).read_text(encoding="utf-8")
+    res = phylo.clock_signal(tree, dates, min_tips=a.min_tips, permutations=a.permutations, seed=a.seed,
+                             exclude=(lambda n: genomes.is_reference_id(n)) if not a.include_refs else (lambda n: False))
+    out = Path(a.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    tips = res.pop("tips", [])
+    _w(tips, out / "clock_tips.tsv")
+    (out / "clock_signal.json").write_text(json.dumps(res, indent=1, default=str), encoding="utf-8")
+    keys = ("n_tips", "date_span_years", "r2", "rate_subs_per_site_per_year", "tmrca_year", "p_randomisation")
+    print(f"{res['verdict']}: " + ", ".join(f"{k}={res[k]}" for k in keys if k in res))
+    if res.get("note"):
+        print(res["note"])
+    return 0
+
+
+def cmd_mantel(a):
+    aln = read_fasta(a.alignment)
+    ids = [i for i in aln if not genomes.is_reference_id(i)]
+    from . import distances
+    _, G, _ = distances.pdist(aln, ids, min_compared=int(a.min_compared))
+    table = {r["sample_id"]: r for r in _read(a.table) if r.get("sample_id")}
+    sid = [i.split("|")[0] for i in ids]
+    if a.against == "date":
+        M = phylo.date_matrix([(table.get(s_, {}).get(a.date_column) or "") for s_ in sid])
+        kind = "absolute difference in sampling date (years)"
+    else:
+        places = [(table.get(s_, {}).get(a.place) or "") for s_ in sid]
+        coords = None
+        if a.coords:
+            coords = {r["place"]: (float(r["lat"]), float(r["lon"])) for r in _read(a.coords)}
+        M, kind = phylo.geo_matrix(places, coords)
+    res = phylo.mantel(G, M, permutations=a.permutations, method=a.method, seed=a.seed)
+    res.update(against=a.against, distance_kind=kind, samples=len(ids),
+               caveat="Mantel r measures association between two distance matrices; it does not show a process. "
+                      "Spatial sampling that follows cases, clusters of near-identical genomes and uneven "
+                      "sampling across places can all produce or hide a correlation.")
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text(json.dumps(res, indent=1, default=str), encoding="utf-8")
+    print(f"mantel ({kind}): r={res.get('r')} p(one-sided)={res.get('p_one_sided')} over {res.get('pairs', 0)} pairs")
+    return 0
+
+
+def cmd_onset_intervals(a):
+    aln = read_fasta(a.alignment)
+    ids = [i for i in aln if not genomes.is_reference_id(i)]
+    pairs = genomes.distance_matrix({i: aln[i] for i in ids}, min_overlap_fraction=a.min_overlap)
+    meta = {r["sample_id"]: r for r in _read(a.table) if r.get("sample_id")}
+    pairs = [dict(p, a=p["a"].split("|")[0], b=p["b"].split("|")[0]) for p in pairs]
+    res = phylo.onset_intervals(pairs, meta, a.snps)
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text(json.dumps(res, indent=1), encoding="utf-8")
+    print(json.dumps({k: v for k, v in res.items() if k != "caveat"}))
+    return 0
+
+
+def cmd_beast_input(a):
+    aln = read_fasta(a.alignment)
+    aln = {k: v for k, v in aln.items() if not genomes.is_reference_id(k)}
+    dates = _tip_dates(a.table, a.date_column)
+    clock = json.loads(Path(a.clock).read_text(encoding="utf-8")) if a.clock and Path(a.clock).exists() else None
+    res = phylo.beast_input(aln, dates, clock, min_tips=a.min_tips, require_signal=not a.no_signal_required)
+    for w in res["warnings"]:
+        print("WARNING:", w)
+    if not res["ready"]:
+        print("NOT READY: BEAST input was not written (fix the warnings, or --no-signal-required if you "
+              "will use an informative rate prior and say so)")
+        return 1
+    out = Path(a.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    write_fasta(res["fasta"], out / "beast_tip_dated.fasta")
+    _w(res["traits"], out / "beast_dates.tsv")
+    print(f"wrote {len(res['fasta'])} tip-dated sequences to {out}/beast_tip_dated.fasta")
+    return 0
+
+
+def cmd_submission_table(a):
+    from . import export
+    rows = _read(a.table)
+    try:
+        out, issues = export.submission_table(rows, a.salt, a.institution, consent_confirmed=a.confirm_release, k=a.k)
+    except ValueError as e:
+        print("REFUSED:", e)
+        return 1
+    Path(a.outdir).mkdir(parents=True, exist_ok=True)
+    export.write_csv(out, Path(a.outdir) / "ena_sample_metadata.csv", "\t")
+    _w(issues, Path(a.outdir) / "ena_submission_issues.tsv")
+    print(f"{len(out)} samples written; {len(issues)} item(s) to resolve (see ena_submission_issues.tsv). "
+          "Validate against the current ENA checklist before submitting.")
+    return 0
+
+
 def register(sp):
     def add(name, help, f):
         s = sp.add_parser(name, help=help)
@@ -312,3 +416,42 @@ def register(sp):
 
     s = add("benchmark", "run the analyses on simulated data and score them against truth", cmd_benchmark)
     s.add_argument("--simdir", required=True); s.add_argument("--outdir", required=True)
+
+    s = add("clock-signal", "temporal signal: root-to-tip regression with date-randomisation p-value", cmd_clock_signal)
+    s.add_argument("tree"); s.add_argument("--table", required=True, help="sample_table.tsv (sample_id + date column)")
+    s.add_argument("--date-column", default="collection_date")
+    s.add_argument("--min-tips", type=int, default=10); s.add_argument("--permutations", type=int, default=200)
+    s.add_argument("--seed", type=int, default=1); s.add_argument("--outdir", required=True)
+    s.add_argument("--include-refs", dest="include_refs", action="store_true"); s.set_defaults(include_refs=False)
+
+    s = add("mantel", "Mantel test: genetic distance vs geographic (or sampling-date) distance", cmd_mantel)
+    s.add_argument("alignment"); s.add_argument("--table", required=True)
+    s.add_argument("--against", choices=["place", "date"], default="place")
+    s.add_argument("--place", default="lga", help="sample-table column holding the place (lga or state)")
+    s.add_argument("--coords", help="TSV place,lat,lon for great-circle km (default: same place / different place)")
+    s.add_argument("--date-column", default="collection_date")
+    s.add_argument("--method", choices=["pearson", "spearman"], default="spearman")
+    s.add_argument("--min-compared", type=int, default=500, help="sites two genomes must both call to be compared")
+    s.add_argument("--permutations", type=int, default=999); s.add_argument("--seed", type=int, default=1)
+    s.add_argument("--out", required=True)
+
+    s = add("onset-intervals", "days between onsets of genetically close pairs (descriptive, not a serial interval)",
+            cmd_onset_intervals)
+    s.add_argument("alignment"); s.add_argument("--table", required=True)
+    s.add_argument("--snps", type=int, default=5); s.add_argument("--min-overlap", type=float, default=0.5)
+    s.add_argument("--out", required=True)
+
+    s = add("beast-input", "tip-dated FASTA for BEAST, refused unless dates and temporal signal support it", cmd_beast_input)
+    s.add_argument("alignment"); s.add_argument("--table", required=True)
+    s.add_argument("--clock", help="clock_signal.json from `genosuv clock-signal`")
+    s.add_argument("--date-column", default="collection_date"); s.add_argument("--min-tips", type=int, default=10)
+    s.add_argument("--no-signal-required", dest="no_signal_required", action="store_true")
+    s.add_argument("--outdir", required=True); s.set_defaults(no_signal_required=False)
+
+    s = add("submission-table", "ENA sample-metadata draft from the anonymised release (needs --confirm-release)",
+            cmd_submission_table)
+    s.add_argument("table"); s.add_argument("--salt", required=True); s.add_argument("--institution", required=True)
+    s.add_argument("--confirm-release", dest="confirm_release", action="store_true",
+                   help="you confirm consent/ethics and the data-sharing agreement cover public release")
+    s.add_argument("--k", type=int, default=5); s.add_argument("--outdir", required=True)
+    s.set_defaults(confirm_release=False)
