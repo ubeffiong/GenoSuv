@@ -25,12 +25,9 @@ WSL_ENV = 'export JAVA_HOME="$HOME/tools/jdk"; export PATH="$JAVA_HOME/bin:$HOME
 
 # ---------------------------------------------------------------- helpers
 def win_to_wsl(p: str | Path) -> str:
-    """C:\\a b\\c -> /mnt/c/a b/c (no-op for POSIX paths)."""
-    s = str(p)
-    m = re.match(r"^([A-Za-z]):[\\/](.*)$", s)
-    if not m:
-        return s.replace("\\", "/")
-    return f"/mnt/{m.group(1).lower()}/" + m.group(2).replace("\\", "/")
+    """C:\\a b\\c -> /mnt/c/a b/c; POSIX paths pass through. Delegates to genosuv.paths so there is
+    one translator; a network share raises (it used to become '//server/share', which WSL cannot open)."""
+    return paths.translate(p, strict=True, allow_relative=True)
 
 
 def _run(argv, timeout=25) -> tuple[int, str]:

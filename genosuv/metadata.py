@@ -356,6 +356,12 @@ def completeness(recs: list) -> list:
     return [(c, sum(1 for r in recs if r.get(c) not in ("", None, "Unknown")), n) for c in cols]
 
 
+def read_rows(path) -> list:
+    """Rows of a TSV, or [] when the path is empty or missing (optional inputs)."""
+    from pathlib import Path
+    return read_tsv(path) if path and Path(path).exists() else []
+
+
 def write_tsv(rows: list, path):
     if not rows:
         return

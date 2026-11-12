@@ -14,6 +14,11 @@ Speed design
 Honest scope: validated against a simulated BCL run (tests), against the previous implementation's output on the real run
 (identical reads), and NOT against BCL Convert. Quality values pass through as stored (NextSeq binned Q scores); no-calls are
 N with Q2. Headers carry the in-tile cluster ordinal instead of x:y. mismatches must be 0 or 1 (BCL Convert default is 1).
+
+Sample sheets: v2 ([BCLConvert_Data]) and v1 ([Data]). OverrideCycles is honoured for N-masking and N-trimming
+(I8N2, N5Y140); UMI cycles (U) are refused rather than silently kept as sequence. An index shorter than its index read is
+masked automatically (with a warning); one longer than its read is an error. Undetermined reads are written to
+Undetermined_R1/R2.fastq.gz with the observed index in the header (disable with write_undetermined=False).
 """
 from __future__ import annotations
 
@@ -35,7 +40,6 @@ from . import samplesheet
 from . import util
 
 LUT_BASE = np.frombuffer(b"ACGT", np.uint8)
-COMP = str.maketrans("ACGTN", "TGCAN")
 CODE = {"A": 0, "C": 1, "G": 2, "T": 3}
 _b = np.arange(256)
 LUT_SEQ = np.where(_b == 0, ord("N"), LUT_BASE[_b & 3]).astype(np.uint8)   # BCL byte -> base (0 = no-call -> N)
@@ -44,17 +48,14 @@ GZIP_MAGIC = bytes([0x1F, 0x8B])
 CHUNK = 65536   # clusters per processing chunk: bounds memory (~cycles x CHUNK bytes per array). 4x smaller than before: ten workers fit a 15 GB PC that is also running a browser and an editor.
 
 
-def revcomp(s: str) -> str:
-    return s.translate(COMP)[::-1]
+from .seqio import revcomp  # noqa: E402,F401  (one implementation for the toolkit; re-exported for callers)
 
 
 # ---------------------------------------------------------------- run metadata
 def read_layout(run_dir: Path) -> dict:
     """Cycle ranges per read from RunInfo.xml -> {'r1':(a,b),'i1':..,'i2':..,'r2':..} (1-based inclusive)."""
-    xml = (run_dir / "RunInfo.xml").read_text(errors="replace")
-    reads = [(int(n), int(c), i == "Y") for n, c, i in
-             re.findall(r'<Read Number="(\d+)" NumCycles="(\d+)" IsIndexedRead="([YN])"', xml)]
-    reads.sort()
+    ri = samplesheet.read_run_info(run_dir / "RunInfo.xml")      # the one RunInfo parser
+    reads = sorted((r["number"], r["cycles"], r["indexed"]) for r in ri["reads"])
     out, start, idx, seq = {}, 1, 0, 0
     for _, n, is_idx in reads:
         if is_idx:
@@ -64,9 +65,8 @@ def read_layout(run_dir: Path) -> dict:
         start += n
     if not {"r1", "r2", "i1", "i2"} <= set(out):
         raise ValueError(f"expected 2 sequencing + 2 index reads, got {reads}")
-    meta = dict(zip(("run", "fc", "inst"), (re.search(r'<Run Id="([^"]+)"', xml), re.search(r"<Flowcell>([^<]+)", xml),
-                                            re.search(r"<Instrument>([^<]+)", xml))))
-    out["_names"] = {k: (m.group(1) if m else "NA") for k, m in meta.items()}
+    out["_names"] = {"run": ri["run_id"] or "NA", "fc": ri["flowcell"] or "NA",
+                     "inst": ri["instrument"] or "NA", "number": ri["run_number"] or "NA"}
     return out
 
 
@@ -104,7 +104,7 @@ def samples_from_sheet(path: Path, lanes: list | None = None, strict: bool = Tru
       FASTQ, silently discarding a library.
     * Index lengths are checked against each other, not assumed equal.
     """
-    rows = samplesheet.SampleSheet.read(path).table("BCLConvert_Data")
+    rows = samplesheet.SampleSheet.read(path).data_rows()      # v2 [BCLConvert_Data] or v1 [Data]
     out, seen, problems = [], {}, []
     for n, r in enumerate(rows, 1):
         i1 = (r.get("Index") or r.get("index") or "").strip().upper()
@@ -143,6 +143,90 @@ def samples_from_sheet(path: Path, lanes: list | None = None, strict: bool = Tru
     if problems:
         for pr in problems:
             print("WARNING:", pr)
+    return out
+
+
+def read_override(path) -> str:
+    """OverrideCycles from the sheet's settings ('' when the sheet has none, e.g. a v1 sheet)."""
+    ss = samplesheet.SampleSheet.read(path)
+    for section in ("BCLConvert_Settings", "Settings"):
+        v = ss.settings(section).get("OverrideCycles", "")
+        if v:
+            return v
+    return ""
+
+
+def apply_override(layout: dict, oc: str, samples: list, log=print) -> dict:
+    """Narrow the layout's cycle ranges to what is actually used, so the rest of the demultiplexer
+    keeps working on plain (start, end) ranges.
+
+    * Index reads: only the I segment is compared with the sample indexes; N cycles are masked.
+    * Sequencing reads: only the Y segment is written; N cycles are trimmed.
+    * U (UMI) segments are refused: treating them as sequence would put the UMI in the reads, and
+      dropping them would lose it, so neither is done silently.
+    * Without OverrideCycles, an index shorter than its read is masked as I<n>N<rest> (logged);
+      one longer than its read is an error. The old code raised an IndexError or silently truncated.
+    The result also carries '_override' (the layout actually used) and '_full' (the run's cycles)."""
+    order = sorted(("r1", "i1", "i2", "r2"), key=lambda k: layout[k][0])
+    out = dict(layout)
+    out["_full"] = {k: layout[k] for k in order}
+    max_idx = {"i1": max((len(x["i1"]) for x in samples), default=0),
+               "i2": max((len(x["i2"]) for x in samples), default=0)}
+    segs = samplesheet.parse_override_cycles(oc) if oc else None
+    if segs is not None and len(segs) != 4:
+        raise ValueError(f"OverrideCycles {oc!r} describes {len(segs)} reads; this run has 4")
+    canon = []
+    for pos, k in enumerate(order):
+        a, b = layout[k]
+        cycles = b - a + 1
+        is_idx = k.startswith("i")
+        if segs is not None:
+            toks = segs[pos]
+            if sum(n for _, n in toks) != cycles:
+                raise ValueError(f"OverrideCycles read {pos + 1} adds up to {sum(n for _, n in toks)} cycles "
+                                 f"but RunInfo.xml has {cycles}")
+        elif is_idx:
+            n = max_idx[k]
+            if n == 0:
+                toks = [("N", cycles)]
+            elif n < cycles:
+                toks = [("I", n), ("N", cycles - n)]
+                log(f"demux: {k} in the sheet has {n} bases but the index read has {cycles} cycles: masking the "
+                    f"last {cycles - n} (I{n}N{cycles - n})")
+            elif n > cycles:
+                raise ValueError(f"index {k[1]} in the sheet has {n} bases but the index read has only {cycles} cycles")
+            else:
+                toks = [("I", cycles)]
+        else:
+            toks = [("Y", cycles)]
+        used, cur = None, a
+        for kind, n in toks:
+            if kind == "U":
+                raise ValueError("OverrideCycles contains UMI cycles (U): the open-source demultiplexer cannot "
+                                 "split them off the read. Use BCL Convert (BaseSpace) for UMI runs, or mask them "
+                                 "as N if the UMI is not needed.")
+            if kind == ("I" if is_idx else "Y"):
+                if used is not None:
+                    raise ValueError(f"OverrideCycles read {pos + 1} has more than one {kind} segment")
+                used = (cur, cur + n - 1)
+            elif kind in ("I", "Y"):
+                raise ValueError(f"OverrideCycles read {pos + 1} uses {kind} where a "
+                                 f"{'index' if is_idx else 'sequencing'} read needs {'I' if is_idx else 'Y'}")
+            cur += n
+        if used is None:
+            if not is_idx:
+                raise ValueError(f"OverrideCycles read {pos + 1} has no Y segment, so there would be no reads")
+            used = (a, a - 1)                      # index read masked out entirely: zero width
+        out[k] = used
+        canon.append("".join(f"{kk}{nn}" for kk, nn in toks))
+    out["_override"] = ";".join(canon)
+    for k in ("i1", "i2"):
+        width = out[k][1] - out[k][0] + 1
+        bad = sorted({len(x[k]) for x in samples if len(x[k]) != width})
+        if bad:
+            raise ValueError(f"index {k[1]}: the sheet has {bad} bases but OverrideCycles {out['_override']!r} "
+                             f"uses {width}; set OverrideCycles to match (for example I{bad[0]}N{width - bad[0]}) "
+                             "or correct the index")
     return out
 
 
@@ -203,7 +287,7 @@ class Lane:
     def __init__(self, run_dir: Path, lane: int, layout: dict):
         self.dir = run_dir / "Data" / "Intensities" / "BaseCalls" / f"L{lane:03d}"
         self.lane = lane
-        self.ncyc = max(v[1] for k, v in layout.items() if k != "_names")
+        self.ncyc = max(v[1] for k, v in layout.items() if not k.startswith("_"))
         self.tiles = read_bci(self.dir / f"s_{lane}.bci")
         self.pf = read_filter(self.dir / f"s_{lane}.filter")
         self.cyc = [BgzfCycle(self.dir / f"{c:04d}.bcl.bgzf") for c in range(1, self.ncyc + 1)]
@@ -323,7 +407,7 @@ class Stats:
         self.q: dict = {}
 
     def add_q(self, lane, si, mate, blk):
-        qv = blk >> 2
+        qv = np.where(blk == 0, 2, blk >> 2)      # a no-call is written as N with Q2: count it as Q2, not Q0
         e = self.q.setdefault((lane, si, mate), [0, 0, 0])
         e[0] += int(qv.size)
         e[1] += int(np.count_nonzero(qv >= 30))
@@ -475,7 +559,7 @@ def _worker(args):
     finished tiles, the counters, and each output file's byte size at that moment. On resume, files are truncated back to
     those sizes (discarding any half-written tile) and processing continues from the next tile.
     """
-    (run_dir, wid, tasks, sheet_samples, outdir, mismatches, flip_i2, layout, progress_dir, fp, crash) = args
+    (run_dir, wid, tasks, sheet_samples, outdir, mismatches, flip_i2, layout, progress_dir, fp, crash, write_und) = args
     run_dir, outdir = Path(run_dir), Path(outdir)
     r1, r2, i1, i2 = layout["r1"], layout["r2"], layout["i1"], layout["i2"]
     l1, l2 = i1[1] - i1[0] + 1, i2[1] - i2[0] + 1
@@ -519,6 +603,19 @@ def _worker(args):
     st = Stats.from_json(state.get("stats"))
     S = len(sheet_samples)
     hop_maps = _hop_maps(targets, l1, l2)
+    L_idx = l1 + l2
+    und_idx_cache: dict = {}
+
+    def und_index(k: int) -> bytes:
+        """Observed index of an undetermined cluster, in sample-sheet orientation (header field)."""
+        v = und_idx_cache.get(k)
+        if v is None:
+            t = _key_str(k, L_idx)
+            i2s = t[l1:]
+            v = (t[:l1] + ("+" + (revcomp(i2s) if flip_i2 else i2s) if l2 else "")).encode()
+            if len(und_idx_cache) < 200000:
+                und_idx_cache[k] = v
+        return v
     idx_strs = [(s["i1"] + "+" + s["i2"]).encode() for s in sheet_samples]
     lanes: dict = {}
 
@@ -576,7 +673,7 @@ def _worker(args):
             (lane, tile, start, c0, cn, ti, last), pf, mat = fut.result()
             fut = pre.submit(load_safe, chunks[i + 1]) if i + 1 < len(chunks) else None
             if mat is not None:
-                prefix = f"@{names['inst']}:{lane}:{names['fc']}:{lane}:{tile}:".encode()
+                prefix = f"@{names['inst']}:{names.get('number', 'NA')}:{names['fc']}:{lane}:{tile}:".encode()
                 ords = np.flatnonzero(pf).astype(np.int64) + c0
                 pf_total += mat.shape[1]
                 keys = _pack_rows(np.concatenate([mat[i1[0] - 1:i1[1]], mat[i2[0] - 1:i2[1]]]))
@@ -600,6 +697,18 @@ def _worker(args):
                             und_keys[kk] += cc
                             st.unk[(lane, kk)] += cc
                         st.add_hops(lane, uk_, uc_, hop_maps)
+                        if write_und:
+                            # one block per distinct observed index so the header carries it; the
+                            # reads of one index are contiguous after the sort
+                            gk = keys[order[a:b]]
+                            so = np.argsort(gk, kind="stable")
+                            gks = gk[so]
+                            gb = np.flatnonzero(np.r_[True, gks[1:] != gks[:-1], True])
+                            for x, y in zip(gb[:-1], gb[1:]):
+                                sel = a + so[x:y]
+                                istr = und_index(int(gks[x]))
+                                w(S, 1).write(_fastq_block(rows[sel, r1[0] - 1:r1[1]], prefix, ords[sel], 1, istr))
+                                w(S, 2).write(_fastq_block(rows[sel, r2[0] - 1:r2[1]], prefix, ords[sel], 2, istr))
                         continue
                     counts[si] += int(b - a)
                     w(si, 1).write(_fastq_block(rows[a:b, r1[0] - 1:r1[1]], prefix, ords[a:b], 1, idx_strs[si]))
@@ -703,11 +812,11 @@ def default_workers() -> int:
     return max(1, min(cpu, int(budget // WORKER_RAM)))
 
 
-def _fingerprint(run_dir, sheet, mismatches, max_tiles, flip, groups) -> str:
+def _fingerprint(run_dir, sheet, mismatches, max_tiles, flip, groups, extra=None) -> str:
     import hashlib
     h = hashlib.sha1()
     h.update(json.dumps({"run": str(run_dir), "mm": mismatches, "max_tiles": max_tiles, "flip": flip,
-                         "groups": [[t[:4] for t in g] for g in groups], "v": 3}).encode())
+                         "groups": [[t[:4] for t in g] for g in groups], "extra": extra or {}, "v": 4}).encode())
     h.update(Path(sheet).read_bytes())
     return h.hexdigest()
 
@@ -718,7 +827,7 @@ def lanes_in_run(run_dir) -> list:
 
 
 def demux(run_dir, sheet, outdir, lanes=None, mismatches=1, max_tiles=0, i2_orientation="auto", workers=None,
-          log=print, progress_file=None, fresh=False, strict_sheet=True, _crash=None):
+          log=print, progress_file=None, fresh=False, strict_sheet=True, write_undetermined=True, _crash=None):
     t0 = time.time()
     run_dir, outdir = Path(run_dir), Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -726,6 +835,12 @@ def demux(run_dir, sheet, outdir, lanes=None, mismatches=1, max_tiles=0, i2_orie
     lanes = lanes or lanes_in_run(run_dir)
     # Sheet rows restricted to the lanes being demultiplexed, with duplicate/unsafe IDs refused.
     samples = samples_from_sheet(Path(sheet), lanes=lanes, strict=strict_sheet)
+    oc = read_override(sheet)
+    layout = apply_override(layout, oc, samples, log)      # index masks / read trims; clear errors for UMI and bad lengths
+    if layout["_override"] != samplesheet.expected_override_cycles({"reads": [
+            {"indexed": k.startswith("i"), "cycles": layout["_full"][k][1] - layout["_full"][k][0] + 1}
+            for k in sorted(layout["_full"], key=lambda k: layout["_full"][k][0])]}):
+        log(f"demux: using OverrideCycles {layout['_override']}")
     plan_p = outdir / "demux_plan.json"
     saved = None
     if not workers and not fresh and plan_p.exists():
@@ -743,7 +858,8 @@ def demux(run_dir, sheet, outdir, lanes=None, mismatches=1, max_tiles=0, i2_orie
     if i2_orientation == "auto":
         flip = detect_i2_flip(run_dir, lanes[0], layout, samples, log)
     groups = plan_tasks(run_dir, lanes, max_tiles, workers)
-    fp = _fingerprint(run_dir, sheet, mismatches, max_tiles, flip, groups)
+    fp = _fingerprint(run_dir, sheet, mismatches, max_tiles, flip, groups,
+                      {"und": bool(write_undetermined), "oc": layout["_override"]})
     plan_p.write_text(json.dumps({"run": str(run_dir), "max_tiles": max_tiles, "mismatches": mismatches, "lanes": lanes, "workers": workers}), encoding="utf-8")
     done_p = outdir / "demux.complete.json"
     if fresh:
@@ -755,7 +871,8 @@ def demux(run_dir, sheet, outdir, lanes=None, mismatches=1, max_tiles=0, i2_orie
     elif done_p.exists():
         try:
             prev = json.loads(done_p.read_text(encoding="utf-8"))
-            if prev.get("fp") == fp and all((outdir / f"{s['sample']}_R1.fastq.gz").exists() for s in samples):
+            if prev.get("fp") == fp and all((outdir / f"{s['sample']}_R1.fastq.gz").exists() for s in samples) \
+                    and (not write_undetermined or (outdir / "Undetermined_R1.fastq.gz").exists()):
                 log("demux: already complete for these inputs and settings: skipping (use --fresh to redo)")
                 return prev["result"]
         except ValueError:
@@ -764,7 +881,7 @@ def demux(run_dir, sheet, outdir, lanes=None, mismatches=1, max_tiles=0, i2_orie
     pdir = outdir / "_progress"
     pdir.mkdir(exist_ok=True)
     jobs = [(str(run_dir), k, g, samples, str(outdir), mismatches, flip, layout, str(pdir), fp,
-             _crash if (_crash and _crash[1] == k) else None) for k, g in enumerate(groups)]
+             _crash if (_crash and _crash[1] == k) else None, bool(write_undetermined)) for k, g in enumerate(groups)]
     log(f"demux: {len(jobs)} workers, {sum(len(g) for g in groups)} lane-tiles")
     with ProcessPoolExecutor(max_workers=len(jobs)) as ex:
         futs = [ex.submit(_worker, j) for j in jobs]
@@ -776,11 +893,9 @@ def demux(run_dir, sheet, outdir, lanes=None, mismatches=1, max_tiles=0, i2_orie
     if progress_file:
         _write_progress(pdir, progress_file, t0, finished=True)
     # merge worker files per sample, in worker (= lane/tile) order; gzip members concatenate
-    stats = []
-    for si, s in enumerate(samples):
-        n = sum(r["counts"].get(si, 0) for r in results)
+    def merge(si, base):
         for mate in (1, 2):
-            dest = outdir / f"{s['sample']}_R{mate}.fastq.gz"
+            dest = outdir / f"{base}_R{mate}.fastq.gz"
             part = dest.with_name(dest.name + ".part")
             with open(part, "wb") as out:
                 for r in sorted(results, key=lambda r: r["wid"]):
@@ -792,7 +907,14 @@ def demux(run_dir, sheet, outdir, lanes=None, mismatches=1, max_tiles=0, i2_orie
                 if out.tell() == 0:
                     out.write(gzip.compress(b""))  # valid empty gzip so downstream tools do not choke
             os.replace(part, dest)                 # worker files are kept until every sample is merged (merge is re-runnable)
+
+    stats = []
+    for si, s in enumerate(samples):
+        n = sum(r["counts"].get(si, 0) for r in results)
+        merge(si, s["sample"])
         stats.append({"sample": s["sample"], "index": s["i1"] + "+" + s["i2"], "reads": n})
+    if write_undetermined:
+        merge(len(samples), "Undetermined")
     import shutil
     for r in results:
         shutil.rmtree(outdir / f"_w{r['wid']:03d}", ignore_errors=True)
@@ -847,6 +969,8 @@ def detect_i2_flip(run_dir, lane, layout, samples, log=print, ntile_clusters=200
         ln.close()
     i1, i2 = layout["i1"], layout["i2"]
     l1, l2 = i1[1] - i1[0] + 1, i2[1] - i2[0] + 1
+    if l2 <= 0:
+        return False                                   # no index 2 in use: nothing to orient
     keys = _pack_rows(np.concatenate([mat[i1[0] - 1:i1[1]], mat[i2[0] - 1:i2[1]]]))
     sc = {}
     for flip in (False, True):

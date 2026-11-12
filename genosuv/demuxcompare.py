@@ -25,11 +25,9 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
-COMP = str.maketrans("ACGTN", "TGCAN")
-
-
 def _rc(s: str) -> str:
-    return (s or "").upper().translate(COMP)[::-1]
+    from .seqio import revcomp
+    return revcomp((s or "").upper())
 
 
 # ---------------------------------------------------------------- locating and reading report files

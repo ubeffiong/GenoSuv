@@ -20,7 +20,7 @@ import socket
 import subprocess
 from pathlib import Path
 
-from . import samplesheet
+from . import proc, samplesheet
 
 API_HOST = "api.basespace.illumina.com"
 LICENSE_URL = "https://basespace.illumina.com/apps"   # the Apps tab; there is no stable per-app address to link to
@@ -154,8 +154,11 @@ def sheet_checks(sheet_path: str | Path, runinfo_path: str | Path | None = None,
             ri = None
     out = []
     if "BCLConvert_Data" not in ss.sections:
-        out.append({"level": "ERROR", "code": "SHEET_FORMAT", "message": "no [BCLConvert_Data] section: BCL Convert needs a v2 sample sheet",
-                    "fix": "use the corrected v2 sheet"})
+        v1 = ss.format() == "v1"
+        out.append({"level": "ERROR", "code": "SHEET_FORMAT",
+                    "message": ("this is a v1 sample sheet ([Data]); BCL Convert needs a v2 sheet" if v1
+                                else "no [BCLConvert_Data] section: BCL Convert needs a v2 sample sheet"),
+                    "fix": "fix_sheet" if v1 else "use the corrected v2 sheet"})
         return out
     if ss.settings("Header").get("FileFormatVersion", "2") not in ("2", "2.0"):
         out.append({"level": "ERROR", "code": "SHEET_FORMAT", "message": "FileFormatVersion is not 2", "fix": "use a v2 sample sheet"})
@@ -190,9 +193,12 @@ def doctor(bs, cfg: dict, log=print) -> dict:
     add = checks.append
     # 1 CLI
     try:
-        v = subprocess.run([*bs.exe, "--version"], capture_output=True, text=True, timeout=30).stdout.strip().splitlines()
+        rc, text = proc.run([*bs.exe, "--version"], timeout=30)
+        if rc in (124, 126, 127):                      # timed out / not executable / not found
+            raise OSError(text)
+        v = text.strip().splitlines()
         add(_chk("cli", "BaseSpace CLI", "pass", v[0] if v else "found"))
-    except (OSError, subprocess.TimeoutExpired) as e:
+    except OSError as e:
         add(_chk("cli", "BaseSpace CLI", "fail", str(e), "Install it from Set up this computer.", [("install_bs", "Install the BaseSpace CLI")]))
         return _finish(checks)
     # 2 network

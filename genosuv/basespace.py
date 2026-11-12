@@ -537,6 +537,13 @@ class Workflow:
                 self.log("i5 orientation check not applicable: this run has no index 2")
                 return None
             samples = demux.samples_from_sheet(sheet, strict=False)
+            # the same masks/trims the sheet's OverrideCycles will apply in BCL Convert: comparing
+            # the full index read with a shorter sample index would make every read a mismatch
+            layout = demux.apply_override(layout, demux.read_override(sheet), samples, self.log)
+            if layout["i2"][1] - layout["i2"][0] + 1 <= 0:
+                self.state["i5_check"] = {"status": "not_applicable", "reason": "index 2 is masked out by OverrideCycles"}
+                self._save()
+                return None
             lanes = demux.lanes_in_run(run_dir) if hasattr(demux, "lanes_in_run") else [1]
             flip = demux.detect_i2_flip(run_dir, lanes[0], layout, samples, self.log)
         except ValueError as e:
@@ -780,7 +787,9 @@ def make_sheet(src: Path, dest: Path, run_info: dict | None, variant: str = "fix
     """Corrected copy of a v2 sample sheet (cycles aligned to the real run); variant 'i5rc' also reverse-complements Index2."""
     ss = samplesheet.SampleSheet.read(src)
     if run_info:
-        ss = samplesheet.repair(ss, run_info)
+        ss = samplesheet.repair(ss, run_info)        # also converts a v1 sheet to the v2 BCL Convert needs
+    else:
+        ss = samplesheet.upgrade_to_v2(ss)
     if variant == "i5rc":
         from .demux import revcomp
         rows = ss.sections.get("BCLConvert_Data") or []
@@ -874,8 +883,7 @@ def cmd_basespace(a) -> int:
     from . import demux
     sheet = Path(a.corrected_sheet) if a.corrected_sheet and Path(a.corrected_sheet).exists() else Path(a.run_dir) / a.samplesheet_name
     samples = sorted({s["sample"] for s in demux.samples_from_sheet(sheet, strict=False)}) if sheet.exists() else []
-    m = re.search(r'<Run Id="([^"]+)"', (Path(a.run_dir) / "RunInfo.xml").read_text(errors="replace")) if (Path(a.run_dir) / "RunInfo.xml").exists() else None
-    cfg = {"run_id": m.group(1) if m else None, "run_dir": a.run_dir, "samplesheet_name": a.samplesheet_name, "experiment_name": a.name, "outdir": a.outdir,
+    cfg = {"run_id": samplesheet.run_id_of(a.run_dir), "run_dir": a.run_dir, "samplesheet_name": a.samplesheet_name, "experiment_name": a.name, "outdir": a.outdir,
            "corrected_sheet": a.corrected_sheet, "use_run_sheet": a.use_run_sheet, "samples": samples,
            "confirm_cloud": a.confirm_cloud, "replace_partial": a.replace_partial, "poll_seconds": a.poll_seconds,
            "tiles": a.tiles, "progress_file": a.progress_file, "instrument": a.instrument, "skip_preflight": a.skip_preflight,

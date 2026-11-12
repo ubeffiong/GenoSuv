@@ -13,8 +13,7 @@ def _w(rows, path):
     metadata.write_tsv(rows, path)
 
 
-def _read(p):
-    return metadata.read_tsv(p) if p and Path(p).exists() else []
+_read = metadata.read_rows
 
 
 def cmd_hyphy_summary(a):

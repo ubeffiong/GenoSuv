@@ -131,14 +131,9 @@ _wsl_cache: dict = {}
 
 
 def wsl_path(p: Path) -> str | None:
-    """Where WSL sees this Windows path (/mnt/<drive>/...), or None when it cannot (UNC share, unmounted drive)."""
-    s = str(p)
-    m = re.match(r"^([A-Za-z]):[\\/]?(.*)$", s)
-    if not IS_WIN:
-        return s
-    if not m:
-        return None
-    return f"/mnt/{m.group(1).lower()}/" + m.group(2).replace("\\", "/")
+    """Where WSL sees this Windows path (/mnt/<drive>/...), or None when it cannot (UNC share, unmounted drive).
+    One translator for the toolkit: genosuv.paths."""
+    return paths.to_wsl(p)
 
 
 def wsl_can_see(p: Path, max_age: float = 60.0) -> bool:
@@ -148,12 +143,14 @@ def wsl_can_see(p: Path, max_age: float = 60.0) -> bool:
     wp = wsl_path(p)
     if not wp:
         return False
-    drive = wp.split("/")[2]
+    drive = paths.wsl_drive_of(wp)
+    if drive is None:
+        return True                              # already inside the distribution (a \wsl$ path): nothing to mount
     hit = _wsl_cache.get(drive)
     if hit and time.time() - hit[0] < max_age:
         return hit[1]
     try:
-        r = subprocess.run(["wsl", "-e", "test", "-d", f"/mnt/{drive}"], capture_output=True, timeout=20,
+        r = subprocess.run(["wsl", "-e", "test", "-d", paths.wsl_mount_point(drive)], capture_output=True, timeout=20,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         ok = r.returncode == 0
     except (OSError, subprocess.TimeoutExpired):

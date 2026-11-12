@@ -50,7 +50,7 @@ def cmd_prepare(a):
     metadata.write_tsv(meta, out / "metadata.clean.tsv")
     mqc = metadata.qc(meta)
     metadata.write_tsv(mqc, out / "metadata_qc.tsv")
-    ids = [d["Sample_ID"] for d in ss.table("BCLConvert_Data")]
+    ids = [d["Sample_ID"] for d in ss.data_rows()]
     run_year = (ri.get("run_id", "")[:2] if ri else "")
     run_year = ("20" + run_year) if run_year.isdigit() else ""
     cw = crosswalk.build(ids, meta, allow_fuzzy=getattr(a, "allow_fuzzy", False), year=run_year)
@@ -259,8 +259,7 @@ def cmd_sample_stats(a):
 
 
 # ------------------------------------------------------------------ joining + reports
-def _read(path):
-    return metadata.read_tsv(path) if path and Path(path).exists() else []
+_read = metadata.read_rows
 
 
 RISK_ORDER = ("HIGH", "SITE_NOT_LOCATED", "UNCERTAIN", "UNCALLABLE", "LOW-MODERATE", "NONE")
@@ -546,10 +545,12 @@ def main(argv=None):
         from . import demux
         r = demux.demux(a.run_dir, a.samplesheet, a.outdir, lanes=a.lanes, mismatches=a.mismatches,
                         max_tiles=a.max_tiles, i2_orientation=a.i2, workers=a.workers,
-                        progress_file=a.progress_file, fresh=a.fresh, strict_sheet=not a.lenient_sheet)
+                        progress_file=a.progress_file, fresh=a.fresh, strict_sheet=not a.lenient_sheet,
+                        write_undetermined=not a.no_undetermined)
         n = sum(x["reads"] for x in r["samples"])
         print(f"PF clusters {r['pf']}; assigned {n}; undetermined {r['undetermined']}; i5 revcomp={r['i2_revcomp']}")
-        print(f"wrote {a.outdir}/<Sample_ID>_R1/R2.fastq.gz, demux_stats.tsv, demux_summary.txt")
+        print(f"wrote {a.outdir}/<Sample_ID>_R1/R2.fastq.gz"
+              + ("" if a.no_undetermined else ", Undetermined_R1/R2.fastq.gz") + ", demux_stats.tsv, demux_summary.txt")
 
     s = sp.add_parser("demux", help="open-source BCL demultiplexer (stand-in for BCL Convert; see module docstring)")
     s.add_argument("--run-dir", required=True); s.add_argument("--samplesheet", required=True)
@@ -562,7 +563,9 @@ def main(argv=None):
     s.add_argument("--fresh", action="store_true", help="ignore checkpoints and start over (default: resume if interrupted)")
     s.add_argument("--lenient-sheet", dest="lenient_sheet", action="store_true",
                    help="warn instead of stopping on duplicate/unsafe Sample_IDs or mixed index lengths")
-    s.set_defaults(f=cmd_demux, lenient_sheet=False)
+    s.add_argument("--no-undetermined", dest="no_undetermined", action="store_true",
+                   help="do not write Undetermined_R1/R2.fastq.gz (default: write them, as BCL Convert does)")
+    s.set_defaults(f=cmd_demux, lenient_sheet=False, no_undetermined=False)
 
     s = sp.add_parser("basespace", help="Illumina BaseSpace: upload run, demultiplex with BCL Convert in the cloud, download (resumable)")
     s.add_argument("--run-dir"); s.add_argument("--samplesheet-name", default="SampleSheet.csv", help="sheet file name inside the run folder")

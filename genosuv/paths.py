@@ -12,23 +12,37 @@ import re
 from pathlib import Path
 
 IS_WIN = os.name == "nt"
-_DRIVE = re.compile(r"^([A-Za-z]):[\\/]?(.*)$")
+_DRIVE = re.compile(r"^([A-Za-z]):(?:[\\/](.*))?$")
 _UNC = re.compile(r"^[\\/]{2}([^\\/]+)[\\/]+([^\\/]+)[\\/]?(.*)$")
+_WSL_UNC = re.compile(r"^[\\/]{2}wsl(?:\$|\.localhost)[\\/]+[^\\/]+(?:[\\/]+(.*))?$", re.I)
 _WSL_MNT = re.compile(r"^/mnt/([a-z])(/.*)?$", re.I)
 
 
-def to_wsl(p, strict: bool = False) -> str | None:
-    """Windows path -> the path WSL sees, or None when WSL cannot see it.
+def translate(p, strict: bool = False, allow_relative: bool = False) -> str | None:
+    """Windows path -> the path WSL sees. Pure: it does not look at the operating system.
 
-    A UNC share (\\\\server\\share\\dir) is NOT reachable as /mnt/... : WSL needs it mounted
-    first. Returning None says so; `strict=True` raises instead, for callers that are about to
-    hand the path to a command and must not guess."""
+    * 'C:\\a b\\c' -> '/mnt/c/a b/c'
+    * '\\\\?\\C:\\x' (extended-length prefix) -> '/mnt/c/x'
+    * '\\\\wsl$\\Ubuntu\\home\\u' and '\\\\wsl.localhost\\Ubuntu\\home\\u' -> '/home/u'
+    * a network share ('\\\\server\\share') is NOT reachable as /mnt/...: None, or ValueError when
+      `strict` (for callers about to hand the path to a command, which must not guess)
+    * a drive-relative path ('C:foo') depends on a per-drive working directory: refused
+    * a POSIX path is returned unchanged; a relative path only with allow_relative."""
     s = str(p)
-    if not IS_WIN:
-        return s
+    if s.startswith("\\\\?\\") or s.startswith("//?/"):
+        s = s[4:]
+        if s.upper().startswith("UNC\\"):
+            s = "\\\\" + s[4:]
+    m = _WSL_UNC.match(s)
+    if m:
+        return "/" + (m.group(1) or "").replace("\\", "/")
+    if re.match(r"^[A-Za-z]:[^\\/]", s):
+        if strict:
+            raise ValueError(f"{s} is relative to a drive's current directory; give the full path")
+        return None
     m = _DRIVE.match(s)
     if m:
-        tail = m.group(2).replace("\\", "/")
+        tail = (m.group(2) or "").replace("\\", "/")
         return f"/mnt/{m.group(1).lower()}/" + tail if tail else f"/mnt/{m.group(1).lower()}"
     if _UNC.match(s):
         if strict:
@@ -38,9 +52,31 @@ def to_wsl(p, strict: bool = False) -> str | None:
         return None
     if s.startswith("/"):                       # already a POSIX path
         return s.replace("\\", "/")
+    if allow_relative:
+        return s.replace("\\", "/")
     if strict:
         raise ValueError(f"cannot translate {s} to a WSL path")
     return None
+
+
+def to_wsl(p, strict: bool = False) -> str | None:
+    """The path WSL sees for `p`, or None when it cannot see it. Off Windows there is no WSL
+    boundary to cross, so the path is returned unchanged."""
+    if not IS_WIN:
+        return str(p)
+    return translate(p, strict=strict)
+
+
+def wsl_mount_point(drive: str) -> str:
+    """Where WSL mounts a Windows drive letter: '/mnt/c'."""
+    return "/mnt/" + drive.lower().rstrip(":")
+
+
+def wsl_drive_of(wsl_path_: str) -> str | None:
+    """The Windows drive letter a /mnt/<x>/... path lives on, or None when the path is inside the
+    distribution itself (for example one that came from a \\wsl$ share)."""
+    m = _WSL_MNT.match(wsl_path_ or "")
+    return m.group(1).lower() if m else None
 
 
 def from_wsl(p) -> str:

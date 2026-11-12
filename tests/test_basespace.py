@@ -247,8 +247,8 @@ def test_i5_check_stops_when_neither_orientation_matches(env, monkeypatch):
     cfg, st = env
     run = Path(cfg["run_dir"])
     (run / "RunInfo.xml").write_text("<RunInfo/>")
-    monkeypatch.setattr(demux, "read_layout", lambda d: {"i2": 10, "i1": 10})
-    monkeypatch.setattr(demux, "samples_from_sheet", lambda *a, **k: [])
+    monkeypatch.setattr(demux, "read_layout", lambda d: {"r1": (1, 20), "i1": (21, 30), "i2": (31, 40), "r2": (41, 60), "_names": {}})
+    monkeypatch.setattr(demux, "samples_from_sheet", lambda *a, **k: [{"sample": "S1", "i1": "A" * 10, "i2": "C" * 10, "lane": None}])
     monkeypatch.setattr(demux, "lanes_in_run", lambda d: [1])
     def boom(*a, **k):
         raise ValueError("neither i5 orientation matches the index reads; check the SampleSheet / run")
@@ -260,8 +260,8 @@ def test_i5_check_stops_when_neither_orientation_matches(env, monkeypatch):
 def test_i5_check_records_a_verified_result(env, monkeypatch):
     from genosuv import demux
     cfg, st = env
-    monkeypatch.setattr(demux, "read_layout", lambda d: {"i2": 10, "i1": 10})
-    monkeypatch.setattr(demux, "samples_from_sheet", lambda *a, **k: [])
+    monkeypatch.setattr(demux, "read_layout", lambda d: {"r1": (1, 20), "i1": (21, 30), "i2": (31, 40), "r2": (41, 60), "_names": {}})
+    monkeypatch.setattr(demux, "samples_from_sheet", lambda *a, **k: [{"sample": "S1", "i1": "A" * 10, "i2": "C" * 10, "lane": None}])
     monkeypatch.setattr(demux, "lanes_in_run", lambda d: [1])
     monkeypatch.setattr(demux, "detect_i2_flip", lambda *a, **k: False)
     w = wf(cfg)

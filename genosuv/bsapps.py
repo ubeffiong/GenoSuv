@@ -411,8 +411,8 @@ def cmd_bs(a) -> int:
         elif act in ("doctor", "fix-sheet"):
             cfg = {"run_dir": a.run_dir, "samplesheet_name": a.samplesheet_name, "experiment_name": a.name, "outdir": a.outdir,
                    "corrected_sheet": a.corrected_sheet, "app_name": a.app_name or "BCL Convert", "download_bytes": int(a.download_bytes or 0)}
-            m = re.search(r'<Run Id="([^"]+)"', (Path(a.run_dir) / "RunInfo.xml").read_text(errors="replace")) if a.run_dir and (Path(a.run_dir) / "RunInfo.xml").exists() else None
-            cfg["run_id"] = m.group(1) if m else None
+            from . import samplesheet
+            cfg["run_id"] = samplesheet.run_id_of(a.run_dir)
             if act == "doctor":
                 _out(a, bsdoctor.doctor(bs, cfg))
             else:

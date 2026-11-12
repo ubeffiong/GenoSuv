@@ -21,7 +21,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from . import gitops, wizard, workspace
+from . import gitops, proc, wizard, workspace
 
 IS_WIN = os.name == "nt"
 REPO = Path(__file__).resolve().parent.parent
@@ -145,9 +145,12 @@ def download_bs(dest_dir: Path | None = None, log=print, opener=urllib.request.u
     if not IS_WIN:
         dest.chmod(dest.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP)
     try:
-        v = subprocess.run([str(dest), "--version"], capture_output=True, text=True, timeout=30).stdout.strip()
+        rc, text = proc.run([str(dest), "--version"], timeout=30)
+        if rc in (124, 126, 127):
+            raise OSError(text)
+        v = text.strip()
         log(f"installed {dest} ({v.splitlines()[0] if v else 'version unknown'})")
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError:
         log(f"installed {dest} (could not run it to check the version)")
     return dest
 

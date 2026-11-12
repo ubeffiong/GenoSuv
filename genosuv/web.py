@@ -659,7 +659,7 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 b = basespace.BS(exe)
                 ver = ""
                 try:
-                    ver = (subprocess.run([*exe, "--version"], capture_output=True, text=True, timeout=20).stdout or "").strip().splitlines()[0]
+                    ver = (proc_mod.run([*exe, "--version"], timeout=20)[1] or "").strip().splitlines()[0]
                 except Exception:  # noqa: BLE001
                     pass
                 return {"found": True, "cli": exe[0], "version": ver, "logged_in": b.logged_in(), "network": bsdoctor._online()}
@@ -699,8 +699,8 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 cfg = wizard.bs_cfg_for_run(self.runs, body["run"]) if body.get("run") else {
                     "run_dir": body.get("run_dir"), "samplesheet_name": body.get("samplesheet_name") or "SampleSheet.csv",
                     "experiment_name": body.get("name") or "", "outdir": str(workspace.home_dir() / "setup"), "corrected_sheet": None}
-                m = re.search(r'<Run Id="([^"]+)"', (Path(cfg["run_dir"]) / "RunInfo.xml").read_text(errors="replace")) if cfg.get("run_dir") and (Path(cfg["run_dir"]) / "RunInfo.xml").exists() else None
-                cfg = dict(cfg, run_id=m.group(1) if m else None, download_bytes=int(body.get("download_bytes") or 0), app_name=body.get("app_name") or "BCL Convert")
+                from . import samplesheet
+                cfg = dict(cfg, run_id=samplesheet.run_id_of(cfg.get("run_dir")), download_bytes=int(body.get("download_bytes") or 0), app_name=body.get("app_name") or "BCL Convert")
                 return bsdoctor.doctor(b, cfg)
             if op in ("fix_sheet", "resume_basespace"):
                 cfg = wizard.bs_cfg_for_run(self.runs, body["run"])
