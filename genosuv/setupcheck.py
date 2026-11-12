@@ -1,0 +1,779 @@
+"""Validation of a pipeline setup, before anything runs.
+
+One implementation serves two callers, so neither can be used to get around the other:
+
+* the setup window asks `POST /api/validate` after every change and shows the findings next to the step and
+  field they belong to;
+* `POST /api/start` runs the same check and refuses a setup that has errors (the findings go back with the
+  refusal), so the API, a script or an old browser tab cannot start something the window would have blocked.
+
+A finding is {level, step, field, code, message, fix}:
+  error    - this will fail, or give wrong results, if started: blocks the start
+  warning  - it will run, but you should know (and often can fix it in a minute)
+  info     - something was ignored or adjusted
+
+Principles
+* A problem is reported where it can be fixed (the step), not only that "something is wrong".
+* The expensive part of a run is hours of compute, a 160 GB write or a cloud upload. Every check that can
+  catch a failure that would otherwise appear late is made here, where it costs seconds.
+* In 'check files' mode the sample-sheet and metadata problems are warnings, not errors: finding them is the
+  point of that mode, and it must be allowed to run and report them.
+* A check must never crash the validator. A check that cannot run says so (code 'unchecked') and the rest go on.
+"""
+from __future__ import annotations
+
+import os
+import re
+import tempfile
+import time
+from pathlib import Path
+
+from . import pipeline_steps, wizard
+
+LEVELS = ("error", "warning", "info")
+MODES = ("check", "pilot", "full")
+KRAKEN_FILES = ("hash.k2d", "opts.k2d", "taxo.k2d")
+IUPAC = set("ACGTRYSWKMBDHVN")
+PROTEIN = set("ACDEFGHIKLMNPQRSTVWYXBZUO*")
+# the sample-sheet findings the repair step fixes by itself (the original file is never changed)
+REPAIRED = {"CYCLE_MISMATCH", "READS_MISMATCH", "NO_OVERRIDE_CYCLES", "INDEX_SHORTER_THAN_READ"}
+MAX_FASTA_BYTES = 400 * 2**20            # a reference panel is a few MB; refuse to parse something absurd
+MAX_WINDOWS_PATH = 240                   # legacy MAX_PATH is 260; leave room for what the pipeline appends
+
+
+class SetupError(ValueError):
+    """Raised by `enforce` with the findings that blocked the start."""
+
+    def __init__(self, findings: list):
+        self.findings = findings
+        errs = [f for f in findings if f["level"] == "error"]
+        super().__init__(errs[0]["message"] + (f" (and {len(errs) - 1} more problem{'s' if len(errs) > 2 else ''}: see the setup window)" if len(errs) > 1 else ""))
+
+
+# ---------------------------------------------------------------- small helpers
+_CACHE: dict = {}
+
+
+def _cached(path, tag: str, fn):
+    """Memoise an expensive parse by (file, modification time, size): the window re-validates on every edit."""
+    try:
+        st = Path(path).stat()
+        key = (tag, str(path), st.st_mtime_ns, st.st_size)
+    except OSError:
+        return fn()
+    if key not in _CACHE:
+        if len(_CACHE) > 80:
+            _CACHE.clear()
+        _CACHE[key] = fn()
+    return _CACHE[key]
+
+
+def _step_of(param_id: str) -> str:
+    for s in pipeline_steps.STEPS:
+        if param_id in s["params"]:
+            return s["id"]
+    return "run"
+
+
+def _n(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def _short(p) -> str:
+    s = str(p)
+    return s if len(s) <= 70 else s[:30] + "…" + s[-36:]
+
+
+class _Findings:
+    def __init__(self):
+        self.items: list = []
+
+    def add(self, level, step, code, message, fix="", field=None):
+        self.items.append({"level": level, "step": step, "field": field, "code": code, "message": message, "fix": fix})
+
+    def err(self, *a, **k):
+        self.add("error", *a, **k)
+
+    def warn(self, *a, **k):
+        self.add("warning", *a, **k)
+
+    def info(self, *a, **k):
+        self.add("info", *a, **k)
+
+
+def _guard(name, step, fn, *args):
+    """Run one check (its last argument is the findings collector); if it blows up, say it could not be
+    checked instead of failing the validation."""
+    out = args[-1]
+    try:
+        return fn(*args)
+    except Exception as e:  # noqa: BLE001
+        out.warn(step, "unchecked", f"{name} could not be checked ({type(e).__name__}: {str(e)[:160]}).")
+        return None
+
+
+# ---------------------------------------------------------------- settings
+def _params(cfg: dict, user_defaults, out: _Findings) -> dict:
+    """Validate every setting one by one so each error lands on its own field, then return the effective values."""
+    given = dict(cfg.get("params") or {})
+    for k, v in given.items():
+        p = wizard.PARAM_BY_ID.get(k)
+        if p is None:
+            out.err("run", "unknown_setting", f"Unknown setting '{k}'.", "Reload the page: it may be older than the server.", field=k)
+            continue
+        try:
+            wizard._coerce(p, v)
+        except ValueError as e:
+            msg = str(e)
+            out.err(_step_of(k), "bad_setting", msg, field=k)
+    try:
+        good = {k: v for k, v in given.items() if k in wizard.PARAM_BY_ID and not any(
+            f["field"] == k and f["level"] == "error" for f in out.items)}
+        return wizard.validate_params(good, user_defaults)
+    except ValueError:
+        return wizard.defaults(user_defaults)
+
+
+# ---------------------------------------------------------------- input data
+def _resolve_type(cfg: dict, out: _Findings) -> str:
+    t = (cfg.get("input_type") or "bcl").strip()
+    if t in ("bcl", "fastq", "fasta"):
+        return t
+    if t == "auto":
+        src = (cfg.get("input_path") or cfg.get("run_dir") or "").strip()
+        if not src:
+            return "bcl"
+        try:
+            from . import inputs
+            k = inputs.detect_input(src, "auto", peek=False)["kind"]
+        except Exception:  # noqa: BLE001
+            k = "unknown"
+        if k in ("bcl", "fastq", "fasta"):
+            return k
+        out.err("data", "data_type", "GenoSuv cannot tell what kind of data this is." if k == "unknown" else
+                "The folder holds both FASTQ and FASTA files: choose which one to use.", "Pick the data type on the Data step.")
+    else:
+        out.err("data", "data_type", f"Unknown data type '{t}'.", field="input_type")
+    return "bcl"
+
+
+def _bcl_run(cfg: dict, mode: str, out: _Findings) -> dict:
+    """The run folder: present, complete, readable. Returns what later checks need (lanes, cycles, layout)."""
+    info: dict = {}
+    rd = (cfg.get("run_dir") or "").strip()
+    if not rd:
+        out.err("data", "no_run_dir", "Choose the sequencing run folder.", field="run_dir")
+        return info
+    p = Path(rd)
+    if not p.is_dir():
+        out.err("data", "run_dir_missing", f"The run folder does not exist or is not a folder: {_short(rd)}", "Check the path, and that the drive is connected.", field="run_dir")
+        return info
+    ri = p / "RunInfo.xml"
+    if not ri.is_file():
+        (out.warn if mode == "check" else out.err)("data", "no_runinfo", "RunInfo.xml is missing from the run folder: the cycle counts cannot be checked against the sample sheet.",
+                                                  "Choose the folder the sequencer wrote (it contains RunInfo.xml and Data/).", field="run_dir")
+    else:
+        try:
+            from . import samplesheet
+            info["run_info"] = samplesheet.read_run_info(ri)
+            info["cycles"] = sum(r["cycles"] for r in info["run_info"]["reads"])
+        except Exception as e:  # noqa: BLE001
+            out.err("data", "bad_runinfo", f"RunInfo.xml cannot be read ({str(e)[:120]}).", "The file may be damaged or the copy incomplete.", field="run_dir")
+    bc = p / "Data" / "Intensities" / "BaseCalls"
+    if not bc.is_dir():
+        (out.info if mode == "check" else out.err)("data", "no_bcl", "No BCL data (Data/Intensities/BaseCalls) in this folder."
+                                                    + (" Only the file checks can run." if mode == "check" else ""),
+                                                    "" if mode == "check" else "Choose the run folder itself, or use FASTQ input.", field="run_dir")
+        return info
+    lanes = sorted(int(c.name[1:]) for c in bc.glob("L00*") if c.is_dir() and c.name[1:].isdigit())
+    info["lanes"] = lanes
+    if not lanes:
+        out.err("data", "no_lanes", "BaseCalls has no lane folders (L001, ...).", "The run copy is incomplete.", field="run_dir")
+        return info
+    if mode != "check":
+        # a run copied or uploaded halfway fails hours into the split: look at the files now
+        cycles = info.get("cycles")
+        for ln in lanes:
+            d = bc / f"L{ln:03d}"
+            for needed in (f"s_{ln}.bci", f"s_{ln}.filter"):
+                if not (d / needed).is_file():
+                    out.err("data", "lane_incomplete", f"Lane {ln} is missing {needed}.", "The run folder is incomplete: copy it again.", field="run_dir")
+            if cycles:
+                have = sum(1 for _ in d.glob("*.bcl.bgzf"))
+                if have != cycles:
+                    out.err("data", "cycles_incomplete", f"Lane {ln} has {have} of {cycles} cycle files.",
+                            "The run folder is incomplete (a copy or upload was interrupted). Copy it again before splitting.", field="run_dir")
+                    break
+        try:
+            from . import demux
+            rep = demux.online_only_report(p, lanes)
+            if rep["count"]:
+                out.err("data", "online_only", f"{rep['count']} of {rep['total']} run files are OneDrive 'online-only' placeholders (not on this disk), "
+                        f"for example {_short(rep['examples'][0])}.",
+                        "Right-click the run folder, choose 'Always keep on this device', and wait for the sync to finish; or copy the run to a normal local folder.", field="run_dir")
+        except Exception:  # noqa: BLE001
+            pass
+        if not (p / "RTAComplete.txt").is_file():
+            out.warn("data", "run_not_marked_complete", "RTAComplete.txt is missing: the sequencer may not have finished writing this run.",
+                     "Wait for the run to finish, or ignore this if the run was copied without that file.")
+    return info
+
+
+def _reads_or_genomes(cfg: dict, itype: str, out: _Findings) -> dict:
+    src = (cfg.get("input_path") or "").strip()
+    if not src:
+        out.err("data", "no_input_path", "Choose your FASTQ files or FASTA genomes.", field="input_path")
+        return {}
+    p = Path(src)
+    if not p.exists():
+        out.err("data", "input_missing", f"Not found: {_short(src)}", "Check the path, and that the drive is connected.", field="input_path")
+        return {}
+    from . import inputs
+    man = inputs.detect_input(p, itype, peek=False)
+    ids = [s["id"] for s in man.get("samples", [])]
+    if not man.get("samples"):
+        out.err("data", "no_samples", f"No usable {'reads' if itype == 'fastq' else 'genomes'} were found there.", "Choose the folder that holds the files.", field="input_path")
+        return {"ids": []}
+    for w in (man.get("warnings") or [])[:6]:
+        out.warn("data", "input_warning", str(w))
+    empty = []
+    for smp in man["samples"][:3000]:                  # each file, not the pair's total: an empty R2 hides in a non-zero sum
+        files = []
+        for key in ("r1", "r2", "files", "file", "path"):
+            v = smp.get(key)
+            files += v if isinstance(v, list) else ([v] if v else [])
+        try:
+            if any(os.path.getsize(f) == 0 for f in files):
+                empty.append(smp["id"])
+        except OSError:
+            pass
+    if empty:
+        out.err("data", "empty_files", f"{len(empty)} sample file(s) are empty ({', '.join(empty[:3])}{'…' if len(empty) > 3 else ''}).", "Remove or replace them.", field="input_path")
+    if len(set(ids)) != len(ids):
+        out.err("data", "duplicate_samples", "Two samples have the same name after tidying.", "Rename the files so every sample is unique.", field="input_path")
+    if len(ids) > 400:
+        out.info("data", "many_samples", f"{len(ids)} samples: the run will take a while; consider a subset first.")
+    return {"ids": ids, "n": len(ids)}
+
+
+# ---------------------------------------------------------------- sample sheet and metadata
+def _sheet(cfg: dict, P: dict, mode: str, run: dict, out: _Findings) -> list:
+    """Returns the sample ids on the sheet."""
+    soft = "warn" if mode == "check" else "err"
+    emit = lambda *a, **k: getattr(out, soft)(*a, **k)  # noqa: E731
+    ss = (cfg.get("samplesheet") or "").strip()
+    if not ss:
+        out.err("sheet", "no_samplesheet", "Choose the SampleSheet.", field="samplesheet")
+        return []
+    p = Path(ss)
+    if not p.is_file():
+        out.err("sheet", "samplesheet_missing", f"SampleSheet not found: {_short(ss)}", field="samplesheet")
+        return []
+    if p.suffix.lower() != ".csv":
+        out.warn("sheet", "samplesheet_ext", "A SampleSheet is normally a .csv file.", field="samplesheet")
+    from . import demux, samplesheet
+    try:
+        sheet = _cached(p, "sheet", lambda: samplesheet.SampleSheet.read(p))
+    except Exception as e:  # noqa: BLE001
+        out.err("sheet", "samplesheet_unreadable", f"The SampleSheet cannot be read ({str(e)[:120]}).", field="samplesheet")
+        return []
+    rows = sheet.data_rows()
+    ids = [r.get("Sample_ID", "") for r in rows if r.get("Sample_ID")]
+    if not rows:
+        emit("sheet", "samplesheet_empty", "The SampleSheet has no sample rows ([BCLConvert_Data] or [Data]).", field="samplesheet")
+        return []
+    ri = run.get("run_info")
+    strict = bool(P.get("strict_validation"))
+    repaired_msgs: list = []
+    for i in samplesheet.validate(sheet, ri):
+        if i.level == "INFO":
+            continue
+        repaired = i.code in REPAIRED and not strict
+        if i.level == "ERROR" and not repaired:
+            emit("sheet", "sheet_" + i.code.lower(), i.message, "Fix it in the sheet; the check-files mode lists every problem." if mode != "check" else "", field="samplesheet")
+        elif i.level == "ERROR":
+            repaired_msgs.append(i.message.rstrip("."))
+        else:
+            out.warn("sheet", "sheet_" + i.code.lower(), i.message, field="samplesheet")
+    if repaired_msgs:
+        # one finding, not one per field: they are all the same problem (the sheet was written for other cycle counts)
+        out.warn("sheet", "sheet_repaired", "The SampleSheet's cycle counts do not match this run (" + "; ".join(repaired_msgs[:3])
+                 + ("; …" if len(repaired_msgs) > 3 else "") + "). GenoSuv uses a repaired copy; your original is not changed.", field="samplesheet")
+    # what the splitter will actually do with the (repaired) sheet: catches duplicate/unsafe ids, mixed index
+    # lengths, UMI cycles and indexes longer than their read, which otherwise fail after the upload or at the split
+    if mode != "check" and ri:
+        try:
+            fixed = samplesheet.repair(sheet, ri) if not strict else sheet
+            with tempfile.TemporaryDirectory() as td:
+                tmp = Path(td) / "sheet.csv"
+                tmp.write_text(fixed.to_text(), encoding="utf-8")
+                samples = demux.samples_from_sheet(tmp, lanes=None, strict=True)
+                if run.get("lanes") is not None and (Path(cfg.get("run_dir", "")) / "RunInfo.xml").is_file():
+                    layout = demux.read_layout(Path(cfg["run_dir"]))
+                    demux.apply_override(layout, demux.read_override(tmp), samples, lambda *_: None)
+        except ValueError as e:
+            out.err("sheet", "sheet_demux", str(e).replace("sample sheet problems:\n  - ", "").replace("\n  - ", "; ")[:400],
+                    "Correct the sheet (or use BaseSpace, which handles UMI runs).", field="samplesheet")
+        except Exception:  # noqa: BLE001
+            pass
+    lanes = run.get("lanes") or []
+    if lanes:
+        wrong = sorted({r.get("Lane") for r in rows if str(r.get("Lane", "")).strip().isdigit() and int(r["Lane"]) not in lanes})
+        if wrong:
+            out.warn("sheet", "sheet_lane", f"The sheet assigns samples to lane(s) {', '.join(wrong)} that this run does not have.", field="samplesheet")
+    return ids
+
+
+def _metadata(cfg: dict, itype: str, mode: str, sheet_ids: list, out: _Findings) -> list:
+    """Returns the metadata records (for the checks that need dates)."""
+    md = (cfg.get("metadata") or "").strip()
+    if not md:
+        if itype == "bcl":
+            out.err("sheet", "no_metadata", "Choose the metadata workbook.", field="metadata")
+        return []
+    p = Path(md)
+    if not p.is_file():
+        out.err("sheet", "metadata_missing", f"Metadata file not found: {_short(md)}", field="metadata")
+        return []
+    if p.suffix.lower() not in (".xlsx", ".csv", ".tsv", ".txt") or (itype == "bcl" and p.suffix.lower() != ".xlsx"):
+        out.warn("sheet", "metadata_ext", "Expected " + (".xlsx for a sequencing run" if itype == "bcl" else ".xlsx, .csv or .tsv") + f", found {p.suffix or 'no extension'}.", field="metadata")
+    if p.name.startswith("~$"):
+        out.err("sheet", "metadata_lock", "This is an Excel lock file, not the workbook.", "Choose the real .xlsx.", field="metadata")
+        return []
+    from . import crosswalk, metadata
+    try:
+        if itype == "bcl":
+            recs, warns = _cached(p, "meta", lambda: metadata.load(p))
+        else:
+            recs, warns, _info = _cached(p, "metaflex:" + repr(sorted((cfg.get("metadata_map") or {}).items())),
+                                         lambda: metadata.load_flexible(p, cfg.get("metadata_map") or None))
+    except ValueError as e:
+        out.err("sheet", "metadata_columns", str(e)[:300], "Name the sample-id column (and the result column) or map them on the Sample sheet step.", field="metadata")
+        return []
+    except PermissionError:
+        out.err("sheet", "metadata_locked", "The metadata file is locked (open in Excel, or still syncing).", "Close it and try again.", field="metadata")
+        return []
+    if not recs:
+        out.err("sheet", "metadata_empty", "The metadata file has no rows.", field="metadata")
+        return []
+    for w in (warns or [])[:5]:
+        out.warn("sheet", "metadata_warning", str(w), field="metadata")
+    if sheet_ids:
+        cw = crosswalk.build(sheet_ids, recs)
+        matched = sum(1 for r in cw["rows"] if r.get("lab_id"))
+        un_s, un_m = len(cw["unmatched_sheet"]), len(cw["unmatched_meta"])
+        if matched == 0:
+            (out.warn if mode == "check" else out.err)("sheet", "no_id_match", "None of the sample-sheet IDs match a metadata record: every sample would lose its clinical data.",
+                                                      "Check the ID columns; the check-files mode shows how the IDs differ.", field="metadata")
+        elif un_s or un_m:
+            what = "sample-sheet ID" if itype == "bcl" else "sample name"
+            out.warn("sheet", "id_mismatch", f"{_n(un_s, what)} {'has' if un_s == 1 else 'have'} no metadata, and {_n(un_m, 'metadata record')} "
+                     f"{'has' if un_m == 1 else 'have'} no sample ({matched} of {len(sheet_ids)} matched). Unmatched samples are analysed without clinical data.",
+                     "Run 'Check files' for the full list.", field="metadata")
+        if cw.get("ambiguous"):
+            out.warn("sheet", "id_ambiguous", f"{cw['ambiguous']} sample ID(s) match more than one metadata record and are left unmatched.", field="metadata")
+    elif itype != "bcl":
+        pass
+    return recs
+
+
+def _dates_for_treetime(recs: list, out: _Findings):
+    from . import phylo
+    n = sum(1 for r in recs if phylo.decimal_year(str(r.get("collection_date", "") or r.get("onset_date", "")))) if recs else 0
+    if not recs:
+        out.warn("treetime", "treetime_no_dates", "No metadata with dates is set, so TreeTime has nothing to date the tips with and will not run.",
+                 "Add a metadata table with collection dates, or switch this step off.")
+    elif n < 10:
+        out.warn("treetime", "treetime_few_dates", f"Only {n} sample(s) have a usable collection date; a dated tree needs at least about 10 and a spread of dates.",
+                 "TreeTime will report 'not testable' or fail; switch it off if the dates cannot be completed.")
+
+
+# ---------------------------------------------------------------- reference panel and optional files
+def _read_headers(path: Path):
+    ids, lens, bad, cur = [], [], 0, None
+    with open(path, "rb") as fh:
+        for raw in fh:
+            line = raw.decode("utf-8", "replace").strip()
+            if not line:
+                continue
+            if line.startswith(">"):
+                ids.append(line[1:].split()[0] if line[1:].split() else "")
+                lens.append(0)
+            elif ids:
+                lens[-1] += len(line)
+                bad += sum(1 for c in line.upper() if c not in IUPAC and c not in "U-*")
+    return ids, lens, bad
+
+
+def _fasta(path, step, field, label, out: _Findings, nucleotide=True):
+    """Exists, is a FASTA, not absurdly large, no duplicate ids, plausible content. Returns (ids, lengths) or None."""
+    p = Path(path)
+    if not p.is_file():
+        out.err(step, f"{field}_missing", f"{label} not found: {_short(path)}", field=field)
+        return None
+    if p.stat().st_size == 0:
+        out.err(step, f"{field}_empty", f"{label} is an empty file.", field=field)
+        return None
+    if p.stat().st_size > MAX_FASTA_BYTES and field not in ("host_ref",):
+        out.err(step, f"{field}_huge", f"{label} is {p.stat().st_size / 1e6:.0f} MB, far larger than expected for this input.", "Check you chose the right file.", field=field)
+        return None
+    if field == "host_ref":                           # a human genome is ~3 GB: look at the start only
+        with open(p, "rb") as fh:
+            if not fh.read(1) == b">":
+                out.err(step, f"{field}_not_fasta", f"{label} does not look like a FASTA file (it should start with '>').", field=field)
+        return None
+    ids, lens, bad = _cached(p, "fasta", lambda: _read_headers(p))
+    if not ids:
+        out.err(step, f"{field}_not_fasta", f"{label} does not look like a FASTA file (no '>' headers).", field=field)
+        return None
+    dup = sorted({i for i in ids if ids.count(i) > 1}) if len(ids) < 5000 else []
+    if dup:
+        out.err(step, f"{field}_duplicates", f"{label} has duplicate sequence ids ({', '.join(dup[:3])}{'…' if len(dup) > 3 else ''}).", "Every id must be unique.", field=field)
+    if any(n == 0 for n in lens):
+        out.err(step, f"{field}_empty_records", f"{label} has {sum(1 for n in lens if n == 0)} sequence(s) with no bases.", field=field)
+    total = max(1, sum(lens))
+    if nucleotide and bad / total > 0.02:
+        out.err(step, f"{field}_not_nucleotide", f"{label} contains many characters that are not nucleotides ({bad / total:.0%}): is this a protein file?", field=field)
+    return ids, lens
+
+
+def _refs(cfg: dict, mode: str, out: _Findings):
+    refs = (cfg.get("refs") or "").strip()
+    if mode == "check":
+        return
+    if not refs:
+        out.err("refs", "no_refs", "Choose or download a reference panel (the LASV references the reads are mapped to).", field="refs")
+        return
+    got = _fasta(refs, "refs", "refs", "The reference panel", out)
+    if not got:
+        return
+    ids, lens = got
+    segs = [(i.split("|") + ["", "", ""])[2].upper() for i in ids]
+    n_s, n_l = segs.count("S"), segs.count("L")
+    n3 = sum(1 for i in ids if len(i.split("|")) >= 3)
+    if n3 < len(ids) * 0.5:
+        out.err("refs", "refs_ids", "Most reference ids are not in the form accession|lineage|segment, so the pipeline cannot tell the S and L segments apart.",
+                "Rename the headers (for example AB123456|II|S), or download the panel from NCBI.", field="refs")
+    elif not n_s or not n_l:
+        out.err("refs", "refs_segment", f"The panel has {'no S' if not n_s else 'no L'} segment references: that segment cannot be reconstructed.",
+                "Add references for the missing segment.", field="refs")
+    elif min(n_s, n_l) < 3:
+        out.warn("refs", "refs_few", f"Only {min(n_s, n_l)} reference(s) for one segment: reads from divergent lineages may map poorly.", field="refs")
+    if lens and min(lens) < 500:
+        out.warn("refs", "refs_short", f"{sum(1 for n in lens if n < 500)} reference(s) are shorter than 500 bases: they are probably fragments, not genomes.", field="refs")
+
+
+def _optional(cfg: dict, P: dict, itype: str, mode: str, sample_ids: list, recs: list, out: _Findings):
+    steps = {s["id"]: s for s in pipeline_steps.STEPS}
+    for sid, st in steps.items():
+        if not st["optional"]:
+            continue
+        g = st["gate"]
+        vals = {pid: P.get(pid) for pid in [g["param"], *(g.get("also") or [])]}
+        on = bool(vals[g["param"]]) if g["kind"] == "bool" else any(str(v or "").strip() for v in vals.values())
+        if not on:
+            continue
+        if itype not in st["applies"]:
+            out.info(sid, "ignored_for_input", f"“{st['title']}” is set but is not used for {itype.upper()} input: it will be skipped.")
+            continue
+        if mode not in st["modes"]:
+            out.info(sid, "ignored_in_mode", f"“{st['title']}” is set but does not run in “Check files only”.")
+            continue
+    if mode == "check":
+        return
+    applicable = lambda sid: itype in steps[sid]["applies"]  # noqa: E731
+
+    host = str(P.get("host_ref") or "").strip()
+    if host and applicable("host"):
+        _guard("The host reference", "host", _fasta, host, "host", "host_ref", "The host reference", out)
+    kdb = str(P.get("kraken_db") or "").strip()
+    if kdb and applicable("screen"):
+        d = Path(kdb)
+        if not d.is_dir():
+            out.err("screen", "kraken_missing", f"The Kraken2 database folder was not found: {_short(kdb)}", field="kraken_db")
+        else:
+            missing = [f for f in KRAKEN_FILES if not (d / f).is_file()]
+            if missing:
+                out.err("screen", "kraken_incomplete", f"This folder is not a complete Kraken2 database (missing {', '.join(missing)}).",
+                        "Choose the folder that contains hash.k2d, opts.k2d and taxo.k2d.", field="kraken_db")
+            else:
+                gb = (d / "hash.k2d").stat().st_size / 1e9
+                try:
+                    avail = __import__("genosuv.demux", fromlist=["x"]).avail_ram()
+                except Exception:  # noqa: BLE001
+                    avail = 0
+                if avail and gb * 1e9 > avail * 0.9:
+                    out.warn("screen", "kraken_memory", f"The database needs about {gb:.0f} GB of memory and about {avail / 1e9:.0f} GB is free.",
+                             "Use a smaller database (for example a Standard-8) or free memory.", field="kraken_db")
+    kt = str(P.get("kraken_targets") or "").strip()
+    if kt and applicable("screen"):
+        if not Path(kt).is_file():
+            out.err("screen", "targets_missing", f"The target taxa list was not found: {_short(kt)}", field="kraken_targets")
+        elif not any(l.strip() for l in Path(kt).read_text(encoding="utf-8", errors="replace").splitlines()):
+            out.err("screen", "targets_empty", "The target taxa list is empty.", field="kraken_targets")
+        if not kdb:
+            out.warn("screen", "targets_no_db", "A target list is set but there is no Kraken2 database, so it will not be used.", field="kraken_targets")
+    ntc = [x for x in str(P.get("ntc_ids") or "").split(",") if x]
+    if ntc and sample_ids:
+        unknown = [x for x in ntc if x not in sample_ids]
+        if unknown:
+            out.warn("screen", "ntc_unknown", f"Negative control ID(s) not found among the samples: {', '.join(unknown[:4])}.",
+                     "Use the Sample_IDs exactly as written in the SampleSheet.", field="ntc_ids")
+    asy = str(P.get("assays") or "").strip()
+    if asy and applicable("assays"):
+        _guard("The assay table", "assays", _assays, asy, out)
+    ot = str(P.get("offtarget") or "").strip()
+    if ot and applicable("assays"):
+        _guard("The off-target genomes", "assays", _fasta, ot, "assays", "offtarget", "The off-target FASTA", out)
+        if not asy:
+            out.warn("assays", "offtarget_no_assays", "Off-target genomes are set but there is no assay table, so they will not be used.", field="offtarget")
+    gpc = str(P.get("ref_gpc") or "").strip()
+    if gpc and applicable("gpc"):
+        _guard("The reference GPC", "gpc", _protein, gpc, out)
+    ep = str(P.get("epitopes") or "").strip()
+    if ep and applicable("gpc"):
+        _guard("The epitope table", "gpc", _epitopes, ep, out)
+        if not gpc:
+            out.warn("gpc", "epitopes_no_gpc", "An epitope table is set but there is no reference GPC, so it will not be used.", field="epitopes")
+    for fid in ("nextclade_s", "nextclade_l"):
+        d = str(P.get(fid) or "").strip()
+        if d and applicable("nextclade"):
+            dp = Path(d)
+            if not dp.is_dir():
+                out.err("nextclade", fid + "_missing", f"The Nextclade dataset folder was not found: {_short(d)}", field=fid)
+            elif not (dp / "pathogen.json").is_file() or not (dp / "reference.fasta").is_file():
+                out.err("nextclade", fid + "_incomplete", "This is not a Nextclade dataset (it needs pathogen.json and reference.fasta).",
+                        "Download one with `nextclade dataset get`.", field=fid)
+    if P.get("run_treetime") and applicable("treetime"):
+        _dates_for_treetime(recs, out)
+
+
+def _assays(path: str, out: _Findings):
+    from . import assays
+    p = Path(path)
+    if not p.is_file():
+        out.err("assays", "assays_missing", f"The assay table was not found: {_short(path)}", field="assays")
+        return
+    try:
+        rows = _cached(p, "assays", lambda: assays.load_assays(p))
+    except KeyError as e:
+        out.err("assays", "assays_columns", f"The assay table needs the columns assay, role and sequence (missing {e}).", "Start from the template in genosuv/data/assays_template.tsv.", field="assays")
+        return
+    if not rows:
+        out.err("assays", "assays_empty", "The assay table has no oligos.", field="assays")
+        return
+    bad = []
+    for r in rows:
+        seq, role = r.get("sequence", ""), r.get("role", "")
+        if role not in ("F", "R", "P"):
+            bad.append(f"{r.get('assay', '?')}/{r.get('oligo', '?')}: role '{role}' must be F, R or P")
+        elif not seq or set(seq) - IUPAC:
+            bad.append(f"{r.get('assay', '?')}/{r.get('oligo', '?')}: sequence has characters that are not nucleotide codes")
+        elif not 12 <= len(seq) <= 45:
+            bad.append(f"{r.get('assay', '?')}/{r.get('oligo', '?')}: {len(seq)} bases is not a primer or probe length")
+    if bad:
+        out.err("assays", "assays_rows", f"{len(bad)} oligo row(s) are invalid: " + "; ".join(bad[:3]) + ("…" if len(bad) > 3 else ""), field="assays")
+
+
+def _protein(path: str, out: _Findings):
+    p = Path(path)
+    if not p.is_file():
+        out.err("gpc", "ref_gpc_missing", f"The reference GPC was not found: {_short(path)}", field="ref_gpc")
+        return
+    text = "".join(l.strip() for l in p.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip() and not l.startswith(">")).upper()
+    if not text:
+        out.err("gpc", "ref_gpc_empty", "The reference GPC has no sequence.", field="ref_gpc")
+    elif set(text) - PROTEIN:
+        out.err("gpc", "ref_gpc_not_protein", "The reference GPC has characters that are not amino acids.", "It must be the protein sequence, not nucleotides.", field="ref_gpc")
+    elif len(text) < 300 or len(text) > 700:
+        out.warn("gpc", "ref_gpc_length", f"The reference GPC is {len(text)} residues; the Lassa glycoprotein precursor is about 490.", field="ref_gpc")
+    elif set(text) <= set("ACGTUN") and len(text) > 50:
+        out.warn("gpc", "ref_gpc_looks_dna", "This sequence uses only A, C, G, T: is it DNA rather than a protein?", field="ref_gpc")
+
+
+def _epitopes(path: str, out: _Findings):
+    from . import gpc
+    p = Path(path)
+    if not p.is_file():
+        out.err("gpc", "epitopes_missing", f"The epitope table was not found: {_short(path)}", field="epitopes")
+        return
+    try:
+        rows = gpc.load_epitopes(p)
+    except (ValueError, KeyError) as e:
+        out.err("gpc", "epitopes_bad", f"The epitope table cannot be read ({str(e)[:100]}). Positions must look like 120,155-160.", field="epitopes")
+        return
+    if not rows:
+        out.err("gpc", "epitopes_empty", "The epitope table has no rows.", field="epitopes")
+    elif not any(r.get("pos_set") for r in rows):
+        out.warn("gpc", "epitopes_no_positions", "No epitope has any positions, so nothing can be mapped.", field="epitopes")
+
+
+# ---------------------------------------------------------------- splitting, space, computer
+def _demux(cfg: dict, P: dict, mode: str, run: dict, out: _Findings):
+    method = P["demux_method"]
+    lanes_set = [int(x) for x in str(P.get("lanes") or "").split(",") if x.strip().isdigit()]
+    if run.get("lanes") and lanes_set:
+        gone = [n for n in lanes_set if n not in run["lanes"]]
+        if gone:
+            out.err("demux", "lanes_missing", f"Lane(s) {', '.join(map(str, gone))} are not in this run (it has {', '.join(map(str, run['lanes']))}).", field="lanes")
+    if method in ("basespace", "both"):
+        if not P.get("bs_confirm"):
+            out.err("demux", "bs_consent", "Confirm that this run may be uploaded to Illumina's cloud, or split on this computer.",
+                    "Tick the confirmation on the Split reads step. It is asked every time.", field="bs_confirm")
+        from . import basespace
+        if not basespace.find_bs(P.get("bs_cli", "")):
+            out.err("demux", "bs_cli", "The BaseSpace command-line tool (bs) was not found.", "Install it from “Set up this computer”, or set its location.", field="bs_cli")
+        ss = (cfg.get("samplesheet") or "").strip()
+        rd = (cfg.get("run_dir") or "").strip()
+        if ss and rd and Path(ss).is_file() and Path(rd).is_dir() and Path(ss).parent.resolve() != Path(rd).resolve():
+            out.err("demux", "bs_sheet_location", "For BaseSpace the SampleSheet must be inside the run folder (it is uploaded with the run).",
+                    "Copy the sheet into the run folder, or split on this computer.", field="samplesheet")
+        if mode == "pilot":
+            out.warn("demux", "bs_pilot", "The quick test does not shorten the BaseSpace route: the whole run is uploaded.")
+    if method == "local" and mode != "check":
+        try:
+            from . import demux
+            w = int(P.get("workers") or 0)
+            cpus = os.cpu_count() or 1
+            if w > cpus:
+                out.warn("demux", "workers_cpu", f"{w} workers on {cpus} CPUs will not be faster and will use more memory.", field="workers")
+            ram = demux.avail_ram()
+            if w and ram and w * demux.WORKER_RAM > ram * 0.8:
+                out.warn("demux", "workers_ram", f"{w} workers need about {w * demux.WORKER_RAM / 1e9:.1f} GB and {ram / 1e9:.1f} GB is free: the split may run out of memory.",
+                         "Lower the number of workers, or close other programs.", field="workers")
+        except Exception:  # noqa: BLE001
+            pass
+    if mode == "pilot" and not lanes_set and run.get("lanes") and 1 not in run["lanes"]:
+        out.err("demux", "pilot_lane", "The quick test uses lane 1 and this run has no lane 1.", "Set “Lanes to use”.", field="lanes")
+
+
+def _space(cfg: dict, P: dict, mode: str, run: dict, runs_dir: Path, out: _Findings):
+    if mode != "full" or not run.get("lanes"):
+        return
+    try:
+        from . import wizard as w
+        info = w.detect_run(cfg["run_dir"])
+        need = info.get("est_fastq_bytes") or 0
+        free = w.free_bytes(runs_dir)
+    except Exception:  # noqa: BLE001
+        return
+    if not need or not free:
+        return
+    where = P.get("nf_workdir", "auto")
+    gb = lambda b: f"{b / 1e9:.0f} GB"  # noqa: E731
+    if free < need * 1.1:
+        out.err("run", "disk_full", f"Not enough free space where runs are stored: {gb(free)} free, about {gb(need)} needed for the FASTQ files alone.",
+                "Free space, or choose a bigger working folder (the folder button at the top).")
+    elif free < need * 2.5:
+        out.warn("run", "disk_tight", f"{gb(free)} free for about {gb(need)} of FASTQ files; the pipeline's intermediate files add more "
+                 + ("(they are kept in the run folder)" if where in ("auto", "run") else "") + ".", "Make sure there is room for roughly twice the FASTQ size.")
+
+
+def _computer(cfg: dict, mode: str, itype: str, env, paths: list, out: _Findings):
+    if env:
+        needs_pipeline = mode != "check"
+        for c in env:
+            if c.get("ok"):
+                continue
+            if c["id"] in ("python", "numpy"):
+                out.err("run", "env_" + c["id"], f"{c['label']} is not available: {c.get('detail', '')}", c.get("fix", ""))
+            elif needs_pipeline and not c.get("optional"):
+                out.err("run", "env_" + c["id"], f"{c['label']} is not ready ({c.get('detail', '')}).",
+                        "Use “Set up this computer” or the fix button on the Review step." if c.get("fix") in ("setup_nextflow", "build_image", "bs_login") else (c.get("fix") or ""))
+            elif needs_pipeline and c["id"] == "basespace":
+                pass
+    if os.name == "nt":
+        from . import paths as P_, workspace
+        for label, p in paths:
+            if not p:
+                continue
+            s = str(p)
+            if P_.is_unc(s):
+                out.err("run", "unc_path", f"{label} is on a network share ({_short(s)}), which WSL cannot reach.",
+                        "Copy it to a local disk, or map the share to a drive letter.")
+            elif len(s) > MAX_WINDOWS_PATH:
+                out.warn("run", "long_path", f"The path of {label} is {len(s)} characters long: Windows tools may fail above about 260.", "Move it to a shorter path.")
+            elif "onedrive" in s.lower() and mode != "check":
+                out.warn("run", "onedrive_path", f"{label} is inside OneDrive: files that sync or are 'online only' can fail or be read slowly during a long run.",
+                         "Copy the data to a normal local folder first, or keep OneDrive from syncing it during the run.")
+            elif mode != "check" and Path(s).exists():
+                try:
+                    if not workspace.wsl_can_see(Path(s)):
+                        out.err("run", "wsl_invisible", f"{label} is on a drive WSL cannot see ({_short(s)}).",
+                                "Reconnect the drive and restart WSL, or use another location.")
+                except Exception:  # noqa: BLE001
+                    pass
+
+
+def _run_name(cfg: dict, runs_dir: Path, running, out: _Findings):
+    raw = (cfg.get("run_name") or "").strip()
+    nm = wizard.run_name(cfg)
+    if raw and nm != raw:
+        out.info("run", "name_adjusted", f"The run will be stored as “{nm}” (letters, numbers, . _ - only).", field="run_name")
+    if not raw:
+        out.info("run", "name_default", f"No run name given: “{nm}” will be used.", field="run_name")
+    if nm in set(running):
+        out.err("run", "name_running", f"“{nm}” already has a run in progress.", "Wait for it, cancel it, or use another name.", field="run_name")
+        return
+    d = Path(runs_dir) / nm
+    if d.is_dir() and any(d.iterdir()):
+        st = wizard.read_state(d) or {}
+        what = {"failed": "stopped with an error", "cancelled": "was cancelled", "interrupted": "was interrupted"}.get(st.get("state"))
+        out.warn("run", "name_exists", f"A run called “{nm}” already exists" + (f" and {what}" if what else "") + ": starting again here reuses and may overwrite its files.",
+                 "Use “Resume” on the Runs page to continue it, or choose a new name." if what else "Choose a new name to keep the old results.", field="run_name")
+
+
+# ---------------------------------------------------------------- the check
+def check(cfg: dict, runs_dir, *, user_defaults=None, running=(), env=None, deep: bool = False) -> list:
+    """All findings for a setup, errors first. Never raises."""
+    out = _Findings()
+    runs_dir = Path(runs_dir)
+    mode = cfg.get("mode") if cfg.get("mode") in MODES else ("check" if cfg.get("kind") == "prepare" else "full")
+    if cfg.get("kind") == "prepare":
+        mode = "check"
+    itype = _resolve_type(cfg, out)
+    if itype != "bcl" and mode == "pilot":
+        out.info("run", "pilot_unused", "The quick test applies to sequencing runs; this input is analysed in full.")
+        mode = "full"
+    P = _guard("The settings", "run", _params, cfg, user_defaults, out) or wizard.defaults(user_defaults)
+    run: dict = {}
+    sample_ids: list = []
+    recs: list = []
+    if itype == "bcl":
+        run = _guard("The run folder", "data", _bcl_run, cfg, mode, out) or {}
+        sample_ids = _guard("The sample sheet", "sheet", _sheet, cfg, P, mode, run, out) or []
+        recs = _guard("The metadata", "sheet", _metadata, cfg, itype, mode, sample_ids, out) or []
+        _guard("The splitting settings", "demux", _demux, cfg, P, mode, run, out)
+        _guard("The disk space", "run", _space, cfg, P, mode, run, runs_dir, out)
+    else:
+        man = _guard("The input files", "data", _reads_or_genomes, cfg, itype, out) or {}
+        sample_ids = man.get("ids", [])
+        if (cfg.get("metadata") or "").strip():
+            recs = _guard("The sample table", "sheet", _metadata, cfg, itype, mode, sample_ids, out) or []
+            if recs and sample_ids:
+                from . import crosswalk
+                cw = crosswalk.build(sample_ids, recs)
+                if not sum(1 for r in cw["rows"] if r.get("lab_id")):
+                    out.warn("sheet", "no_id_match", "None of the sample names match the table's sample-id column: no sample will get its clinical data.", field="metadata")
+    _guard("The reference panel", "refs", _refs, cfg, mode, out)
+    _guard("The optional modules", "run", _optional, cfg, P, itype, mode, sample_ids, recs, out)
+    _guard("The run name", "run", _run_name, cfg, runs_dir, running, out)
+    watch = [("The run folder", cfg.get("run_dir")), ("Your data", cfg.get("input_path")), ("The reference panel", cfg.get("refs")),
+             ("The sample sheet", cfg.get("samplesheet")), ("The metadata", cfg.get("metadata")), ("The working folder", str(runs_dir))]
+    watch += [(wizard.PARAM_BY_ID[k]["label"], P.get(k)) for k in ("host_ref", "kraken_db", "assays", "ref_gpc", "nextclade_s", "nextclade_l") if P.get(k)]
+    _guard("The computer", "run", _computer, cfg, mode, itype, env, watch, out)
+    order = {"error": 0, "warning": 1, "info": 2}
+    return sorted(out.items, key=lambda f: order[f["level"]])
+
+
+def enforce(cfg: dict, runs_dir, **kw) -> list:
+    """Raise SetupError if there are errors; otherwise return the findings (warnings and info)."""
+    f = check(cfg, runs_dir, **kw)
+    if any(x["level"] == "error" for x in f):
+        raise SetupError(f)
+    return f
+
+
+def summarise(findings: list) -> dict:
+    n = {lv: sum(1 for f in findings if f["level"] == lv) for lv in LEVELS}
+    return {"errors": n["error"], "warnings": n["warning"], "info": n["info"], "ok": n["error"] == 0}

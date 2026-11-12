@@ -38,12 +38,48 @@ SESSION_TOKEN = os.environ.pop("GENOSUV_RESTART_TOKEN", "") or secrets.token_url
 # Serving run files (patient-level) with a strict CSP: SVG and XML are served same-origin, so
 # a crafted file could otherwise script against this origin.
 FILE_CSP = ("default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; "
-            "sandbox allow-same-origin; frame-ancestors 'none'")
+            "sandbox allow-same-origin; frame-ancestors 'self'")   # 'self': the page shows reports in its own panel
+# Per-workflow reports a run can hold: (path relative to the run folder, workflow it belongs to, title, kind).
+# Only files that exist are offered. html opens in the viewer frame; the rest as plain text.
+REPORT_CATALOGUE = [
+    ("session_report.html", "Overview", "Session report", "html"),
+    ("prepare/prepare_report.html", "Prepare", "Prepare report", "html"),
+    ("prepare/metadata_qc.tsv", "Prepare", "Metadata quality", "text"),
+    ("prepare/crosswalk.tsv", "Prepare", "Sample ID crosswalk", "text"),
+    ("demux/demux_summary.txt", "Demultiplex", "Demultiplex summary", "text"),
+    ("demux/demux_run_summary.json", "Demultiplex", "Demultiplex run summary (JSON)", "text"),
+    ("results/02_qc/multiqc_report.html", "Read QC", "MultiQC read quality", "html"),
+    ("results/multiqc_report.html", "Read QC", "MultiQC read quality", "html"),
+    ("results/consensus_qc.tsv", "Genome QC", "Consensus genome QC", "text"),
+    ("results/07_phylo/tree_input_status.tsv", "Tree", "Tree input status", "text"),
+    ("results/phylo_signal_status.tsv", "Tree", "Phylogenetic signal", "text"),
+    ("results/treetime_summary.tsv", "Evolution", "TreeTime summary", "text"),
+    ("results/assay_summary.tsv", "Assays", "Diagnostic assay summary", "text"),
+    ("results/gpc_summary.tsv", "GPC", "GPC summary", "text"),
+    ("results/sample_table.tsv", "Results", "Sample table", "text"),
+    ("results/genosuv_report.html", "Results", "Pipeline report", "html"),
+    ("genosuv_report.html", "Results", "Pipeline report", "html"),
+    ("results/pipeline_info/report.html", "Run", "Nextflow execution report", "html"),
+]
+
+
+def run_reports(run: Path) -> list[dict]:
+    """The reports that exist for one run, in workflow order, each with a size and a modified time."""
+    out, seen = [], set()
+    for rel, wf, title, kind in REPORT_CATALOGUE:
+        f = run / rel
+        if f.is_file() and (wf, title) not in seen:
+            seen.add((wf, title))
+            st = f.stat()
+            out.append({"path": rel, "workflow": wf, "title": title, "kind": kind, "bytes": st.st_size, "modified": int(st.st_mtime)})
+    return out
+
+
 NAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 JOBS: dict[str, dict] = {}
 SLOG = None   # SessionLog of the active working folder (None while it is unavailable)
 WS = None     # workspace.Workspace: the active working folder
-API_LEVEL = 12   # bump whenever an endpoint the page depends on is added; the page refuses to pretend an older server works
+API_LEVEL = 14   # bump whenever an endpoint the page depends on is added; the page refuses to pretend an older server works
 PAGE = b""      # wizard.html, read ONCE per server process so the page and the API code always come from the same version
 BUILD = ""
 SERVER_ARGV: list[str] = []
@@ -227,6 +263,10 @@ def start_job(label: str, steps, run_dir: Path, cwd: Path, cfg: dict | None = No
         _persist(JOBS[job_id])
     if SLOG:
         SLOG.event("job_start", job=job_id, label=label, run=run_dir.name, steps=" > ".join(st["title"] for st in norm))
+    # The server's --root is only the directory jobs start in. If it does not exist (a mistyped --root, a
+    # drive that is gone) Popen fails with "WinError 267: the directory name is invalid" and the job dies
+    # before it starts, which reads like a bug in the job. The run folder always exists by now.
+    cwd = cwd if cwd and Path(cwd).is_dir() else run_dir
     threading.Thread(target=run_job, args=(job_id, norm, cwd), daemon=True).start()
     return job_id
 
@@ -279,6 +319,32 @@ def _restart():
                      start_new_session=(os.name != "nt"), env=child_env)
     time.sleep(0.5)
     os._exit(0)
+
+
+class ExclusiveHTTPServer(ThreadingHTTPServer):
+    """A server that REFUSES to share its port.
+
+    http.server sets allow_reuse_address = 1, which on Windows means SO_REUSEADDR: a second
+    process can bind a port that is already being listened on, and the two then split incoming
+    connections unpredictably. In practice that meant `genosuv serve` silently started
+    alongside an older server and the page talked to whichever accepted first - which looked
+    like "this GenoSuv server is out of date", because sometimes it was.
+
+    Refusing the bind turns that into a clear message instead. On POSIX, allow_reuse_address
+    only permits rebinding a port in TIME_WAIT, which is harmless, but a running listener is
+    still refused there, so the behaviour is now the same on both."""
+
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if os.name == "nt":
+            import socket
+            # Windows' own flag for "nobody else may bind this port", the opposite of SO_REUSEADDR
+            try:
+                self.socket.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_EXCLUSIVEADDRUSE", -5), 1)
+            except OSError:
+                pass
+        return super().server_bind()
 
 
 def make_handler(root: Path, workdir: str | None = None, use_config: bool = False):
@@ -582,6 +648,12 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 if not run.is_dir():
                     return self.jsend(404, {"error": "unknown run"})
                 return self.jsend(200, sessionreport.write(run, SLOG.dir if SLOG else None))
+            if path == "/api/run_reports":
+                name = wizard.run_name({"run_name": (q.get("run") or [""])[0]})
+                run = self.runs / name
+                if not run.is_dir():
+                    return self.jsend(404, {"error": "unknown run"})
+                return self.jsend(200, {"run": name, "reports": run_reports(run)})
             if path == "/api/reports":
                 out = []
                 for d in sorted(p for p in self.runs.iterdir() if p.is_dir() and not p.name.startswith(".")):
@@ -620,7 +692,9 @@ only: this server has no login and run folders hold patient-level data.</p>"""
             if path == "/api/workspace/check":
                 return self.jsend(200, workspace.check((q.get("path") or [""])[0]))
             if path == "/api/params":
-                return self.jsend(200, {"params": wizard.PARAMS, "saved": self.user_defaults()})
+                from . import pipeline_steps
+                return self.jsend(200, {"params": wizard.PARAMS, "saved": self.user_defaults(),
+                                        **pipeline_steps.describe()})
             if path == "/api/resumable":
                 return self.jsend(200, {"runs": wizard.resumable(self.runs)})
             if path == "/api/disk":
@@ -835,6 +909,16 @@ only: this server has no login and run folders hold patient-level data.</p>"""
 
         def api_post(self, path: str, raw: bytes):
             body = json.loads(raw or b"{}")
+            if path == "/api/validate":
+                from . import setupcheck
+                with LOCK:
+                    running = [v["run"] for v in JOBS.values() if v["state"] == "running"]
+                try:
+                    env = wizard.env_check() if body.get("env", True) else None
+                except Exception:  # noqa: BLE001
+                    env = None
+                f = setupcheck.check(body, self.runs, user_defaults=self.user_defaults(), running=running, env=env)
+                return self.jsend(200, {"findings": f, **setupcheck.summarise(f)})
             if path == "/api/start":
                 if body.get("resume"):                  # re-run a failed/interrupted run with its saved settings
                     st = wizard.read_state(self.runs / wizard.run_name({"run_name": body["resume"]}))
@@ -846,6 +930,20 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                     raise ValueError(f"'{nm}' already has a run in progress. Wait for it, cancel it, "
                                      "or use a different run name.")
                 body = dict(body, _user_defaults=self.user_defaults())
+                if body.get("kind") in ("prepare", "demux", "all"):
+                    # the same checks the setup window shows: a setup with errors does not start, whoever asks
+                    from . import setupcheck
+                    with LOCK:
+                        running = [v["run"] for v in JOBS.values() if v["state"] == "running"]
+                    # a run that is being resumed is expected to exist: its name is not a finding then
+                    chk = dict(body, mode="pilot" if body.get("mode") == "pilot" else body.get("mode") or ("check" if body["kind"] == "prepare" else "full"))
+                    try:
+                        env = wizard.env_check()
+                    except Exception:  # noqa: BLE001
+                        env = None
+                    findings = setupcheck.check(chk, self.runs, user_defaults=self.user_defaults(), running=running, env=env)
+                    if any(f["level"] == "error" for f in findings):
+                        raise setupcheck.SetupError(findings)
                 run, steps = wizard.build_plan(body, self.runs)
                 jid = start_job(f"{body.get('kind')} {run.name}", steps, run, root,
                                 cfg=self.saved_cfg(body, run))
@@ -932,7 +1030,10 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 try:
                     return self.api_post(urlparse(self.path).path, self.rfile.read(nbody))
                 except Exception as e:  # noqa: BLE001
-                    return self.jsend(400, {"error": _err(e)})
+                    payload = {"error": _err(e)}
+                    if getattr(e, "findings", None):              # a refused setup: send what was wrong, step by step
+                        payload["findings"] = e.findings
+                    return self.jsend(400, payload)
             if not self.same_origin():
                 return self.send(403, page("Forbidden", "<section>Cross-origin request refused.</section>"))
             n = int(self.headers.get("Content-Length") or 0)
@@ -995,13 +1096,22 @@ def serve(host: str = "127.0.0.1", port: int = 8765, root: str | Path = ".", win
     SERVER_ARGV = ["serve", "--host", host, "--port", str(port), "--root", str(root)] + (["--workdir", workdir] if workdir else [])
     handler = make_handler(Path(root), workdir, use_config=True)
     srv = None
-    for attempt in range(40):                  # after a restart the old process may still hold the port for a moment
+    last_err = None
+    for attempt in range(20):                  # after a restart the old process may hold the port for a moment
         try:
-            srv = ThreadingHTTPServer((host, port), handler)
+            srv = ExclusiveHTTPServer((host, port), handler)
             break
-        except OSError:
-            if attempt == 39:
-                raise
+        except OSError as e:
+            last_err = e
+            if attempt == 19:
+                raise SystemExit(
+                    f"port {port} is already in use: another GenoSuv server (or another program) is "
+                    f"listening on {host}:{port}.\n"
+                    "  * if a GenoSuv window is already open, use that one;\n"
+                    "  * to take over, stop the other server first (Ctrl+C in its window, or end the "
+                    "python process holding the port);\n"
+                    f"  * or start this one elsewhere:  genosuv serve --port {port + 1}\n"
+                    f"({last_err})")
             time.sleep(0.5)
     srv.allow_remote = host not in ("127.0.0.1", "localhost", "::1")
     url = f"http://{host}:{port}/?t={SESSION_TOKEN}"

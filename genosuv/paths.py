@@ -111,6 +111,36 @@ def inside(child, parent) -> bool:
     return c == p or p in c.parents
 
 
+# Windows file attributes that mean "the data is not on this disk": OFFLINE, RECALL_ON_OPEN and
+# RECALL_ON_DATA_ACCESS. OneDrive "Files On-Demand" marks online-only files this way. Reading such a file
+# downloads it on demand, which is slow and, on a long run touching thousands of files, fails intermittently
+# with errors such as "[Errno 22] Invalid argument".
+_RECALL_ATTRS = 0x1000 | 0x40000 | 0x400000
+
+
+def is_online_only(path) -> bool:
+    """True when a file's data lives in the cloud (a OneDrive placeholder) rather than on this disk."""
+    if os.name != "nt":
+        return False
+    try:
+        return bool(os.stat(str(path)).st_file_attributes & _RECALL_ATTRS)
+    except (OSError, AttributeError):
+        return False
+
+
+def online_only(paths, examples: int = 4) -> dict:
+    """{'total': n checked, 'count': n online-only, 'examples': [first few paths]} for an iterable of files."""
+    total = count = 0
+    ex: list = []
+    for p in paths:
+        total += 1
+        if is_online_only(p):
+            count += 1
+            if len(ex) < examples:
+                ex.append(str(p))
+    return {"total": total, "count": count, "examples": ex}
+
+
 def shorten(p, keep: int = 2) -> str:
     """A path with its leading directories dropped, for logs that must not leak locations."""
     parts = Path(str(p)).parts

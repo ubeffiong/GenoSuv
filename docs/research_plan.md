@@ -685,3 +685,32 @@ or reproduction were fixed and are pinned by `tests/test_review_fixes.py`,
 - Benchmark: no replicate seeds, `lineage_assignment` and `host_depletion` still unscored, the adapter
   and hopping paths of the read simulator are weak (reviewer findings 1, 4 in the benchmark review).
 - Nothing in addenda 19-24 has been run by Nextflow.
+
+## Addendum 25 - redesigned UI, setup validation, reports panel, cloud-synced run folders (2026-11-13)
+
+What changed, and what it does not claim.
+
+- **Pipeline-builder page** (`genosuv/data/wizard.html`, steps from `genosuv/pipeline_steps.py`). The left panel
+  lists the 18 workflow steps in four phases; optional steps have a switch (off by default where they need extra
+  inputs); each step opens its own settings on the right. The left panel becomes a slide-in drawer on narrow
+  screens. The steps are served by `/api/params`, so the page and the pipeline cannot drift apart: a test requires
+  that every parameter belongs to exactly one step.
+- **One validator for page and server** (`genosuv/setupcheck.py`, `/api/validate`). Errors block a start, warnings
+  and notes inform. It checks the run folder (RunInfo, lanes, cycle files, `RTAComplete`), the sample sheet
+  (repaired findings are reported once), metadata matching, references, every optional input a switch enables,
+  disk space and the computer (UNC and long paths, OneDrive, WSL). `/api/start` refuses with the findings when it
+  finds an error, so a hand-made request cannot skip the page's checks. The check-files mode softens sheet
+  problems because its job is to list them.
+- **Reports panel.** A button in the header opens a slide-over listing the reports each run has, grouped by
+  workflow (session report, prepare, MultiQC, consensus QC, tree status, TreeTime, assays, GPC, sample table,
+  pipeline report, Nextflow execution report). HTML reports show in a sandboxed frame; tables and text show in
+  the panel; each can be opened in a tab or downloaded. The panel can be expanded, its list hidden, and closed with
+  Esc; the page behind it is untouched. Reports are still served with the strict CSP (no scripts), now framable by
+  the page itself only (`frame-ancestors 'self'`).
+- **OneDrive "online-only" run folders** caused `OSError: [Errno 22]` in the demultiplexer (a read of a
+  placeholder that is still downloading). Reads and opens now retry with a growing pause and reopen the file;
+  `demux` and the validator refuse a run whose files are placeholders, naming the fix ("Always keep on this device").
+  `--allow-online-only` overrides. Completed progress is kept and resumes.
+
+Not verified: the page was driven in headless Edge only; the Nextflow changes of earlier addenda remain
+unexecuted; the retry behaviour was tested with injected failures, not a real sync client.

@@ -121,8 +121,7 @@ def test_switch_working_folder_at_runtime(tmp_path):
         assert "workspace_changed" in (new / ".genosuv" / "session_log.txt").read_text()
         assert workspace.load_config()["workdir"] == str(new)                             # remembered for the next start
         # run folders are created in the chosen folder
-        code, j = _call(base, "/api/start", {"kind": "prepare", "run_name": "r1", "samplesheet": str(tmp_path / "nope.csv"),
-                                             "metadata": str(tmp_path / "nope.xlsx")})
+        code, j = _call(base, "/api/start", {"kind": "fetch_refs", "run_name": "r1"})   # not subject to input validation
         assert code == 200 and (new / "r1").is_dir() and not (default / "r1").exists()
         # unusable targets are refused with a reason
         f = tmp_path / "a_file"

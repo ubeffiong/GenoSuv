@@ -256,7 +256,7 @@ Resulting folders: `00_prepare … 13_exports`, plus `genosuv_report.html`.
 * **The biology has not been validated on real data.** A pilot pipeline run used about 0.3% of the
   real run's reads (2 tiles): it exercises the plumbing, nothing more. No conclusion in any output
   of this repository has been confirmed against an orthogonal method.
-* Toolkit: tested (`pytest`, ~290 tests on synthetic data; the benchmark scores checks against
+* Toolkit: tested (`pytest`, ~490 tests on synthetic data; the benchmark scores checks against
   planted truth). **The benchmark is partly circular**: the simulator and the analyses share
   assumptions (uniform depth, no indels, no host background, no capture bias), so a passing
   benchmark demonstrates internal consistency, not that the pipeline is right on real reads. A

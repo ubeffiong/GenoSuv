@@ -96,13 +96,30 @@ class PassFilter:
         if ver != 3 or size - 12 != n:
             raise ValueError(f"unexpected filter file {path} (version {ver}, {size - 12} flags for {n} clusters)")
         self.n = n
+        self.path = path
         self._m = np.memmap(path, dtype=np.uint8, mode="r", offset=12, shape=(n,)) if n else np.zeros(0, np.uint8)
+
+    def _remap(self):
+        mm = getattr(self._m, "_mmap", None)
+        if mm is not None:
+            try:
+                mm.close()
+            except (BufferError, ValueError):
+                pass
+        self._m = np.memmap(self.path, dtype=np.uint8, mode="r", offset=12, shape=(self.n,)) if self.n else np.zeros(0, np.uint8)
 
     def __len__(self) -> int:
         return self.n
 
     def __getitem__(self, key):
-        return np.asarray(self._m[key]) & 1            # a copy of just this slice
+        for attempt in range(IO_RETRIES + 1):
+            try:
+                return np.asarray(self._m[key]) & 1    # a copy of just this slice
+            except OSError:
+                if attempt == IO_RETRIES:
+                    raise
+                time.sleep(min(IO_MAX_WAIT, 1.5 * (attempt + 1)))
+                self._remap()                          # a page of the map could not be read: map the file again
 
     def close(self):
         m, self._m = self._m, np.zeros(0, np.uint8)
@@ -267,6 +284,23 @@ def apply_override(layout: dict, oc: str, samples: list, log=print) -> dict:
 
 
 # ---------------------------------------------------------------- bgzf random access
+IO_RETRIES = 8          # read attempts after the first, each after reopening the file
+IO_MAX_WAIT = 30.0      # longest pause between attempts, seconds
+
+
+def _open_retry(path):
+    """open() with the same patience as reads: a placeholder being downloaded can refuse the first attempt."""
+    last = None
+    for attempt in range(IO_RETRIES + 1):
+        try:
+            return open(path, "rb", buffering=0)
+        except OSError as e:
+            last = e
+            if attempt < IO_RETRIES:
+                time.sleep(min(IO_MAX_WAIT, 1.5 * (attempt + 1)))
+    raise last
+
+
 class BgzfCycle:
     """One .bcl.bgzf file with a LAZY block index: the block chain is walked only as far as a requested range needs
     (a worker reads its tiles in increasing order, so each file is touched once, forward), and a range is read with a
@@ -274,22 +308,50 @@ class BgzfCycle:
 
     def __init__(self, path: Path):
         self.path = path
-        self.f = open(path, "rb", buffering=0)
+        self.f = _open_retry(path)
         self.size = os.fstat(self.f.fileno()).st_size
         self.comp, self.unc = [0], [0]          # block start offsets (compressed / uncompressed); last = next unseen block
         self.count = struct.unpack("<I", self._range(0, 4))[0]
 
+    def _pread(self, off: int, n: int) -> bytes:
+        """Read n bytes at `off`. A failed read is retried after reopening the file, with a growing pause.
+
+        On a run folder that is cloud-synced (OneDrive), on a USB or network drive, or on a disk that is
+        busy, a read that fails now often works a moment later; one failure used to kill a worker and,
+        with it, hours of a run (OSError: [Errno 22] Invalid argument in a prefetch thread)."""
+        last = None
+        for attempt in range(IO_RETRIES + 1):
+            try:
+                self.f.seek(off)
+                return self.f.read(n)
+            except (OSError, ValueError) as e:             # ValueError: I/O on a handle a failed reopen closed
+                last = e
+                if attempt == IO_RETRIES:
+                    break
+                time.sleep(min(IO_MAX_WAIT, 1.5 * (attempt + 1)))
+                try:
+                    self.f.close()
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
+                    self.f = open(self.path, "rb", buffering=0)
+                except OSError as e2:
+                    last = e2
+        raise OSError(getattr(last, "errno", None) or 5,
+                      f"cannot read {self.path} at byte {off} after {IO_RETRIES + 1} attempts ({last}). "
+                      "If the run folder is in OneDrive, the file may be 'online-only': right-click the folder, choose "
+                      "'Always keep on this device', let it finish syncing, then resume (progress is saved). "
+                      "On a USB or network drive, check the connection.")
+
     def _extend(self, until_u: int):
-        f, comp, unc = self.f, self.comp, self.unc
+        comp, unc = self.comp, self.unc
         while unc[-1] < until_u and comp[-1] < self.size:
             off = comp[-1]
-            f.seek(off)
-            h = f.read(18)
+            h = self._pread(off, 18)
             if h[:2] != GZIP_MAGIC or len(h) < 18:
                 raise ValueError(f"{self.path}: not a bgzf block at {off}")
             bsize = struct.unpack_from("<H", h, 16)[0] + 1
-            f.seek(off + bsize - 4)
-            isize = struct.unpack("<I", f.read(4))[0]
+            isize = struct.unpack("<I", self._pread(off + bsize - 4, 4))[0]
             comp.append(off + bsize); unc.append(unc[-1] + isize)
 
     def _range(self, a: int, b: int) -> bytes:
@@ -301,8 +363,7 @@ class BgzfCycle:
         if i1 <= i0:
             raise ValueError(f"{self.path}: range {a}-{b} beyond end of file")
         c0 = self.comp[i0]
-        self.f.seek(c0)
-        buf = self.f.read(self.comp[i1] - c0)
+        buf = self._pread(c0, self.comp[i1] - c0)
         parts = [zlib.decompress(buf[self.comp[i] - c0:self.comp[i + 1] - c0], 31) for i in range(i0, i1)]
         blob = parts[0] if len(parts) == 1 else b"".join(parts)
         s0 = a - unc[i0]
@@ -884,13 +945,39 @@ def lanes_in_run(run_dir) -> list:
     return [int(p.name[1:]) for p in sorted((Path(run_dir) / "Data/Intensities/BaseCalls").glob("L00*"))]
 
 
+def run_files(run_dir, lanes=None):
+    """Every file the splitter reads: per-cycle BCLs, tile index and filter for the lanes in use."""
+    bc = Path(run_dir) / "Data" / "Intensities" / "BaseCalls"
+    for ln in (lanes or lanes_in_run(run_dir)):
+        d = bc / f"L{ln:03d}"
+        yield from sorted(d.glob("*.bcl.bgzf"))
+        yield d / f"s_{ln}.bci"
+        yield d / f"s_{ln}.filter"
+
+
+def online_only_report(run_dir, lanes=None) -> dict:
+    """OneDrive 'online-only' placeholders among the run's files (Windows only): see paths.online_only."""
+    from . import paths
+    return paths.online_only(run_files(run_dir, lanes))
+
+
 def demux(run_dir, sheet, outdir, lanes=None, mismatches=1, max_tiles=0, i2_orientation="auto", workers=None,
-          log=print, progress_file=None, fresh=False, strict_sheet=True, write_undetermined=True, _crash=None):
+          log=print, progress_file=None, fresh=False, strict_sheet=True, write_undetermined=True,
+          allow_online_only=False, _crash=None):
     t0 = time.time()
     run_dir, outdir = Path(run_dir), Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     layout = read_layout(run_dir)
     lanes = lanes or lanes_in_run(run_dir)
+    if not allow_online_only:
+        rep = online_only_report(run_dir, lanes)
+        if rep["count"]:
+            raise RuntimeError(
+                f"{rep['count']} of {rep['total']} run files are OneDrive 'online-only' placeholders: their data is not on this "
+                f"disk (for example {rep['examples'][0]}). Reading them downloads them one at a time and fails intermittently "
+                "over a run this size. In File Explorer, right-click the run folder, choose 'Always keep on this device', and wait "
+                "until the sync finishes (the cloud icons become green ticks). Then start again: the progress already saved "
+                "is kept. (To try anyway: --allow-online-only.)")
     # Sheet rows restricted to the lanes being demultiplexed, with duplicate/unsafe IDs refused.
     samples = samples_from_sheet(Path(sheet), lanes=lanes, strict=strict_sheet)
     oc = read_override(sheet)

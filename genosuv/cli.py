@@ -551,7 +551,7 @@ def main(argv=None):
         r = demux.demux(a.run_dir, a.samplesheet, a.outdir, lanes=a.lanes, mismatches=a.mismatches,
                         max_tiles=a.max_tiles, i2_orientation=a.i2, workers=a.workers,
                         progress_file=a.progress_file, fresh=a.fresh, strict_sheet=not a.lenient_sheet,
-                        write_undetermined=not a.no_undetermined)
+                        write_undetermined=not a.no_undetermined, allow_online_only=a.allow_online_only)
         n = sum(x["reads"] for x in r["samples"])
         print(f"PF clusters {r['pf']}; assigned {n}; undetermined {r['undetermined']}; i5 revcomp={r['i2_revcomp']}")
         print(f"wrote {a.outdir}/<Sample_ID>_R1/R2.fastq.gz"
@@ -570,7 +570,9 @@ def main(argv=None):
                    help="warn instead of stopping on duplicate/unsafe Sample_IDs or mixed index lengths")
     s.add_argument("--no-undetermined", dest="no_undetermined", action="store_true",
                    help="do not write Undetermined_R1/R2.fastq.gz (default: write them, as BCL Convert does)")
-    s.set_defaults(f=cmd_demux, lenient_sheet=False, no_undetermined=False)
+    s.add_argument("--allow-online-only", dest="allow_online_only", action="store_true",
+                   help="read OneDrive 'online-only' files anyway (they download on demand; slow and unreliable on a long run)")
+    s.set_defaults(f=cmd_demux, lenient_sheet=False, no_undetermined=False, allow_online_only=False)
 
     s = sp.add_parser("basespace", help="Illumina BaseSpace: upload run, demultiplex with BCL Convert in the cloud, download (resumable)")
     s.add_argument("--run-dir"); s.add_argument("--samplesheet-name", default="SampleSheet.csv", help="sheet file name inside the run folder")

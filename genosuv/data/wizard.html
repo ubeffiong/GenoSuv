@@ -1,13 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="genosuv-build" content="__BUILD__"><meta name="genosuv-api" content="__API__">
-<title>GenoSuv setup</title>
+<title>GenoSuv</title>
 <style>
 :root{--bg:#f6f7f9;--fg:#1c2330;--card:#fff;--line:#dde1e8;--brand:#14365d;--ok:#1b7a3a;--bad:#b3261e;--warn:#9a6700;--mut:#5a6577}
 @media (prefers-color-scheme:dark){:root{--bg:#10151c;--fg:#e4e8ee;--card:#18202b;--line:#2c3746;--brand:#5b9bd5;--ok:#58c27d;--bad:#ff8a80;--warn:#e3b341;--mut:#9aa7b8}}
 *{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
-header{background:#14365d;color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
-header h1{margin:0;font-size:18px}main{max-width:900px;margin:18px auto;padding:0 16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin-bottom:14px}
 button{font:inherit;border:0;border-radius:7px;padding:8px 16px;cursor:pointer;background:var(--brand);color:#fff}
 button.sec{background:transparent;color:var(--fg);border:1px solid var(--line)}button:disabled{opacity:.45;cursor:default}
@@ -57,56 +55,283 @@ body{padding-bottom:calc(var(--cons,34px) + 16px)}
 .rv{cursor:pointer;margin-left:6px;opacity:.7}.rv:hover{opacity:1}#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--cons,34px) + 14px);background:#14365d;color:#fff;padding:7px 14px;border-radius:8px;font-size:13px;z-index:60;display:none}
 .resrow{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.resrow:last-child{border:0}.resrow div{flex:1}button.warn2{background:transparent;color:var(--bad);border:1px solid var(--bad)}
 details.adv{border:1px solid var(--line);border-radius:8px;margin-top:12px;padding:0 12px}details.adv>summary{cursor:pointer;padding:10px 0;font-weight:600}.ag{margin:10px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}.af{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 14px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.af label{margin:0;font-weight:500}.af input[type=text],.af input[type=number],.af select{width:100%;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}.af .h{grid-column:1/3;font-size:12px;color:var(--mut)}.af.chg label::after{content:' \2022 changed';color:var(--warn);font-size:11px}.af .rst{background:transparent;border:0;color:var(--brand);cursor:pointer;padding:0 6px}a{color:var(--brand)}@media (prefers-color-scheme:dark){a{color:#8ab8e6}}
+
+
+/* ================= GenoSuv setup window: layout (workflow panel left, step options right) ================= */
+:root{--bg:#f3f5f9;--card:#fff;--line:#e0e5ee;--fg:#162033;--mut:#586579;--brand:#14365d;--accent:#2563eb;--accent-soft:#e8f0fe;--ok:#17803d;--bad:#b42318;--warn:#975a00;
+ --side:#fff;--hdr:56px;--sidew:316px;--hdrbg:#0f2a4a;--shadow:0 1px 2px #0b1b3a14,0 6px 20px #0b1b3a0f;--radius:12px}
+@media (prefers-color-scheme:dark){:root{--bg:#0d121a;--card:#151c27;--line:#263142;--fg:#e6ebf2;--mut:#98a5b8;--brand:#5b9bd5;--accent:#6aa4ff;--accent-soft:#1a2a45;--ok:#58c27d;--bad:#ff8a80;--warn:#e3b341;
+ --side:#111721;--hdrbg:#0a1019;--shadow:0 1px 2px #0006,0 6px 20px #0004}}
+html{scroll-padding-top:calc(var(--hdr) + 12px)}
+body{font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button{transition:background .12s,border-color .12s,opacity .12s;font-weight:500}
+button:hover:not(:disabled){filter:brightness(1.08)}button.sec:hover:not(:disabled){background:var(--accent-soft);filter:none}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text],input[type=number],select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:inherit}
+input[type=text]:focus,input[type=number]:focus,select:focus{border-color:var(--accent)}
+.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.skiplink{position:absolute;left:-999px;top:0;background:var(--accent);color:#fff;padding:8px 12px;z-index:100}.skiplink:focus{left:8px;top:8px}
+
+
+.fld .rst{display:none}.fld.chg .rst{display:inline-block}.fld .ctl>input,.fld .ctl>select{flex:1;min-width:0}
+.fld .ctl .rst{flex:none}.fld.tog .ctl{justify-content:space-between}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:50;height:var(--hdr);background:var(--hdrbg);color:#fff;display:flex;align-items:center;gap:12px;padding:0 16px;box-shadow:0 1px 0 #0003}
+.top .brand{display:flex;align-items:center;gap:10px;min-width:0}.top .brand svg{width:26px;height:26px;color:#8ec5ff}
+.top h1{margin:0;font-size:17px;font-weight:650;letter-spacing:.01em}.top .tag{font-size:12px;color:#aebdd1;white-space:nowrap}
+.top .sp{flex:1}.top button{background:transparent;color:#e8eef7;border:1px solid #ffffff30;padding:6px 12px;border-radius:8px;display:inline-flex;gap:8px;align-items:center;max-width:44vw}
+.top button:hover:not(:disabled){background:#ffffff18;filter:none}.top #wdt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top #ver{font-size:12px;color:#aebdd1}#navtoggle{display:none;padding:6px 8px}
+
+/* shell */
+.app{display:grid;grid-template-columns:var(--sidew) minmax(0,1fr);min-height:calc(100vh - var(--hdr))}
+.side{position:sticky;top:var(--hdr);height:calc(100vh - var(--hdr) - var(--cons,34px));background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:30}
+.side-scroll{flex:1;overflow-y:auto;padding:14px 12px 8px}
+.navhd{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:12px 8px 6px;display:flex;justify-content:space-between;align-items:center}
+.navgrp:first-child .navhd{margin-top:2px}
+.navitem{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;color:var(--fg);border:0;border-radius:9px;padding:7px 10px;margin:1px 0}
+.navitem:hover{background:var(--accent-soft);filter:none!important}.navitem[aria-current=page]{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.navitem .nt{flex:1;min-width:0;display:flex;flex-direction:column}.navitem .nt b{font-weight:600;font-size:14px}
+.navitem .nt small{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.navitem .ico{color:var(--mut)}.navitem[aria-current=page] .ico{color:var(--accent)}
+.navitem small .ok{color:var(--ok)}.navitem small .warn{color:var(--warn)}
+
+/* mode switch */
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:2px;margin:0 4px 8px}
+.seg button{background:transparent;color:var(--mut);padding:5px 4px;font-size:12.5px;border-radius:7px}.seg button[aria-pressed=true]{background:var(--card);color:var(--fg);box-shadow:var(--shadow)}
+
+/* pipeline stepper */
+.stepper{list-style:none;margin:0;padding:0}
+.stepper .phase{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:12px 8px 3px}
+.step{position:relative;display:flex;align-items:center;gap:4px;border-radius:9px;margin:1px 0}
+.step:before{content:"";position:absolute;left:21px;top:-6px;bottom:50%;width:2px;background:var(--line);z-index:0}
+.stepper .phase+.step:before{display:none}
+.step .sb{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:transparent;color:var(--fg);border:0;border-radius:9px;padding:6px 8px;text-align:left}
+.step .sb:hover{background:var(--accent-soft);filter:none!important}
+.step.active .sb{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.step .num{position:relative;z-index:1;flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--card);border:2px solid var(--line);color:var(--mut)}
+.step .tx{min-width:0;display:flex;flex-direction:column}.step .tx b{font-weight:600;font-size:13.5px;line-height:1.25}
+.step .tx small{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.step.ok .num{background:var(--ok);border-color:var(--ok);color:#fff}.step.ready .num{border-color:var(--accent);color:var(--accent);background:var(--card)}.step.attn .num{background:var(--warn);border-color:var(--warn);color:#fff}
+.step.off .num{border-style:dashed;background:transparent}.step.off .tx b{color:var(--mut)}
+.step.na,.step.skip{opacity:.5}.step.na .num,.step.skip .num{border-style:dotted}
+.step.running .num{border-color:var(--accent);color:var(--accent)}.step.running .num:after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid transparent;border-top-color:var(--accent);animation:spin 1s linear infinite}
+.step.done .num{background:var(--ok);border-color:var(--ok);color:#fff}.step.failed .num{background:var(--bad);border-color:var(--bad);color:#fff}
+@keyframes spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.step.running .num:after{animation:none}}
+.step .num .ico{width:14px;height:14px;stroke-width:3}
+
+/* switch */
+.sw{position:relative;flex:none;display:inline-block;width:34px;height:20px;margin:0 6px 0 0;cursor:pointer}
+.sw input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.sw i{position:absolute;inset:0;background:var(--line);border-radius:20px;transition:background .15s}
+.sw i:after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px #0004}
+.sw input:checked+i{background:var(--accent)}.sw input:checked+i:after{transform:translateX(14px)}
+.sw input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}.sw input:disabled{cursor:not-allowed}.sw input:disabled+i{opacity:.4}
+.sw.big{width:44px;height:26px;margin:0}.sw.big i:after{width:20px;height:20px;top:3px;left:3px}.sw.big input:checked+i:after{transform:translateX(18px)}
+
+/* validation findings */
+.fnd{margin:0 0 12px}.fnd .callout{margin:6px 0}.fnd .callout b{display:flex;gap:8px;align-items:center}
+.fnd .callout.badc b:before{content:"Error";font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--bad)}
+.fnd .callout.warnc b:before{content:"Warning";font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--warn)}
+.fnd .callout.infoc b:before{content:"Note";font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.callout.infoc{border-left-color:var(--mut)}.fnd .fix{display:block;margin-top:2px;color:var(--mut);font-size:13px}
+.fmsg:empty{display:none}.fmsg{margin:-8px 0 12px}.fmsg .fm{font-size:12.5px;margin-top:3px;padding-left:8px;border-left:3px solid var(--line)}
+.fmsg .fm.error{color:var(--bad);border-color:var(--bad)}.fmsg .fm.warning{color:var(--warn);border-color:var(--warn)}.fmsg .fm.info{color:var(--mut)}
+[data-f].bad input[type=text],[data-f].bad select,[data-f].bad input[type=number]{border-color:var(--bad)}
+[data-f].warnf input[type=text],[data-f].warnf select{border-color:var(--warn)}
+.step.warn .num{border-color:var(--warn);color:var(--warn);background:var(--card)}
+.vstate{font-size:12px;margin:0 0 8px;display:flex;gap:8px;align-items:center;color:var(--mut)}.vstate .spin{width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .9s linear infinite}
+.revf .grp:first-child{margin-top:0}
+/* side footer */
+.side-foot{border-top:1px solid var(--line);padding:12px;background:var(--side)}
+.side-foot .sum{font-size:12.5px;color:var(--mut);margin-bottom:8px;line-height:1.4}.side-foot .sum b{color:var(--fg)}
+.side-foot .go{width:100%;padding:10px 14px;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:10px}
+#scrim{display:none}
+
+/* main */
+.app>main{padding:22px 28px 40px;min-width:0}.wrap{max-width:1080px;margin:0 auto}
+.view[hidden]{display:none}
+.sh{margin-bottom:14px}.sh .crumb{font-size:12.5px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sh h2{margin:4px 0 6px;font-size:24px;line-height:1.2;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sh .lead{margin:0;color:var(--mut);max-width:78ch}
+.chip{display:inline-block;font-size:11.5px;font-weight:650;padding:2px 9px;border-radius:20px;background:var(--accent-soft);color:var(--accent);letter-spacing:.02em}
+.chip.opt{background:#f1e8ff;color:#6b3fb5}.chip.na{background:var(--bg);color:var(--mut);border:1px solid var(--line)}.chip.on{background:#e3f5e9;color:var(--ok)}.chip.offc{background:var(--bg);color:var(--mut);border:1px solid var(--line)}
+@media (prefers-color-scheme:dark){.chip.opt{background:#2b2147;color:#c3a6ff}.chip.on{background:#16301f}}
+.enable{display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);margin-bottom:14px;box-shadow:var(--shadow)}
+.enable b{display:block}.enable .mut{display:block}.enable>div{flex:1}
+.cols{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(250px,1fr);gap:16px;align-items:start}
+.card{box-shadow:var(--shadow);border-radius:var(--radius);padding:18px 20px}.card h3{margin:0 0 8px;font-size:15px}
+.card .cap{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:16px 0 6px}.card .cap:first-child{margin-top:0}
+.about ul{margin:4px 0 0;padding-left:18px}.about li{margin:3px 0;font-size:13.5px}.about .does{font-size:14px;margin:0}
+.about .cap+ul{margin-top:2px}
+.dim{opacity:.55;pointer-events:none;user-select:none}
+.snav{display:flex;justify-content:space-between;gap:10px;margin-top:16px}.snav button{display:inline-flex;gap:6px;align-items:center}
+.callout{border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--card);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:13.5px}
+.callout.warnc{border-left-color:var(--warn)}.callout.badc{border-left-color:var(--bad)}.callout.okc{border-left-color:var(--ok)}
+.callout b{display:block}.callout ul{margin:4px 0 0 18px;padding:0}
+
+/* fields */
+.fld{margin:0 0 14px}.fld>label{margin:0 0 4px;display:flex;gap:8px;align-items:center}.fld .h{font-size:12.5px;color:var(--mut);margin-top:3px;line-height:1.4}
+.fld .ctl{display:flex;gap:8px;align-items:center}.fld.chg>label:after{content:"changed";font-size:10.5px;font-weight:700;color:var(--warn);text-transform:uppercase;letter-spacing:.05em}
+.fld .rst{background:transparent;color:var(--accent);border:0;padding:2px 6px;font-size:12px}.fld input[type=checkbox]{width:18px;height:18px}
+.fld.tog>label{margin:0}.fld.tog .ctl{margin-bottom:2px}
+.grp{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:18px 0 8px;padding-top:12px;border-top:1px solid var(--line)}.grp:first-child{border:0;margin-top:0;padding-top:0}
+.opt{background:var(--card)}.opt:hover{border-color:var(--accent)}.opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.modes .opt{margin:0;flex-direction:column;gap:2px}
+.modes .opt input{position:absolute;opacity:0}.modes .opt{position:relative}
+details.more{border:1px solid var(--line);border-radius:10px;margin-top:12px;background:var(--card)}details.more>summary{cursor:pointer;padding:10px 14px;font-weight:600;font-size:14px}details.more>div{padding:2px 14px 6px}
+.plan{width:100%;border-collapse:collapse;font-size:13.5px}.plan td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}.plan tr:last-child td{border:0}
+.plan a{cursor:pointer;color:var(--accent)}.plan .st{white-space:nowrap}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px}.kv dt{color:var(--mut)}.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.mon .bar{height:12px}.mon pre{max-height:340px}.mon .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.statebadge{display:inline-flex;align-items:center;gap:6px;font-weight:650}.statebadge:before{content:"";width:10px;height:10px;border-radius:50%;background:var(--mut)}
+.statebadge.running:before{background:var(--accent);animation:pulse 1.2s infinite}.statebadge.done:before{background:var(--ok)}.statebadge.failed:before{background:var(--bad)}
+@keyframes pulse{50%{opacity:.35}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:8px 0}.tiles>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card)}.tiles b{display:block;font-size:20px}
+.viewhd{display:flex;align-items:center;gap:12px;margin-bottom:12px}.viewhd h2{margin:0;font-size:24px}.viewhd .sp{flex:1}
+#v_setup .panel,#v_bs .panel,#v_git .panel,#v_rep .panel{margin:0;box-shadow:var(--shadow);border-radius:var(--radius)}
+#v_setup .pmin,#v_setup .pclose,#v_bs .pmin,#v_bs .pclose,#v_git .pmin,#v_git .pclose,#v_rep .pmin{display:none}
+#v_rep .pclose{display:inline-block}
+.footnote{margin-top:22px;font-size:12.5px}
+#toast{z-index:80}
+
+/* narrow screens: the workflow panel becomes a drawer */
+@media (max-width:1100px){.cols{grid-template-columns:1fr}.app>main{padding:18px 18px 40px}}
+@media (max-width:980px){
+ :root{--sidew:min(86vw,340px)}
+ .app{grid-template-columns:minmax(0,1fr)}
+ #navtoggle{display:inline-flex}.top .tag{display:none}
+ .side{position:fixed;left:0;top:var(--hdr);bottom:var(--cons,34px);height:auto;width:var(--sidew);transform:translateX(-102%);transition:transform .2s ease;box-shadow:0 0 40px #0006;z-index:60}
+ body.nav-open .side{transform:none}
+ body.nav-open #scrim{display:block;position:fixed;inset:var(--hdr) 0 0 0;background:#0007;z-index:55}
+ .app>main{padding:14px 12px 36px}.sh h2{font-size:20px}.card{padding:14px 14px}
+ .top button{max-width:52vw}
+}
+@media (max-width:520px){.top #ver,.top #popout{display:none}.modes{grid-template-columns:1fr}.snav button{flex:1;justify-content:center}}
+@media print{.side,.top,#cons{display:none}.app{display:block}}
+
+/* reports panel: a slide-over, so reports never crowd the setup page */
+#rp_open .cnt{background:#ffffff30;border-radius:10px;padding:0 7px;font-size:11.5px;font-weight:700}#rp_open .cnt:empty{display:none}
+#rpscrim{display:none;position:fixed;inset:0;background:#0006;z-index:70}body.rp-open #rpscrim{display:block}
+.rp{position:fixed;top:0;right:0;bottom:0;width:min(940px,96vw);z-index:71;background:var(--card);color:var(--fg);box-shadow:-8px 0 30px #0004;display:flex;flex-direction:column;transform:translateX(102%);transition:transform .22s ease;visibility:hidden}
+.rp.open{transform:none;visibility:visible}.rp.wide{width:100vw}
+@media (prefers-reduced-motion:reduce){.rp{transition:none}}
+.rp-h{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.rp-h h2{margin:0;font-size:16px}.rp-h select{width:auto;max-width:42vw;padding:5px 8px}.rp-h .sp{flex:1}
+.rp-h button,.rp-tb button,.rp-tb a{background:transparent;color:var(--fg);border:1px solid var(--line);padding:5px 10px;border-radius:8px;font-size:13px;text-decoration:none;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.rp-h button:hover,.rp-tb button:hover,.rp-tb a:hover{background:var(--accent-soft)}
+.rp-b{flex:1;min-height:0;display:flex}
+.rp-list{flex:none;width:250px;overflow:auto;border-right:1px solid var(--line);padding:8px;background:var(--bg)}.rp.nolist .rp-list{display:none}
+.rp-list .g{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:10px 6px 4px}
+.rp-list button{display:block;width:100%;text-align:left;background:transparent;color:var(--fg);border:1px solid transparent;border-radius:8px;padding:7px 9px;margin:1px 0;cursor:pointer;font:inherit}
+.rp-list button small{display:block;color:var(--mut);font-size:11.5px}.rp-list button:hover{background:var(--accent-soft)}
+.rp-list button[aria-selected=true]{background:var(--accent-soft);border-color:var(--accent)}
+.rp-view{flex:1;min-width:0;display:flex;flex-direction:column}
+.rp-tb{display:flex;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}.rp-tb b{margin-right:auto;font-size:14px}
+.rp-doc{flex:1;min-height:0;overflow:auto}.rp-doc iframe{width:100%;height:100%;border:0;background:#fff;display:block}
+.rp-doc pre{margin:0;padding:14px;font-size:12.5px;white-space:pre-wrap;word-break:break-word}
+.rp-doc table{border-collapse:collapse;font-size:12.5px;min-width:100%}.rp-doc th,.rp-doc td{border-bottom:1px solid var(--line);padding:5px 10px;text-align:left;white-space:nowrap}
+.rp-doc th{position:sticky;top:0;background:var(--bg);z-index:1}.rp-doc tr:hover td{background:var(--accent-soft)}
+.rp-empty{padding:28px 20px;color:var(--mut);max-width:46ch}.rp-empty b{display:block;color:var(--fg);margin-bottom:4px}
+@media (max-width:720px){.rp-b{flex-direction:column}.rp-list{width:auto;max-height:34%;border-right:0;border-bottom:1px solid var(--line)}}
 </style></head>
 <body>
-<header><h1>GenoSuv &middot; genomic surveillance</h1><span style="display:flex;gap:10px;align-items:center;min-width:0"><button id="wd" title="Working folder: where run data is stored. Click to change.">&#128193; <span id="wdt">…</span></button><span class="mut" style="color:#cfd8e6" id="ver"></span></span></header>
-<main>
+<a class="skiplink" href="#main">Skip to the content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+ <symbol id="i-dna" viewBox="0 0 24 24"><path d="M7 3c0 6 10 6 10 12s-10 6-10 6M17 3c0 6-10 6-10 12s10 6 10 6M8.6 8h6.8M8.6 16h6.8"/></symbol>
+ <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+ <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+ <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+ <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></symbol>
+ <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 9.5 4.5 4.5 0 0 1 17.5 18z"/></symbol>
+ <symbol id="i-git" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="9" r="2"/><path d="M6 7v10M18 11c0 4-6 3-12 6"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+ <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+ <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+<header class="top">
+ <button id="navtoggle" aria-label="Show the pipeline steps" aria-expanded="false" aria-controls="side"><svg class="ico"><use href="#i-menu"/></svg></button>
+ <div class="brand"><svg class="ico" style="stroke-width:1.8"><use href="#i-dna"/></svg><h1>GenoSuv</h1><span class="tag">genomic surveillance</span></div>
+ <span class="sp"></span>
+ <button id="wd" title="Working folder: where run data is stored. Click to change."><svg class="ico"><use href="#i-folder"/></svg><span id="wdt">…</span></button>
+ <button id="rp_open" title="View the reports for a run" aria-haspopup="dialog"><svg class="ico"><use href="#i-doc"/></svg><span>Reports</span><span class="cnt" id="rp_n"></span></button>
+ <span id="ver"></span>
+ <button id="popout" style="display:none" title="Open this page in its own window">App window</button>
+</header>
+<div class="app">
+<nav id="side" class="side" aria-label="Workflow">
+ <div class="side-scroll">
+  <div class="navgrp">
+   <div class="navhd">Workspace</div>
+   <button class="navitem" id="nv_runs" data-view="runs"><svg class="ico"><use href="#i-list"/></svg><span class="nt"><b>Runs &amp; results</b><small id="runs_sum">Your runs and files</small></span></button>
+   <button class="navitem" id="sc_open" data-view="setup"><svg class="ico"><use href="#i-tool"/></svg><span class="nt"><b>Set up this computer</b><small id="sc_sum">Checking what is installed…</small></span></button>
+   <button class="navitem" id="bc_open" data-view="bs"><svg class="ico"><use href="#i-cloud"/></svg><span class="nt"><b>Illumina BaseSpace</b><small id="bc_sum">Checking…</small></span></button>
+   <button class="navitem" id="gc_open" data-view="git"><svg class="ico"><use href="#i-git"/></svg><span class="nt"><b>Version control</b><small id="gc_sum">Not opened yet</small></span><span class="badge" id="gc_badge" style="display:none" title="Changed files not yet committed"></span></button>
+  </div>
+  <div class="navgrp" id="pipe">
+   <div class="navhd"><span>Pipeline</span></div>
+   <div class="seg" id="modeseg" role="group" aria-label="How much to run">
+    <button data-mode="check" aria-pressed="false" title="Validate the sample sheet and metadata only">Check files</button>
+    <button data-mode="pilot" aria-pressed="false" title="First 2 tiles of lane 1, whole pipeline">Quick test</button>
+    <button data-mode="full" aria-pressed="false" title="Everything, on all the data">Full run</button>
+   </div>
+   <ol class="stepper" id="steps" aria-label="Pipeline steps"><li class="mut" style="padding:8px">Loading…</li></ol>
+  </div>
+ </div>
+ <div class="side-foot">
+  <div class="sum" id="sb_sum">&nbsp;</div>
+  <button class="go" id="sb_start"><svg class="ico"><use href="#i-play"/></svg><span id="sb_lbl">Review &amp; start</span></button>
+ </div>
+</nav>
+<div id="scrim"></div>
+<main id="main" tabindex="-1"><div class="wrap">
  <div class="card" id="stale" style="display:none;border-color:var(--bad)"><b id="stale_t"></b>
   <p class="mut" id="stale_p" style="margin:6px 0"></p><button id="stale_b">Restart GenoSuv</button> <span class="mut" id="stale_m"></span></div>
  <div class="card" id="wsbanner" style="display:none;border-color:var(--bad)"><b>The working folder is not available</b>
   <p class="mut" id="wsb_p" style="margin:6px 0"></p><button id="wsb_r">Retry</button> <button class="sec" id="wsb_c">Choose another folder</button> <span class="mut" id="wsb_m"></span></div>
- <div class="card" id="setupcard"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-  <div style="flex:1;min-width:200px"><h3 style="margin:0">Set up this computer</h3><div class="mut" id="sc_sum">Checking what is installed…</div></div>
-  <button id="sc_open">Install / fix everything</button></div></div>
- <section class="panel" id="p_setup" hidden>
-  <div class="ph"><b>Set up this computer</b><span class="mut" id="ps_sum"></span><span class="sp"></span><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
-  <div class="pb" id="ps_body"></div></section>
-<dialog id="dlg">
- <div class="dh"><b>GenoSuv setup</b><span id="dsum" class="mut" style="flex:1;margin:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span><div class="steps" id="steps"></div><span style="display:flex;gap:6px"><button class="sec" id="dmin" title="Collapse to a one-line status bar">Minimise</button><button class="sec" id="x">Close</button></span></div>
- <div class="db" id="body"></div>
- <div class="df"><button class="sec" id="back">Back</button><div><span class="mut" id="hint"></span> <button id="next">Next</button></div></div>
-</dialog>
- <div class="card">
-  <h2 style="margin-top:0">Run an analysis without the command line</h2>
-  <p class="mut">A guided window checks your computer, asks which sequencing run to use, and then does the work for you:
-  checks the sample sheet, splits reads by sample, and runs the analysis pipeline. Everything stays on this computer.</p>
-  <button class="big" id="open">Start setup window</button>
-  <button class="sec" id="popout" style="display:none;margin-left:8px">Open as app window</button>
- </div>
- <div class="card" id="bscard"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-  <div style="flex:1;min-width:200px"><h3 style="margin:0">Illumina BaseSpace</h3><div class="mut" id="bc_sum">Checking…</div></div>
-  <button class="sec" id="bc_open">Open BaseSpace panel</button></div></div>
- <section class="panel" id="p_bs" hidden>
-  <div class="ph"><b>Illumina BaseSpace</b><span class="mut" id="pb_sum"></span><span class="sp"></span><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
-  <div class="pb"><div class="tabs" id="pb_tabs"></div><div id="pb_body"></div></div></section>
- <section class="panel" id="p_rep" hidden>
-  <div class="ph" style="flex-wrap:wrap"><b id="pr_title">Run report</b><span class="mut" id="pr_sum"></span><span class="sp"></span>
-   <button class="sec" id="pr_all">Expand all</button><button class="sec" id="pr_none">Collapse all</button><button class="sec" id="pr_refresh">Refresh</button>
-   <button class="sec" id="pr_copy">Copy summary</button><a id="pr_html" target="_blank" class="mut">Standalone HTML</a><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
-  <div class="pb" id="pr_body"></div></section>
- <div class="card" id="gitcard"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-  <div style="flex:1;min-width:200px"><h3 style="margin:0">Version control (Git) <span class="badge" id="gc_badge" style="display:none" title="Changed files not yet committed"></span></h3><div class="mut" id="gc_sum">Not opened yet</div></div>
-  <button id="gc_open" class="sec">Open Git panel</button></div></div>
- <section class="panel" id="p_git" hidden>
-  <div class="ph"><b>Git</b><span class="mut" id="pg_sum"></span><span class="sp"></span><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
-  <div class="pb" id="pg_body"></div></section>
- <div class="card" id="rescard" style="display:none;border-color:var(--warn)"><h3 style="margin-top:0">Pick up where you left off</h3><p class="mut" style="margin-top:0">These runs stopped before they finished (an error, a cancel, or the PC/server restarted). Resume continues from the last saved point: finished tiles and finished pipeline tasks are not redone.</p><div id="resl"></div></div>
- <div class="card"><h3 style="margin-top:0">Your runs</h3><table id="runs"><tr><td class="mut">loading…</td></tr></table></div>
- <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Working folder <button class="sec" id="wdc" style="font-size:12px;padding:3px 10px;margin-left:6px">Change…</button></h3><span><button class="sec" id="trf">Refresh</button> <a id="trl" href="/files/.genosuv/folder_tree.txt" target="_blank" class="mut">tree snapshot</a></span></div>
-  <div class="mut" id="trroot" style="margin:4px 0 2px"></div><div class="mut" id="wsinfo" style="margin:0 0 8px"></div><div id="tree" style="max-height:340px;overflow:auto"></div></div>
- <p class="mut">Local use only: this page has no login and run folders contain patient-level data. Do not expose this port on a network.</p>
-</main>
 
+ <section class="view" id="v_pipeline">
+  <div id="stephead"></div>
+  <div id="stepbody"></div>
+ </section>
+
+ <section class="view" id="v_runs" hidden>
+  <div class="viewhd"><h2>Runs &amp; results</h2></div>
+  <div class="card" id="rescard" style="display:none;border-color:var(--warn)"><h3>Pick up where you left off</h3><p class="mut" style="margin-top:0">These runs stopped before they finished (an error, a cancel, or the PC/server restarted). Resume continues from the last saved point: finished tiles and finished pipeline tasks are not redone.</p><div id="resl"></div></div>
+  <div class="card"><h3>Your runs</h3><table id="runs"><tr><td class="mut">loading…</td></tr></table></div>
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Working folder <button class="sec" id="wdc" style="font-size:12px;padding:3px 10px;margin-left:6px">Change…</button></h3><span><button class="sec" id="trf">Refresh</button> <a id="trl" href="/files/.genosuv/folder_tree.txt" target="_blank" class="mut">tree snapshot</a></span></div>
+   <div class="mut" id="trroot" style="margin:4px 0 2px"></div><div class="mut" id="wsinfo" style="margin:0 0 8px"></div><div id="tree" style="max-height:420px;overflow:auto"></div></div>
+ </section>
+
+ <section class="view" id="v_setup" hidden>
+  <section class="panel" id="p_setup">
+   <div class="ph"><b>Set up this computer</b><span class="mut" id="ps_sum"></span><span class="sp"></span><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
+   <div class="pb" id="ps_body"></div></section>
+ </section>
+ <section class="view" id="v_bs" hidden>
+  <section class="panel" id="p_bs">
+   <div class="ph"><b>Illumina BaseSpace</b><span class="mut" id="pb_sum"></span><span class="sp"></span><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
+   <div class="pb"><div class="tabs" id="pb_tabs"></div><div id="pb_body"></div></div></section>
+ </section>
+ <section class="view" id="v_git" hidden>
+  <section class="panel" id="p_git">
+   <div class="ph"><b>Git</b><span class="mut" id="pg_sum"></span><span class="sp"></span><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
+   <div class="pb" id="pg_body"></div></section>
+ </section>
+ <section class="view" id="v_rep" hidden>
+  <section class="panel" id="p_rep">
+   <div class="ph" style="flex-wrap:wrap"><b id="pr_title">Run report</b><span class="mut" id="pr_sum"></span><span class="sp"></span>
+    <button class="sec" id="pr_all">Expand all</button><button class="sec" id="pr_none">Collapse all</button><button class="sec" id="pr_refresh">Refresh</button>
+    <button class="sec" id="pr_copy">Copy summary</button><a id="pr_html" target="_blank" class="mut">Standalone HTML</a><button class="sec pmin">Minimise</button><button class="sec pclose">Back to runs</button></div>
+   <div class="pb" id="pr_body"></div></section>
+ </section>
+
+ <p class="mut footnote">Local use only. This page is protected by a session key that changes every time the server starts, not by a login: anyone holding the link can read this computer's run data, which is patient-level. Do not expose this port on a network, and do not paste the link into a chat or a ticket.</p>
+</div></main>
+</div>
 
 <dialog id="wdlg" style="width:min(640px,96vw)">
  <div class="dh"><b>Working folder</b><button class="sec" id="wdx">Cancel</button></div>
@@ -126,7 +351,17 @@ details.adv{border:1px solid var(--line);border-radius:8px;margin-top:12px;paddi
  <div class="df"><span class="mut" id="pm"></span><button id="ps">Select this folder</button></div>
 </dialog>
 
-<div id="shade"></div><div id="toast"></div>
+<div id="rpscrim"></div>
+<aside id="rp" class="rp" role="dialog" aria-labelledby="rp_t" aria-hidden="true">
+ <div class="rp-h"><h2 id="rp_t">Reports</h2><select id="rp_run" aria-label="Run"></select><span class="sp"></span>
+  <button id="rp_tl" type="button" aria-pressed="true" title="Show or hide the list of reports">List</button>
+  <button id="rp_ref" type="button" title="Look for new reports">Refresh</button>
+  <button id="rp_exp" type="button" aria-pressed="false" title="Use the full width of the window">Expand</button>
+  <button id="rp_x" type="button" aria-label="Close reports (Esc)"><svg class="ico"><use href="#i-x"/></svg></button></div>
+ <div class="rp-b"><div class="rp-list" id="rp_list" role="listbox" aria-label="Reports of this run"></div>
+  <div class="rp-view"><div class="rp-tb" id="rp_tb"></div><div class="rp-doc" id="rp_doc"></div></div></div>
+</aside>
+<div id="toast" role="status" aria-live="polite"></div>
 <div id="cons"><div id="grip"></div>
  <div id="ch"><b>Console</b><button id="tc" class="on">Live output</button><button id="ts">Session log</button><select id="cj"></select>
   <span id="cst" class="mut" style="color:#9fb0c6"></span><span class="sp"></span>
@@ -144,13 +379,12 @@ async function restartServer(){const m=$('#stale_m');m.textContent='Restarting�
   let down=false;for(let i=0;i<90;i++){await new Promise(r=>setTimeout(r,1000));try{const j=await fetch('/api/runs').then(r=>r.json());if(down||(j.build&&j.build!==MY_BUILD)){location.reload();return}}catch(e){down=true}}
   m.textContent='The server did not come back. Start GenoSuv again from the command line.'}
 const api=async(p,o)=>{const r=await fetch(p,o);const j=await r.json().catch(()=>({error:'bad response'}));
-  if(!r.ok){if(r.status===404&&j.error==='unknown endpoint'){showStale('This GenoSuv server is out of date',STALE_MSG+' Close this window and start GenoSuv again (genosuv serve).',false);throw new Error('The GenoSuv server is older than this page. Close this window and start GenoSuv again.')}throw new Error(j.error||r.status)}return j};
+  if(!r.ok){if(r.status===404&&j.error==='unknown endpoint'){showStale('This GenoSuv server is out of date',STALE_MSG+' Close this window and start GenoSuv again (genosuv serve).',false);throw new Error('The GenoSuv server is older than this page. Close this window and start GenoSuv again.')}const er=new Error(j.error||r.status);er.findings=j.findings;throw er}return j};
 const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const gb=b=>b>=1e9?(b/1e9).toFixed(0)+' GB':(b/1e6).toFixed(0)+' MB';
-const S={step:0,env:null,run:null,cfg:{mode:'pilot',refs:'',samplesheet:'',metadata:'',run_dir:'',run_name:'',params:{}},job:null,timer:null};
-const NAMES=['Check setup','Choose data','Options','Run'];
-
+const S={view:'pipeline',step:'data',schema:null,saved:{},det:null,run:null,env:null,ei:null,job:null,jobj:null,timer:null,mon:null,live:null,showMon:false,
+  nameTouched:false,on:{},stash:{},cfg:{mode:'pilot',refs:'',samplesheet:'',metadata:'',run_dir:'',input_path:'',input_type:'auto',run_name:'',metadata_map:{},params:{}}};
 async function loadRuns(){
   try{const j=await api('/api/runs');$('#ver').textContent='v'+j.version;
    if((j.api_level||0)<NEED_API)showStale('This GenoSuv server is out of date',STALE_MSG+' Close this window and start GenoSuv again (genosuv serve).',false);
@@ -174,152 +408,12 @@ async function loadResumable(){
    $('#resl').querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>resumeRun(b.dataset.res,false));
    $('#resl').querySelectorAll('[data-fresh]').forEach(b=>b.onclick=()=>{if(confirm('Start over? Saved progress for this run (finished tiles and pipeline results) will be ignored.'))resumeRun(b.dataset.fresh,true)})
   }catch(e){}}
-async function resumeRun(name,fresh){
-  try{const j=await post('/api/start',{resume:name,fresh});S.job=j.id;S.runName=j.run;S.step=3;S.cfg.mode='x';dots();showWiz();render()}
-  catch(e){toast(e.message)}}
+
 loadRuns();
 /* normal browser tab: offer an app-style popup (1/2 screen width, 3/4 height, centred; the user can maximise it) */
 if(!window.name.startsWith('genosuv')){const b=$('#popout');b.style.display='';b.onclick=()=>{
   const w=Math.round(screen.availWidth*.5),h=Math.round(screen.availHeight*.75),l=Math.round((screen.availWidth-w)/2),t=Math.round((screen.availHeight-h)/2);
   window.open(location.href,'genosuv_app',`popup=yes,width=${w},height=${h},left=${l},top=${t}`)}}
-function showWiz(){$('#dlg').show();$('#dlg').classList.remove('min');$('#dmin').textContent='Minimise';$('#dlg').scrollIntoView({behavior:'smooth',block:'start'})}
-$('#dmin').onclick=()=>{const m=$('#dlg').classList.toggle('min');$('#dmin').textContent=m?'Expand':'Minimise'};
-$('#open').onclick=()=>{S.step=0;S.job=null;render();showWiz()};
-$('#x').onclick=()=>{clearInterval(S.timer);$('#dlg').close();$('#shade').style.display='none';loadRuns();loadTree()};
-$('#back').onclick=()=>{if(S.step>0&&!S.job){S.step--;render()}};
-$('#next').onclick=()=>next();
-
-function dots(){ $('#steps').innerHTML=NAMES.map((n,i)=>i===S.step?`<b>${i+1}. ${n}</b>`:`${i+1}. ${n}`).join(' &rsaquo; ') }
-
-async function render(){
-  dots();$('#back').style.visibility=S.step>0&&!S.job?'visible':'hidden';$('#hint').textContent='';
-  const b=$('#body'),nx=$('#next');nx.disabled=false;nx.textContent='Next';
-  if(S.step===0){
-    b.innerHTML='<p class="mut">Checking your computer…</p>';nx.disabled=true;
-    try{S.env=(await api('/api/env')).checks}catch(e){b.innerHTML='<p class="err">'+esc(e.message)+'</p>';return}
-    let ec='';try{S.ei=await api('/api/envinfo');const e=S.ei,r=e.recommendation,i=e.info;ec=`<div class="row"><span class="dot ok"></span><div style="flex:1"><b>This computer: ${esc(i.os_label)} (${esc(i.arch)})${i.wsl?' · inside WSL':''}</b><div class="mut">${i.resources.cpus} CPUs · ${i.resources.ram_gb} GB RAM · Python ${esc(i.python.version)} (${esc(i.python.kind)}) · pipeline runs ${i.pipeline_host==='wsl'?'inside WSL2':'natively'}</div><div class="mut">Tools run with: <b>${e.mode==='conda'?'conda environment':'Docker container'}</b> — ${esc(r.summary)}</div>${(r.warnings||[]).map(w=>'<div class="warn">'+esc(w)+'</div>').join('')}<details><summary>Other ways to run here</summary><div class="mut">${(r.alternatives||[]).map(x=>'• '+esc(x)).join('<br>')}</div></details></div></div>`}catch(e){}
-    b.innerHTML=ec+S.env.map(c=>`<div class="row"><span class="dot ${c.ok?'ok':'bad'}"></span><div style="flex:1"><b>${esc(c.label)}</b><div class="mut">${esc(c.detail)}</div>${!c.ok&&c.fix&&!['setup_nextflow','build_image','bs_login'].includes(c.fix)?`<div class="warn">${esc(c.fix)}</div>`:''}</div>${!c.ok&&c.fix==='setup_nextflow'?'<button data-act="setup_nextflow">Install for me</button>':''}${!c.ok&&c.fix==='build_image'?'<button data-act="build_image">Build for me</button>':''}${!c.ok&&c.fix==='bs_login'?'<button data-act="bs_login">Sign in</button>':''}</div>`).join('')+
-     '<div style="margin-top:10px"><button class="sec" id="recheck">Re-check</button></div>';
-    b.querySelectorAll('[data-act]').forEach(x=>x.onclick=()=>runKind(x.dataset.act));
-    $('#recheck').onclick=render;
-    const need=S.env.filter(c=>!c.ok&&['python','numpy'].includes(c.id));
-    const pipeOk=S.env.filter(c=>!c.optional).every(c=>c.ok);
-    S.pipeOk=pipeOk;nx.disabled=need.length>0;
-    $('#hint').textContent=pipeOk?'Everything is ready.':'You can continue now; the full pipeline needs the red items fixed.';
-  }
-  if(S.step===1){
-    const IT=S.cfg.input_type||'auto';
-    b.innerHTML=`<label>Your data: a sequencing run folder, a folder of FASTQ reads, or FASTA genomes</label>
-     <div class="pick"><input type="text" id="rd" value="${esc(S.cfg.input_path||S.cfg.run_dir)}" placeholder="paste a path, or use Browse"><button class="sec" id="brd">Folder…</button><button class="sec" id="brf1">File…</button></div>
-     <div class="mut" style="margin-top:4px">GenoSuv recognises the type for you: BCL run folder, FASTQ (.fastq/.fq, .gz or not; paired or single-end; any file naming), FASTA (.fasta/.fa/.fna; one file per genome or many genomes in one file).</div>
-     <label>Data type</label><select id="itype"><option value="auto">Detect automatically</option><option value="bcl">Sequencing run (BCL)</option><option value="fastq">FASTQ reads</option><option value="fasta">FASTA genomes</option></select>
-     <div id="det" style="margin-top:8px"></div>
-     <div id="bclw"></div><div id="mdw"></div>`;
-    $('#itype').value=IT;$('#itype').onchange=()=>{S.cfg.input_type=$('#itype').value;detect()};
-    $('#brd').onclick=()=>pick('Choose the folder','dir',$('#rd').value,p=>{$('#rd').value=p;detect()});
-    $('#brf1').onclick=()=>pick('Choose a FASTQ or FASTA file','file',$('#rd').value,p=>{$('#rd').value=p;detect()});
-    $('#rd').onchange=detect;
-    if($('#rd').value&&!S.det)detect();else showDet();
-  }
-  if(S.step===2){
-    const r=S.run||{};if(!S.cfg.input_type||S.cfg.input_type==='auto')S.cfg.input_type='bcl';const est=r.est_fastq_bytes?gb(r.est_fastq_bytes):'unknown';
-    b.innerHTML=`<label>What do you want to do?</label>
-     <label class="opt"><input type="radio" name="m" value="check" ${S.cfg.mode==='check'?'checked':''}><span><b>Check my files only</b><br><span class="mut">Validates the sample sheet and metadata and reconciles sample IDs. Takes seconds.</span></span></label>
-     ${S.cfg.input_type==='bcl'?`<label class="opt"><input type="radio" name="m" value="pilot" ${S.cfg.mode==='pilot'?'checked':''}><span><b>Quick test run</b><br><span class="mut">Splits only the first 2 tiles of lane 1 (about 0.3% of the run) and runs the pipeline. Tens of minutes. Proves everything works; too little data for full genomes.</span></span></label>`:''}
-     <label class="opt"><input type="radio" name="m" value="full" ${S.cfg.mode==='full'?'checked':''}><span><b>${S.cfg.input_type==='fasta'?'Analyse my genomes':S.cfg.input_type==='fastq'?'Analyse my reads':'Full run'}</b><br><span class="mut">${S.cfg.input_type==='fasta'?'Lineage, alignment, tree, selection, GPC and clustering from your finished genomes (no read-level steps).':S.cfg.input_type==='fastq'?'Skips splitting: runs read QC, mapping, consensus, lineage, tree and the rest on your FASTQ files (they are linked, not copied).':`Splits all reads (about <b>${est}</b> of FASTQ files written inside this tool\'s runs folder), then runs the pipeline. Takes hours.`}</span></span></label>
-     <div id="dmw"></div>
-     <label>Run name</label><input type="text" id="rn" value="${esc(S.cfg.run_name||(r.run_dir?r.run_dir.split(/[\\/]/).pop().slice(0,40):''))}">
-     <div id="refs"></div><div id="space" class="mut" style="margin-top:8px"></div><div id="advw"></div>`;
-    b.querySelectorAll('input[name=m]').forEach(x=>x.onchange=()=>{S.cfg.mode=x.value;refsUi();advUi();dmUi()});
-    refsUi();advUi();dmUi();
-  }
-  if(S.step===3){ await startJob() }
-}
-async function refsUi(){
-  const el=$('#refs'),space=$('#space');if(!el)return;
-  const need=S.cfg.mode!=='check';
-  el.innerHTML=need?`<label>LASV reference panel (FASTA)</label><div class="pick"><input type="text" id="rf" value="${esc(S.cfg.refs)}" placeholder="not chosen yet"><button class="sec" id="brf">Browse…</button><button class="sec" id="dlr">Download from NCBI</button></div><div class="mut">The download builds a diverse, data-driven panel (needs internet; a few minutes). Groups are not curated lineage names.</div>`:'';
-  if(need){$('#brf').onclick=()=>pick('Choose the reference FASTA','file',S.cfg.refs||$('#rd')?.value||'',p=>{$('#rf').value=p;S.cfg.refs=p});
-   $('#rf').onchange=()=>S.cfg.refs=$('#rf').value;
-   $('#dlr').onclick=async()=>{S.cfg.run_name=$('#rn').value||S.cfg.run_name;try{const j=await post('/api/start',{kind:'fetch_refs',run_name:S.cfg.run_name||'run'});S.pendingRefs=j.run;S.job=j.id;S.step=3;render()}catch(e){alert(e.message)}}}
-  if(S.cfg.mode==='full'&&S.run?.est_fastq_bytes){try{const f=await api('/api/disk');space.innerHTML=f.free<S.run.est_fastq_bytes*1.1?`<span class="err">Not enough free space where runs are stored: ${gb(f.free)} free, about ${gb(S.run.est_fastq_bytes)} needed.</span>`:`Free space: ${gb(f.free)}.`}catch(e){}}
-}
-function kindOf(){const d=S.det;if(!d)return null;const t=S.cfg.input_type;return(t&&t!=='auto')?t:d.kind}
-function showDet(){const d=$('#det'),r=S.det;if(!d)return;if(!r){d.textContent='';return}
-  const k=kindOf();let h='';
-  const names={bcl:'Sequencing run (BCL)',fastq:'FASTQ reads',fasta:'FASTA genomes',mixed:'FASTQ and FASTA together',unknown:'nothing usable'};
-  h+=`<div class="row"><span class="dot ${(k==='bcl'||((k==='fastq'||k==='fasta')&&r.n_samples))?'ok':'bad'}"></span><div style="flex:1"><b>${names[r.kind]||r.kind}</b>`;
-  if(r.kind==='bcl'){const b=S.run||{};h+=`<div class="mut">${b.has_bcl?'BCL data found':'no BCL data found in this folder'} · ${b.lanes?.length||0} lanes${b.clusters?' · '+(b.clusters/1e6).toFixed(0)+' M clusters':''}</div>`+((b.notes||[]).map(n=>'<div class="mut">'+esc(n)+'</div>').join(''))}
-  else if(r.kind==='mixed')h+=`<div class="warn">${r.n_fastq} FASTQ and ${r.n_fasta} FASTA files found. Choose "Data type" above to say which to use.</div>`;
-  else if(r.n_samples!==undefined)h+=`<div class="mut">${r.n_samples} sample${r.n_samples===1?'':'s'} · ${r.layout||''} · ${r.n_files||0} files${r.bytes?' · '+gb(r.bytes):''}</div>`;
-  h+='</div></div>';
-  if(r.samples?.length)h+=`<details style="margin-top:6px"><summary>Samples found (${r.n_samples})</summary><div class="mut" style="max-height:140px;overflow:auto">`+r.samples.map(x=>`${esc(x.id)} <span style="opacity:.7">· ${esc(x.info||'')}</span>`).join('<br>')+'</div></details>';
-  if(r.id_changes?.length)h+=`<details><summary>${r.id_changes.length} sample name${r.id_changes.length===1?'':'s'} tidied for the pipeline</summary><div class="mut">`+r.id_changes.map(c=>esc(Array.isArray(c)?c.join(' → '):JSON.stringify(c))).join('<br>')+'</div></details>';
-  if(r.warnings?.length)h+=`<details open><summary class="warn">${r.n_warnings||r.warnings.length} thing${(r.n_warnings||r.warnings.length)===1?'':'s'} to know</summary><div class="mut" style="max-height:120px;overflow:auto">`+r.warnings.map(w=>'• '+esc(w)).join('<br>')+'</div></details>';
-  d.innerHTML=h;
-  const bw=$('#bclw'),mw=$('#mdw');if(!bw)return;
-  if(k==='bcl'){
-    bw.innerHTML=`<label>SampleSheet (.csv)</label><div class="pick"><input type="text" id="ss" value="${esc(S.cfg.samplesheet)}"><button class="sec" id="bss">Browse…</button></div>
-     <label>Metadata workbook (.xlsx)</label><div class="pick"><input type="text" id="md" value="${esc(S.cfg.metadata)}"><button class="sec" id="bmd">Browse…</button></div>`;
-    mw.innerHTML='';
-    if(S.run){if(!$('#ss').value&&S.run.samplesheet)$('#ss').value=S.run.samplesheet;if(!$('#md').value&&S.run.metadata)$('#md').value=S.run.metadata}
-    $('#bss').onclick=()=>pick('Choose the SampleSheet','file',$('#rd').value,p=>$('#ss').value=p);
-    $('#bmd').onclick=()=>pick('Choose the metadata workbook','file',$('#rd').value,p=>$('#md').value=p);
-  }else if(k==='fastq'||k==='fasta'){
-    bw.innerHTML='';
-    mw.innerHTML=`<label>Sample information table (optional: .xlsx, .csv or .tsv)</label><div class="pick"><input type="text" id="md" value="${esc(S.cfg.metadata)}" placeholder="not needed: only sample names are required"><button class="sec" id="bmd">Browse…</button></div>
-     <div class="mut">Adds place, date, age, sex, Ct and outcome to the report. Without it the analysis still runs; those tables are left out.</div><div id="mapw"></div>`;
-    $('#bmd').onclick=()=>pick('Choose the sample information table','file',$('#rd').value,p=>{$('#md').value=p;mapUi()});
-    $('#md').onchange=mapUi;mapUi();
-  }else{bw.innerHTML='';mw.innerHTML=''}}
-async function mapUi(){const w=$('#mapw'),p=($('#md')?.value||'').trim();if(!w)return;if(!p){w.innerHTML='';S.cfg.metadata_map={};return}
-  w.innerHTML='<div class="mut">Reading the table…</div>';
-  let m;try{m=await api('/api/inputs/metadata?path='+encodeURIComponent(p))}catch(e){w.innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
-  S.mdp=m;S.cfg.metadata_map=S.cfg.metadata_map||{};
-  const cur=h=>S.cfg.metadata_map[h]!==undefined?S.cfg.metadata_map[h]:(Object.entries(m.mapping).find(([f,hh])=>hh===h)||[''])[0];
-  w.innerHTML=`<details open><summary>Which column is which? (${m.n_rows} rows)</summary><div class="mut">${m.missing?.length?'<span class="warn">Not found: '+m.missing.map(esc).join(', ')+'</span><br>':''}Check the guesses; change any that are wrong.</div>
-   <table style="width:100%;font-size:12px;margin-top:4px"><tr><th align=left>Column in your file</th><th align=left>Example</th><th align=left>Means</th></tr>`+
-   m.headers.map((h,i)=>`<tr><td>${esc(h)}</td><td class="mut">${esc(String((m.rows[0]||[])[i]??'').slice(0,24))}</td><td><select data-h="${esc(h)}"><option value="">(ignore)</option>${m.fields.map(f=>`<option value="${f}" ${cur(h)===f?'selected':''}>${f}</option>`).join('')}</select></td></tr>`).join('')+'</table></details>';
-  w.querySelectorAll('select[data-h]').forEach(x=>x.onchange=()=>{S.cfg.metadata_map[x.dataset.h]=x.value})}
-async function detect(){const p=$('#rd').value.trim();if(!p)return;$('#det').innerHTML='<span class="mut">Looking…</span>';
-  const t=$('#itype').value;S.cfg.input_type=t;
-  try{S.det=await api('/api/inputs/detect?path='+encodeURIComponent(p)+'&type='+encodeURIComponent(t));
-    S.run=null;if(S.det.kind==='bcl'||t==='bcl'){try{S.run=await api('/api/detect?path='+encodeURIComponent(p))}catch(e){}}
-    showDet()}catch(e){S.det=null;S.run=null;$('#det').innerHTML='<span class="err">'+esc(e.message)+'</span>';$('#bclw').innerHTML='';$('#mdw').innerHTML=''}}
-async function next(){
-  if(S.step===1){const k=kindOf(),p=$('#rd').value.trim();
-    if(!p||!S.det){$('#hint').textContent='Choose your data first.';return}
-    if(k==='bcl'){S.cfg.input_type='bcl';S.cfg.run_dir=p;S.cfg.input_path='';S.cfg.samplesheet=$('#ss').value.trim();S.cfg.metadata=$('#md').value.trim();
-      if(!S.cfg.samplesheet||!S.cfg.metadata){$('#hint').textContent='Choose a SampleSheet and a metadata workbook.';return}}
-    else if(k==='fastq'||k==='fasta'){if(!S.det.n_samples){$('#hint').textContent='No usable samples were found there.';return}
-      S.cfg.input_type=k;S.cfg.input_path=p;S.cfg.run_dir='';S.cfg.samplesheet='';S.cfg.metadata=($('#md')?.value||'').trim();if(S.cfg.mode==='pilot')S.cfg.mode='full';
-      if(!S.cfg.run_name)S.cfg.run_name=p.split(/[\\/]/).filter(Boolean).pop().replace(/\.[A-Za-z0-9.]+$/,'').slice(0,40)}
-    else{$('#hint').textContent=k==='mixed'?'Choose the data type above.':'Nothing usable was found there.';return}}
-  if(S.step===2){S.cfg.run_name=$('#rn').value.trim()||'run';if(S.cfg.mode!=='check'&&!($('#rf')?.value.trim())){$('#hint').textContent='Choose or download a reference panel.';return}
-    if(S.cfg.mode!=='check')S.cfg.refs=$('#rf').value.trim()}
-  if(S.step<3){S.step++;render()}else{$('#dlg').close();$('#shade').style.display='none';loadRuns();loadTree()}
-}
-async function runKind(kind){S.job=(await post('/api/start',{kind,run_name:'setup'})).id;S.step=3;S.afterJob=()=>{S.step=0;S.job=null};render()}
-async function startJob(){
-  const b=$('#body'),nx=$('#next');nx.disabled=true;
-  if(!S.job){const kind={check:'prepare',pilot:'all',full:'all'}[S.cfg.mode];
-    try{const j=await post('/api/start',{...S.cfg,kind});S.job=j.id;S.runName=j.run}catch(e){b.innerHTML='<p class="err">'+esc(e.message)+'</p>';nx.disabled=false;S.job=null;S.step=2;return}}
-  const tick=async()=>{let j;try{j=await api('/api/job/'+encodeURIComponent(S.job))}catch(e){return}
-    const pct=j.progress&&j.progress.total?Math.round(100*j.progress.done/j.progress.total):null;
-    const ds=$('#dsum');if(ds)ds.textContent=`${j.label}: ${j.state}${j.step?' · step '+j.step_no+'/'+j.steps+' '+j.step:''}${pct!==null?' · '+pct+'%':''}`;
-    b.innerHTML=`<b>${esc(j.label)}</b> — <span class="${j.state==='done'?'ok':j.state==='failed'?'err':''}">${j.state}</span> <span class="mut">(${j.elapsed}s)</span>
-     <div class="mut">Step ${j.step_no} of ${j.steps}: ${esc(j.step||'')}</div>
-     ${pct!==null?`<div class="bar"><i style="width:${pct}%"></i></div><div class="mut">${pct}%${j.progress.stage?' · '+esc(j.progress.stage)+(j.progress.note?' '+esc(j.progress.note):''):' of clusters processed'}</div>`:'<div class="bar"><i style="width:'+(j.state==='done'?100:8)+'%"></i></div>'}
-     <pre id="log">${esc(j.log)}</pre>
-     ${j.state==='running'?'<button class="sec" id="cancel" style="margin-top:8px">Cancel</button>':''}
-     ${j.state!=='running'&&j.run?`<p><a href="#" onclick="openReport('${esc(j.run)}');return false"><b>View run report</b></a> · <a href="#" onclick="reveal('${esc(j.run)}');return false">Show folder in file manager</a> · <a href="/files/${encodeURIComponent(j.run)}/" target="_blank">Browse in page</a>${j.report?` · <a href="/files/${encodeURIComponent(j.run)}/${j.report}" target="_blank">Open the report</a>`:''}</p>`:''}`;
-    const lg=$('#log');if(lg)lg.scrollTop=lg.scrollHeight;
-    const c=$('#cancel');if(c)c.onclick=()=>post('/api/cancel/'+encodeURIComponent(S.job),{});
-    if(j.state!=='running'){clearInterval(S.timer);nx.disabled=false;nx.textContent='Finish';
-      if(S.pendingRefs&&j.state==='done'){S.cfg.refs=j.refs||'';S.pendingRefs=null;S.job=null;S.step=2;render()}
-      else if(S.afterJob){const f=S.afterJob;S.afterJob=null;$('#hint').textContent=j.state==='done'?'Done. Re-checking…':'Failed: see the log.';if(j.state==='done'){f();render()}}}};
-  clearInterval(S.timer);S.timer=setInterval(tick,1500);tick();
-}
 /* folder / file picker */
 let pickCb=null,pickMode='dir';
 async function pick(title,mode,start,cb){pickCb=cb;pickMode=mode;$('#pt').textContent=title;$('#ps').style.display=mode==='dir'?'':'none';$('#pick').showModal();
@@ -330,67 +424,6 @@ async function list(p){try{const j=await api('/api/browse?path='+encodeURICompon
 $('#pg').onclick=()=>list($('#pp').value);$('#px').onclick=()=>$('#pick').close();
 $('#ps').onclick=()=>{pickCb($('#pp').value);$('#pick').close()};
 
-
-
-/* ---------- splitting method: local (default) / Illumina BaseSpace / both ---------- */
-function setParam(id,val){const p=S.schema.find(x=>x.id===id);if(String(val)===String(base(p)))delete S.cfg.params[id];else S.cfg.params[id]=val}
-async function dmUi(){
-  const w=$('#dmw');if(!w)return;
-  if(S.cfg.mode==='check'||(S.cfg.input_type&&S.cfg.input_type!=='bcl')){w.innerHTML='';return}
-  try{await loadSchema()}catch(e){return}
-  if(!S.env){try{S.env=(await api('/api/env')).checks}catch(e){}}
-  const m=S.schema.find(p=>p.id==='demux_method'),cur=String(eff(m)),bsr=(S.env||[]).find(c=>c.id==='basespace');
-  const opt=(v,t,d)=>`<label class="opt"><input type="radio" name="dm" value="${v}" ${cur===v?'checked':''}><span><b>${t}</b><br><span class="mut">${d}</span></span></label>`;
-  w.innerHTML=`<label>How should reads be split by sample?</label>
-   ${opt('local','On this computer (default)','Private: nothing leaves this computer. Resumable after a failure or restart. No cost. Time depends on this computer.')}
-   ${opt('basespace','Illumina BaseSpace (BCL Convert in the cloud)','Uploads the whole run, Illumina splits it, then it is downloaded and converted. Vendor-validated. Needs internet, an account, iCredits, and permission to send the data. The quick test does not shorten this.')}
-   ${opt('both','Both, then compare','Runs both, checks they agree (read counts, optionally the reads themselves). Pick which result feeds the pipeline.')}
-   <div id="bsp"></div>`;
-  w.querySelectorAll('input[name=dm]').forEach(x=>x.onchange=()=>{setParam('demux_method',x.value);dmUi();advUi()});
-  if(cur!=='local'){
-    const conf=!!eff(S.schema.find(p=>p.id==='bs_confirm')),pf=String(eff(S.schema.find(p=>p.id==='pipeline_fastq')));
-    $('#bsp').innerHTML=`<div class="card" style="margin:8px 0;border-color:var(--warn)">
-     <div class="row" style="border:0"><span class="dot ${bsr&&bsr.ok?'ok':'bad'}"></span><div style="flex:1"><b>BaseSpace CLI</b> <span class="mut">${esc(bsr?bsr.detail:'not checked')}</span></div>${bsr&&!bsr.ok&&bsr.fix==='bs_login'?'<button id="bslogin">Sign in</button>':''}</div>
-     <label class="opt" style="margin:6px 0"><input type="checkbox" id="bsconf" ${conf?'checked':''}><span><b>I confirm this run may be uploaded to Illumina's cloud.</b><br><span class="mut">The raw run (patient-derived sequence data, possibly human reads) leaves this computer and may use iCredits and storage. Check your consent and data-sharing approvals first. This is asked every time and is never remembered.</span></span></label>
-     ${cur==='both'?`<label style="margin-top:6px">Pipeline should use</label><select id="pfq" style="width:100%;padding:6px"><option value="local" ${pf==='local'?'selected':''}>local FASTQ (pipeline starts sooner; BaseSpace is the cross-check)</option><option value="basespace" ${pf==='basespace'?'selected':''}>Illumina FASTQ (pipeline waits for the cloud)</option></select>`:''}
-     <div class="mut" style="margin-top:6px">A run already in BaseSpace under the same name or run id is reused, never uploaded twice. More options are under Advanced settings.</div></div>`;
-    $('#bsconf').onchange=e=>{setParam('bs_confirm',e.target.checked);advUi()};
-    const pfq=$('#pfq');if(pfq)pfq.onchange=()=>{setParam('pipeline_fastq',pfq.value);advUi()};
-    const bl=$('#bslogin');if(bl)bl.onclick=async()=>{try{const j=await post('/api/start',{kind:'bs_login',run_name:'setup',params:{bs_cli:eff(S.schema.find(p=>p.id==='bs_cli'))}});S.job=j.id;S.step=3;S.afterJob=()=>{S.step=2;S.job=null;S.env=null};render()}catch(e){toast(e.message)}};
-  }
-}
-
-/* ---------- advanced settings: every default is pre-filled and can be changed ---------- */
-async function loadSchema(){if(S.schema)return;const j=await api('/api/params');S.schema=j.params;S.saved=j.saved||{}}
-const eff=(p)=>p.id in S.cfg.params?S.cfg.params[p.id]:(p.id in S.saved?S.saved[p.id]:p.default);
-const base=(p)=>p.id in S.saved?S.saved[p.id]:p.default;
-function advCount(){return S.schema.filter(p=>p.id in S.cfg.params&&String(S.cfg.params[p.id])!==String(base(p))).length}
-async function advUi(){
-  const w=$('#advw');if(!w)return;
-  if(S.cfg.mode==='check'){w.innerHTML='';return}
-  try{await loadSchema()}catch(e){w.innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
-  const open=$('#adv')?.open;
-  const groups={};S.schema.forEach(p=>{if(S.cfg.mode==='pilot'||p.id!=='pilot_tiles')(groups[p.group]=groups[p.group]||[]).push(p)});
-  const field=p=>{const v=eff(p),chg=p.id in S.cfg.params&&String(S.cfg.params[p.id])!==String(base(p));let inp;
-    if(p.kind==='bool')inp=`<input type="checkbox" data-p="${p.id}" ${v?'checked':''}>`;
-    else if(p.kind==='choice')inp=`<select data-p="${p.id}">${p.choices.map(c=>`<option ${String(v)===c?'selected':''}>${c}</option>`).join('')}</select>`;
-    else if(p.kind==='int'||p.kind==='float')inp=`<input type="number" data-p="${p.id}" value="${esc(v)}" min="${p.min}" max="${p.max}" step="${p.kind==='int'?1:'any'}">`;
-    else if(p.kind==='path')inp=`<div class="pick"><input type="text" data-p="${p.id}" value="${esc(v)}" placeholder="not used"><button class="sec" data-b="${p.id}">Browse…</button></div>`;
-    else inp=`<input type="text" data-p="${p.id}" value="${esc(v)}">`;
-    return `<div class="af ${chg?'chg':''}"><label>${esc(p.label)}</label><div>${inp}${chg?` <button class="rst" data-r="${p.id}" title="Back to default (${esc(base(p)===''?'blank':base(p))})">&#8634; default</button>`:''}</div>${p.help?`<div class="h">${esc(p.help)}</div>`:''}</div>`};
-  const n=advCount();
-  w.innerHTML=`<details class="adv" id="adv" ${open?'open':''}><summary>Advanced settings <span class="mut">(defaults are pre-filled${n?` · <span class="warn">${n} changed</span>`:''})</span></summary>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><button class="sec" id="advreset">Reset all to defaults</button><button class="sec" id="advsave" title="Use the current values as the starting point next time">Save as my defaults</button><button class="sec" id="advclear" title="Forget my saved defaults">Use built-in defaults</button></div>
-   ${Object.entries(groups).map(([g,ps])=>`<div class="ag">${esc(g)}</div>`+ps.map(field).join('')).join('')}</details>`;
-  w.querySelectorAll('[data-p]').forEach(el=>{const p=S.schema.find(x=>x.id===el.dataset.p);
-    el.onchange=()=>{const val=p.kind==='bool'?el.checked:el.value;
-      if(String(val)===String(base(p)))delete S.cfg.params[p.id];else S.cfg.params[p.id]=val;advUi()}});
-  w.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{delete S.cfg.params[b.dataset.r];advUi()});
-  w.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>pick('Choose file or folder','file',$('#rd')?.value||S.cfg.run_dir||'',pp=>{S.cfg.params[b.dataset.b]=pp;advUi()}));
-  $('#advreset').onclick=()=>{S.cfg.params={};advUi();toast('All settings back to defaults')};
-  $('#advsave').onclick=async()=>{try{const all={};S.schema.forEach(p=>{all[p.id]=eff(p)});const j=await post('/api/defaults',{params:all});S.saved=j.saved;S.cfg.params={};advUi();toast('Saved as your defaults')}catch(e){toast(e.message)}};
-  $('#advclear').onclick=async()=>{try{await post('/api/defaults',{params:{}});S.saved={};S.cfg.params={};advUi();toast('Back to built-in defaults')}catch(e){toast(e.message)}};
-}
 
 
 /* ---------- working folder: choose any disk / drive, validated before use ---------- */
@@ -524,7 +557,6 @@ loadRunReports();
 function panelInit(id,onclose){const p=$('#'+id);const b=p.querySelector('.pmin');
   b.onclick=()=>{const m=p.classList.toggle('min');b.textContent=m?'Expand':'Minimise'};
   p.querySelector('.pclose').onclick=()=>{p.hidden=true;onclose&&onclose()}}
-function panelOpen(id){const p=$('#'+id);p.hidden=false;p.classList.remove('min');p.querySelector('.pmin').textContent='Minimise';p.scrollIntoView({behavior:'smooth',block:'start'})}
 function watchJob(id,onTick,onDone){const t=setInterval(async()=>{try{const j=await api('/api/job/'+encodeURIComponent(id));onTick&&onTick(j);
   if(j.state!=='running'){clearInterval(t);onDone&&onDone(j)}}catch(e){clearInterval(t)}},1500)}
 function showConsole(){cJob='';window._autoOpened=true;toggleCons(true);pollCons()}
@@ -535,7 +567,6 @@ async function loadSetup(){
   try{const j=await api('/api/setup');SU.items=j.items;SU.j=j;
    const miss=j.items.filter(i=>i.group==='required'&&!i.ok).length;
    $('#sc_sum').innerHTML=miss?`<span class="warn">${j.required_ok} of ${j.required_total} required items ready</span> · ${miss} still to install`:`<span class="ok">All ${j.required_total} required items are ready.</span> Optional extras below.`;
-   $('#setupcard').style.borderColor=miss?'var(--warn)':'';
    $('#ps_sum').textContent=`${j.required_ok}/${j.required_total} required ready`;
    if(miss&&!SU.autoOpened){SU.autoOpened=true;panelOpen('p_setup');SU.items.forEach(i=>{if(i.group==='required'&&!i.ok&&i.auto)SU.sel.add(i.id)})}
    renderSetup()}catch(e){$('#sc_sum').textContent=e.message}}
@@ -587,7 +618,7 @@ async function installSetup(ids){
   try{const r=await post('/api/setup/install',{ids});SU.skipped=r.skipped;SU.restart=r.needs_restart;
    if(!r.id){SU.last={label:'Nothing to install',state:'done',log:r.skipped.map(s=>s.id+': '+s.reason).join('\n'),elapsed:0,step:''};renderSetup();return}
    SU.running=true;SU.last={label:'Installing',state:'running',log:'',elapsed:0,step:''};renderSetup();showConsole();
-   watchJob(r.id,j=>{showSetupJob(j);const d=$('#dsum');},j=>{SU.running=false;showSetupJob(j);toast(j.state==='done'?'Installation finished':'Installation stopped: see the log');SU.sel.clear();loadSetup()})}
+   watchJob(r.id,j=>{showSetupJob(j);},j=>{SU.running=false;showSetupJob(j);toast(j.state==='done'?'Installation finished':'Installation stopped: see the log');SU.sel.clear();loadSetup()})}
   catch(e){toast(e.message)}}
 $('#sc_open').onclick=()=>{panelOpen('p_setup');loadSetup()};
 panelInit('p_setup');
@@ -729,7 +760,7 @@ async function bsAction(a){
    if(a==='fix_sheet'||a==='i5rc'){if(!BS.run)return toast('Choose a run first');return bsJob({op:'fix_sheet',run:BS.run,variant:a==='i5rc'?'i5rc':'fixed'},'Creating and uploading the corrected sheet…')}
    if(a==='install_bs'){SU.sel.add('basespace');panelOpen('p_setup');return loadSetup()}
    if(a==='change_workspace')return openWd();
-   if(a==='upload'){showWiz();return toast('Choose "Illumina BaseSpace" as the splitting method in the setup window: it uploads the run for you.')}
+   if(a==='upload'){gotoStep('demux');return toast('Choose "Illumina BaseSpace" as the splitting method: it uploads the run for you.')}
    if(a==='unarchive')return toast('Open the run in BaseSpace and press Unarchive (restoring can take hours).');
    if(a==='retry'||a==='doctor'||a==='recheck'){BS.tab=a==='retry'?'run':'check';bsTabs();return a==='retry'?bsRender():bsDoctor()}
    if(a.startsWith('diagnose:'))return bsDiagnose(a.slice(9))
@@ -811,4 +842,482 @@ async function bsDiagnose(id){BS.tab='acct';bsTabs();if(!$('#bx_diag'))await bsA
     ${d.findings.length?d.findings.map(findingHtml).join(''):'<div class="wdr">No known cause matched. Read the log lines below or open the session in BaseSpace.</div>'}
     ${d.log_lines.length?`<pre style="max-height:200px;background:#0f1722;color:#d8e1ee;padding:8px;border-radius:6px;font-size:12px;white-space:pre-wrap">${esc(d.log_lines.join('\n'))}</pre>`:''}
     <div class="mut">Log files in BaseSpace: ${esc((d.logs||[]).map(l=>l.name).join(', ')||'none')}</div>`;bindActs(el)}catch(e){el.innerHTML='<div class="wdr bad">'+esc(e.message)+'</div>'}}
+
+/* =====================================================================================================
+   Pipeline builder: the workflow panel (left) lists the steps; the selected step's options are on the
+   right. Optional steps are switched on and off through the same setting a command-line user would
+   leave blank. Everything a run needs is validated here before it is sent, and again by the server.
+   ===================================================================================================== */
+const PIPE={phases:[],steps:[]};
+const MODES=[
+ ['check','Check files only','Validates the sample sheet and metadata and reconciles sample IDs. Takes seconds.'],
+ ['pilot','Quick test','Splits only the first tiles of lane 1 (about 0.3% of the run) and runs the whole pipeline. Proves the setup works; too little data for full genomes.'],
+ ['full','Full run','Everything, on all the data.']];
+const KIND_LABEL={bcl:'Sequencing run (BCL)',fastq:'FASTQ reads',fasta:'FASTA genomes',mixed:'FASTQ and FASTA together',unknown:'nothing usable'};
+const METHODS={local:'On this computer',basespace:'Illumina BaseSpace',both:'Both, then compare'};
+const ico=(n,c='')=>`<svg class="ico ${c}"><use href="#i-${n}"/></svg>`;
+
+/* ---------- state helpers ---------- */
+const stepById=id=>PIPE.steps.find(s=>s.id===id);
+S.vf=null;S.vseq=0;S.vtimer=null;S.vbusy=false;
+const phaseTitle=id=>(PIPE.phases.find(p=>p.id===id)||{}).title||id;
+const pdef=id=>S.schema.find(p=>p.id===id);
+const baseOf=p=>p.id in S.saved?S.saved[p.id]:p.default;
+const effOf=p=>p.id in S.cfg.params?S.cfg.params[p.id]:baseOf(p);
+const eff=id=>effOf(pdef(id));
+function setParam(id,val){const p=pdef(id);if(String(val)===String(baseOf(p)))delete S.cfg.params[id];else S.cfg.params[id]=val}
+const fileName=p=>String(p||'').split(/[\\/]/).filter(Boolean).pop()||'';
+function dataKind(){const t=S.cfg.input_type;if(t&&t!=='auto')return t;const k=S.det&&S.det.kind;return(k==='bcl'||k==='fastq'||k==='fasta')?k:null}
+const modeName=()=>(MODES.find(m=>m[0]===S.cfg.mode)||[0,'this mode'])[1];
+const applicable=st=>st.applies.includes(dataKind()||'bcl');
+const inMode=st=>st.modes.includes(S.cfg.mode);
+const gateIds=st=>st.gate?[st.gate.param,...(st.gate.also||[])]:[];
+const pathSet=st=>gateIds(st).some(id=>String(eff(id)||'').trim()!=='');
+function isOn(st){if(!st.optional)return true;if(st.id in S.on)return S.on[st.id];
+  return st.gate.kind==='bool'?!!eff(st.gate.param):pathSet(st)}
+function setOn(st,on){S.on[st.id]=on;const g=st.gate;
+  if(g.kind==='bool'){setParam(g.param,on);return}
+  if(!on){gateIds(st).forEach(id=>{const v=String(eff(id)||'');if(v)S.stash[id]=v;S.cfg.params[id]=''})}
+  else gateIds(st).forEach(id=>{if(S.stash[id]!==undefined)setParam(id,S.stash[id]);else if(String(eff(id)||'')===''&&String(baseOf(pdef(id)))!=='')setParam(id,baseOf(pdef(id)))})}
+function fixMode(){const k=dataKind();if(k&&k!=='bcl'&&S.cfg.mode==='pilot')S.cfg.mode='full'}
+
+/* what still has to be done before this can start */
+/* what blocks a start: the server's findings (the same checks /api/start enforces), or quick local ones until they arrive */
+function issues(){
+  if(S.vf)return S.vf.filter(f=>f.level==='error').map(f=>({step:f.step,text:f.message,field:f.field,fix:f.fix,code:f.code}));
+  return localIssues()}
+const stepFindings=id=>(S.vf||[]).filter(f=>f.step===id);
+const warnCount=id=>stepFindings(id).filter(f=>f.level==='warning').length;
+function localIssues(){const out=[],k=dataKind(),add=(step,text)=>out.push({step,text});
+  if(!S.det||!k)add('data',S.det&&S.det.kind==='mixed'?'Choose which data type to use (FASTQ or FASTA).':'Choose the data to analyse.');
+  else if((k==='fastq'||k==='fasta')&&!S.det.n_samples)add('data','No usable samples were found in the chosen folder.');
+  if(k==='bcl'&&S.run&&!S.run.has_bcl&&S.cfg.mode!=='check')add('data','No BCL data in this folder: choose the run folder itself, or switch to “Check files”.');
+  const sheet=stepById('sheet');
+  if(k==='bcl'&&inMode(sheet)){if(!S.cfg.samplesheet)add('sheet','Choose the SampleSheet.');if(!S.cfg.metadata)add('sheet','Choose the metadata workbook.')}
+  const refs=stepById('refs');if(applicable(refs)&&inMode(refs)&&!S.cfg.refs)add('refs','Choose or download a reference panel.');
+  const dm=stepById('demux');
+  if(applicable(dm)&&inMode(dm)&&String(eff('demux_method'))!=='local'&&!eff('bs_confirm'))add('demux','Confirm that the run may be uploaded to Illumina’s cloud, or split on this computer.');
+  PIPE.steps.filter(s=>s.optional&&applicable(s)&&inMode(s)&&isOn(s)&&s.gate.kind==='path'&&!pathSet(s)).forEach(s=>add(s.id,'Choose the file for this step, or switch it off.'));
+  return out}
+function stepState(st,iss){
+  if(S.live&&S.live[st.id])return S.live[st.id];
+  if(!applicable(st))return 'na';if(!inMode(st))return 'skip';
+  if(st.optional&&!isOn(st))return 'off';
+  if((iss||issues()).some(i=>i.step===st.id))return 'attn';
+  if(warnCount(st.id))return 'warn';
+  /* green = you set it up; blue ring = nothing to choose here, the defaults apply */
+  if(st.id==='data')return 'ok';
+  if(st.id==='sheet')return (dataKind()==='bcl'||S.cfg.metadata)?'ok':'ready';
+  if(st.id==='refs')return S.cfg.refs?'ok':'ready';
+  if(st.optional)return 'ok';
+  return 'ready'}
+function subtitle(st,state,iss){
+  if(state==='na')return 'Not used for '+(KIND_LABEL[dataKind()]||'this data');
+  if(state==='skip')return 'Not part of “'+modeName()+'”';
+  if(state==='off')return 'Off · optional';
+  if(state==='warn')return warnCount(st.id)+' warning'+(warnCount(st.id)===1?'':'s')+' · see details'
+  if(state==='running')return 'Running…';if(state==='done')return 'Done';if(state==='failed')return 'Failed';
+  const mine=iss.find(i=>i.step===st.id);if(mine)return mine.text;
+  switch(st.id){
+   case 'data':if(!S.det)return 'Not chosen';return dataKind()==='bcl'?(KIND_LABEL.bcl+(S.run&&S.run.lanes?' · '+S.run.lanes.length+' lanes':'')):(KIND_LABEL[dataKind()]||'')+' · '+(S.det.n_samples??0)+' samples';
+   case 'sheet':return dataKind()==='bcl'?'Sheet and metadata set':(S.cfg.metadata?'Sample table set':'Optional table not set');
+   case 'demux':return METHODS[String(eff('demux_method'))]||'';
+   case 'refs':return fileName(S.cfg.refs);
+   case 'run':return S.cfg.run_name||'Name the run';
+  }
+  if(st.optional){const f=gateIds(st).map(id=>fileName(eff(id))).filter(Boolean)[0];return 'On'+(f?' · '+f:'')}
+  return st.short}
+
+/* ---------- views and drawer ---------- */
+const VIEWS=['pipeline','runs','setup','bs','git','rep'];
+function showView(v){S.view=v;VIEWS.forEach(n=>{const e=$('#v_'+n);if(e)e.hidden=n!==v});
+  document.querySelectorAll('.navitem').forEach(b=>b.setAttribute('aria-current',b.dataset.view===v?'page':'false'));
+  renderSteps();closeDrawer()}
+function openDrawer(){document.body.classList.add('nav-open');$('#navtoggle').setAttribute('aria-expanded','true')}
+function closeDrawer(){document.body.classList.remove('nav-open');$('#navtoggle').setAttribute('aria-expanded','false')}
+$('#navtoggle').onclick=()=>document.body.classList.contains('nav-open')?closeDrawer():openDrawer();
+$('#scrim').onclick=closeDrawer;
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.body.classList.contains('rp-open'))closeReports();else closeDrawer()}});
+addEventListener('resize',()=>{if(innerWidth>980)closeDrawer()});
+function panelOpen(id){const v={p_setup:'setup',p_bs:'bs',p_git:'git',p_rep:'rep'}[id]||'pipeline';const p=$('#'+id);if(p){p.hidden=false;p.classList.remove('min')}showView(v);scrollTo({top:0})}
+document.querySelectorAll('.navitem').forEach(b=>{if(b.id==='nv_runs')b.onclick=()=>{showView('runs');loadRuns();loadTree()}});
+$('#nv_runs').dataset.view='runs';
+function gotoStep(id){S.view='pipeline';S.step=id;S.showMon=false;S._reveal=true;showView('pipeline');renderMain();scrollTo({top:0});
+  const h=$('#stephead h2');if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true})}}
+
+/* ---------- the workflow panel ---------- */
+function renderSteps(){
+  if(!PIPE.steps.length)return;
+  const iss=issues(),running=S.jobj&&S.jobj.state==='running';let h='',last='',n=0;
+  PIPE.steps.forEach(st=>{n++;
+    if(st.phase!==last){last=st.phase;h+=`<li class="phase" role="presentation">${esc(phaseTitle(st.phase))}</li>`}
+    const state=stepState(st,iss),active=S.view==='pipeline'&&!S.showMon&&S.step===st.id;
+    const icon=(state==='ok'||state==='done')?ico('check'):state==='attn'?'!':state==='failed'?'×':String(n);
+    const on=isOn(st),can=applicable(st)&&inMode(st)&&!running;
+    const sw=st.optional?`<label class="sw" title="${on?'Switch this step off':'Switch this step on'}"><input type="checkbox" role="switch" data-sw="${st.id}" aria-label="Run: ${esc(st.title)}" ${on?'checked':''} ${can?'':'disabled'}><i></i></label>`:'';
+    h+=`<li class="step ${state}${active?' active':''}" data-id="${st.id}"><button class="sb" data-go="${st.id}"${active?' aria-current="step"':''}><span class="num">${icon}</span><span class="tx"><b>${esc(st.title)}</b><small>${esc(subtitle(st,state,iss))}</small></span></button>${sw}</li>`});
+  $('#steps').innerHTML=h;
+  const act=document.querySelector('#steps .step.active');if(act&&S._reveal){act.scrollIntoView({block:'nearest'});S._reveal=false}
+  $('#steps').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>gotoStep(b.dataset.go));
+  $('#steps').querySelectorAll('[data-sw]').forEach(i=>i.onchange=()=>{const st=stepById(i.dataset.sw);setOn(st,i.checked);saveDraft();
+    if(i.checked&&st.gate.kind==='path'&&!pathSet(st)){toast('Choose the file for “'+st.title+'” to finish switching it on');gotoStep(st.id)}
+    else{renderSteps();if(S.view==='pipeline'&&!S.showMon&&S.step===st.id)renderMain()}});
+  document.querySelectorAll('#modeseg [data-mode]').forEach(b=>{b.setAttribute('aria-pressed',String(S.cfg.mode===b.dataset.mode));
+    b.disabled=b.dataset.mode==='pilot'&&!!dataKind()&&dataKind()!=='bcl'});
+  const runs=PIPE.steps.filter(s=>s.id!=='run'&&applicable(s)&&inMode(s)&&isOn(s)).length,off=PIPE.steps.filter(s=>s.optional&&applicable(s)&&inMode(s)&&!isOn(s)).length;
+const nW=(S.vf||[]).filter(f=>f.level==='warning').length;
+  $('#sb_sum').innerHTML=S.vbusy&&!running?`<span class="vstate"><i class="spin"></i>Checking your setup…</span>`:running?`<b>Run in progress.</b> ${esc(S.jobj.step||'')}`:iss.length?`<b>${runs}</b> steps will run${off?`, ${off} optional off`:''} · <span style="color:var(--bad)">${iss.length} error${iss.length===1?'':'s'}</span>${nW?` · <span style="color:var(--warn)">${nW} warning${nW===1?'':'s'}</span>`:''}`:`<b>${runs}</b> steps will run${off?`, ${off} optional off`:''} · <span style="color:var(--ok)">${S.vf?'checks passed':'ready'}</span>${nW?` · <span style="color:var(--warn)">${nW} warning${nW===1?'':'s'}</span>`:''}`;
+  $('#sb_lbl').textContent=running?'View progress':S.cfg.mode==='check'?'Check my files':S.cfg.mode==='pilot'?'Start quick test':'Start full run';
+  const rs=$('#runs_sum');if(rs&&!rs.dataset.set)rs.textContent='Your runs and files'}
+$('#sb_start').onclick=async()=>{if(S.jobj&&S.jobj.state==='running'){S.showMon=true;S.view='pipeline';showView('pipeline');renderMain();return}
+  await validateNow();const iss=issues();if(iss.length){toast(iss[0].text);gotoStep(iss[0].step);return}startRun()};
+document.querySelectorAll('#modeseg [data-mode]').forEach(b=>b.onclick=()=>{S.cfg.mode=b.dataset.mode;fixMode();saveDraft();renderSteps();if(S.view==='pipeline'&&!S.showMon)renderMain()});
+
+/* ---------- fields generated from the settings schema ---------- */
+function fieldHtml(p){
+  const v=effOf(p),chg=p.id in S.cfg.params&&String(S.cfg.params[p.id])!==String(baseOf(p)),id='f_'+p.id;let inp;
+  const rst=`<button class="rst" type="button" data-r="${p.id}" title="Back to default (${esc(baseOf(p)===''?'blank':baseOf(p))})">↺ default</button>`;
+  if(p.kind==='bool')return `<div class="fld tog${chg?' chg':''}" data-f="${p.id}"><div class="ctl"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="${id}" data-p="${p.id}" ${v?'checked':''}> <span>${esc(p.label)}</span></label>${rst}</div>${p.help?`<div class="h">${esc(p.help)}</div>`:''}</div>`;
+  if(p.kind==='choice')inp=`<select id="${id}" data-p="${p.id}">${p.choices.map(c=>`<option ${String(v)===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
+  else if(p.kind==='int'||p.kind==='float')inp=`<input type="number" id="${id}" data-p="${p.id}" value="${esc(v)}" min="${p.min}" max="${p.max}" step="${p.kind==='int'?1:'any'}">`;
+  else if(p.kind==='path')inp=`<input type="text" id="${id}" data-p="${p.id}" value="${esc(v)}" placeholder="not set"><button class="sec" type="button" data-b="${p.id}">Browse…</button>`;
+  else inp=`<input type="text" id="${id}" data-p="${p.id}" value="${esc(v)}">`;
+  return `<div class="fld${chg?' chg':''}" data-f="${p.id}"><label for="${id}">${esc(p.label)}</label><div class="ctl">${inp}${rst}</div>${p.help?`<div class="h">${esc(p.help)}</div>`:''}</div>`}
+function fieldsHtml(ids,{groups=true}={}){
+  const ps=ids.map(pdef).filter(Boolean);if(!ps.length)return '';
+  const files=ps.filter(p=>p.kind==='path'),rest=ps.filter(p=>p.kind!=='path');
+  /* files first, then the thresholds: the schema's own group names mix several steps */
+  if(groups&&files.length&&rest.length)return `<div class="grp">Files</div>${files.map(fieldHtml).join('')}<div class="grp">Options</div>${rest.map(fieldHtml).join('')}`;
+  return ps.map(fieldHtml).join('')}
+function bindFields(root){
+  root.querySelectorAll('[data-p]').forEach(el=>{const p=pdef(el.dataset.p);
+    el.onchange=()=>{setParam(p.id,p.kind==='bool'?el.checked:el.value);const chg=p.id in S.cfg.params;el.closest('.fld').classList.toggle('chg',chg);
+      saveDraft();renderSteps();if(p.id==='demux_method')renderMain()}});
+  root.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{delete S.cfg.params[b.dataset.r];saveDraft();renderSteps();renderMain()});
+  root.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const id=b.dataset.b;pick('Choose a file or folder','file',eff(id)||S.cfg.run_dir||S.cfg.input_path||'',pp=>{setParam(id,pp);saveDraft();renderSteps();renderMain()})})}
+
+/* ---------- validation: ask the server, show the findings where they can be fixed ---------- */
+const LEVEL_CLASS={error:'badc',warning:'warnc',info:'infoc'};
+function findingsHtml(stepId){
+  /* a finding that belongs to a field on the page is shown under that field, not twice */
+  return stepFindings(stepId).filter(f=>!f.field||!(S.present&&S.present.has(f.field))).map(f=>callout(`<b>${esc(f.message)}</b>${f.fix?`<span class="fix">${esc(f.fix)}</span>`:''}`,LEVEL_CLASS[f.level]||'')).join('')}
+function paintFieldMessages(){
+  document.querySelectorAll('[data-f]').forEach(el=>{
+    const ids=el.dataset.f.split(' '),fs=(S.vf||[]).filter(f=>ids.includes(f.field));
+    let m=el.nextElementSibling;if(!(m&&m.classList.contains('fmsg'))){m=document.createElement('div');m.className='fmsg';el.insertAdjacentElement('afterend',m)}
+    m.innerHTML=fs.map(f=>`<div class="fm ${f.level}">${esc(f.message)}${f.fix?' — '+esc(f.fix):''}</div>`).join('');
+    el.classList.toggle('bad',fs.some(f=>f.level==='error'));el.classList.toggle('warnf',!fs.some(f=>f.level==='error')&&fs.some(f=>f.level==='warning'))})}
+function paintValidation(){
+  S.present=new Set([...document.querySelectorAll('[data-f]')].flatMap(e=>e.dataset.f.split(' ')));
+  const f=$('#stepfind');if(f&&S.view==='pipeline'&&!S.showMon){const st=stepById(S.step);f.innerHTML=st?findingsHtml(st.id):''}
+  paintFieldMessages();const r=$('#revf');if(r)r.innerHTML=reviewFindingsHtml()}
+function validatePayload(){return {...S.cfg,params:buildParams(),kind:S.cfg.mode==='check'?'prepare':'all'}}
+function queueValidate(delay=450){if(!PIPE.steps.length)return;clearTimeout(S.vtimer);S.vtimer=setTimeout(runValidate,delay)}
+async function runValidate(){
+  if(!PIPE.steps.length||S.job&&S.jobj&&S.jobj.state==='running')return;
+  const seq=++S.vseq;S.vbusy=true;renderSteps();
+  try{const j=await post('/api/validate',validatePayload());if(seq!==S.vseq)return;S.vf=j.findings}
+  catch(e){if(seq!==S.vseq)return;S.vf=null}      // an older server: fall back to the quick local checks
+  S.vbusy=false;renderSteps();paintValidation()}
+async function validateNow(){clearTimeout(S.vtimer);await runValidate()}
+function reviewFindingsHtml(){
+  const f=S.vf;if(!f)return S.vbusy?'<div class="vstate"><i class="spin"></i>Checking your setup…</div>':'';
+  const by=(lv)=>f.filter(x=>x.level===lv);
+  const grp=(lv,title,cls)=>{const m=by(lv);if(!m.length)return '';
+    return `<div class="callout ${cls}"><b>${m.length} ${title}${m.length===1?'':'s'}</b><ul>${m.map(x=>`<li>${esc(x.message)} <a href="#" data-goto="${x.step}">${esc((stepById(x.step)||{}).title||x.step)}</a></li>`).join('')}</ul></div>`};
+  const body=grp('error','error','badc')+grp('warning','warning','warnc')+grp('info','note','infoc');
+  return body||'<div class="callout okc"><b>All checks passed.</b>Nothing in this setup is expected to fail.</div>'}
+
+/* ---------- the right-hand panel ---------- */
+const callout=(t,k='')=>`<div class="callout ${k}">${t}</div>`;
+function renderMain(){S.showMon&&S.job?renderMonitor():renderStep();renderSteps();if(!S.showMon)paintValidation()}
+function renderStep(){
+  const st=stepById(S.step)||PIPE.steps[0];S.step=st.id;
+  const idx=PIPE.steps.indexOf(st),k=dataKind(),app=applicable(st),inm=inMode(st),on=isOn(st);
+  let chips=`<span class="chip ${st.optional?'opt':''}">${st.optional?'Optional':'Required'}</span>`;
+  if(!app)chips+=`<span class="chip na">Not used for ${esc(KIND_LABEL[k]||'this data')}</span>`;
+  else if(!inm)chips+=`<span class="chip na">Not part of “${esc(modeName())}”</span>`;
+  else if(st.optional)chips+=`<span class="chip ${on?'on':'offc'}">${on?'On':'Off'}</span>`;
+  let head=`<div class="sh"><div class="crumb"><span>${esc(phaseTitle(st.phase))}</span><span>·</span><span>Step ${idx+1} of ${PIPE.steps.length}</span></div><h2>${esc(st.title)} ${chips}</h2><p class="lead">${esc(st.short)}</p></div>`;
+  if(st.optional&&app&&inm)head+=`<div class="enable"><div><b>${on?'This step will run':'This step is switched off'}</b><span class="mut">${on?'Switch it off to skip it; your settings are kept.':'Switch it on to set it up. Nothing runs until you start the pipeline.'}</span></div><label class="sw big"><input type="checkbox" role="switch" id="bigsw" aria-label="Run: ${esc(st.title)}" ${on?'checked':''}><i></i></label></div>`;
+  $('#stephead').innerHTML=head;
+  let note='';
+  if(!app)note=callout(`<b>This step is not used for ${esc(KIND_LABEL[k]||'this data')}.</b>The pipeline skips it automatically.`);
+  else if(!inm)note=callout(`<b>This step is not part of “${esc(modeName())}”.</b>Change the run mode in the left panel to include it.`);
+  const editable=app&&inm&&(!st.optional||on);
+  let left='<div class="fnd" id="stepfind">'+findingsHtml(st.id)+'</div>';
+  if(st.widget==='data')left+=wDataHtml();
+  else if(st.widget==='sheet')left+=wSheetHtml();
+  else if(st.widget==='demux')left+=wDemuxHtml();
+  else if(st.widget==='refs')left+=wRefsHtml();
+  else if(st.widget==='review')left+=wReviewHtml();
+  const skip=st.widget==='demux'?['demux_method','mismatches','i2','lanes','pilot_tiles','workers','compare_deep','pipeline_fastq','bs_confirm','bs_experiment_name','bs_cli','bs_use_run_sheet','bs_replace_partial','bs_download','bs_subset_n','bs_tiles','bs_poll_seconds']:[];
+  const ids=st.params.filter(p=>!skip.includes(p));
+  if(ids.length)left+=(st.widget&&st.widget!=='review'?'<div class="grp">Settings</div>':'')+fieldsHtml(ids);
+  if(!left)left=`<p class="mut" style="margin:0">${st.optional?'':'Nothing to set here: this step has no settings. '}It runs automatically with the settings of the steps around it.</p>`;
+  const about=`<aside class="card about"><div class="cap">What it does</div><p class="does">${esc(st.does)}</p><div class="cap">What it needs</div><ul>${st.needs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="cap">What you get</div><ul>${st.makes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></aside>`;
+  const prev=PIPE.steps[idx-1],next=PIPE.steps[idx+1];
+  $('#stepbody').innerHTML=`${note}<div class="cols"><section class="card" id="settings"><div class="${editable?'':'dim'}" ${editable?'':'inert'}>${left}</div></section>${about}</div>
+   <div class="snav"><span>${prev?`<button class="sec" data-go="${prev.id}">${ico('left')} ${esc(prev.title)}</button>`:''}</span><span>${next?`<button data-go="${next.id}">${esc(next.title)} ${ico('right')}</button>`:''}</span></div>`;
+  $('#stepbody').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>gotoStep(b.dataset.go));
+  const bs=$('#bigsw');if(bs)bs.onchange=()=>{setOn(st,bs.checked);saveDraft();renderMain()};
+  bindFields($('#stepbody'));
+  if(st.widget==='data')bindData();else if(st.widget==='sheet')bindSheet();else if(st.widget==='demux')bindDemux();else if(st.widget==='refs')bindRefs();else if(st.widget==='review')bindReview()}
+
+/* ---------- Data ---------- */
+function wDataHtml(){const t=S.cfg.input_type||'auto';
+  return `<div class="fld" data-f="run_dir input_path"><label for="rd">Where is your data?</label><div class="ctl"><input type="text" id="rd" value="${esc(S.cfg.input_path||S.cfg.run_dir)}" placeholder="Paste a path, or use Browse"><button class="sec" id="brd" type="button">Folder…</button><button class="sec" id="brf1" type="button">File…</button></div>
+   <div class="h">A sequencing run folder (BCL), a folder of FASTQ reads (paired or single-end, .gz or not, any file naming), or FASTA genomes (one file per genome, or many in one file). GenoSuv recognises which it is.</div></div>
+   <div class="fld" data-f="input_type"><label for="itype">Data type</label><select id="itype">${[['auto','Detect automatically'],['bcl','Sequencing run (BCL)'],['fastq','FASTQ reads'],['fasta','FASTA genomes']].map(([v,l])=>`<option value="${v}" ${t===v?'selected':''}>${l}</option>`).join('')}</select></div>
+   <div id="det"></div>`}
+function bindData(){
+  $('#itype').onchange=()=>{S.cfg.input_type=$('#itype').value;if($('#rd').value.trim())detect();else{fixMode();saveDraft();renderSteps()}};
+  $('#brd').onclick=()=>pick('Choose the folder','dir',$('#rd').value,p=>{$('#rd').value=p;detect()});
+  $('#brf1').onclick=()=>pick('Choose a FASTQ or FASTA file','file',$('#rd').value,p=>{$('#rd').value=p;detect()});
+  $('#rd').onchange=detect;$('#rd').onkeydown=e=>{if(e.key==='Enter')detect()};
+  if($('#rd').value.trim()&&!S.det)detect();else showDet()}
+async function detect(){const p=$('#rd').value.trim();if(!p)return;const d=$('#det');if(d)d.innerHTML='<span class="mut">Looking…</span>';
+  const t=$('#itype').value;S.cfg.input_type=t;
+  try{S.det=await api('/api/inputs/detect?path='+encodeURIComponent(p)+'&type='+encodeURIComponent(t));S.run=null;
+    if(S.det.kind==='bcl'||t==='bcl'){try{S.run=await api('/api/detect?path='+encodeURIComponent(p))}catch(e){}}
+    adoptDetection(p)}
+  catch(e){S.det=null;S.run=null;const d2=$('#det');if(d2)d2.innerHTML='<div class="callout badc">'+esc(e.message)+'</div>'}
+  fixMode();showDet();saveDraft();renderSteps()}
+function adoptDetection(p){const k=dataKind(),changed=p!==(S.cfg.run_dir||S.cfg.input_path);
+  if(changed){S.cfg.samplesheet='';S.cfg.metadata='';S.cfg.metadata_map={};S.mdp=null}
+  if(k==='bcl'){S.cfg.run_dir=p;S.cfg.input_path='';if(S.run){if(!S.cfg.samplesheet&&S.run.samplesheet)S.cfg.samplesheet=S.run.samplesheet;if(!S.cfg.metadata&&S.run.metadata)S.cfg.metadata=S.run.metadata}}
+  else if(k==='fastq'||k==='fasta'){S.cfg.input_path=p;S.cfg.run_dir='';S.cfg.samplesheet=''}
+  if(!S.nameTouched&&(k==='bcl'||k==='fastq'||k==='fasta'))S.cfg.run_name=fileName(p).replace(/\.[A-Za-z0-9.]+$/,'').replace(/[^A-Za-z0-9 _.-]/g,'_').slice(0,40)||'run'}
+function showDet(){const d=$('#det'),r=S.det;if(!d)return;if(!r){d.innerHTML='';return}
+  const k=dataKind();let h='';
+  const ok=k==='bcl'?!!(S.run&&S.run.has_bcl):((k==='fastq'||k==='fasta')&&r.n_samples);
+  const tiles=[];
+  h+=`<div class="callout ${ok?'okc':'warnc'}"><b>${esc(KIND_LABEL[r.kind]||r.kind)}${ok?'':k==='bcl'?' — no BCL data in this folder':' — cannot be used as it is'}</b>`;
+  if(r.kind==='bcl'){const b=S.run||{};h+=`${b.has_bcl?'BCL data found':'No BCL data found in this folder'} · ${b.lanes?.length||0} lanes${b.clusters?' · '+(b.clusters/1e6).toFixed(0)+' M clusters':''}${(b.notes||[]).map(n=>'<br>'+esc(n)).join('')}`}
+  else if(r.kind==='mixed')h+=`${r.n_fastq} FASTQ and ${r.n_fasta} FASTA files found. Choose the data type above to say which to use.`;
+  else if(r.n_samples!==undefined)h+=`${r.n_samples} sample${r.n_samples===1?'':'s'} · ${esc(r.layout||'')} · ${r.n_files||0} files${r.bytes?' · '+gb(r.bytes):''}`;
+  h+='</div>';
+  if(r.samples?.length)h+=`<details class="more"><summary>Samples found (${r.n_samples})</summary><div class="mut" style="max-height:180px;overflow:auto">`+r.samples.map(x=>`${esc(x.id)} <span style="opacity:.7">· ${esc(x.info||'')}</span>`).join('<br>')+'</div></details>';
+  if(r.id_changes?.length)h+=`<details class="more"><summary>${r.id_changes.length} sample name${r.id_changes.length===1?'':'s'} tidied for the pipeline</summary><div class="mut">`+r.id_changes.map(c=>esc(Array.isArray(c)?c.join(' → '):JSON.stringify(c))).join('<br>')+'</div></details>';
+  if(r.warnings?.length)h+=`<div class="callout warnc"><b>${r.n_warnings||r.warnings.length} thing${(r.n_warnings||r.warnings.length)===1?'':'s'} to know</b><ul>${r.warnings.slice(0,8).map(w=>'<li>'+esc(w)+'</li>').join('')}</ul></div>`;
+  d.innerHTML=h}
+
+/* ---------- Sample sheet & metadata ---------- */
+function wSheetHtml(){const k=dataKind();
+  if(!k)return callout('<b>Choose your data first.</b>The files this step needs depend on the kind of data.','warnc')+'';
+  if(k==='bcl')return `<div class="fld" data-f="samplesheet"><label for="ss">SampleSheet (.csv)</label><div class="ctl"><input type="text" id="ss" value="${esc(S.cfg.samplesheet)}"><button class="sec" id="bss" type="button">Browse…</button></div><div class="h">The Illumina sample sheet for this run. If it has errors (for example 151 cycles on a 145-cycle run) a repaired copy is made; the original is never changed.</div></div>
+    <div class="fld" data-f="metadata"><label for="md">Metadata workbook (.xlsx)</label><div class="ctl"><input type="text" id="md" value="${esc(S.cfg.metadata)}"><button class="sec" id="bmd" type="button">Browse…</button></div><div class="h">One row per sample: place, dates, Ct values, outcome. Sample IDs are matched to the sheet.</div></div>
+    <div style="margin:4px 0 14px"><button class="sec" id="chk" type="button">Check these files now</button> <span class="mut">Takes seconds; no reads are touched.</span></div>`;
+  return `<div class="fld" data-f="metadata"><label for="md">Sample information table <span class="mut">(optional: .xlsx, .csv or .tsv)</span></label><div class="ctl"><input type="text" id="md" value="${esc(S.cfg.metadata)}" placeholder="not needed: only sample names are required"><button class="sec" id="bmd" type="button">Browse…</button></div>
+    <div class="h">Adds place, date, age, sex, Ct and outcome to the report. Without it the analysis still runs; those tables are left out.</div></div><div id="mapw"></div>`}
+function bindSheet(){
+  const set=(id,key)=>{const e=$(id);if(e)e.onchange=()=>{S.cfg[key]=e.value.trim();saveDraft();renderSteps();if(key==='metadata'&&dataKind()!=='bcl')mapUi()}};
+  set('#ss','samplesheet');set('#md','metadata');
+  const root=S.cfg.run_dir||S.cfg.input_path||'';
+  const b1=$('#bss');if(b1)b1.onclick=()=>pick('Choose the SampleSheet','file',root,p=>{S.cfg.samplesheet=p;saveDraft();renderMain()});
+  const b2=$('#bmd');if(b2)b2.onclick=()=>pick('Choose the metadata file','file',root,p=>{S.cfg.metadata=p;saveDraft();renderMain()});
+  const c=$('#chk');if(c)c.onclick=async()=>{if(!S.cfg.samplesheet||!S.cfg.metadata)return toast('Choose both files first');
+    try{const j=await post('/api/start',{...S.cfg,kind:'prepare',mode:'check',run_name:S.cfg.run_name||'check'});monitor(j.id,{kind:'check',title:'Checking your files'})}catch(e){toast(e.message)}};
+  if(dataKind()!=='bcl')mapUi()}
+async function mapUi(){const w=$('#mapw'),p=(S.cfg.metadata||'').trim();if(!w)return;if(!p){w.innerHTML='';S.cfg.metadata_map={};return}
+  w.innerHTML='<div class="mut">Reading the table…</div>';
+  let m;try{m=await api('/api/inputs/metadata?path='+encodeURIComponent(p))}catch(e){w.innerHTML='<div class="callout badc">'+esc(e.message)+'</div>';return}
+  S.mdp=m;S.cfg.metadata_map=S.cfg.metadata_map||{};
+  const cur=h=>S.cfg.metadata_map[h]!==undefined?S.cfg.metadata_map[h]:(Object.entries(m.mapping).find(([f,hh])=>hh===h)||[''])[0];
+  w.innerHTML=`<details class="more" open><summary>Which column is which? (${m.n_rows} rows)</summary><div><div class="mut">${m.missing?.length?'<span class="warn">Not found: '+m.missing.map(esc).join(', ')+'</span><br>':''}Check the guesses; change any that are wrong.</div>
+   <table class="plan" style="margin-top:6px"><tr class="mut"><td>Column in your file</td><td>Example</td><td>Means</td></tr>`+
+   m.headers.map((h,i)=>`<tr><td>${esc(h)}</td><td class="mut">${esc(String((m.rows[0]||[])[i]??'').slice(0,24))}</td><td><select data-h="${esc(h)}"><option value="">(ignore)</option>${m.fields.map(f=>`<option value="${f}" ${cur(h)===f?'selected':''}>${f}</option>`).join('')}</select></td></tr>`).join('')+'</table></div></details>';
+  w.querySelectorAll('select[data-h]').forEach(x=>x.onchange=()=>{S.cfg.metadata_map[x.dataset.h]=x.value;saveDraft()})}
+
+/* ---------- Split reads ---------- */
+function wDemuxHtml(){
+  const cur=String(eff('demux_method')),bsr=(S.env||[]).find(c=>c.id==='basespace'),pf=String(eff('pipeline_fastq'));
+  const opt=(v,t,d)=>`<label class="opt"><input type="radio" name="dm" value="${v}" ${cur===v?'checked':''}><span><b>${t}</b><br><span class="mut">${d}</span></span></label>`;
+  let h=`<div class="fld"><label>How should reads be split by sample?</label>
+   ${opt('local','On this computer (default)','Private: nothing leaves this computer. Resumable after a failure or restart. No cost. Time depends on this computer.')}
+   ${opt('basespace','Illumina BaseSpace (BCL Convert in the cloud)','Uploads the whole run, Illumina splits it, then it is downloaded and converted. Vendor-validated. Needs internet, an account, iCredits and permission to send the data. The quick test does not shorten this.')}
+   ${opt('both','Both, then compare','Runs both and checks they agree (read counts, optionally the reads themselves). Pick which result feeds the pipeline.')}</div>`;
+  if(cur!=='local'){
+    const conf=!!eff('bs_confirm');
+    h+=`<div class="callout warnc"><b>Illumina BaseSpace</b>
+      <div class="row" style="border:0;padding:4px 0"><span class="dot ${bsr&&bsr.ok?'ok':'bad'}"></span><div style="flex:1">${esc(bsr?bsr.detail:'CLI not checked yet')}</div>${bsr&&!bsr.ok&&bsr.fix==='bs_login'?'<button id="bslogin" type="button">Sign in</button>':''}</div>
+      <label class="opt" data-f="bs_confirm" style="margin:8px 0 4px"><input type="checkbox" id="bsconf" ${conf?'checked':''}><span><b>I confirm this run may be uploaded to Illumina's cloud.</b><br><span class="mut">The raw run (patient-derived sequence data, possibly human reads) leaves this computer and may use iCredits and storage. Check your consent and data-sharing approvals first. This is asked every time and never remembered.</span></span></label>
+      ${cur==='both'?fieldsHtml(['pipeline_fastq'],{groups:false}):''}</div>`}
+  h+='<div class="grp">Splitting options</div>'+fieldsHtml(['mismatches','i2','lanes'].concat(S.cfg.mode==='pilot'?['pilot_tiles']:[]).concat(['workers']),{groups:false});
+  if(cur==='both'&&S.cfg.mode==='full')h+=fieldsHtml(['compare_deep'],{groups:false});
+  if(cur!=='local')h+=`<details class="more"><summary>BaseSpace options</summary><div>${fieldsHtml(['bs_experiment_name','bs_cli','bs_use_run_sheet','bs_replace_partial','bs_download','bs_subset_n','bs_tiles','bs_poll_seconds'],{groups:false})}</div></details>`;
+  return h}
+function bindDemux(){
+  document.querySelectorAll('input[name=dm]').forEach(x=>x.onchange=()=>{setParam('demux_method',x.value);saveDraft();renderMain()});
+  const c=$('#bsconf');if(c)c.onchange=()=>{setParam('bs_confirm',c.checked);renderSteps()};
+  const l=$('#bslogin');if(l)l.onclick=async()=>{try{const j=await post('/api/start',{kind:'bs_login',run_name:'setup',params:{bs_cli:eff('bs_cli')}});monitor(j.id,{kind:'setup',title:'Signing in to BaseSpace',onDone:()=>{S.env=null;loadEnv().then(()=>gotoStep('demux'))}})}catch(e){toast(e.message)}};
+  if(!S.env)loadEnv().then(()=>{if(S.step==='demux'&&!S.showMon)renderMain()})}
+
+/* ---------- Reference panel ---------- */
+function wRefsHtml(){return `<div class="fld" data-f="refs"><label for="rf">LASV reference panel (FASTA)</label><div class="ctl"><input type="text" id="rf" value="${esc(S.cfg.refs)}" placeholder="not chosen yet"><button class="sec" id="brf" type="button">Browse…</button><button class="sec" id="dlr" type="button">Download from NCBI</button></div>
+   <div class="h">A multi-FASTA whose ids look like accession|lineage|segment. The NCBI download builds a diverse, data-driven panel (needs internet; a few minutes). Its groups are not curated lineage names.</div></div>`}
+function bindRefs(){
+  const r=$('#rf');r.onchange=()=>{S.cfg.refs=r.value.trim();saveDraft();renderSteps()};
+  $('#brf').onclick=()=>pick('Choose the reference FASTA','file',S.cfg.refs||S.cfg.run_dir||S.cfg.input_path||'',p=>{S.cfg.refs=p;saveDraft();renderMain()});
+  $('#dlr').onclick=async()=>{try{const j=await post('/api/start',{kind:'fetch_refs',run_name:S.cfg.run_name||'run'});
+    monitor(j.id,{kind:'refs',title:'Downloading the reference panel',onDone:jj=>{if(jj.state==='done'&&jj.refs){S.cfg.refs=jj.refs;saveDraft()}}})}catch(e){toast(e.message)}}}
+
+/* ---------- Review & run ---------- */
+async function loadEnv(){try{S.env=(await api('/api/env')).checks}catch(e){S.env=null}try{S.ei=await api('/api/envinfo')}catch(e){S.ei=null}}
+function wReviewHtml(){
+  const k=dataKind(),iss=issues(),est=S.run&&S.run.est_fastq_bytes;
+  let h=`<div class="fld" data-f="run_name"><label for="rn">Run name</label><input type="text" id="rn" value="${esc(S.cfg.run_name)}" placeholder="for example lassa_2026_11"><div class="h">The folder this run is stored in, inside your working folder.</div></div>
+   <div class="fld"><label>How much to do</label><div class="modes">${MODES.filter(m=>m[0]!=='pilot'||!k||k==='bcl').map(([v,t,d])=>`<label class="opt"><input type="radio" name="m" value="${v}" ${S.cfg.mode===v?'checked':''}><b>${t}</b><span class="mut">${d}</span></label>`).join('')}</div></div>`;
+h+=`<div id="revf" class="revf">${S.vf?reviewFindingsHtml():(iss.length?`<div class="callout warnc"><b>${iss.length} thing${iss.length===1?'':'s'} to do before this can start</b><ul>${iss.map(i=>`<li>${esc(i.text)} <a href="#" data-goto="${i.step}">Go to “${esc(stepById(i.step).title)}”</a></li>`).join('')}</ul></div>`:reviewFindingsHtml())}</div>`;
+  h+=`<div class="grp">Plan</div><table class="plan">${PIPE.steps.filter(s=>s.id!=='run').map(s=>{const st=stepState(s,iss),lab={ok:'Will run',ready:'Will run',attn:'Needs input',off:'Off',na:'Not used',skip:'Not in this mode'}[st]||st;
+     return `<tr><td><a data-goto="${s.id}">${esc(s.title)}</a></td><td class="st"><span class="chip ${(st==='ok'||st==='ready')?'on':st==='attn'?'':'offc'}" ${st==='attn'?'style="background:#fdf0d5;color:#8a5200"':''}>${lab}</span></td></tr>`}).join('')}</table>`;
+  if(S.cfg.mode==='full'&&est)h+=`<div id="space" class="mut" style="margin-top:8px">Splitting writes about <b>${gb(est)}</b> of FASTQ files. <span id="spacemsg"></span></div>`;
+  h+=`<div class="grp">This computer</div><div id="envbox"><span class="mut">Checking your computer…</span></div>`;
+  h+=`<div class="grp">Performance</div>`;
+  return h}
+function bindReview(){
+  const rn=$('#rn');rn.onchange=()=>{S.cfg.run_name=rn.value.trim();S.nameTouched=true;saveDraft();renderSteps()};
+  document.querySelectorAll('input[name=m]').forEach(x=>x.onchange=()=>{S.cfg.mode=x.value;fixMode();saveDraft();renderMain()});
+  $('#stepbody').addEventListener('click',e=>{const a=e.target.closest('[data-goto]');if(a){e.preventDefault();gotoStep(a.dataset.goto)}});
+  // the performance fields were appended after the heading by renderStep; move the start button below them
+  const sn=document.querySelector('#stepbody .snav'),sec=$('#settings');
+  if(sec&&!$('#startrow')){const d=document.createElement('div');d.id='startrow';d.style.cssText='margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+    d.innerHTML=`<button class="big" id="rv_go" type="button">${ico('play')} <span>${S.cfg.mode==='check'?'Check my files':S.cfg.mode==='pilot'?'Start quick test':'Start full run'}</span></button><span class="mut" id="rv_msg"></span>`;sec.appendChild(d);
+    $('#rv_go').onclick=async()=>{await validateNow();const iss=issues();if(iss.length){toast(iss[0].text);gotoStep(iss[0].step);return}startRun()}}
+  renderEnv();
+  if(S.cfg.mode==='full'&&S.run&&S.run.est_fastq_bytes)api('/api/disk').then(f=>{const m=$('#spacemsg');if(m)m.innerHTML=f.free<S.run.est_fastq_bytes*1.1?`<span class="err">Not enough free space where runs are stored: ${gb(f.free)} free.</span>`:`Free space: ${gb(f.free)}.`}).catch(()=>{})}
+async function renderEnv(){
+  if(!S.env)await loadEnv();const b=$('#envbox');if(!b)return;
+  if(!S.env){b.innerHTML='<div class="callout badc">Could not check this computer.</div>';return}
+  let h='';
+  if(S.ei){const e=S.ei,r=e.recommendation,i=e.info;h+=`<div class="callout"><b>${esc(i.os_label)} (${esc(i.arch)})${i.wsl?' · inside WSL':''}</b>${i.resources.cpus} CPUs · ${i.resources.ram_gb} GB RAM · Python ${esc(i.python.version)} · pipeline runs ${i.pipeline_host==='wsl'?'inside WSL2':'natively'}<br>Tools run with: <b>${e.mode==='conda'?'a conda environment':'a Docker container'}</b> — ${esc(r.summary)}${(r.warnings||[]).map(w=>'<br><span class="warn">'+esc(w)+'</span>').join('')}</div>`}
+  h+=S.env.map(c=>`<div class="row"><span class="dot ${c.ok?'ok':'bad'}"></span><div style="flex:1"><b>${esc(c.label)}</b><div class="mut">${esc(c.detail)}</div>${!c.ok&&c.fix&&!['setup_nextflow','build_image','bs_login'].includes(c.fix)?`<div class="warn">${esc(c.fix)}</div>`:''}</div>${!c.ok&&['setup_nextflow','build_image','bs_login'].includes(c.fix)?`<button data-act="${c.fix}" type="button">${{setup_nextflow:'Install for me',build_image:'Build for me',bs_login:'Sign in'}[c.fix]}</button>`:''}</div>`).join('');
+  h+='<div style="margin-top:8px"><button class="sec" id="recheck" type="button">Re-check</button></div>';
+  b.innerHTML=h;
+  b.querySelectorAll('[data-act]').forEach(x=>x.onclick=()=>runKind(x.dataset.act));
+  $('#recheck').onclick=async()=>{S.env=null;$('#envbox').innerHTML='<span class="mut">Checking…</span>';await renderEnv()};
+  const pipeOk=S.env.filter(c=>!c.optional).every(c=>c.ok),m=$('#rv_msg');
+  if(m)m.textContent=pipeOk?'':'Some tools are missing: fix the red items to run the full pipeline.'}
+async function runKind(kind){try{const j=await post('/api/start',{kind,run_name:'setup'});monitor(j.id,{kind:'setup',title:{setup_nextflow:'Installing Java and Nextflow',build_image:'Building the container image',bs_login:'Signing in to BaseSpace'}[kind]||'Working…',onDone:()=>{S.env=null;S.step='run'}})}catch(e){toast(e.message)}}
+
+/* ---------- starting, watching and resuming runs ---------- */
+function buildParams(){const P={...S.cfg.params};
+  PIPE.steps.filter(s=>s.optional&&s.gate.kind==='path'&&!isOn(s)).forEach(s=>gateIds(s).forEach(id=>{P[id]=''}));
+  PIPE.steps.filter(s=>s.optional&&s.gate.kind==='bool'&&!isOn(s)).forEach(s=>{P[s.gate.param]=false});return P}
+async function startRun(){
+  const kind={check:'prepare',pilot:'all',full:'all'}[S.cfg.mode];
+  try{const j=await post('/api/start',{...S.cfg,params:buildParams(),kind});S.runName=j.run;
+    monitor(j.id,{kind:'run',title:S.cfg.mode==='check'?'Checking your files':S.cfg.mode==='pilot'?'Quick test':'Full run'})}
+  catch(e){if(e.findings){S.vf=e.findings;renderSteps();const iss=issues();toast(e.message);if(iss.length)gotoStep(iss[0].step);else paintValidation()}
+    else{toast(e.message);const m=$('#rv_msg');if(m)m.innerHTML='<span class="err">'+esc(e.message)+'</span>'}}}
+async function resumeRun(name,fresh){
+  try{const j=await post('/api/start',{resume:name,fresh});S.runName=j.run;S.view='pipeline';monitor(j.id,{kind:'resume',title:'Resuming '+name})}catch(e){toast(e.message)}}
+function monitor(id,opts={}){S.job=id;S.jobj=null;S.mon=opts;S.showMon=true;S.live=null;S.view='pipeline';
+  clearInterval(S.timer);S.timer=setInterval(pollJob,1500);showView('pipeline');renderMonitor();pollJob();scrollTo({top:0})}
+function liveStates(j){const m={};if(!S.mon||!['run','resume'].includes(S.mon.kind))return m;
+  const t=(j.step||'').toLowerCase(),act=PIPE.steps.filter(s=>s.id!=='run'&&applicable(s)&&inMode(s)&&isOn(s));
+  if(/sample ?sheet|metadata|check|stage/.test(t)){m.data='done';m.sheet='running'}
+  else if(/split|demultiplex|basespace|compare/.test(t)){m.data='done';m.sheet='done';m.demux='running'}
+  else if(/pipeline|nextflow/.test(t)){m.data='done';m.sheet='done';m.demux='done';act.forEach(s=>{if(!['data','sheet','demux'].includes(s.id))m[s.id]='running'})}
+  return m}
+function finalStates(j){const m={};if(!S.mon||!['run','resume'].includes(S.mon.kind))return m;
+  /* the job's last step says where it stopped: that step failed, the ones before it finished */
+  const cur=liveStates(j);
+  PIPE.steps.filter(s=>s.id!=='run'&&applicable(s)&&inMode(s)&&isOn(s)).forEach(s=>{const c=cur[s.id];
+    if(j.state==='done')m[s.id]='done';else if(c==='running')m[s.id]='failed';else if(c==='done')m[s.id]='done'});return m}
+async function pollJob(){if(!S.job)return;let j;try{j=await api('/api/job/'+encodeURIComponent(S.job))}catch(e){return}
+  const prev=S.live;S.jobj=j;S.live=liveStates(j);
+  if(j.state!=='running'){clearInterval(S.timer);S.timer=null;S.live=finalStates(j);const f=S.mon&&S.mon.onDone;if(f)try{f(j)}catch(e){}loadRuns();loadTree()}
+  if(S.showMon)renderMonitor();renderSteps()}
+function renderMonitor(){
+  const j=S.jobj,opts=S.mon||{};const run=j&&j.state==='running';
+  $('#stephead').innerHTML=`<div class="sh"><div class="crumb"><span>${esc(opts.title||'Job')}</span></div><h2>${run||!j?'In progress':j.state==='done'?'Finished':j.state==='failed'?'Stopped with an error':'Stopped'}</h2></div>`;
+  if(!j){$('#stepbody').innerHTML='<div class="card mon"><span class="mut">Starting…</span></div>';return}
+  const pct=j.progress&&j.progress.total?Math.round(100*j.progress.done/j.progress.total):null;
+  const lg=$('#mlog'),atEnd=!lg||lg.scrollTop+lg.clientHeight>=lg.scrollHeight-30;
+  $('#stepbody').innerHTML=`<div class="card mon"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>${esc(j.label)}</b><span class="statebadge ${j.state}">${j.state}</span><span class="mut">${j.elapsed}s</span></div>
+   <div class="mut" style="margin-top:4px">Step ${j.step_no} of ${j.steps}: ${esc(j.step||'')}</div>
+   ${pct!==null?`<div class="bar"><i style="width:${pct}%"></i></div><div class="mut">${pct}%${j.progress.stage?' · '+esc(j.progress.stage)+(j.progress.note?' '+esc(j.progress.note):''):' of clusters processed'}</div>`:`<div class="bar"><i style="width:${j.state==='done'?100:8}%"></i></div>`}
+   <pre id="mlog">${esc(j.log)}</pre>
+   <div class="acts">${run?'<button class="sec warn2" id="mcancel" type="button">Cancel</button>':''}
+   ${!run&&j.run?`<button id="mrep" type="button">View run report</button><button class="sec" id="mrev" type="button">Show folder in file manager</button><a href="/files/${encodeURIComponent(j.run)}/" target="_blank">Browse files</a>${j.report?`<a href="/files/${encodeURIComponent(j.run)}/${j.report}" target="_blank">Open the report</a>`:''}`:''}
+   ${!run&&j.state==='done'&&opts.kind==='check'?'<button id="mnext" type="button">Continue: set up the run</button>':''}
+   ${!run?'<button class="sec" id="mback" type="button">Back to settings</button>':''}</div></div>`;
+  const l2=$('#mlog');if(l2&&atEnd)l2.scrollTop=l2.scrollHeight;
+  const c=$('#mcancel');if(c)c.onclick=()=>post('/api/cancel/'+encodeURIComponent(S.job),{});
+  const r=$('#mrep');if(r)r.onclick=()=>openReports(j.run);const v=$('#mrev');if(v)v.onclick=()=>reveal(j.run);
+  const b=$('#mback');if(b)b.onclick=()=>{S.showMon=false;S.live=null;S.job=null;S.jobj=null;renderMain()};
+  const nx=$('#mnext');if(nx)nx.onclick=()=>{S.showMon=false;S.live=null;S.job=null;S.jobj=null;S.cfg.mode=dataKind()&&dataKind()!=='bcl'?'full':'pilot';saveDraft();gotoStep(dataKind()==='bcl'?'demux':'refs')}}
+
+/* ---------- remember the draft between visits (never the cloud-upload consent) ---------- */
+const DRAFT_KEY='genosuv.draft.v1';let _dt=null;
+function saveDraft(){queueValidate();clearTimeout(_dt);_dt=setTimeout(()=>{try{const c={...S.cfg,params:{...S.cfg.params}};delete c.params.bs_confirm;delete c.params.bs_replace_partial;
+  localStorage.setItem(DRAFT_KEY,JSON.stringify({cfg:c,on:S.on,stash:S.stash,step:S.step,nameTouched:!!S.nameTouched}))}catch(e){}},300)}
+function loadDraft(){try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');if(!d)return;
+  Object.assign(S.cfg,d.cfg||{});S.cfg.params=d.cfg&&d.cfg.params||{};S.on=d.on||{};S.stash=d.stash||{};S.nameTouched=!!d.nameTouched;if(d.step&&stepById(d.step))S.step=d.step}catch(e){}}
+
+/* ---------- start-up ---------- */
+async function initPipeline(){
+  try{const j=await api('/api/params');S.schema=j.params;S.saved=j.saved||{};PIPE.phases=j.phases||[];PIPE.steps=j.steps||[]}
+  catch(e){$('#steps').innerHTML='<li class="mut" style="padding:8px">'+esc(e.message)+'</li>';return}
+  PIPE.steps.forEach(s=>{if(s.optional&&!(s.id in S.on))S.on[s.id]=undefined});S.on=Object.fromEntries(Object.entries(S.on).filter(([k,v])=>v!==undefined));
+  loadDraft();
+  const known=new Set(S.schema.map(p=>p.id));Object.keys(S.cfg.params).forEach(k=>{if(!known.has(k))delete S.cfg.params[k]});
+  fixMode();showView('pipeline');renderMain();queueValidate(50);
+  if((S.cfg.input_path||S.cfg.run_dir)&&!S.det){const p=S.cfg.input_path||S.cfg.run_dir,t=S.cfg.input_type||'auto';
+    try{S.det=await api('/api/inputs/detect?path='+encodeURIComponent(p)+'&type='+encodeURIComponent(t));if(S.det.kind==='bcl'||t==='bcl'){try{S.run=await api('/api/detect?path='+encodeURIComponent(p))}catch(e){}}
+      fixMode();renderMain()}catch(e){}}}
+initPipeline();
+
+
+/* ---------- reports: slide-over panel (view, switch, expand, hide) ---------- */
+const RPT={run:'',list:[],sel:'',from:null};
+const kb=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?Math.round(n/1024)+' KB':n+' B';
+const ago=t=>{const s=Math.max(0,Date.now()/1000-t);return s<90?'just now':s<5400?Math.round(s/60)+' min ago':s<129600?Math.round(s/3600)+' h ago':Math.round(s/86400)+' d ago'};
+function currentRun(){return (S.jobj&&S.jobj.run)||(S.cfg.run_name&&S.cfg.run_name.trim())||''}
+function rpOpen(){return document.body.classList.contains('rp-open')}
+async function openReports(run,path){
+  RPT.from=document.activeElement;const p=$('#rp');p.classList.add('open');p.setAttribute('aria-hidden','false');document.body.classList.add('rp-open');
+  try{const j=await api('/api/reports');const runs=(j.runs||[]).map(r=>r.name);
+    const want=run||RPT.run||currentRun()||runs[runs.length-1]||'';if(want&&!runs.includes(want))runs.push(want);
+    $('#rp_run').innerHTML=runs.length?runs.map(n=>`<option${n===want?' selected':''}>${esc(n)}</option>`).join(''):'<option value="">(no runs yet)</option>';
+    RPT.run=$('#rp_run').value}catch(e){RPT.run=run||''}
+  await loadReportList(path);$('#rp_x').focus()}
+function closeReports(){const p=$('#rp');p.classList.remove('open');p.setAttribute('aria-hidden','true');document.body.classList.remove('rp-open');
+  const f=RPT.from;RPT.from=null;if(f&&f.focus&&document.contains(f))f.focus()}
+async function loadReportList(want){
+  const box=$('#rp_list');if(!RPT.run){box.innerHTML='';$('#rp_tb').innerHTML='';$('#rp_doc').innerHTML='<div class="rp-empty"><b>No run selected</b>Start or choose a run to see its reports.</div>';return}
+  let j;try{j=await api('/api/run_reports?run='+encodeURIComponent(RPT.run))}catch(e){box.innerHTML='';$('#rp_doc').innerHTML=`<div class="rp-empty"><b>Could not list reports</b>${esc(e.message)}</div>`;return}
+  RPT.list=j.reports||[];
+  if(!RPT.list.some(r=>r.path==='session_report.html')){ /* the overview is built on demand */
+    try{await api('/api/report?run='+encodeURIComponent(RPT.run));j=await api('/api/run_reports?run='+encodeURIComponent(RPT.run));RPT.list=j.reports||[]}catch(e){}}
+  $('#rp_n').textContent=RPT.list.length||'';
+  if(!RPT.list.length){box.innerHTML='';$('#rp_tb').innerHTML='';$('#rp_doc').innerHTML='<div class="rp-empty"><b>No reports yet for this run</b>Reports appear here as each workflow step finishes: prepare, quality control, the genome results and the overall report. Close this panel and keep working; the count on the Reports button updates by itself.</div>';return}
+  let h='',g='';for(const r of RPT.list){if(r.workflow!==g){g=r.workflow;h+=`<div class="g">${esc(g)}</div>`}
+    h+=`<button type="button" role="option" data-p="${esc(r.path)}" aria-selected="false">${esc(r.title)}<small>${kb(r.bytes)} · ${ago(r.modified)}</small></button>`}
+  box.innerHTML=h;box.querySelectorAll('button').forEach(b=>b.onclick=()=>showReport(b.dataset.p));
+  const pick=RPT.list.find(r=>r.path===want)||RPT.list.find(r=>r.path===RPT.sel)||RPT.list.find(r=>r.kind==='html'&&/Pipeline report|Session/.test(r.title))||RPT.list[0];
+  if(pick.path!==RPT.sel||want)showReport(pick.path);else box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.p===RPT.sel)))}
+function rpTable(txt){
+  const rows=txt.replace(/\r/g,'').split('\n').filter(Boolean).slice(0,501).map(l=>l.split('\t'));if(!rows.length)return '<div class="rp-empty">This file is empty.</div>';
+  const w=Math.max(...rows.map(r=>r.length));if(w<2)return `<pre>${esc(txt)}</pre>`;
+  return '<table><thead><tr>'+rows[0].map(c=>`<th>${esc(c)}</th>`).join('')+'</tr></thead><tbody>'+rows.slice(1).map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')+'</tbody></table>'}
+async function showReport(path){
+  const r=RPT.list.find(x=>x.path===path);if(!r)return;RPT.sel=path;
+  $('#rp_list').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.p===path)));
+  const url='/files/'+encodeURIComponent(RPT.run)+'/'+path.split('/').map(encodeURIComponent).join('/');
+  $('#rp_tb').innerHTML=`<b>${esc(r.title)}</b><a href="${url}" target="_blank" rel="noopener">Open in new tab</a><a href="${url}" download="${esc(path.split('/').pop())}">Download</a>`;
+  const d=$('#rp_doc');
+  if(r.kind==='html'){d.innerHTML=`<iframe title="${esc(r.title)}" sandbox="allow-same-origin" src="${url}"></iframe>`;return}
+  d.innerHTML='<div class="mut" style="padding:14px">Loading…</div>';
+  try{const x=await fetch(url,{headers:{Range:'bytes=0-1048575'}});const txt=await x.text();if(RPT.sel!==path)return;
+    const cut=r.bytes>1048576?`<div class="mut" style="padding:8px 12px">Showing the first ${kb(1048576)} of ${kb(r.bytes)}. Download for the whole file.</div>`:'';
+    d.innerHTML=cut+(/\.(tsv|csv)$/.test(path)?rpTable(txt):`<pre>${esc(txt)}</pre>`)}catch(e){d.innerHTML=`<div class="rp-empty"><b>Could not open this report</b>${esc(e.message)}</div>`}}
+async function rpBadge(){try{const run=currentRun();if(!run)return;const j=await api('/api/run_reports?run='+encodeURIComponent(run));$('#rp_n').textContent=(j.reports||[]).length||''}catch(e){}}
+$('#rp_open').onclick=()=>openReports();$('#rp_x').onclick=closeReports;$('#rpscrim').onclick=closeReports;
+$('#rp_ref').onclick=()=>loadReportList(RPT.sel);
+$('#rp_run').onchange=e=>{RPT.run=e.target.value;RPT.sel='';loadReportList()};
+$('#rp_exp').onclick=e=>{const w=$('#rp').classList.toggle('wide');e.currentTarget.setAttribute('aria-pressed',String(w));e.currentTarget.textContent=w?'Shrink':'Expand'};
+$('#rp_tl').onclick=e=>{const hide=$('#rp').classList.toggle('nolist');e.currentTarget.setAttribute('aria-pressed',String(!hide))};
+setInterval(()=>{if(document.hidden)return;if(rpOpen())loadReportList(RPT.sel);else rpBadge()},15000);setTimeout(rpBadge,1500);
 </script></body></html>

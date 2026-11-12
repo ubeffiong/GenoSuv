@@ -1,6 +1,7 @@
 import urllib.parse
 import threading, time, urllib.request, urllib.error
 from http.server import ThreadingHTTPServer
+import pytest
 from genosuv import web
 
 
@@ -75,7 +76,7 @@ def test_wizard_api(tmp_path):
     d = Path(__file__).parent / "data"
     srv, base = _start(tmp_path)
     try:
-        assert b"Start setup window" in urllib.request.urlopen(base + "/").read()
+        assert b"Pipeline steps" in urllib.request.urlopen(base + "/").read()
         get = lambda p: json.loads(urllib.request.urlopen(base + p).read())
         det = get("/api/detect?path=" + urllib.parse.quote(str(d)))
         assert det["metadata"].endswith("metadata.xlsx") and det["samplesheet"].endswith("SampleSheet.csv")
@@ -290,5 +291,53 @@ def test_dot_folders_are_not_served_or_listed(tmp_path):
         assert code("/files/.genosuv/folder_tree.txt") == 200      # the one snapshot the UI links to
         listing = urllib.request.urlopen(base + "/files/").read().decode()
         assert "R1" in listing and ".app_profile" not in listing and ".genosuv" not in listing
+    finally:
+        srv.shutdown()
+
+
+def test_a_second_server_cannot_share_the_port(tmp_path):
+    """Windows' SO_REUSEADDR let a second `genosuv serve` bind a port that was already being
+    listened on; the two then split connections and the page talked to whichever accepted
+    first - which looked like "this GenoSuv server is out of date", because sometimes it was."""
+    first = web.ExclusiveHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path))
+    port = first.server_address[1]
+    try:
+        with pytest.raises(OSError):
+            web.ExclusiveHTTPServer(("127.0.0.1", port), web.make_handler(tmp_path))
+    finally:
+        first.server_close()
+
+
+def test_the_page_does_not_claim_there_is_no_access_control():
+    """The page said "this page has no login" after a session key was added: a statement about
+    security that is out of date in the reassuring direction."""
+    from pathlib import Path
+    page = (Path(web.__file__).parent / "data" / "wizard.html").read_text(encoding="utf-8")
+    assert "has no login and" not in page
+    assert "session key" in page
+
+
+def test_a_job_starts_even_when_the_server_root_does_not_exist(tmp_path):
+    """Was: --root only names the directory jobs start in; if it did not exist, Popen raised WinError 267 and the
+    job died before it started with a message that read like a bug in the job."""
+    from pathlib import Path
+    import json
+    d = Path(__file__).parent / "data"
+    handler = web.make_handler(tmp_path)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    srv.no_token = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        run = tmp_path / "runs" / "r1"
+        run.mkdir(parents=True)
+        jid = web.start_job("t", [{"title": "echo", "argv": [__import__("sys").executable, "-c", "print('ran')"], "progress": None}],
+                            run, tmp_path / "no" / "such" / "root")
+        for _ in range(40):
+            if web.JOBS[jid]["state"] != "running":
+                break
+            time.sleep(0.25)
+        assert web.JOBS[jid]["state"] == "done", web.JOBS[jid]["log"][-300:]
+        assert "ran" in web.JOBS[jid]["log"]
     finally:
         srv.shutdown()

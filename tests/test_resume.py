@@ -1,4 +1,5 @@
 import json
+import sys
 import threading
 import time
 import urllib.parse
@@ -57,8 +58,12 @@ def test_failed_run_is_resumable_and_unknown_resume_refused(tmp_path):
         def post(p, b):
             return urllib.request.urlopen(urllib.request.Request(
                 base + p, data=json.dumps(b).encode(), method="POST", headers={"Content-Type": "application/json"}))
-        bad = {"kind": "prepare", "run_name": "bad", "samplesheet": str(tmp_path / "nope.csv"), "metadata": str(tmp_path / "nope.xlsx")}
-        jid = json.loads(post("/api/start", bad).read())["id"]
+        # A run that FAILS WHILE RUNNING (inputs that do not exist are now refused at the door by the setup
+        # validation, so they cannot be used to make one): start a job whose command exits non-zero.
+        cfg = {"kind": "prepare", "run_name": "bad", "run_dir": str(tmp_path), "samplesheet": str(tmp_path / "s.csv"), "metadata": str(tmp_path / "m.xlsx")}
+        run = tmp_path / "runs" / "bad"
+        run.mkdir(parents=True)
+        jid = web.start_job("prepare bad", [{"title": "fails", "argv": [sys.executable, "-c", "raise SystemExit(3)"], "progress": None}], run, tmp_path, cfg=cfg)
         for _ in range(60):
             j = get("/api/job/" + urllib.parse.quote(jid))
             if j["state"] != "running":
