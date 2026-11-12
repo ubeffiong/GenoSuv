@@ -235,3 +235,113 @@ def test_no_calls_count_as_q2_in_the_quality_metrics():
     st.add_q(1, 0, 1, np.array([[0, 32 << 2]], np.uint8))       # one no-call, one Q32
     y, q30, qsum = st.q[(1, 0, 1)]
     assert y == 2 and q30 == 1 and qsum == 2 + 32
+
+
+# ---------------------------------------------------------------- memory: the pass-filter and lane setup
+def _write_filter(path, flags):
+    import struct
+    import numpy as np
+    path.write_bytes(struct.pack("<3I", 0, 3, len(flags)) + np.array(flags, np.uint8).tobytes())
+
+
+def test_pass_filter_is_memory_mapped_and_masks_like_the_old_array(tmp_path):
+    """Was: the whole .filter file (~200 MB per NextSeq lane) was read and then copied again by `& 1` -
+    ~400 MB of private memory per lane per worker. Ten workers raised numpy's ArrayMemoryError in
+    Lane.__init__ before a single read was processed."""
+    import numpy as np
+    flags = [0, 1, 3, 2, 1, 0, 255, 254]               # only bit 0 means 'passed filter'
+    f = tmp_path / "s_1.filter"
+    _write_filter(f, flags)
+    pf = demux.read_filter(f)
+    assert isinstance(pf._m, np.memmap), "must not be a private copy of the file"
+    assert len(pf) == 8
+    assert list(pf[:]) == [0, 1, 1, 0, 1, 0, 1, 0]
+    assert list(pf[2:5].astype(bool)) == [True, False, True]        # exactly how the worker uses it
+    pf.close()
+    assert len(pf) == 8 and list(pf[:]) == []                        # closed: nothing left mapped
+
+
+def test_a_large_pass_filter_does_not_allocate_its_size(tmp_path):
+    """Open a 150 MB filter and read a slice: private memory must not grow by the file size."""
+    import tracemalloc
+    n = 150 * 1024 * 1024
+    f = tmp_path / "big.filter"
+    import struct
+    with open(f, "wb") as fh:
+        fh.write(struct.pack("<3I", 0, 3, n))
+        fh.truncate(12 + n)                                           # sparse zeros
+    tracemalloc.start()
+    pf = demux.read_filter(f)
+    chunk = pf[n // 2: n // 2 + 65536].astype(bool)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    pf.close()
+    assert chunk.shape == (65536,)
+    assert peak < 10 * 1024 * 1024, f"peak {peak / 1e6:.0f} MB for a 150 MB filter"
+
+
+def test_malformed_filters_are_rejected_with_a_clear_error(tmp_path):
+    import struct
+    short = tmp_path / "a.filter"
+    short.write_bytes(b"\x00\x00")
+    with pytest.raises(ValueError, match="shorter than its 12-byte header"):
+        demux.read_filter(short)
+    wrong = tmp_path / "b.filter"
+    wrong.write_bytes(struct.pack("<3I", 0, 3, 10) + b"\x01\x01")      # header says 10, file has 2
+    with pytest.raises(ValueError, match="unexpected filter file"):
+        demux.read_filter(wrong)
+    ver = tmp_path / "c.filter"
+    ver.write_bytes(struct.pack("<3I", 0, 2, 1) + b"\x01")
+    with pytest.raises(ValueError, match="version 2"):
+        demux.read_filter(ver)
+
+
+def test_lane_setup_failure_closes_what_it_opened(tmp_path, monkeypatch):
+    """Was: a failure while opening the ~150 per-cycle files leaked every handle already opened."""
+    root = tmp_path / "run"
+    _make_run(root, False)
+    layout = demux.read_layout(root)
+    opened, closed = [], []
+    real = demux.BgzfCycle
+
+    class Tracking(real):
+        def __init__(self, path):
+            if len(opened) == 3:
+                raise OSError("simulated: cannot open cycle 4")
+            super().__init__(path)
+            opened.append(self)
+
+        def close(self):
+            closed.append(self)
+            super().close()
+
+    monkeypatch.setattr(demux, "BgzfCycle", Tracking)
+    with pytest.raises(OSError, match="cycle 4"):
+        demux.Lane(root, 1, layout)
+    assert len(opened) == 3 and len(closed) == 3
+
+
+def test_a_worker_survives_memory_pressure_while_opening_a_lane(tmp_path, monkeypatch):
+    """Was: MemoryError in Lane.__init__ killed the worker (and with it the whole run). Opening a
+    lane now waits and retries, as chunk loading already did; checkpoints make that safe."""
+    root = tmp_path / "run"
+    truth = _make_run(root, False)
+    layout = demux.apply_override(demux.read_layout(root), "", demux.samples_from_sheet(root / "sheet.csv"), lambda *_: None)
+    samples = demux.samples_from_sheet(root / "sheet.csv")
+    groups = demux.plan_tasks(root, [1], 0, 1)
+    out = tmp_path / "out"
+    out.mkdir()
+    attempts = {"n": 0}
+    real_lane = demux.Lane
+
+    def flaky(run_dir, lane, lay):
+        attempts["n"] += 1
+        if attempts["n"] <= 2:
+            raise MemoryError("Unable to allocate 197. MiB for an array")
+        return real_lane(run_dir, lane, lay)
+
+    monkeypatch.setattr(demux, "Lane", flaky)
+    monkeypatch.setattr(demux.time, "sleep", lambda s: None)
+    res = demux._worker((str(root), 0, groups[0], samples, str(out), 1, False, layout, None, "fp", None, True))
+    assert attempts["n"] == 3, "two failed attempts, then success"
+    assert res["pf"] == sum(1 for t in truth if t[3])

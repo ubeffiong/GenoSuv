@@ -75,12 +75,48 @@ def read_bci(path: Path):
     return [(int(u[i]), int(u[i + 1])) for i in range(0, len(u) - 1, 2)]
 
 
-def read_filter(path: Path) -> np.ndarray:
-    b = path.read_bytes()
-    _, ver, n = struct.unpack("<3I", b[:12])
-    if ver != 3 or len(b) - 12 != n:
-        raise ValueError(f"unexpected filter file {path} (version {ver}, {len(b) - 12} flags for {n} clusters)")
-    return np.frombuffer(b, np.uint8, offset=12) & 1
+class PassFilter:
+    """The per-cluster pass-filter flags of one lane, read from disk on demand.
+
+    A NextSeq lane has about 200 million clusters, so the .filter file is ~200 MB. It used to be read
+    whole and then copied again by `& 1`: ~400 MB of PRIVATE memory per lane per worker, and every worker
+    opens every lane it has tiles in. With ten workers that exhausted a 15 GB machine before a single
+    read was processed (numpy ArrayMemoryError in Lane.__init__). Here the file is memory-mapped
+    read-only, so the operating system shares its pages between all workers and only the slices that are
+    asked for are ever copied (and masked with & 1, as before)."""
+
+    def __init__(self, path: Path):
+        path = Path(path)
+        with open(path, "rb") as fh:
+            head = fh.read(12)
+        if len(head) < 12:
+            raise ValueError(f"unexpected filter file {path}: shorter than its 12-byte header")
+        _, ver, n = struct.unpack("<3I", head)
+        size = path.stat().st_size
+        if ver != 3 or size - 12 != n:
+            raise ValueError(f"unexpected filter file {path} (version {ver}, {size - 12} flags for {n} clusters)")
+        self.n = n
+        self._m = np.memmap(path, dtype=np.uint8, mode="r", offset=12, shape=(n,)) if n else np.zeros(0, np.uint8)
+
+    def __len__(self) -> int:
+        return self.n
+
+    def __getitem__(self, key):
+        return np.asarray(self._m[key]) & 1            # a copy of just this slice
+
+    def close(self):
+        m, self._m = self._m, np.zeros(0, np.uint8)
+        mm = getattr(m, "_mmap", None)
+        del m
+        if mm is not None:
+            try:
+                mm.close()                             # release the file handle (matters on Windows)
+            except (BufferError, ValueError):
+                pass
+
+
+def read_filter(path: Path) -> PassFilter:
+    return PassFilter(path)
 
 
 SAFE_ID = re.compile(r"[^A-Za-z0-9._-]")
@@ -290,10 +326,16 @@ class Lane:
         self.ncyc = max(v[1] for k, v in layout.items() if not k.startswith("_"))
         self.tiles = read_bci(self.dir / f"s_{lane}.bci")
         self.pf = read_filter(self.dir / f"s_{lane}.filter")
-        self.cyc = [BgzfCycle(self.dir / f"{c:04d}.bcl.bgzf") for c in range(1, self.ncyc + 1)]
-        for c, h in enumerate(self.cyc, 1):
-            if h.count != len(self.pf):
-                raise ValueError(f"cycle {c}: {h.count} clusters, filter has {len(self.pf)}")
+        self.cyc = []
+        try:
+            for c in range(1, self.ncyc + 1):
+                self.cyc.append(BgzfCycle(self.dir / f"{c:04d}.bcl.bgzf"))
+            for c, h in enumerate(self.cyc, 1):
+                if h.count != len(self.pf):
+                    raise ValueError(f"cycle {c}: {h.count} clusters, filter has {len(self.pf)}")
+        except BaseException:
+            self.close()                               # do not leak ~150 open handles when setup fails
+            raise
 
     def matrix(self, start: int, n: int, keep: np.ndarray | None = None) -> np.ndarray:
         """(cycles, kept clusters) uint8 for clusters [start, start+n); `keep` = boolean mask over those clusters."""
@@ -307,6 +349,10 @@ class Lane:
     def close(self):
         for h in self.cyc:
             h.close()
+        self.cyc = []
+        pf = getattr(self, "pf", None)
+        if pf is not None and hasattr(pf, "close"):
+            pf.close()
 
 
 # ---------------------------------------------------------------- index assignment (vectorised table lookup)
@@ -645,8 +691,20 @@ def _worker(args):
         cs = list(range(0, n, CHUNK))
         for j, c0 in enumerate(cs):
             chunks.append((lane, tile, start, c0, min(CHUNK, n - c0), ti, j == len(cs) - 1))
-    for lane in {c[0] for c in chunks}:
-        lanes[lane] = Lane(run_dir, lane, layout)
+    def open_lane(lane):
+        """Opening a lane allocates (index tables, handles). Under memory pressure from other workers or
+        programs, wait and retry instead of killing this worker: the checkpoints make a retry safe."""
+        import gc
+        for attempt in range(12):
+            try:
+                return Lane(run_dir, lane, layout)
+            except MemoryError:
+                gc.collect()
+                time.sleep(min(60, 5 * (attempt + 1)))
+        return Lane(run_dir, lane, layout)
+
+    for lane in sorted({c[0] for c in chunks}):
+        lanes[lane] = open_lane(lane)
 
     def load(ch):                                  # runs in the prefetch thread: file reads + zlib release the GIL
         lane, tile, start, c0, cn = ch[:5]
