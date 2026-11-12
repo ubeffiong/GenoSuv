@@ -26,6 +26,7 @@ from pathlib import Path
 
 from . import basespace as B
 from . import bsdoctor
+from . import util
 
 ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 CHOOSERS = {"RunChooser": "run", "ProjectChooser": "project", "SampleChooser": "sample", "FileChooser": "file"}
@@ -203,7 +204,7 @@ def run_app(bs: B.BS, app_id: str, options: dict, outdir: Path, *, app_name: str
         rec = launch_app(bs, app_id, clean)
         prev = {"id": rec["Id"], "app_id": str(app_id), "app": app_name, "name": key, "options": clean, "state": "running", "launched": time.strftime("%Y-%m-%d %H:%M:%S")}
         state["sessions"].append(prev)
-        sf.write_text(json.dumps(state, indent=1), encoding="utf-8")
+        util.atomic_write_json(sf, state)
         log(f"launched {app_name or app_id} (session {prev['id']})")
     if wait:
         try:
@@ -211,7 +212,7 @@ def run_app(bs: B.BS, app_id: str, options: dict, outdir: Path, *, app_name: str
             prev["state"] = "ok"
         except B.BSError:
             prev["state"] = "failed"
-            sf.write_text(json.dumps(state, indent=1), encoding="utf-8")
+            util.atomic_write_json(sf, state)
             raise
         if download:
             dest = outdir / f"outputs_{prev['id']}"
@@ -227,7 +228,7 @@ def run_app(bs: B.BS, app_id: str, options: dict, outdir: Path, *, app_name: str
                     sleep(min(300, 15 * attempt))
             prev["downloaded"] = str(dest)
             log(f"outputs downloaded to {dest}")
-    sf.write_text(json.dumps(state, indent=1), encoding="utf-8")
+    util.atomic_write_json(sf, state)
     return prev
 
 
@@ -244,13 +245,19 @@ def _has_reads(p: Path) -> bool:
 
 def stage_fastq(src: Path, dst: Path, samples: list[str] | None = None) -> dict:
     """<Sample>_R1/R2.fastq.gz -> <Sample>_S<n>_L001_R1/R2_001.fastq.gz in dst, as hard links (no 160 GB copy; falls back to copying).
-    Samples with no reads (empty files) or a missing mate are skipped and reported."""
+    Samples with no reads (empty files) or a missing mate are skipped and reported.
+
+    The staging directory is made to match the current selection exactly. It used to be
+    additive: files from an earlier attempt (a sample since removed, or a FASTQ that has been
+    re-demultiplexed) stayed behind and were uploaded with the rest, so BaseSpace analysed
+    stale reads under the right sample name."""
     src, dst = Path(src), Path(dst)
     dst.mkdir(parents=True, exist_ok=True)
     ids = sorted({re.sub(r"_R[12]\.fastq\.gz$", "", p.name) for p in src.glob("*_R[12].fastq.gz")})
     if samples:
         ids = [i for i in ids if i in set(samples)]
-    staged, skipped = [], []
+    staged, skipped, removed = [], [], []
+    wanted: set = set()
     for n, sid in enumerate(ids, 1):
         r1, r2 = src / f"{sid}_R1.fastq.gz", src / f"{sid}_R2.fastq.gz"
         if not (r1.exists() and r2.exists()):
@@ -264,14 +271,26 @@ def stage_fastq(src: Path, dst: Path, samples: list[str] | None = None) -> dict:
             continue
         for mate, f in ((1, r1), (2, r2)):
             out = dst / f"{sid}_S{n}_L001_R{mate}_001.fastq.gz"
+            wanted.add(out.name)
             if out.exists():
-                continue
+                # A link from an earlier attempt is only reused when it still points at the
+                # current source file; otherwise it is stale and is replaced.
+                try:
+                    if out.stat().st_size == f.stat().st_size and out.stat().st_mtime >= f.stat().st_mtime:
+                        continue
+                except OSError:
+                    pass
+                out.unlink(missing_ok=True)
             try:
                 os.link(f, out)
             except OSError:
                 shutil.copy2(f, out)
         staged.append(sid)
-    return {"staged": staged, "skipped": skipped, "dir": str(dst)}
+    for old in sorted(dst.glob("*.fastq.gz")):
+        if old.name not in wanted:
+            old.unlink(missing_ok=True)
+            removed.append(old.name)
+    return {"staged": staged, "skipped": skipped, "removed_stale": removed, "dir": str(dst)}
 
 
 def upload_fastq(bs: B.BS, src: Path, project_name: str, staging: Path, *, samples: list[str] | None = None, confirm_cloud: bool = False, log=print) -> dict:
@@ -283,7 +302,9 @@ def upload_fastq(bs: B.BS, src: Path, project_name: str, staging: Path, *, sampl
     st = stage_fastq(src, staging, samples)
     if not st["staged"]:
         raise B.BSError("no sample has reads to upload" + (": " + "; ".join(f"{s} ({w})" for s, w in st["skipped"][:5]) if st["skipped"] else ""))
-    log(f"{len(st['staged'])} samples staged" + (f", {len(st['skipped'])} skipped ({st['skipped'][0][1]}...)" if st["skipped"] else ""))
+    log(f"{len(st['staged'])} samples staged"
+        + (f", {len(st['skipped'])} skipped ({st['skipped'][0][1]}...)" if st["skipped"] else "")
+        + (f", {len(st['removed_stale'])} stale file(s) from an earlier attempt removed" if st.get("removed_stale") else ""))
     # the name is limited to [A-Za-z0-9 _.-], so it is safe as a filter; an exact match is required below
     proj = next((p for p in B.as_list(bs.json("list", "projects", "--filter-term", project_name)) if p.get("Name") == project_name), None)
     if not proj:

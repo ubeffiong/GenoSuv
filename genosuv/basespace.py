@@ -46,8 +46,17 @@ FAIL = {"aborted", "failed", "needsattention", "timedout", "error", "cancelled",
 # never finish.
 RUNNING = {"running", "pending", "queued", "new", "initializing", "starting", "submitted",
            "waiting", "uploading", "inprogress"}
-TRANSIENT = re.compile(r"timeout|timed out|connection|temporar|EOF|dial tcp|no such host|reset by peer|502|503|504|unreachable|429|too many requests|rate.?limit",
-                       re.I)
+# Transient = worth retrying. The status codes are anchored so they match an HTTP status,
+# not any three digits that happen to appear in a file name, a sample id or a byte count:
+# "502" inside "Sample_502" used to make a permanent error look retryable, and the workflow
+# retried a request that could never succeed.
+TRANSIENT = re.compile(
+    r"\btimeout\b|\btimed out\b|\bconnection (refused|reset|closed|aborted)\b|\btemporar\w*\b"
+    r"|\bunexpected EOF\b|\bdial tcp\b|\bno such host\b|\breset by peer\b|\bunreachable\b"
+    r"|\b(too many requests|rate.?limit\w*)\b"
+    r"|(?:\bstatus(?: code)?[: ]+|\bHTTP[ /]\d(?:\.\d)?[ ]+)(429|502|503|504)\b"
+    r"|\b(429|502|503|504)\s+(Too Many Requests|Bad Gateway|Service Unavailable|Gateway Time-?out)\b",
+    re.I)
 FQ_RE = re.compile(r"^(?P<sid>.+)_S(?P<n>\d+)(?:_L(?P<lane>\d{3}))?_R(?P<mate>[12])_001\.fastq\.gz$")
 
 
@@ -321,15 +330,23 @@ class Workflow:
             run = bs.get_run(run["Id"])        # `bs list runs` is a summary without DateUploadCompleted: judge the full record
         if run and run_state(run) == "failed":
             run = self._handle_partial(run, "has a failed status")
+        # An "uploading" run is assumed to be a live upload (often the lab's own `bs upload`
+        # in another window) and is waited for rather than duplicated. The protection against
+        # adopting a HALF-FINISHED upload is downstream and unconditional: _wait_run_ready
+        # waits for the uploading state to clear, and _verify_upload then requires BaseSpace
+        # to list exactly as many files as the run folder has.
         if run and run_state(run) == "uploading" and not c.get("assume_upload_running", True):
-            run = self._handle_partial(run, "is not finished and no upload is running")
+            run = self._handle_partial(run, "is not finished and no upload from this session is running")
         if not run:
             self._do_upload()
             run = bs.find_run(c["experiment_name"], c.get("run_id"))
             if not run:
                 raise BSError("upload finished but the run is not visible in BaseSpace yet; run the workflow again to continue")
         else:
-            self.log(f"adopting existing BaseSpace run {run.get('Id')} ('{c['experiment_name']}', status {run.get('Status')}): not uploading again")
+            # Adoption by experiment NAME is a weak match: another run can share the name.
+            self.log(f"adopting existing BaseSpace run {run.get('Id')} ('{c['experiment_name']}', status "
+                     f"{run.get('Status')}): not uploading again. If this is not the run you meant, delete it "
+                     "in BaseSpace or give the run a different experiment name.")
         self.state["run_id"] = run["Id"]
         self._save()
         self._wait_run_ready(run["Id"])

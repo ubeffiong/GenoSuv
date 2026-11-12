@@ -1,25 +1,53 @@
+# Bioinformatics tools for the GenoSuv pipeline container.
+#
+# Every version is pinned. An unpinned environment is not reproducible and has already caused
+# a real bug here: `iqtree` resolved to v3 and changed its command line, and `python>=3.10`
+# resolved to a release the toolkit had never been tested against. A run's results cannot be
+# interpreted without knowing which versions produced them, so bumps are deliberate and the
+# version table in the run report comes from this file.
+#
+# To update: change a pin, rebuild, run `pytest -m slow` and the Nextflow smoke test, and
+# record the new versions in the report provenance.
 name: genosuv
 channels:
   - conda-forge
   - bioconda
+  - nodefaults
 dependencies:
-  - python>=3.10
-  - fastp
-  - fastqc
-  - multiqc
-  - minimap2
-  - samtools>=1.17
-  - bcftools>=1.17
-  - mosdepth
-  - kraken2
-  - bracken
-  - mafft
-  - iqtree
-  - treetime
-  - nextclade
-  - seqkit
-  - hyphy
-  - snp-dists
-  - pip
-  - pip:
-      - /opt/genosuv   # installed from this repository in the Dockerfile
+  - python=3.11.9
+  - numpy=1.26.4
+  - pip=24.0
+
+  # read QC
+  - fastp=0.23.4
+  - fastqc=0.12.1
+  - multiqc=1.21
+
+  # mapping / variant calling / coverage
+  - minimap2=2.28
+  - samtools=1.20
+  - bcftools=1.20
+  - mosdepth=0.3.8
+  - ivar=1.4.3
+  - lofreq=2.1.5
+  - picard=3.1.1
+
+  # taxonomic screening
+  - kraken2=2.1.3
+  - bracken=2.9
+
+  # alignment / phylogenetics
+  - mafft=7.525
+  - trimal=1.4.1
+  - iqtree=2.3.4
+  - treetime=0.11.3
+  - snp-dists=0.8.2
+
+  # lineage calling and selection
+  - nextclade=3.8.2
+  - hyphy=2.5.62
+
+  # assay design and annotation
+  - primer3=2.6.1
+  - snpeff=5.2
+  - seqkit=2.8.2

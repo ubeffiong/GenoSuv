@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import time
+from . import paths, util
 from pathlib import Path
 
 IS_WIN = os.name == "nt"
@@ -41,10 +42,7 @@ def load_config() -> dict:
 
 
 def save_config(cfg: dict):
-    p = home_dir() / "config.json"
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(cfg, indent=1), encoding="utf-8")
-    os.replace(tmp, p)
+    util.atomic_write_json(home_dir() / "config.json", cfg)
 
 
 def remember(path: Path):

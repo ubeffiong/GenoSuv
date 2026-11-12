@@ -65,7 +65,7 @@ def call(reports: dict, targets: list, ntc_ids: list | None = None, rule: dict |
 
 def write_rows(rows, path):
     if not rows:
-        open(path, "w").write("")
+        open(path, "w", encoding="utf-8").write("")
         return
     with open(path, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]), delimiter="\t")

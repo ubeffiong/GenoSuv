@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import time
+from . import util
 from pathlib import Path
 
 IS_WIN = os.name == "nt"
@@ -145,7 +146,7 @@ def write(new: dict, p: Path | None = None) -> dict:
         if not first.exists():
             shutil.copy2(p, first)
         shutil.copy2(p, p.with_name(f"{p.name}.{time.strftime('%Y%m%d-%H%M%S')}.bak"))
-    p.write_text(text, encoding="utf-8")
+    util.atomic_write(p, text)   # a truncated .wslconfig stops WSL from starting
     return {"changed": True, "needs_shutdown": True, **read(p)}
 
 

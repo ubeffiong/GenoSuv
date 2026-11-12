@@ -230,7 +230,9 @@ def info(repo: str | Path) -> dict:
         return out
     out["is_repo"] = True
     out["root"] = top.stdout.strip()
-    st = run(repo, "status", "--porcelain=v2", "--branch", "--untracked-files=all", "-z", check=False)
+    # 'normal' reports an untracked DIRECTORY once; 'all' walked every file inside it, so a
+    # polled status recursed through runs/ (hundreds of thousands of files) every few seconds.
+    st = run(repo, "status", "--porcelain=v2", "--branch", "--untracked-files=normal", "-z", check=False)
     recs = st.stdout.split("\0")
     i = 0
     files = []

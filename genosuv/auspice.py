@@ -49,5 +49,5 @@ def build(aln: dict, table: list, title: str = "GenoSuv") -> dict:
 
 
 def write(path, doc: dict):
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=1)

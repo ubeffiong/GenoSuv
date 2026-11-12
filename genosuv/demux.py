@@ -32,6 +32,7 @@ from pathlib import Path
 import numpy as np
 
 from . import samplesheet
+from . import util
 
 LUT_BASE = np.frombuffer(b"ACGT", np.uint8)
 COMP = str.maketrans("ACGTN", "TGCAN")
@@ -458,9 +459,7 @@ def write_reports(outdir: Path, samples: list, results: list, layout: dict, flip
 
 # ---------------------------------------------------------------- worker
 def _atomic_json(path: Path, obj):
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(obj), encoding="utf-8")
-    os.replace(tmp, path)
+    util.atomic_write_json(path, obj, indent=None)
 
 
 def _wipe(tmp: Path):
@@ -615,7 +614,7 @@ def _worker(args):
                     raise RuntimeError("simulated crash")
                 checkpoint(ti + 1)
             if progress_dir:
-                Path(progress_dir, f"w{wid}.json").write_text(json.dumps({"done": done, "total": total}))
+                Path(progress_dir, f"w{wid}.json").write_text(json.dumps({"done": done, "total": total}), encoding="utf-8")
     checkpoint(len(tasks))
     for ln in lanes.values():
         ln.close()
@@ -805,7 +804,7 @@ def demux(run_dir, sheet, outdir, lanes=None, mismatches=1, max_tiles=0, i2_orie
     und = sum(r["undetermined"] for r in results)
     for s in stats:
         s["pct_of_pf"] = round(100 * s["reads"] / tot_pf, 4) if tot_pf else 0
-    with open(outdir / "demux_stats.tsv", "w") as f:
+    with open(outdir / "demux_stats.tsv", "w", encoding="utf-8", newline="") as f:
         f.write("sample\tindex\treads\tpct_of_pf\n")
         for s in stats:
             f.write(f"{s['sample']}\t{s['index']}\t{s['reads']}\t{s['pct_of_pf']}\n")
@@ -814,7 +813,7 @@ def demux(run_dir, sheet, outdir, lanes=None, mismatches=1, max_tiles=0, i2_orie
         for k, c in r["und_keys"]:
             agg[_key_str(k, L)] += c
     secs = round(time.time() - t0, 1)
-    with open(outdir / "demux_summary.txt", "w") as f:
+    with open(outdir / "demux_summary.txt", "w", encoding="utf-8") as f:
         f.write(f"lanes\t{lanes}\npf_clusters\t{tot_pf}\nassigned\t{tot_pf - und}\nundetermined\t{und}\n"
                 f"pct_undetermined\t{round(100 * und / tot_pf, 3) if tot_pf else 0}\ni2_revcomp\t{flip}\nmismatches\t{mismatches}\n"
                 f"max_tiles_per_lane\t{max_tiles or 'all'}\nworkers\t{len(jobs)}\nseconds\t{secs}\n"
@@ -831,11 +830,11 @@ def _write_progress(pdir: Path, dest, t0, finished=False):
     done = total = 0
     for p in pdir.glob("w*.json"):
         try:
-            j = json.loads(p.read_text()); done += j["done"]; total += j["total"]
+            j = json.loads(p.read_text(encoding="utf-8", errors="replace")); done += j["done"]; total += j["total"]
         except Exception:  # noqa: BLE001  (file mid-write)
             pass
     Path(dest).write_text(json.dumps({"done": done, "total": total, "elapsed": round(time.time() - t0),
-                                      "finished": finished}))
+                                      "finished": finished}), encoding="utf-8")
 
 
 def detect_i2_flip(run_dir, lane, layout, samples, log=print, ntile_clusters=200000):

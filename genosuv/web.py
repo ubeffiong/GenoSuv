@@ -22,6 +22,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from . import __version__, basespace, bsapps, bsdoctor, gitops, installer, sessionlog, sessionreport, wizard, workspace
+from . import proc as proc_mod
 
 MAX_UPLOAD = 200 * 1024 * 1024
 MAX_API_BODY = 4 * 1024 * 1024        # an API call is a small JSON document, never an upload
@@ -103,14 +104,15 @@ def _err(e: Exception) -> str:
     return str(e) if isinstance(e, plain) else f"{type(e).__name__}: {e}"
 
 
-def _kill_tree(proc):
-    try:
-        if os.name == "nt":
-            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
-        else:
-            proc.kill()
-    except Exception:  # noqa: BLE001
-        pass
+# Markers of the work a job starts INSIDE the WSL distribution. Killing wsl.exe on the
+# Windows side leaves these running: a cancelled pipeline kept nextflow and its Docker
+# containers alive, holding the run directory and the .nextflow lock.
+WSL_JOB_MARKERS = ["nextflow", "genosuv", "bcl-convert"]
+
+
+def _kill_tree(job_proc):
+    """Stop a job and everything it started, on both sides of WSL. See genosuv.proc."""
+    return proc_mod.kill_tree(job_proc, wsl_markers=WSL_JOB_MARKERS)
 
 
 def _persist(job: dict, state: str | None = None):
@@ -131,6 +133,9 @@ def _persist(job: dict, state: str | None = None):
 
 def _finish(job_id: str, job: dict):
     job["finished"] = time.time()
+    # A setup job installs Docker/Nextflow/the image: drop the cached environment probe so the
+    # page shows the new state at once instead of up to ENV_CACHE_SECONDS of stale "missing".
+    wizard._ENV_CACHE.update(at=0.0, value=None)
     slog = job.get("slog")
     _persist(job, "cancelled" if job.get("cancel") else None)
     if job.get("cfg") is not None:                       # every finished/failed/cancelled session gets an up-to-date report
@@ -208,7 +213,7 @@ def job_json(job_id: str, runs: Path) -> dict | None:
     prog = None
     if j.get("progress_file"):
         try:
-            prog = json.loads(Path(j["progress_file"]).read_text())
+            prog = json.loads(Path(j["progress_file"]).read_text(encoding="utf-8", errors="replace"))
         except Exception:  # noqa: BLE001
             prog = None
     run = runs / j["run"]
@@ -419,19 +424,74 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 return self.send(404, page("Not found", "<section>Not found.</section>"))
             ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
             if ctype.startswith("text/html"):  # reports: serve inert-sandboxed
-                self.send_response(200)
                 data = target.read_bytes()
+                self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(data)))
-                self.send_header("Content-Security-Policy", FILE_CSP)
                 self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:")
+                self.send_header("Content-Security-Policy", FILE_CSP)
                 self.end_headers()
                 self.wfile.write(data)
                 return
             if ctype.startswith("text/") or target.suffix in (".tsv", ".csv", ".json", ".fasta", ".fa", ".txt", ".vcf"):
                 ctype = "text/plain; charset=utf-8"
-            self.send(200, target.read_bytes(), ctype)
+            return self.send_file(target, ctype)
+
+        CHUNK = 1 << 20
+
+        def send_file(self, target, ctype: str):
+            """Stream a run file, honouring Range requests.
+
+            Run folders hold multi-gigabyte FASTQ and BAM files; reading one into memory to
+            answer a request could use more RAM than the machine has, and without Range a
+            viewer could not seek or resume. The body is streamed in chunks instead."""
+            size = target.stat().st_size
+            rng = (self.headers.get("Range") or "").strip()
+            start, end = 0, size - 1
+            partial = False
+            if rng.startswith("bytes=") and "," not in rng and size:
+                spec = rng[6:].strip()
+                try:
+                    a, _, b = spec.partition("-")
+                    if a == "":                      # suffix range: last N bytes
+                        start, end = max(0, size - int(b)), size - 1
+                    else:
+                        start = int(a)
+                        end = int(b) if b else size - 1
+                    if start >= size or start > end:
+                        self.send_response(416)
+                        self.send_header("Content-Range", f"bytes */{size}")
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
+                    end = min(end, size - 1)
+                    partial = True
+                except ValueError:
+                    start, end, partial = 0, size - 1, False
+            length = (end - start + 1) if size else 0
+            self.send_response(206 if partial else 200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(length))
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", FILE_CSP)
+            if partial:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.end_headers()
+            if self.command == "HEAD" or not length:
+                return
+            with open(target, "rb") as fh:
+                fh.seek(start)
+                left = length
+                while left > 0:
+                    buf = fh.read(min(self.CHUNK, left))
+                    if not buf:
+                        break
+                    try:
+                        self.wfile.write(buf)
+                    except (BrokenPipeError, ConnectionResetError):
+                        return           # the viewer navigated away mid-download
+                    left -= len(buf)
 
         # ---------------------------------------------------------- POST
         def api_get(self, path: str, q: dict):
@@ -759,22 +819,25 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                                 cfg=self.saved_cfg(body, run))
                 return self.jsend(200, {"id": jid, "run": run.name})
             if path.startswith("/api/cancel/"):
-                j = JOBS.get(path[12:])
-                if not j:
-                    return self.jsend(404, {"error": "unknown job"})
-                j["cancel"] = True
+                with LOCK:                      # JOBS is written by the job threads
+                    j = JOBS.get(path[12:])
+                    if not j:
+                        return self.jsend(404, {"error": "unknown job"})
+                    j["cancel"] = True
+                    child = j.get("proc")
                 if SLOG:
                     SLOG.event("job_cancel", job=path[12:])
-                if j.get("proc"):
-                    _kill_tree(j["proc"])
-                return self.jsend(200, {"ok": True})
+                killed = _kill_tree(child) if child else {}
+                return self.jsend(200, {"ok": True, "stopped": killed})
             if path == "/api/wslconfig":
                 from . import wslconfig
                 r = wslconfig.write(body.get("values") or {})
                 return self.jsend(200, dict(wslconfig.status(), changed=r["changed"]))
             if path == "/api/wslconfig/shutdown":
                 from . import wslconfig
-                return self.jsend(200, wslconfig.shutdown(any(j["state"] == "running" for j in JOBS.values())))
+                with LOCK:
+                    busy = any(j["state"] == "running" for j in JOBS.values())
+                return self.jsend(200, wslconfig.shutdown(busy))
             if path == "/api/setup/install":
                 st = installer.status()
                 plan = installer.plan(list(body.get("ids") or []), st)

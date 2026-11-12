@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 from . import workspace
+from . import proc, util
 
 TOOLS_ENV_NAME = "genosuv-tools"
 
@@ -34,12 +35,8 @@ def _read(p: str) -> str:
 
 
 def _run(argv, timeout=15) -> tuple[int, str]:
-    try:
-        p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, errors="replace",
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        return p.returncode, (p.stdout + p.stderr).strip()
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return 127, str(e)
+    """One runner for the whole toolkit: see genosuv.proc.run."""
+    return proc.run(argv, timeout=timeout)
 
 
 def os_kind() -> str:

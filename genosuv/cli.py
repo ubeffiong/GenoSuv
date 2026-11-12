@@ -41,9 +41,11 @@ def cmd_prepare(a):
         ri = samplesheet.read_run_info(run_dir / "RunInfo.xml")
     ss = samplesheet.SampleSheet.read(ss_path)
     issues = samplesheet.validate(ss, ri)
-    (out / "samplesheet_issues.txt").write_text("\n".join(map(str, issues)) + "\n")
+    # Always UTF-8: on Windows the default was cp1252 while every reader opens UTF-8,
+    # so an accented sample name made the issues file unreadable (or silently mojibake).
+    (out / "samplesheet_issues.txt").write_text("\n".join(map(str, issues)) + "\n", encoding="utf-8")
     if ri:
-        (out / "SampleSheet.fixed.csv").write_text(samplesheet.repair(ss, ri).to_text())
+        (out / "SampleSheet.fixed.csv").write_text(samplesheet.repair(ss, ri).to_text(), encoding="utf-8")
     meta, warns = metadata.load(md_path)
     metadata.write_tsv(meta, out / "metadata.clean.tsv")
     mqc = metadata.qc(meta)
@@ -208,7 +210,7 @@ def cmd_cluster(a):
 
 
 def cmd_gpc(a):
-    raw = Path(a.ref_protein).read_text().strip()
+    raw = Path(a.ref_protein).read_text(encoding="utf-8", errors="replace").strip()
     ref = "".join(l.strip() for l in raw.splitlines() if not l.startswith(">")).upper()
     prots, cds = {}, {}
     for gid, seq in _load_all_fasta(a.fasta).items():

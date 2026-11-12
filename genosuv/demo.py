@@ -93,7 +93,7 @@ def make_demo(out: Path, n: int = 24, seed: int = 7, fastq: bool = False):
         refs[f"REF_{lin}|{lin}|S"] = s
         refs[f"REF_{lin}|{lin}|L"] = l
     write_fasta(refs, out / "refs.fasta")
-    (out / "ref_gpc.faa").write_text(prot + "\n")
+    (out / "ref_gpc.faa").write_text(prot + "\n", encoding="utf-8")
 
     # --- assays (synthetic oligos cut from the lineage-II backbone; real assays must be added by the user)
     f_pos, r_pos, p_pos = 1500, 1700, 1600
@@ -101,7 +101,7 @@ def make_demo(out: Path, n: int = 24, seed: int = 7, fastq: bool = False):
                   f"SYN_GPC\tF1\tF\tS\t{S0[f_pos:f_pos + 22]}",
                   f"SYN_GPC\tR1\tR\tS\t{revcomp(S0[r_pos:r_pos + 22])}",
                   f"SYN_GPC\tP1\tP\tS\t{S0[p_pos:p_pos + 24]}"]
-    (out / "assays.tsv").write_text("\n".join(assays_tsv) + "\n")
+    (out / "assays.tsv").write_text("\n".join(assays_tsv) + "\n", encoding="utf-8")
 
     # --- samples
     names = list(lineages)
@@ -155,10 +155,10 @@ def make_demo(out: Path, n: int = 24, seed: int = 7, fastq: bool = False):
                 idx.add((a, b))
                 break
         lines.append(f"{sid},{a},{b},,")
-    (out / "SampleSheet.csv").write_text("\n".join(lines) + "\n")
+    (out / "SampleSheet.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (out / "RunInfo.xml").write_text(
         '<?xml version="1.0"?><RunInfo Version="6"><Run Id="DEMO_RUN" Number="1"><Flowcell>DEMO</Flowcell>'
         '<Instrument>NSDEMO</Instrument><Reads><Read Number="1" NumCycles="145" IsIndexedRead="N"/>'
         '<Read Number="2" NumCycles="10" IsIndexedRead="Y"/><Read Number="3" NumCycles="10" IsIndexedRead="Y"/>'
-        '<Read Number="4" NumCycles="145" IsIndexedRead="N"/></Reads></Run></RunInfo>')
-    (out / "pathogen_targets.txt").write_text("Yellow fever virus\nDengue virus\nPlasmodium falciparum\n")
+        '<Read Number="4" NumCycles="145" IsIndexedRead="N"/></Reads></Run></RunInfo>', encoding="utf-8")
+    (out / "pathogen_targets.txt").write_text("Yellow fever virus\nDengue virus\nPlasmodium falciparum\n", encoding="utf-8")

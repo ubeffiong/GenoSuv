@@ -1,11 +1,17 @@
-# conda environment for GenoSuv itself (the program and its web page; NOT the bioinformatics tools: see containers/environment.yml)
-#   conda env create -f environment.yml && conda activate genosuv-app && genosuv serve
+# Conda environment for GenoSuv itself (the program and its web page; NOT the bioinformatics
+# tools, which live in containers/environment.yml).
+#
+#   conda env create -f environment.yml && conda activate genosuv-app
+#   pip install -e .          # GenoSuv itself, from this checkout
+#   genosuv serve
+#
+# Versions are pinned: an environment that resolves differently on each machine cannot be used
+# to explain a result. (`python>=3.10` once resolved to a release the toolkit had never run on.)
 name: genosuv-app
 channels:
   - conda-forge
+  - nodefaults
 dependencies:
-  - python>=3.10
-  - numpy
-  - pip
-  - pip:
-      - -e .
+  - python=3.11.9
+  - numpy=1.26.4
+  - pip=24.0

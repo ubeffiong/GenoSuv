@@ -43,7 +43,7 @@ def read_fasta(path) -> dict:
 
 
 def write_fasta(seqs: dict, path, width: int = 70):
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         for k, s in seqs.items():
             fh.write(f">{k}\n")
             for i in range(0, len(s), width):

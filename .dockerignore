@@ -1,0 +1,50 @@
+# Keep the build context small and free of data.
+#
+# Without this file the context was the whole repository: `runs/` alone can be hundreds of
+# gigabytes of patient-level sequencing data, which was sent to the Docker daemon on every
+# build and could end up in an image layer.
+
+# Data and outputs
+runs/
+work/
+results/
+lassa_upload/
+*.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
+*.bam
+*.bam.bai
+*.cram
+*.bcl
+*.cbcl
+*.vcf
+*.vcf.gz
+
+# Patient-level metadata
+*.xlsx
+*.xls
+metadata.clean.tsv
+crosswalk.tsv
+*SampleSheet*.csv
+
+# Caches, VCS and local environments
+.git/
+.gitignore
+.github/
+__pycache__/
+*.pyc
+.pytest_cache/
+.nextflow*
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+htmlcov/
+.coverage
+
+# Documentation and tests are not needed to run the pipeline in the image
+docs/
+tests/
+configs/

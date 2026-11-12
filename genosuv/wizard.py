@@ -13,6 +13,8 @@ import shutil
 import string
 import subprocess
 import sys
+import time
+from . import paths, proc, util
 from pathlib import Path
 
 IS_WIN = os.name == "nt"
@@ -32,14 +34,8 @@ def win_to_wsl(p: str | Path) -> str:
 
 
 def _run(argv, timeout=25) -> tuple[int, str]:
-    try:
-        p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, errors="replace",
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        return p.returncode, (p.stdout + p.stderr).replace("\x00", "").strip()
-    except FileNotFoundError:
-        return 127, "not found"
-    except subprocess.TimeoutExpired:
-        return 124, "timed out"
+    """One runner for the whole toolkit: see genosuv.proc.run."""
+    return proc.run(argv, timeout=timeout)
 
 
 def _bash(cmd: str, timeout=25):
@@ -69,8 +65,25 @@ def _bs_check() -> dict:
             "detail": "found, signed in" if ok else "found, not signed in", "fix": "" if ok else "bs_login"}
 
 
-def env_check() -> list[dict]:
-    """Each check: id, label, ok, detail, fix (a setup action id the window can run, or '' / a manual instruction)."""
+_ENV_CACHE: dict = {"at": 0.0, "value": None}
+ENV_CACHE_SECONDS = 20.0
+
+
+def env_check(max_age: float | None = None) -> list[dict]:
+    """Each check: id, label, ok, detail, fix (a setup action id the window can run, or '' / a manual instruction).
+
+    Probing WSL, Docker and Nextflow starts processes and takes seconds, and the UI asks for
+    this on every status poll, so the result is cached briefly. Pass max_age=0 to force a
+    fresh probe (right after an install, for example)."""
+    age = ENV_CACHE_SECONDS if max_age is None else max_age
+    if age and _ENV_CACHE["value"] is not None and (time.time() - _ENV_CACHE["at"]) < age:
+        return [dict(c) for c in _ENV_CACHE["value"]]
+    out = _env_check_uncached()
+    _ENV_CACHE.update(at=time.time(), value=[dict(c) for c in out])
+    return out
+
+
+def _env_check_uncached() -> list[dict]:
     out = []
     out.append({"id": "python", "label": "Python 3.10+", "ok": sys.version_info >= (3, 10),
                 "detail": sys.version.split()[0], "fix": ""})
@@ -437,9 +450,7 @@ def read_state(run: Path) -> dict | None:
 
 
 def write_state(run: Path, state: dict):
-    tmp = run / (STATE_FILE + ".tmp")
-    tmp.write_text(json.dumps(state, indent=1), encoding="utf-8")
-    os.replace(tmp, run / STATE_FILE)
+    util.atomic_write_json(run / STATE_FILE, state)
 
 
 def resumable(runs: Path) -> list[dict]:

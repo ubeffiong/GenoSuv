@@ -462,13 +462,23 @@ async function pollCons(){
    if(cTab==='live'){const j=await api('/api/console?job='+encodeURIComponent(cJob));
      const sel=$('#cj');sel.innerHTML=j.jobs.map(x=>`<option value="${esc(x.id)}">${esc(x.label)} (${x.state})</option>`).join('')||'<option>no runs yet</option>';
      if(j.job)sel.value=j.job;
-     window._cRun=j.run||'';$('#cst').textContent=j.job?`${j.state}${j.step?' · '+j.step:''}`:'';
+     window._cRun=j.run||'';window._cState=j.state||'';$('#cst').textContent=j.job?`${j.state}${j.step?' · '+j.step:''}`:'';
      b.textContent=j.text||'No runs yet in this session. Start one from the setup window; its live output appears here.';
      if(j.state==='running'&&!cOpen&&!window._autoOpened){window._autoOpened=true;toggleCons(true)}}
    else{const j=await api('/api/sessions?limit=300');$('#cst').textContent='session '+j.session;
      b.textContent=j.events.map(e=>{const {t,session,kind,...r}=e;return `${t}  ${kind.padEnd(10)} ${Object.entries(r).map(([k,v])=>k+'='+v).join(' ')}`}).join('\n')||'No events yet.'}
    if(atEnd)b.scrollTop=b.scrollHeight}catch(e){}}
-setInterval(pollCons,2000);pollCons();
+/* Poll only when this tab is visible and something is actually running: a hidden tab used
+   to ask the server for the console every 2 s for as long as the window stayed open. */
+let cIdle=0;
+function consTick(){
+  if(document.hidden){return}
+  const live=(window._cState==='running');
+  cIdle=live?0:cIdle+1;
+  if(live||cIdle%5===0)pollCons();
+}
+setInterval(consTick,2000);pollCons();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollCons()});
 
 /* ===================== run reports: one collapsible report per run ===================== */
 const RP={run:'',rep:null,open:{},timer:null};
@@ -596,7 +606,10 @@ function gitSummary(){const i=G.info;if(!i)return;const n=i.n_files||0;
   const txt=!i.installed?'Git is not installed':!i.is_repo?'This folder is not tracked by Git yet':`branch ${i.branch||'?'}${i.upstream?` · ${i.ahead} ahead, ${i.behind} behind`:' · no remote tracking'}${n?` · ${n} changed file${n>1?'s':''}`:' · no uncommitted changes'}`;
   $('#gc_sum').textContent=txt;$('#pg_sum').textContent=i.is_repo?`${i.branch||''}${n?' · '+n+' changed':''}`:'';
   const b=$('#gc_badge');b.style.display=n?'':'none';b.textContent=n}
-function startGitPoll(){clearInterval(G.timer);G.timer=setInterval(()=>{if(document.hidden)return;if(!$('#p_git').hidden||G.info)gitLoad(true)},6000)}
+function startGitPoll(){clearInterval(G.timer);G.timer=setInterval(()=>{
+  if(document.hidden)return;                 /* a hidden tab costs a git status every 6 s */
+  if($('#p_git').hidden&&!G.info)return;      /* and so does a panel nobody has opened */
+  gitLoad(true)},8000)}
 function dline(l){const c=l.startsWith('+')&&!l.startsWith('+++')?'d-add':l.startsWith('-')&&!l.startsWith('---')?'d-del':l.startsWith('@@')?'d-hunk':'';return `<div class="${c}">${esc(l)||' '}</div>`}
 function diffHtml(t){return '<div class="diff">'+(t?t.split('\n').map(dline).join(''):'<div>(no differences to show)</div>')+'</div>'}
 function gitRender(){

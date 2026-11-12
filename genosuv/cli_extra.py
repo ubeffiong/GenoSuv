@@ -103,7 +103,7 @@ def cmd_discordance(a):
     rows = evolution.nn_discordance(S, L, a.factor)
     _w(rows, Path(a.outdir) / "reassortment_screen.tsv")
     td = evolution.tree_discordance(S, L)
-    Path(a.outdir, "tree_discordance.json").write_text(json.dumps(td))
+    Path(a.outdir, "tree_discordance.json").write_text(json.dumps(td), encoding="utf-8")
     print(td, sum(1 for r in rows if r["flag"] != "concordant"), "flagged")
 
 
@@ -179,8 +179,8 @@ def cmd_structure(a):
         ep = set()
         for e in gpc.load_epitopes(a.epitopes):
             ep |= e["pos_set"]
-    (out / "gpc_variation.cxc").write_text(structure.chimerax(sites, a.model, a.chain, a.offset, ep))
-    (out / "gpc_variation.pml").write_text(structure.pymol(sites, a.pymol_object, a.chain, a.offset))
+    (out / "gpc_variation.cxc").write_text(structure.chimerax(sites, a.model, a.chain, a.offset, ep), encoding="utf-8")
+    (out / "gpc_variation.pml").write_text(structure.pymol(sites, a.pymol_object, a.chain, a.offset), encoding="utf-8")
     print(f"wrote ChimeraX and PyMOL scripts for {len(sites)} sites")
 
 

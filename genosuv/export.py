@@ -89,7 +89,7 @@ def surveillance_linelist(rows: list) -> list:
 
 def write_csv(rows: list, path, delimiter=","):
     if not rows:
-        open(path, "w").write("")
+        open(path, "w", encoding="utf-8").write("")
         return
     with open(path, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(dict.fromkeys(k for r in rows for k in r)), delimiter=delimiter,

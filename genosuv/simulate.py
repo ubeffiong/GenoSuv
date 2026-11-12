@@ -58,7 +58,7 @@ def _kraken(path: Path, total: int, taxa: dict):
              f"0\t{classified}\t0\tR\t1\troot"]
     for i, (name, n) in enumerate(taxa.items()):
         lines.append(f"0\t{n}\t{n}\tS\t{1000 + i}\t  {name}")
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def _vcf(path: Path, chrom: str, recs: list):
@@ -66,7 +66,7 @@ def _vcf(path: Path, chrom: str, recs: list):
     for pos, ref, alt, ad, adf, adr in recs:
         lines.append(f"{chrom}\t{pos}\t.\t{ref}\t{alt}\t100\tPASS\tDP={sum(ad)}\tGT:DP:AD:ADF:ADR\t0:{sum(ad)}:"
                      f"{','.join(map(str, ad))}:{','.join(map(str, adf))}:{','.join(map(str, adr))}")
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def simulate(out, n_pos=70, n_neg=26, seed=11) -> dict:
@@ -96,7 +96,7 @@ def simulate(out, n_pos=70, n_neg=26, seed=11) -> dict:
             refs[f"REF_{lin}_{tag}|{lin}|S"] = mutate_safe(rnd, s, .01, prot_S, orf_span)
             refs[f"REF_{lin}_{tag}|{lin}|L"] = mutate_safe(rnd, l, .01, prot_L, (0, 0))
     write_fasta(refs, out / "refs.fasta")
-    (out / "ref_gpc.faa").write_text(prot + "\n")
+    (out / "ref_gpc.faa").write_text(prot + "\n", encoding="utf-8")
 
     # clusters: (lineage, state, lga, base_date)
     cluster_defs = [("II", "Bauchi", "Toro", dt.date(2024, 1, 20)), ("II", "Bauchi", "Ganjuwa", dt.date(2024, 3, 10)),
@@ -201,8 +201,8 @@ def simulate(out, n_pos=70, n_neg=26, seed=11) -> dict:
     (out / "assays.tsv").write_text(
         "assay\toligo\trole\tsegment\tsequence\n"
         f"SYN_GPC\tF1\tF\tS\t{S0[F_POS:F_POS + 22]}\nSYN_GPC\tR1\tR\tS\t{revcomp(S0[R_POS:R_POS + 22])}\n"
-        f"SYN_GPC\tP1\tP\tS\t{S0[P_POS:P_POS + 24]}\n")
-    (out / "epitopes.tsv").write_text("name\tclass\tpositions\tsource\nsim_epitope\tsimulated\t195-205\tsimulation\n")
+        f"SYN_GPC\tP1\tP\tS\t{S0[P_POS:P_POS + 24]}\n", encoding="utf-8")
+    (out / "epitopes.tsv").write_text("name\tclass\tpositions\tsource\nsim_epitope\tsimulated\t195-205\tsimulation\n", encoding="utf-8")
 
     # sample sheet + RunInfo (151-vs-145 mismatch on purpose) incl. a negative control
     idx, lines = set(), ["[Header],,,,", "FileFormatVersion,2,,,", "", "[Reads],,,,", "Read1Cycles,151,,,",
@@ -216,12 +216,12 @@ def simulate(out, n_pos=70, n_neg=26, seed=11) -> dict:
                 idx.add((a, b))
                 break
         lines.append(f"{sid},{a},{b},,")
-    (out / "SampleSheet.csv").write_text("\n".join(lines) + "\n")
+    (out / "SampleSheet.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (out / "RunInfo.xml").write_text(
         '<?xml version="1.0"?><RunInfo Version="6"><Run Id="SIM_RUN" Number="1"><Flowcell>SIM</Flowcell>'
         '<Instrument>NSSIM</Instrument><Reads><Read Number="1" NumCycles="145" IsIndexedRead="N"/>'
         '<Read Number="2" NumCycles="10" IsIndexedRead="Y"/><Read Number="3" NumCycles="10" IsIndexedRead="Y"/>'
-        '<Read Number="4" NumCycles="145" IsIndexedRead="N"/></Reads></Run></RunInfo>')
+        '<Read Number="4" NumCycles="145" IsIndexedRead="N"/></Reads></Run></RunInfo>', encoding="utf-8")
 
     # mapping statistics (what the pipeline's MAP_CONSENSUS/SAMPLE_STATS would emit)
     ms = ["sample\ttotal_reads\tmapped_reads\tbreadth_1X_REF_II_a|II|S\tbreadth_10X_REF_II_a|II|S"]
@@ -233,7 +233,7 @@ def simulate(out, n_pos=70, n_neg=26, seed=11) -> dict:
             mapped, b1, b10 = rnd.randint(10, 60), round(rnd.uniform(0.002, 0.01), 4), 0.0
         ms.append(f"{r['id']}\t1000000\t{mapped}\t{b1}\t{b10}")
     ms.append("NTC1\t1000000\t12\t0.004\t0.0")
-    (out / "mapstats.tsv").write_text("\n".join(ms) + "\n")
+    (out / "mapstats.tsv").write_text("\n".join(ms) + "\n", encoding="utf-8")
 
     # kraken reports for differential diagnosis (+ NTC contaminant-level YFV)
     kd = out / "kraken"
@@ -246,7 +246,7 @@ def simulate(out, n_pos=70, n_neg=26, seed=11) -> dict:
             taxa["Yellow fever virus"] = rnd.randint(1, 4)
         _kraken(kd / f"{r['id']}.kraken.report", 1000000, taxa)
     _kraken(kd / "NTC1.kraken.report", 1000000, {"Yellow fever virus": 15})
-    (out / "pathogen_targets.txt").write_text("Yellow fever virus\nDengue virus\n")
+    (out / "pathogen_targets.txt").write_text("Yellow fever virus\nDengue virus\n", encoding="utf-8")
 
     # iSNV VCFs: 3 samples with real minor variants, 2 with artefacts, 1 low-depth
     vd = out / "vcf"
@@ -274,5 +274,5 @@ def simulate(out, n_pos=70, n_neg=26, seed=11) -> dict:
     truth_meta = {"protected_region_0based": list(PROTECTED_REGION),
                   "assay_regions_0based": ASSAY_REGIONS, "variant": f"{prot[VARIANT_AA - 1]}{VARIANT_AA}{alt_aa}",
                   "ntc_ids": ["NTC1"], "seed": seed, "n_pos": n_pos, "n_neg": n_neg}
-    (out / "truth_meta.json").write_text(json.dumps(truth_meta, indent=1))
+    (out / "truth_meta.json").write_text(json.dumps(truth_meta, indent=1), encoding="utf-8")
     return truth_meta

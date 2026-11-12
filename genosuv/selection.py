@@ -20,7 +20,7 @@ def _rows(doc: dict) -> tuple:
 
 def parse_fel(path, p_threshold: float = 0.05) -> list:
     """FEL: per-site alpha/beta with a likelihood-ratio p-value."""
-    doc = json.loads(Path(path).read_text())
+    doc = json.loads(Path(path).read_text(encoding="utf-8", errors="replace"))
     headers, rows = _rows(doc)
     idx = {h: i for i, h in enumerate(headers)}
     out = []
@@ -42,7 +42,7 @@ def parse_fel(path, p_threshold: float = 0.05) -> list:
 
 def parse_meme(path, p_threshold: float = 0.05) -> list:
     """MEME: episodic diversifying selection per site."""
-    doc = json.loads(Path(path).read_text())
+    doc = json.loads(Path(path).read_text(encoding="utf-8", errors="replace"))
     headers, rows = _rows(doc)
     idx = {h: i for i, h in enumerate(headers)}
     out = []

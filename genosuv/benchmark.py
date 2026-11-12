@@ -32,7 +32,7 @@ def run(sim: Path, out: Path) -> list:
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     truth = {r["sample_id"]: r for r in _rd(sim / "truth.tsv")}
-    tmeta = json.loads((sim / "truth_meta.json").read_text())
+    tmeta = json.loads((sim / "truth_meta.json").read_text(encoding="utf-8", errors="replace"))
     res: list = []
 
     def check(name, value, thr, ok, note=""):
@@ -42,7 +42,7 @@ def run(sim: Path, out: Path) -> list:
     # --- preparation
     main(["prepare", "--run-dir", str(sim), "--samplesheet", str(sim / "SampleSheet.csv"),
           "--metadata", str(sim / "metadata.xlsx"), "--outdir", str(out / "prepare")])
-    issues = (out / "prepare" / "samplesheet_issues.txt").read_text()
+    issues = (out / "prepare" / "samplesheet_issues.txt").read_text(encoding="utf-8", errors="replace")
     check("samplesheet_cycle_mismatch_found", int("CYCLE_MISMATCH" in issues), "== 1", "CYCLE_MISMATCH" in issues)
     cw = _rd(out / "prepare" / "crosswalk.tsv")
     unmatched = [r["sample_id"] for r in cw if r["match"] == "none"]
@@ -175,7 +175,7 @@ def run(sim: Path, out: Path) -> list:
     fb = _rd(out / "forecast" / "forecast_backtest.tsv")
     check("forecast_runs_with_baseline", len(fb), ">= 1 row", len(fb) >= 1, "exploratory; no accuracy claim")
     main(["auspice", str(out / "S.aln.fasta"), str(out / "table.tsv"), "--out", str(out / "auspice.json")])
-    doc = json.loads((out / "auspice.json").read_text())
+    doc = json.loads((out / "auspice.json").read_text(encoding="utf-8", errors="replace"))
     nleaf = json.dumps(doc["tree"]).count('"node_attrs"')
     check("auspice_json_valid", doc["version"], "v2 with tree", doc["version"] == "v2" and nleaf > len(S))
     main(["structure", str(out / "gpc" / "gpc_site_frequencies.tsv"), "--epitopes", str(sim / "epitopes.tsv"), "--outdir", str(out / "structure")])
@@ -198,5 +198,5 @@ def run(sim: Path, out: Path) -> list:
     (out / "benchmark.html").write_text(report.page("GenoSuv benchmark on simulated truth", [(
         "Results", f"<table><tr><th>analysis</th><th>value</th><th>criterion</th><th>result</th><th>note</th></tr>{rows}</table>"
         f"<p class='small'>Simulated data only: passing shows the code recovers planted signals, not that real data behave the same.</p>")],
-        {"seed": tmeta["seed"]}))
+        {"seed": tmeta["seed"]}), encoding="utf-8")
     return res

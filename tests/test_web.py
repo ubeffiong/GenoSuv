@@ -231,3 +231,31 @@ def test_session_token_required_and_accepted(tmp_path):
             assert e.code == 403
     finally:
         srv.shutdown()
+
+
+def test_run_files_stream_and_support_range(tmp_path):
+    """Run folders hold multi-GB files: they must not be read into memory, and a viewer must
+    be able to seek (Range) and resume."""
+    runs = tmp_path / "runs" / "R1"
+    runs.mkdir(parents=True)
+    (runs / "big.txt").write_bytes(b"0123456789" * 100)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path))
+    srv.no_token = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        r = urllib.request.urlopen(base + "/files/R1/big.txt")
+        assert r.status == 200 and r.headers.get("Accept-Ranges") == "bytes"
+        assert len(r.read()) == 1000
+        req = urllib.request.Request(base + "/files/R1/big.txt", headers={"Range": "bytes=10-19"})
+        r = urllib.request.urlopen(req)
+        assert r.status == 206 and r.read() == b"0123456789"
+        assert r.headers.get("Content-Range") == "bytes 10-19/1000"
+        req = urllib.request.Request(base + "/files/R1/big.txt", headers={"Range": "bytes=5000-"})
+        try:
+            urllib.request.urlopen(req)
+            assert False, "a range past the end must be refused"
+        except urllib.error.HTTPError as e:
+            assert e.code == 416
+    finally:
+        srv.shutdown()
