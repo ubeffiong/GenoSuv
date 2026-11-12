@@ -165,6 +165,11 @@ def distance_matrix(aln: dict, min_overlap_fraction: float = MIN_OVERLAP_FRACTIO
         raise ValueError("sequences are not aligned (unequal lengths)")
     aln_len = L.pop()
     need = int(min_overlap_fraction * aln_len)
+    try:
+        from .distances import snp_pairs           # vectorised, identical semantics
+        return snp_pairs(aln, ids, min_overlap_fraction)
+    except ImportError:
+        pass
     rows = []
     for a, b in combinations(ids, 2):
         d, c = snp_distance(aln[a], aln[b])

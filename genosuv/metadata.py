@@ -52,18 +52,38 @@ def _map_columns(headers):
     return mapping
 
 
-def parse_date(v: str):
-    v = (v or "").strip().replace("\xa0", "")
+AMBIGUOUS_DATE = re.compile(r"(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})")
+
+
+def parse_date(v: str, notes: list | None = None, field: str = ""):
+    """Parse a date cell, day-first (the convention of the source workbooks).
+
+    When `notes` is given, a value that could equally be read month-first (03/04/2024) is
+    recorded as ambiguous, and a value that cannot be parsed at all is recorded too, instead
+    of silently becoming an empty cell."""
+    raw = v
+    v = (str(v) if v is not None else "").strip().replace("\xa0", "")
     if not v:
         return None
     if re.fullmatch(r"\d{4,6}(\.\d+)?", v):
         n = int(float(v))
-        return EXCEL_EPOCH + dt.timedelta(days=n) if 30000 < n < 70000 else None
-    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%m/%d/%Y"):
+        if 30000 < n < 70000:
+            return EXCEL_EPOCH + dt.timedelta(days=n)
+        if notes is not None:
+            notes.append(f"{field or 'date'}: '{raw}' is a bare number outside the Excel date range")
+        return None
+    m = AMBIGUOUS_DATE.fullmatch(v)
+    if m and notes is not None:
+        a, b = int(m.group(1)), int(m.group(2))
+        if a <= 12 and b <= 12 and a != b:
+            notes.append(f"{field or 'date'}: '{raw}' is ambiguous; read day-first as day {a}, month {b}")
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%d/%m/%y", "%Y/%m/%d"):
         try:
             return dt.datetime.strptime(v, fmt).date()
         except ValueError:
             pass
+    if notes is not None:
+        notes.append(f"{field or 'date'}: '{raw}' could not be read as a date and is blank in the output")
     return None
 
 
@@ -80,12 +100,68 @@ def lab_id_key(lab_id: str) -> str:
     return (lab_id or "").strip().split("/")[-1].strip()
 
 
+# 'POSSIBLE', 'PRESUMPTIVE' and friends start with 'POS' but are NOT positive results.
+INDETERMINATE = ("POSSIBLE", "PRESUMPT", "PROBABLE", "SUSPECT", "EQUIVOCAL", "INDETERMIN",
+                 "INCONCLUSIVE", "BORDERLINE", "PENDING", "AWAIT", "NOT DONE", "ND")
+
+
 def norm_result(v: str) -> str:
+    """Normalise a PCR result. Anything that is not clearly positive, negative or rejected is
+    INDETERMINATE or UNKNOWN - never silently promoted to POSITIVE."""
     v = (v or "").strip().upper()
+    if not v:
+        return "UNKNOWN"
+    if any(v.startswith(p) or p in v for p in INDETERMINATE):
+        return "INDETERMINATE"
     for p, name in (("POS", "POSITIVE"), ("NEG", "NEGATIVE"), ("REJ", "REJECTED")):
         if v.startswith(p):
             return name
     return v or "UNKNOWN"
+
+
+# Outcome vocabulary: the workbooks use several words for the same two states.
+OUTCOME_MAP = {"DIED": "Dead", "DEAD": "Dead", "DECEASED": "Dead", "DEATH": "Dead", "MORTALITY": "Dead",
+               "DISCHARGED": "Alive", "ALIVE": "Alive", "RECOVERED": "Alive", "SURVIVED": "Alive",
+               "CURED": "Alive", "IMPROVED": "Alive",
+               "": "Unknown", "UNKNOWN": "Unknown", "LTFU": "Unknown", "LOST TO FOLLOW UP": "Unknown",
+               "TRANSFERRED": "Unknown", "REFERRED": "Unknown", "ON ADMISSION": "Unknown",
+               "ADMITTED": "Unknown", "ONGOING": "Unknown"}
+
+
+def norm_outcome(v: str) -> str:
+    """'Died'/'Discharged' and similar wording map onto Dead/Alive.
+
+    These used to fall through to a title-cased string, so they were dropped from every
+    outcome analysis: a cohort of deaths could silently become a cohort of 'Unknown'."""
+    s = (v or "").strip().upper()
+    if s in OUTCOME_MAP:
+        return OUTCOME_MAP[s]
+    for k, out in OUTCOME_MAP.items():
+        if k and k in s:
+            return out
+    return "Unknown"
+
+
+CT_CENSOR = re.compile(r"^\s*(>=?|<=?)\s*([0-9]+(?:\.[0-9]+)?)\s*$")
+CT_UNDETECTED = ("UNDETERMINED", "UNDET", "NEGATIVE", "NEG", "NO CT", "NOT DETECTED", "ND", "N/A")
+
+
+def parse_ct(v):
+    """(value, censoring) for a Ct cell.
+
+    '>40' and 'Undetermined' are not missing data: they mean the target was not detected by
+    the end of the run. Treating them as missing biases every Ct comparison towards the
+    detectable samples, so the censoring is carried alongside the value."""
+    raw = str(v if v is not None else "").replace(" ", "").strip()
+    if not raw:
+        return None, ""
+    if raw.upper() in CT_UNDETECTED:
+        return None, "undetected"
+    m = CT_CENSOR.match(raw)
+    if m:
+        return float(m.group(2)), ("right_censored" if m.group(1).startswith(">") else "left_censored")
+    n = parse_num(raw)
+    return (n, "") if n is not None else (None, "unparsed")
 
 
 def read_table(path) -> list[dict]:
@@ -139,14 +215,26 @@ def _normalise(raw: list, cmap: dict) -> tuple[list, list]:
         rec = {canon: r.get(h, "") for h, canon in cmap.items()}
         rec["lab_id"] = str(rec.get("lab_id", "")).strip()
         rec["key"] = lab_id_key(rec["lab_id"])
+        notes = []
         for c in DATE_COLS:
-            d = parse_date(rec.get(c, ""))
+            d = parse_date(rec.get(c, ""), notes, c)
             rec[c] = d.isoformat() if d else ""
         for c in NUM_COLS:
-            n = parse_num(rec.get(c, ""))
-            rec[c] = "" if n is None else n
+            if c in ("ct_gpc", "ct_l"):
+                n, cens = parse_ct(rec.get(c, ""))
+                rec[c] = "" if n is None else n
+                rec[c + "_censoring"] = cens
+                if cens == "unparsed":
+                    notes.append(f"{c}: '{rec.get(c)}' could not be read as a Ct value")
+            else:
+                n = parse_num(rec.get(c, ""))
+                rec[c] = "" if n is None else n
         rec["result"] = norm_result(rec.get("result", ""))
-        rec["outcome"] = (rec.get("outcome") or "").strip().title() or "Unknown"
+        rec["outcome_raw"] = (rec.get("outcome") or "").strip()
+        rec["outcome"] = norm_outcome(rec.get("outcome", ""))
+        rec["parse_notes"] = "; ".join(notes)
+        if notes:
+            warnings.extend(f"{rec['lab_id'] or '?'}: {n}" for n in notes)
         for c in ("state", "lga", "sex"):
             rec[c] = (rec.get(c) or "").strip().title()
         parts = rec["lab_id"].split("/")

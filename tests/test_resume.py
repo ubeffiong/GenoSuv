@@ -15,6 +15,7 @@ DATA = Path(__file__).parent / "data"
 
 def _start(tmp_path):
     srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path))
+    srv.no_token = True        # the session token is exercised in test_web.test_session_token
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, f"http://127.0.0.1:{srv.server_address[1]}"
 

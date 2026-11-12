@@ -84,6 +84,7 @@ def test_detect_and_metadata_endpoints_and_a_check_only_job(stuff):
     mk_fastq(stuff / "in", "B", paired=False)
     (stuff / "m.tsv").write_text("Specimen ID\tPCR result\tState\nA\tpositive\tbauchi\nZ\tnegative\ttaraba\n")
     srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(stuff))
+    srv.no_token = True        # the session token is exercised in test_web.test_session_token
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_address[1]}"
     try:

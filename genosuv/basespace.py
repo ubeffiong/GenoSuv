@@ -509,7 +509,7 @@ class Workflow:
             if not layout.get("i2"):
                 self.log("i5 orientation check skipped: this run has no index 2")
                 return None
-            samples = demux.samples_from_sheet(sheet)
+            samples = demux.samples_from_sheet(sheet, strict=False)
             lanes = demux.lanes_in_run(run_dir) if hasattr(demux, "lanes_in_run") else [1]
             flip = demux.detect_i2_flip(run_dir, lanes[0], layout, samples, self.log)
         except Exception as e:                      # noqa: BLE001 - never block the run on a probe
@@ -834,7 +834,7 @@ def cmd_basespace(a) -> int:
         return 0
     from . import demux
     sheet = Path(a.corrected_sheet) if a.corrected_sheet and Path(a.corrected_sheet).exists() else Path(a.run_dir) / a.samplesheet_name
-    samples = sorted({s["sample"] for s in demux.samples_from_sheet(sheet)}) if sheet.exists() else []
+    samples = sorted({s["sample"] for s in demux.samples_from_sheet(sheet, strict=False)}) if sheet.exists() else []
     m = re.search(r'<Run Id="([^"]+)"', (Path(a.run_dir) / "RunInfo.xml").read_text(errors="replace")) if (Path(a.run_dir) / "RunInfo.xml").exists() else None
     cfg = {"run_id": m.group(1) if m else None, "run_dir": a.run_dir, "samplesheet_name": a.samplesheet_name, "experiment_name": a.name, "outdir": a.outdir,
            "corrected_sheet": a.corrected_sheet, "use_run_sheet": a.use_run_sheet, "samples": samples,

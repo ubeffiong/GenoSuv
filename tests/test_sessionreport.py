@@ -123,6 +123,7 @@ def test_report_flags_problems_in_demux_output(tmp_path):
 
 def test_report_through_the_job_engine_and_api(tmp_path):
     srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path))
+    srv.no_token = True        # the session token is exercised in test_web.test_session_token
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_address[1]}"
     try:

@@ -6,6 +6,7 @@ from genosuv import web
 
 def _start(tmp_path):
     srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path))
+    srv.no_token = True        # the session token is exercised in test_web.test_session_token
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, f"http://127.0.0.1:{srv.server_address[1]}"
 
@@ -198,5 +199,35 @@ def test_page_and_api_come_from_the_same_version(tmp_path):
                 assert e.code == 400 and b"in progress" in e.read()
         finally:
             web.JOBS.pop("fake-running")
+    finally:
+        srv.shutdown()
+
+
+def test_session_token_required_and_accepted(tmp_path):
+    """Without this session's token the UI must refuse: loopback is not authentication."""
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        for path in ("/", "/classic", "/api/workspace"):
+            try:
+                urllib.request.urlopen(base + path)
+                assert False, f"{path} served without a token"
+            except urllib.error.HTTPError as e:
+                assert e.code == 403
+        # query parameter works, and the page hands out a cookie for its own fetches
+        r = urllib.request.urlopen(base + "/classic?t=" + web.SESSION_TOKEN)
+        assert r.status == 200 and "genosuv_token=" in (r.headers.get("Set-Cookie") or "")
+        # header works for API calls
+        req = urllib.request.Request(base + "/api/workspace",
+                                     headers={"X-GenoSuv-Token": web.SESSION_TOKEN})
+        assert urllib.request.urlopen(req).status == 200
+        # a wrong token is refused
+        req = urllib.request.Request(base + "/api/workspace", headers={"X-GenoSuv-Token": "nope"})
+        try:
+            urllib.request.urlopen(req)
+            assert False, "a wrong token was accepted"
+        except urllib.error.HTTPError as e:
+            assert e.code == 403
     finally:
         srv.shutdown()

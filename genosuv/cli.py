@@ -49,7 +49,9 @@ def cmd_prepare(a):
     mqc = metadata.qc(meta)
     metadata.write_tsv(mqc, out / "metadata_qc.tsv")
     ids = [d["Sample_ID"] for d in ss.table("BCLConvert_Data")]
-    cw = crosswalk.build(ids, meta)
+    run_year = (ri.get("run_id", "")[:2] if ri else "")
+    run_year = ("20" + run_year) if run_year.isdigit() else ""
+    cw = crosswalk.build(ids, meta, allow_fuzzy=getattr(a, "allow_fuzzy", False), year=run_year)
     metadata.write_tsv(cw["rows"], out / "crosswalk.tsv")
     comp = metadata.completeness(meta)
 
@@ -66,8 +68,18 @@ def cmd_prepare(a):
                 + "<h3>Sheet IDs with no metadata</h3>" + report.table([{"sample_id": s} for s in cw["unmatched_sheet"]])
                 + "<h3>Metadata IDs without a sequencing library</h3>"
                 + report.table([{"lab_id": s} for s in cw["unmatched_meta"]])
-                + "<h3>Fuzzy matches (review manually)</h3>"
-                + report.table([r for r in cw["rows"] if r["match"] in ("fuzzy", "canonical")])))
+                + "<h3>Unconfirmed candidate matches (NOT applied)</h3>"
+                + report.callout("warn", "These sheet IDs match a metadata row only on the numeric core. "
+                                         "They are left unmatched on purpose: confirm them in the laboratory "
+                                         "record and re-run with --allow-fuzzy, or correct the sample sheet.")
+                + report.table(cw["fuzzy_candidates"])
+                + "<h3>Matches to review (canonical or fuzzy)</h3>"
+                + report.table([r for r in cw["rows"] if r["match"] in ("fuzzy", "canonical")])
+                + ("<h3>Several libraries of one case</h3>"
+                   + report.callout("warn", "One case sequenced more than once: only the primary library is "
+                                            "counted as a case in the surveillance tables.")
+                   + report.table([{"lab_id": k, "sample_ids": ", ".join(v)} for k, v in cw["multi_sample_per_lab"].items()])
+                   if cw["multi_sample_per_lab"] else "")))
     sec.append(("Metadata completeness",
                 report.table([{"field": c, "filled": f, "total": n, "pct": round(100 * f / n, 1)} for c, f, n in comp])))
     sec.append(("Metadata consistency problems", report.callout("warn", "; ".join(warns) or "no duplicate IDs")
@@ -262,7 +274,9 @@ def _worst_risk(rk: list) -> str:
 
 def cmd_summarize(a):
     meta = {r["lab_id"]: r for r in _read(a.metadata)}
-    cw = {r["sample_id"]: r["lab_id"] for r in _read(a.crosswalk)}
+    cw_rows = _read(a.crosswalk)
+    cw = {r["sample_id"]: r["lab_id"] for r in cw_rows}
+    cw_meta = {r["sample_id"]: r for r in cw_rows}
     cq = defaultdict(dict)
     for r in _read(a.consensus_qc):
         sid, seg = r["genome"].split("|")[0], r["segment"]
@@ -280,7 +294,11 @@ def cmd_summarize(a):
     rows = []
     for sid, lab in cw.items():
         m = dict(meta.get(lab, {})) if lab else {}
-        row = {"sample_id": sid, "lab_id": lab or "", "sequencing_run": a.run_id, **{k: v for k, v in m.items()
+        cwr = cw_meta.get(sid, {})
+        row = {"sample_id": sid, "lab_id": lab or "", "sequencing_run": a.run_id,
+               "id_match": cwr.get("match", ""),
+               "id_match_review_required": cwr.get("review_required", ""),
+               "is_primary_library": cwr.get("is_primary_library", ""), **{k: v for k, v in m.items()
                                                                                         if k not in ("sn", "key")}}
         for seg in ("S", "L"):
             c = cq.get(sid, {}).get(seg)
@@ -329,7 +347,12 @@ def cmd_surveillance(a):
     rows = _read(a.table)
     out = Path(a.outdir)
     out.mkdir(parents=True, exist_ok=True)
-    seq = [r for r in rows if r.get("sample_id")]
+    # One case can have several sequencing libraries; counting them all would inflate the
+    # case counts, so secondary libraries are excluded from the surveillance tables.
+    seq = [r for r in rows if r.get("sample_id") and str(r.get("is_primary_library", "1")) in ("1", "")]
+    dup = sum(1 for r in rows if r.get("sample_id") and str(r.get("is_primary_library", "1")) == "0")
+    if dup:
+        print(f"{dup} repeat librar(ies) of already-counted cases excluded from the surveillance tables")
     for key in ("state", "lga", "sex", "lineage", "ref_group", "genome_status"):
         _w(epi.counts(seq, key), out / f"counts_{key}.tsv")
     for r in seq:
@@ -339,7 +362,9 @@ def cmd_surveillance(a):
     _w(epi.epi_curve(seq), out / "epi_curve_month.tsv")
     _w(epi.delays(seq), out / "delays.tsv")
     _w(epi.outcome_by_result(seq), out / "outcome_by_result.tsv")
-    _w(epi.ct_vs_outcome(seq), out / "ct_vs_outcome.tsv")
+    _w(epi.ct_vs_outcome(rows), out / "ct_vs_outcome.tsv")
+    _w(epi.sequencing_selection(rows), out / "sequencing_selection.tsv")
+    _w(epi.turnaround(rows), out / "turnaround.tsv")
     _w(epi.ct_vs_genome(seq), out / "ct_vs_genome_completeness.tsv")
     for key in ("state", "age_band", "sex", "lineage", "ref_group"):
         _w(epi.categorical_vs_outcome(seq, key), out / f"fatality_by_{key}.tsv")
@@ -386,7 +411,15 @@ def cmd_report(a):
                 + report.table(epi.ct_vs_genome(seq))))
     sec.append(("Outcome (descriptive only)",
                 report.callout("warn", "Outcome is known for a non-random subset; fatality here is not a CFR.")
-                + report.table(epi.outcome_by_result(seq)) + report.table(epi.ct_vs_outcome(seq))))
+                + report.table(epi.outcome_by_result(rows)) + report.table(epi.ct_vs_outcome(rows))))
+    sec.append(("Who was sequenced (selection into the genomic tables)",
+                report.callout("warn", "Tables built from sequenced samples carry this selection on top of "
+                                       "outcome ascertainment. Read the two rows below before quoting any "
+                                       "sequenced-only figure as a case-series result.")
+                + report.table(epi.sequencing_selection(rows))))
+    tat = epi.turnaround(rows)
+    if any(r["n"] for r in tat):
+        sec.append(("Turnaround (onset to collection to sequencing)", report.table(tat)))
     sec.append(("Diagnostic risk (in-silico assay mismatch)",
                 report.table(epi.counts([r for r in seq if r.get("assay_risk")], "assay_risk"))))
     sec.append(("Per-sample table", report.table(seq, ["sample_id", "lab_id", "result", "state", "lga", "ct_gpc",
@@ -425,7 +458,10 @@ def main(argv=None):
     s = sp.add_parser("prepare", help="validate/repair SampleSheet, clean metadata, build ID crosswalk")
     s.add_argument("--run-dir"); s.add_argument("--samplesheet"); s.add_argument("--metadata", required=True)
     s.add_argument("--outdir", required=True); s.add_argument("--strict", action="store_true")
-    s.set_defaults(f=cmd_prepare)
+    s.add_argument("--allow-fuzzy", dest="allow_fuzzy", action="store_true",
+                   help="apply numeric-core ID matches (off by default: they are guesses and are "
+                        "reported for confirmation instead)")
+    s.set_defaults(f=cmd_prepare, allow_fuzzy=False)
 
     s = sp.add_parser("consensus-qc"); s.add_argument("fasta", nargs="+"); s.add_argument("--out", required=True)
     s.add_argument("--passed", help="also write the PASS/PARTIAL genomes to this FASTA")
@@ -508,7 +544,7 @@ def main(argv=None):
         from . import demux
         r = demux.demux(a.run_dir, a.samplesheet, a.outdir, lanes=a.lanes, mismatches=a.mismatches,
                         max_tiles=a.max_tiles, i2_orientation=a.i2, workers=a.workers,
-                        progress_file=a.progress_file, fresh=a.fresh)
+                        progress_file=a.progress_file, fresh=a.fresh, strict_sheet=not a.lenient_sheet)
         n = sum(x["reads"] for x in r["samples"])
         print(f"PF clusters {r['pf']}; assigned {n}; undetermined {r['undetermined']}; i5 revcomp={r['i2_revcomp']}")
         print(f"wrote {a.outdir}/<Sample_ID>_R1/R2.fastq.gz, demux_stats.tsv, demux_summary.txt")
@@ -521,7 +557,10 @@ def main(argv=None):
     s.add_argument("--i2", choices=["auto", "forward", "revcomp"], default="auto")
     s.add_argument("--workers", type=int, default=None, help="default: CPUs - 1")
     s.add_argument("--progress-file", help="JSON progress (used by the web UI)")
-    s.add_argument("--fresh", action="store_true", help="ignore checkpoints and start over (default: resume if interrupted)"); s.set_defaults(f=cmd_demux)
+    s.add_argument("--fresh", action="store_true", help="ignore checkpoints and start over (default: resume if interrupted)")
+    s.add_argument("--lenient-sheet", dest="lenient_sheet", action="store_true",
+                   help="warn instead of stopping on duplicate/unsafe Sample_IDs or mixed index lengths")
+    s.set_defaults(f=cmd_demux, lenient_sheet=False)
 
     s = sp.add_parser("basespace", help="Illumina BaseSpace: upload run, demultiplex with BCL Convert in the cloud, download (resumable)")
     s.add_argument("--run-dir"); s.add_argument("--samplesheet-name", default="SampleSheet.csv", help="sheet file name inside the run folder")

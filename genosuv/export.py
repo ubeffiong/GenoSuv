@@ -24,16 +24,35 @@ def k_anonymise(rows: list, k: int = 5, quasi=QUASI_IDENTIFIERS) -> list:
     every released combination is shared by at least k rows."""
     rows = [dict(r) for r in rows]
     present = [q for q in quasi if any(r.get(q) for r in rows)]
-    for field in reversed(present):               # drop the most specific fields first
+    if not present or len(rows) < k:
+        # Too few rows to release any combination safely: generalise every quasi-identifier.
+        for r in rows:
+            for q in present:
+                r[q] = "withheld"
+        return rows
+
+    def groups():
         counts: dict = {}
         for r in rows:
-            counts[tuple(r.get(q, "") for q in present)] = counts.get(
-                tuple(r.get(q, "") for q in present), 0) + 1
+            key = tuple(r.get(q, "") for q in present)
+            counts[key] = counts.get(key, 0) + 1
+        return counts
+
+    # Generalise the most specific field first, then the next, until every released
+    # combination is shared by at least k rows.
+    for field in reversed(present):
+        counts = groups()
         if all(c >= k for c in counts.values()):
-            break
+            return rows
         for r in rows:
             if counts[tuple(r.get(q, "") for q in present)] < k:
                 r[field] = "withheld"
+    counts = groups()
+    if any(c < k for c in counts.values()):       # still identifying: withhold everything left
+        for r in rows:
+            if counts[tuple(r.get(q, "") for q in present)] < k:
+                for q in present:
+                    r[q] = "withheld"
     return rows
 
 

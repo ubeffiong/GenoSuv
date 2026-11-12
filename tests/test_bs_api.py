@@ -25,6 +25,7 @@ def server(tmp_path, monkeypatch):
     monkeypatch.setenv("FAKE_BS_SAMPLES", "S1,S2")
     monkeypatch.setenv("GENOSUV_BS_CLI", json.dumps([sys.executable, str(FAKE)]))      # inherited by the job subprocesses: no real account is touched
     srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path))
+    srv.no_token = True        # the session token is exercised in test_web.test_session_token
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}", st, tmp_path
     srv.shutdown()

@@ -51,13 +51,19 @@ def test_isnv_filters(tmp_path):
                                       (30, "G", "A", [54, 6], [27, 3], [27, 3]),           # low depth
                                       (40, "T", "C", [100, 500], [50, 250], [50, 250])])   # major allele
     rows = isnv.call_vcf(tmp_path / "s1.vcf", "s1")
-    status = {r["pos"]: (r["status"], r["reason"]) for r in rows}
-    assert status[10][0] == "PASS"
-    assert status[20] == ("FILTERED", "strand_bias")
-    assert status[30] == ("FILTERED", "low_depth")
-    assert status[40][1].startswith("major_allele")
+    alt = {r["pos"]: (r["status"], r["reason"]) for r in rows if r["alt"] != r["ref"]}
+    assert alt[10][0] == "PASS"
+    assert alt[20] == ("FILTERED", "strand_bias")
+    assert alt[30] == ("FILTERED", "low_depth")
+    assert alt[40][1].startswith("major_allele")
+    # at a consensus-level variant the remaining REFERENCE reads are themselves a minor
+    # allele: 100 of 600 reads at position 40 (previously invisible, because only ALT
+    # alleles were reported)
+    ref_minor = [r for r in rows if r["pos"] == 40 and r["alt"] == r["ref"]]
+    assert ref_minor and ref_minor[0]["status"] == "PASS"
+    assert ref_minor[0]["reason"] == "reference_supporting_minor_allele"
     summ = isnv.summarize({"s1": rows}, [{"sample_id": "s1", "ribavirin": "yes"}])
-    assert summ[0]["n_isnv"] == 1 and summ[0]["ribavirin_exposed"] == "yes"
+    assert summ[0]["n_isnv"] == 2 and summ[0]["ribavirin_exposed"] == "yes"
 
 
 def test_refs_build_filters():

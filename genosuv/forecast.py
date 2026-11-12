@@ -87,23 +87,46 @@ def forecast(rows: list, horizon: int = 3, by=None, min_months: int = 12, **kw) 
             ev.append({"group": g, "months": len(counts), "model": "NONE", "n_forecasts": 0, "mae": "", "mae_vs_naive": "",
                        "beats_naive": 0, "note": f"fewer than {min_months} months: no forecast attempted"})
             continue
-        res = rolling_eval(counts)
-        for r in res:
-            ev.append({"group": g, "months": len(counts), **r, "note": "exploratory"})
-        if not res:
+        # The backtest must evaluate the horizon that is actually forecast: scoring one-month-
+        # ahead accuracy and then publishing a three-month-ahead number reported an error the
+        # forecast never had. Each horizon is backtested separately.
+        per_h = {h: rolling_eval(counts, horizon=h) for h in range(1, horizon + 1)}
+        res = per_h.get(1) or []
+        for h, rows_h in per_h.items():
+            for r in rows_h:
+                ev.append({"group": g, "months": len(counts), "horizon": h, **r, "note": "exploratory"})
+        if not any(per_h.values()):
             continue
-        best = res[0]["model"]
-        point = models(counts)[best]
-        errs = [abs(counts[i] - sum(counts[max(0, i - 3):i]) / max(1, len(counts[max(0, i - 3):i])))
-                for i in range(3, len(counts))]
-        band = stats.quantile(errs, 0.8) if errs else 0.0
-        y, m = map(int, ser[-1][0].split("-"))
+        y0, m0 = map(int, ser[-1][0].split("-"))
+        y, m = y0, m0
         for h in range(1, horizon + 1):
+            rh = per_h.get(h) or []
+            if not rh:
+                continue
+            best = rh[0]["model"]
+            point = models(counts)[best]
+            # The interval widens with the horizon, taken from that horizon's own backtest
+            # errors: a constant band implied the three-month forecast was as certain as the
+            # one-month forecast.
+            band = _band(counts, h, best)
             m += 1
             if m == 13:
                 y, m = y + 1, 1
-            fc.append({"group": g, "month": f"{y:04d}-{m:02d}", "model": best, "forecast": round(point, 2),
+            fc.append({"group": g, "month": f"{y:04d}-{m:02d}", "horizon": h, "model": best,
+                       "forecast": round(point, 2),
                        "low_80": round(max(0.0, point - band), 2), "high_80": round(point + band, 2),
-                       "beats_naive_in_backtest": res[0]["beats_naive"],
-                       "note": "EXPLORATORY: reported cases are sequencing/testing-dependent, not incidence"})
+                       "backtest_mae": rh[0]["mae"], "beats_naive_in_backtest": rh[0]["beats_naive"],
+                       "note": "EXPLORATORY: reported cases are sequencing/testing-dependent, not incidence; "
+                               "the interval comes from this horizon's own backtest errors"})
     return ev, fc
+
+
+def _band(counts: list, horizon: int, model: str, min_train: int = 6) -> float:
+    """80th percentile of the chosen model's absolute backtest errors at this horizon."""
+    errs = []
+    for t in range(min_train, len(counts) - horizon + 1):
+        train, actual = counts[:t], counts[t + horizon - 1]
+        preds = models(train)
+        if model in preds:
+            errs.append(abs(preds[model] - actual))
+    return stats.quantile(errs, 0.8) if errs else 0.0

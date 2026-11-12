@@ -35,4 +35,8 @@ genosuv = ["data/*"]
 "share/genosuv/workflows/lib" = ["workflows/lib/Params.groovy"]
 "share/genosuv/containers" = ["containers/Dockerfile", "containers/environment.yml"]
 [tool.pytest.ini_options]
-markers = ["slow: end-to-end benchmark on simulated data"]
+markers = ["slow: end-to-end benchmark on simulated data (minutes; run with -m slow)"]
+# The benchmark takes minutes and is a whole-toolkit run on simulated data, so it is not part
+# of the default suite: `pytest` stays fast enough to run on every change, and the benchmark is
+# run deliberately with `pytest -m slow`.
+addopts = "-m 'not slow'"

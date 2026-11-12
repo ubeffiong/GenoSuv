@@ -145,7 +145,15 @@ def run(repo: str | Path | None, *args, timeout: int = 120, check: bool = True, 
     git = find_git()
     if not git:
         raise GitError("git is not installed (use Set up this computer > Git)")
-    cmd = [git] + (["-C", str(repo)] if repo else []) + [str(a) for a in args]
+    # A repository directory is attacker-controllable input (the user can point the UI at any
+    # folder, and a .git/config there can name a program to run). These -c options disable the
+    # config knobs that turn "reading a repository" into "executing its contents".
+    safe = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.devnull,
+            "-c", "protocol.ext.allow=never", "-c", "protocol.file.allow=user",
+            "-c", "core.askPass=", "-c", "credential.helper=",
+            "-c", "uploadpack.packObjectsHook=",
+            "-c", "core.sshCommand=ssh -o BatchMode=yes"]
+    cmd = [git] + safe + (["-C", str(repo)] if repo else []) + [str(a) for a in args]
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout, env=_env(), input=input_text,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -187,12 +195,23 @@ def valid_branch(name: str) -> str:
     return n
 
 
-def valid_repo(path: str) -> Path:
+def valid_repo(path: str, allowed_roots=None) -> Path:
+    """Validate a repository folder, optionally confining it to allowed roots.
+
+    The UI passes the workspace as the allowed root: a repository elsewhere on the machine is
+    outside what the user asked GenoSuv to manage, and opening an arbitrary folder as a git
+    repository means reading a .git/config that somebody else may have written."""
     p = Path((path or "").strip().strip('"'))
     if not p.is_absolute():
         raise ValueError("give the full path of the folder")
     if not p.is_dir():
         raise ValueError("that folder does not exist")
+    p = Path(os.path.realpath(p))
+    if allowed_roots:
+        roots = [Path(os.path.realpath(r)) for r in allowed_roots if r]
+        if not any(p == r or r in p.parents for r in roots):
+            raise ValueError("that folder is outside the GenoSuv working folder; "
+                             "choose a folder inside it, or change the working folder first")
     return p
 
 
@@ -276,7 +295,8 @@ def branches(repo) -> list[dict]:
 
 def diff(repo, path: str, staged: bool = False, limit: int = 200_000) -> str:
     rel = _inside(repo, path)
-    args = ["diff", "--no-color"] + (["--cached"] if staged else []) + ["--", rel]
+    # --no-ext-diff: a repository's own config must not choose a program to run here
+    args = ["diff", "--no-color", "--no-ext-diff"] + (["--cached"] if staged else []) + ["--", rel]
     p = run(repo, *args, check=False)
     text = p.stdout
     if not text and not staged:                      # untracked file: show it as an addition

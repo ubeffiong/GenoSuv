@@ -82,15 +82,66 @@ def read_filter(path: Path) -> np.ndarray:
     return np.frombuffer(b, np.uint8, offset=12) & 1
 
 
-def samples_from_sheet(path: Path):
+SAFE_ID = re.compile(r"[^A-Za-z0-9._-]")
+
+
+def safe_sample_id(sid: str) -> str:
+    """A Sample_ID that is safe as a file name.
+
+    A sheet value such as 'LF/24/866' would otherwise become a path: the FASTQ would be
+    written into a directory nobody expects, or the write would fail halfway through a run."""
+    cleaned = SAFE_ID.sub("_", (sid or "").strip())
+    return cleaned.strip("._") or "sample"
+
+
+def samples_from_sheet(path: Path, lanes: list | None = None, strict: bool = True):
+    """Samples from the sheet, honouring the optional Lane column.
+
+    * Lane: a sheet may assign a sample (or an index pair) to specific lanes. Ignoring it
+      means indexes from other lanes are matched against the wrong samples.
+    * Duplicate Sample_IDs are an error: the second one used to overwrite the first one's
+      FASTQ, silently discarding a library.
+    * Index lengths are checked against each other, not assumed equal.
+    """
     rows = samplesheet.SampleSheet.read(path).table("BCLConvert_Data")
-    out = []
-    for r in rows:
+    out, seen, problems = [], {}, []
+    for n, r in enumerate(rows, 1):
         i1 = (r.get("Index") or r.get("index") or "").strip().upper()
         i2 = (r.get("Index2") or r.get("index2") or "").strip().upper()
         sid = (r.get("Sample_ID") or "").strip()
-        if sid and i1:
-            out.append({"sample": sid, "i1": i1, "i2": i2})
+        lane_raw = (r.get("Lane") or r.get("lane") or "").strip()
+        try:
+            lane = int(lane_raw) if lane_raw else None
+        except ValueError:
+            problems.append(f"row {n} ({sid}): Lane '{lane_raw}' is not a number")
+            continue
+        if not sid or not i1:
+            continue
+        if lanes and lane is not None and lane not in lanes:
+            continue                                   # this row belongs to a lane we are not demultiplexing
+        safe = safe_sample_id(sid)
+        if safe != sid:
+            problems.append(f"row {n}: Sample_ID '{sid}' is not safe as a file name; using '{safe}'")
+        key = (safe, lane)
+        if key in seen:
+            problems.append(f"row {n}: duplicate Sample_ID '{sid}'"
+                            + (f" in lane {lane}" if lane else "")
+                            + f" (first seen in row {seen[key]}): the second library would overwrite the first")
+            continue
+        seen[key] = n
+        out.append({"sample": safe, "sample_id_original": sid, "i1": i1, "i2": i2, "lane": lane})
+    lens1 = {len(s["i1"]) for s in out}
+    lens2 = {len(s["i2"]) for s in out if s["i2"]}
+    if len(lens1) > 1:
+        problems.append(f"index 1 lengths differ between samples ({sorted(lens1)}): "
+                        "BCL Convert needs one length per run (use OverrideCycles / N-masking)")
+    if len(lens2) > 1:
+        problems.append(f"index 2 lengths differ between samples ({sorted(lens2)})")
+    if problems and strict:
+        raise ValueError("sample sheet problems:\n  - " + "\n  - ".join(problems))
+    if problems:
+        for pr in problems:
+            print("WARNING:", pr)
     return out
 
 
@@ -668,13 +719,14 @@ def lanes_in_run(run_dir) -> list:
 
 
 def demux(run_dir, sheet, outdir, lanes=None, mismatches=1, max_tiles=0, i2_orientation="auto", workers=None,
-          log=print, progress_file=None, fresh=False, _crash=None):
+          log=print, progress_file=None, fresh=False, strict_sheet=True, _crash=None):
     t0 = time.time()
     run_dir, outdir = Path(run_dir), Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     layout = read_layout(run_dir)
-    samples = samples_from_sheet(Path(sheet))
     lanes = lanes or lanes_in_run(run_dir)
+    # Sheet rows restricted to the lanes being demultiplexed, with duplicate/unsafe IDs refused.
+    samples = samples_from_sheet(Path(sheet), lanes=lanes, strict=strict_sheet)
     plan_p = outdir / "demux_plan.json"
     saved = None
     if not workers and not fresh and plan_p.exists():

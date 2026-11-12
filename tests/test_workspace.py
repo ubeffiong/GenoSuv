@@ -23,6 +23,7 @@ def unused_drive() -> str:
 
 def _start(tmp_path, **kw):
     srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path, **kw))
+    srv.no_token = True        # the session token is exercised in test_web.test_session_token
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, f"http://127.0.0.1:{srv.server_address[1]}"
 
@@ -173,6 +174,7 @@ def test_saved_folder_that_disappears_then_returns(tmp_path):
     disk.mkdir()
     workspace.remember(disk)
     srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path, None, use_config=True))
+    srv.no_token = True        # the session token is exercised in test_web.test_session_token
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_address[1]}"
     try:

@@ -10,7 +10,7 @@ import re
 from .seqio import find_orfs, kmers
 
 
-def extract_gpc(s_segment: str, ref_protein: str, min_identity: float = 0.5):
+def extract_gpc(s_segment: str, ref_protein: str, min_identity: float = 0.5, both_strands: bool = True):
     """Return GPC protein from an S segment by picking the ORF most similar to the reference."""
     best, best_score = None, 0.0
     rk = kmers_aa(ref_protein)
@@ -77,9 +77,27 @@ def mutations(ref: str, query: str) -> list:
     return muts
 
 
-def glycosites(prot: str) -> set:
-    """N-X-S/T sequons (X != P), 1-based position of the Asn."""
-    return {m.start() + 1 for m in re.finditer(r"(?=N[^P][ST])", prot)}
+def glycosites(prot: str) -> tuple:
+    """N-X-S/T sequons (X != P, X a real residue), 1-based positions of the Asn.
+
+    Returns (confident, uncertain):
+      confident - all three positions are called residues
+      uncertain - at least one of the three is X/unknown, so the sequon can neither be
+                  confirmed nor ruled out
+    The old single-set version matched X as "not P", so unknown residues manufactured
+    sequons, and a masked S/T silently removed one, which then appeared as a glycosylation
+    site LOST relative to the reference - a biological claim produced by missing data."""
+    confident, uncertain = set(), set()
+    for i in range(len(prot) - 2):
+        a, b, c = prot[i], prot[i + 1], prot[i + 2]
+        if a != "N" and a not in "X*-":
+            continue
+        trio_unknown = any(ch in "X*-" for ch in (a, b, c))
+        if a == "N" and b != "P" and b not in "X*-" and c in "ST":
+            confident.add(i + 1)
+        elif trio_unknown and (a in "NX") and b != "P" and (c in "STX*-" or c in "ST"):
+            uncertain.add(i + 1)
+    return confident, uncertain
 
 
 def load_epitopes(path) -> list:
@@ -104,13 +122,16 @@ def load_epitopes(path) -> list:
 
 def analyse(samples: dict, ref_protein: str, epitopes: list | None = None) -> tuple:
     """samples: id -> GPC protein. Returns (mutation_rows, summary_rows, site_table)."""
-    ref_gly = glycosites(ref_protein)
+    ref_gly, ref_gly_unc = glycosites(ref_protein)
     mrows, srows = [], []
     site_counts: dict = {}
     for sid, prot in samples.items():
         muts = mutations(ref_protein, prot)
-        gly = glycosites(prot)
-        gained, lost = sorted(gly - ref_gly), sorted(ref_gly - gly)
+        gly, gly_unc = glycosites(prot)
+        # A sequon that cannot be read because of missing residues is "unknown", not "lost".
+        gained = sorted(gly - ref_gly - gly_unc)
+        lost = sorted(ref_gly - gly - gly_unc)
+        unknown = sorted((ref_gly | gly) & gly_unc)
         hit = []
         for m in muts:
             m_ep = [e["name"] for e in (epitopes or []) if m["pos"] in e["pos_set"]]
@@ -121,6 +142,9 @@ def analyse(samples: dict, ref_protein: str, epitopes: list | None = None) -> tu
         srows.append({"sample": sid, "length": len(prot), "n_mutations": len(muts),
                       "identity_to_ref": round(1 - len(muts) / max(1, len(ref_protein)), 4),
                       "glycosites_gained": ",".join(map(str, gained)), "glycosites_lost": ",".join(map(str, lost)),
+                      "glycosites_uncertain": ",".join(map(str, unknown)),
+                      "glycosite_note": ("sequons at uncertain positions are reported separately: "
+                                         "missing residues cannot be read as a lost site"),
                       "epitopes_affected": ";".join(sorted(set(hit)))})
     n = max(1, len(samples))
     sites = [{"pos": p, "ref": ref_protein[p - 1] if p - 1 < len(ref_protein) else "?", "n_samples": c,

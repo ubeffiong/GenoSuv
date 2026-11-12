@@ -117,7 +117,9 @@ def test_gpc_extraction_and_mutations(demo):
     assert r and len(r["protein"]) > 400
     muts = gpc.mutations("MKAVNKS", "MKAVQKS")
     assert muts == [{"pos": 5, "ref": "N", "alt": "Q", "type": "sub"}]
-    assert gpc.glycosites("MNASNPT") == {2}                  # NAS yes, NPT no
+    assert gpc.glycosites("MNASNPT") == ({2}, set())         # NAS yes, NPT no
+    # an unknown residue in the sequon is uncertain, never a confident site or a lost one
+    assert gpc.glycosites("MNXSNPT") == (set(), {2})
     ind = gpc.mutations("MKAVLLKS", "MKAVKS")                 # deletion handled by alignment
     assert any(m["type"] == "del" for m in ind)
 

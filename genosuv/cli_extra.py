@@ -90,7 +90,7 @@ def cmd_variant_outcome(a):
     rows = assoc.variant_outcome(muts, _read(a.table), a.min_carriers, genome_qc=qc or None,
                                  min_completeness=a.min_completeness)
     _w(rows, a.out)
-    risk = len(assoc.sequenced_samples(muts, qc or None, a.min_completeness))
+    risk = len(assoc.sequenced_samples(muts, qc or None, a.min_completeness, table=_read(a.table)))
     print(f"{len(rows)} variants tested; risk set = {risk} sequenced samples "
           f"(unsequenced cases are NOT counted as non-carriers)")
     for r in rows[:3]:
@@ -108,7 +108,8 @@ def cmd_discordance(a):
 
 
 def cmd_recomb(a):
-    rows = evolution.recomb_scan(read_fasta(a.alignment), a.window, a.step)
+    rows = evolution.recomb_scan(read_fasta(a.alignment), a.window, a.step,
+                                 permutations=a.permutations, seed=a.seed)
     _w(rows, a.out)
     print(sum(1 for r in rows if r["flag"] != "no_evidence"), "flagged")
 
@@ -262,6 +263,9 @@ def register(sp):
     s.add_argument("aln_s"); s.add_argument("aln_l"); s.add_argument("--factor", type=float, default=10.0); s.add_argument("--outdir", required=True)
 
     s = add("recomb", "window-wise recombination screen", cmd_recomb)
+    s.add_argument("--permutations", type=int, default=99,
+                   help="column permutations used for the switch p-value (0 to skip)")
+    s.add_argument("--seed", type=int, default=1)
     s.add_argument("alignment"); s.add_argument("--window", type=int, default=300); s.add_argument("--step", type=int, default=150)
     s.add_argument("--out", required=True)
 

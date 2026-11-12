@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import html
 import json
+import secrets
 import os
 import mimetypes
 import re
@@ -23,6 +24,17 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from . import __version__, basespace, bsapps, bsdoctor, gitops, installer, sessionlog, sessionreport, wizard, workspace
 
 MAX_UPLOAD = 200 * 1024 * 1024
+MAX_API_BODY = 4 * 1024 * 1024        # an API call is a small JSON document, never an upload
+
+# A per-session token. The UI is a local web page with no login, so without it any page the
+# user happens to have open (or any other local process) can drive this server. The token is
+# generated per run, handed to the page that the user actually opened, and required on every
+# API call and on access to run files.
+SESSION_TOKEN = secrets.token_urlsafe(24)
+# Serving run files (patient-level) with a strict CSP: SVG and XML are served same-origin, so
+# a crafted file could otherwise script against this origin.
+FILE_CSP = ("default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; "
+            "sandbox allow-same-origin; frame-ancestors 'none'")
 NAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 JOBS: dict[str, dict] = {}
 SLOG = None   # SessionLog of the active working folder (None while it is unavailable)
@@ -262,12 +274,18 @@ def make_handler(root: Path, workdir: str | None = None, use_config: bool = Fals
             pass
 
         # ---------------------------------------------------------- helpers
-        def send(self, code: int, body: bytes, ctype="text/html; charset=utf-8"):
+        def send(self, code: int, body: bytes, ctype="text/html; charset=utf-8", cookie: bool = False,
+                 csp: str | None = None):
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
+            self.send_header("Content-Security-Policy", csp or "frame-ancestors 'none'")
+            self.send_header("Referrer-Policy", "no-referrer")
+            if cookie and not getattr(self.server, "no_token", False):
+                # So the page's own fetches carry the token without it sitting in every URL.
+                self.send_header("Set-Cookie",
+                                 f"genosuv_token={SESSION_TOKEN}; Path=/; SameSite=Strict; HttpOnly")
             self.end_headers()
             self.wfile.write(body)
 
@@ -291,6 +309,25 @@ def make_handler(root: Path, workdir: str | None = None, use_config: bool = Fals
         def jsend(self, code: int, obj):
             self.send(code, json.dumps(obj).encode(), "application/json; charset=utf-8")
 
+        def token_ok(self) -> bool:
+            """True when the request carries this session's token.
+
+            Accepted in the X-GenoSuv-Token header (API calls from the page) or a `t` query
+            parameter / cookie (links the page builds). Loopback access alone is not
+            authentication: any local program can reach 127.0.0.1."""
+            if getattr(self.server, "no_token", False):
+                return True
+            tok = (self.headers.get("X-GenoSuv-Token")
+                   or parse_qs(urlparse(self.path).query).get("t", [""])[0])
+            if not tok:
+                cookie = self.headers.get("Cookie") or ""
+                for part in cookie.split(";"):
+                    k, _, v = part.strip().partition("=")
+                    if k == "genosuv_token":
+                        tok = v
+                        break
+            return secrets.compare_digest(tok or "", SESSION_TOKEN)
+
         def host_ok(self) -> bool:
             """Refuse requests whose Host header is not a loopback name (DNS-rebinding protection)."""
             h = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
@@ -301,11 +338,22 @@ def make_handler(root: Path, workdir: str | None = None, use_config: bool = Fals
                 return self.send(403, page("Forbidden", "<section>Unexpected Host header.</section>"))
             u = urlparse(self.path)
             path = unquote(u.path)
+            # Everything except the bare health check needs this session's token: the UI has no
+            # login, and "it is only on localhost" is not access control - every program on the
+            # machine can reach a loopback port.
+            if path not in ("/healthz",) and not self.token_ok():
+                return self.send(403, page("Forbidden",
+                                           "<section>Open GenoSuv from the link printed by "
+                                           "<code>genosuv serve</code> (or from the GenoSuv window): this "
+                                           "address needs the session key that was printed with it.</section>"))
             if path == "/":
-                return self.send(200, PAGE)
+                return self.send(200, PAGE, cookie=True)
             if path == "/classic":
-                return self.send(200, page("GenoSuv", self.home()))
+                return self.send(200, page("GenoSuv", self.home()), cookie=True)
             if path.startswith("/api/"):
+                if not self.token_ok():
+                    return self.jsend(403, {"error": "this request did not come from the GenoSuv page "
+                                                     "open on this computer (missing or wrong session token)"})
                 if not WS.available() and not path.startswith(self.NO_WS):
                     return self.jsend(503, {"error": self.unavailable_msg(), "workspace": WS.describe()})
                 try:
@@ -375,6 +423,8 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 data = target.read_bytes()
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(data)))
+                self.send_header("Content-Security-Policy", FILE_CSP)
+                self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:")
                 self.end_headers()
                 self.wfile.write(data)
@@ -768,13 +818,23 @@ only: this server has no login and run folders hold patient-level data.</p>"""
         def do_POST(self):
             if not self.host_ok():
                 return self.send(403, page("Forbidden", "<section>Unexpected Host header.</section>"))
+            if not self.token_ok():
+                return self.send(403, page("Forbidden", "<section>This request did not come from the "
+                                                        "GenoSuv page open on this computer.</section>"))
             if self.path.startswith("/api/"):
+                if not self.token_ok():
+                    return self.jsend(403, {"error": "this request did not come from the GenoSuv page "
+                                                     "open on this computer (missing or wrong session token)"})
                 if not WS.available() and not self.path.startswith(self.NO_WS):
                     return self.jsend(503, {"error": self.unavailable_msg(), "workspace": WS.describe()})
                 if not self.same_origin() or self.headers.get("Origin") is None and "application/json" not in (self.headers.get("Content-Type") or ""):
                     return self.jsend(403, {"error": "cross-origin request refused"})
+                nbody = int(self.headers.get("Content-Length") or 0)
+                if nbody > MAX_API_BODY:
+                    return self.jsend(413, {"error": f"request body too large ({nbody} bytes); "
+                                                     f"the limit for API calls is {MAX_API_BODY}"})
                 try:
-                    return self.api_post(urlparse(self.path).path, self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                    return self.api_post(urlparse(self.path).path, self.rfile.read(nbody))
                 except Exception as e:  # noqa: BLE001
                     return self.jsend(400, {"error": _err(e)})
             if not self.same_origin():
@@ -848,13 +908,19 @@ def serve(host: str = "127.0.0.1", port: int = 8765, root: str | Path = ".", win
                 raise
             time.sleep(0.5)
     srv.allow_remote = host not in ("127.0.0.1", "localhost", "::1")
-    print(f"GenoSuv UI on http://{host}:{port}/  (working folder: {WS.path}" + ("" if WS.available() else "  [NOT AVAILABLE]") + "); Ctrl+C to stop")
+    url = f"http://{host}:{port}/?t={SESSION_TOKEN}"
+    print(f"GenoSuv UI on {url}  (working folder: {WS.path}"
+          + ("" if WS.available() else "  [NOT AVAILABLE]") + "); Ctrl+C to stop")
+    print("The key in that link is this session's access key: it changes every time the server starts, "
+          "and anyone who has it can read this computer's run data.")
     if host not in ("127.0.0.1", "localhost", "::1"):
-        print("WARNING: no authentication; anyone who can reach this port can read run data.", file=sys.stderr)
+        print("WARNING: this server is listening on a non-loopback address. Access is limited to holders "
+              "of the session key printed above, but the connection is unencrypted and the key travels in "
+              "the URL. Prefer an SSH tunnel to 127.0.0.1 over exposing this port.", file=sys.stderr)
     if window and not srv.allow_remote:
         from . import appwindow
         threading.Timer(0.8, lambda: print("opened:", appwindow.open_app_window(
-            f"http://127.0.0.1:{port}/", workspace.home_dir() / "app_profile"))).start()
+            f"http://127.0.0.1:{port}/?t={SESSION_TOKEN}", workspace.home_dir() / "app_profile"))).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

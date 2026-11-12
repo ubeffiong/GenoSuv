@@ -102,7 +102,11 @@ def test_status_field_is_executionstatus_not_status():
     assert B.session_state({"ExecutionStatus": "Aborted", "Status": None}) == "failed"
     assert B.session_state({"ExecutionStatus": "Running", "Status": None}) == "running"
     assert B.session_state({"ExecutionStatus": "Needs Attention"}) == "failed"
-    assert B.session_state({"Status": "Complete"}) == "ok" and B.session_state({}) == "running"
+    assert B.session_state({"Status": "Complete"}) == "ok"
+    # an empty or unrecognised status is UNKNOWN, not progress: assuming "running" made the
+    # workflow wait for hours on a session that would never finish
+    assert B.session_state({}) == "unknown"
+    assert B.session_state({"ExecutionStatus": "Reticulating splines"}) == "unknown"
 
 
 def test_sheet_checks_catch_what_makes_bcl_convert_fail(tmp_path):

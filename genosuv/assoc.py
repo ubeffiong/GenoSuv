@@ -16,26 +16,38 @@ def _r(v, nd: int = 2):
 
 
 def sequenced_samples(mut_rows: list, genome_qc: list | None = None,
-                      min_completeness: float = 0.0, segment: str = "S") -> set:
-    """Samples that actually contributed a GPC/segment consensus, i.e. the risk set.
+                      min_completeness: float = 0.0, segment: str = "S",
+                      table: list | None = None) -> set:
+    """The risk set: samples for which a variant could have been observed.
 
-    A sample is 'sequenced' when it appears in the mutation table (the GPC extraction
-    succeeded for it). When genome_qc rows are supplied, a minimum completeness can be
-    required as well, so partial genomes are not silently treated as full non-carriers."""
-    seen = {m["sample"] for m in mut_rows if m.get("sample")}
+    A sample with a good consensus and no mutation is a true non-carrier and must be in the
+    risk set; a sample that was never sequenced must not, because its carrier status is
+    unknown, not negative. The sources, in order of preference:
+
+      1. `genome_qc` - every sample with a consensus of the chosen segment at or above
+         `min_completeness` (the correct denominator);
+      2. `table` - samples whose genome_status is PASS/PARTIAL;
+      3. `mut_rows` - last resort: only samples that carry at least one mutation are known,
+         so the non-carrier count is unavailable and callers are told so by the empty result.
+    """
     if genome_qc:
         ok = set()
         for r in genome_qc:
-            gid = str(r.get("genome", ""))
-            sid = gid.split("|")[0]
-            if segment and str(r.get("segment", segment)).upper() not in (segment.upper(), "", "?"):
+            sid = str(r.get("genome", "")).split("|")[0]
+            seg = str(r.get("segment", "") or "").upper()
+            if segment and seg and seg != segment.upper():
                 continue
             comp = _f(r.get("completeness"))
             if comp is None or comp >= min_completeness:
                 ok.add(sid)
-        # keep only samples that are both represented and pass the completeness gate
-        return {s for s in seen if s in ok} if ok else seen
-    return seen
+        if ok:
+            return ok
+    if table:
+        ok = {r["sample_id"] for r in table
+              if r.get("sample_id") and r.get("genome_status") in ("PASS", "PARTIAL")}
+        if ok:
+            return ok
+    return {m["sample"] for m in mut_rows if m.get("sample")}
 
 
 def variant_outcome(mut_rows: list, table: list, min_carriers: int = 3, covariates=("age", "ct_gpc"),
@@ -51,7 +63,7 @@ def variant_outcome(mut_rows: list, table: list, min_carriers: int = 3, covariat
     BH-adjusted p across variants, for the Fisher and the adjusted model separately.
     Association only: outcome ascertainment is non-random and n is small."""
     risk_set = sequenced if sequenced is not None else sequenced_samples(
-        mut_rows, genome_qc, min_completeness)
+        mut_rows, genome_qc, min_completeness, table=table)
     eligible = {r["sample_id"]: r for r in table
                 if r.get("sample_id") and r.get("result") == "POSITIVE" and r.get("outcome") in ("Dead", "Alive")}
     cases = {s: r for s, r in eligible.items() if s in risk_set}
