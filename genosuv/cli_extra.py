@@ -410,6 +410,90 @@ def cmd_read_benchmark(a):
     return 0 if not failed else 1
 
 
+# What the Nextflow workflow calls. A container built before these existed fails deep inside a
+# task with "unrecognized arguments", after the run has spent minutes mapping - and -resume
+# cannot see that the image changed, so the same stale image is used again.
+WORKFLOW_REQUIREMENTS = [
+    ("prepare", ["--strict"]),
+    ("consensus-qc", ["--passed", "--segments-out"]),
+    ("lineage", ["--consensus-qc", "--min-completeness"]),
+    ("split-segments", []),
+    ("tree-input", ["--include-refs", "--min-samples", "--max-refs"]),
+    ("cluster", ["--min-overlap", "--include-refs"]),
+    ("summarize", ["--nextclade"]),
+    ("diversity", ["--include-refs"]),
+    ("sample-stats", []),
+    ("hyphy-summary", []),
+    ("dn-ds", []),
+    ("clock-signal", []),
+    ("mantel", []),
+    ("onset-intervals", []),
+    ("treetime-summary", []),
+    ("integration-export", ["--confirm-release", "--confirm-internal"]),
+    ("negatives-audit", []),
+    ("assays", []),
+    ("gpc", []),
+    ("codon-align", []),
+    ("structure", []),
+    ("discordance", []),
+    ("pathogen", []),
+    ("ingest", []),
+    ("isnv", []),
+    ("recomb", []),
+    ("conservation", []),
+    ("auspice", []),
+    ("forecast", []),
+    ("surveillance", []),
+    ("report", []),
+    ("export", []),
+]
+
+
+def cmd_selftest(a):
+    """Check that this installation provides everything the workflow calls.
+
+    Run inside the container, this answers the question that matters before a run starts:
+    is the image as new as the workflow? It is cheap, and it turns a cryptic argparse error
+    in the middle of a long run into one clear message at the start."""
+    import io as _io
+    import contextlib
+    from . import cli as _cli
+    missing = []
+    for name, options in WORKFLOW_REQUIREMENTS:
+        buf = _io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                try:
+                    _cli.main([name, "--help"])
+                except SystemExit as e:
+                    if e.code not in (0, None):
+                        raise
+        except SystemExit:
+            missing.append({"command": name, "missing": "the whole subcommand"})
+            continue
+        help_text = buf.getvalue()
+        absent = [o for o in options if o not in help_text]
+        if absent:
+            missing.append({"command": name, "missing": ", ".join(absent)})
+    rows = [{"command": c, "status": "OK"} for c, _ in WORKFLOW_REQUIREMENTS
+            if c not in {m["command"] for m in missing}]
+    rows += [{"command": m["command"], "status": "MISSING", "detail": m["missing"]} for m in missing]
+    if a.out:
+        _w(rows, a.out)
+    print(f"genosuv {__import__('genosuv').__version__}: "
+          f"{len(rows) - len(missing)}/{len(rows)} workflow requirements present")
+    for m in missing:
+        print(f"  MISSING {m['command']}: {m['missing']}")
+    if missing:
+        print("\nThis installation is older than the workflow it is being run with.")
+        print("If this is the container image, rebuild it:")
+        print("  docker build -f containers/Dockerfile -t genosuv:0.1.0 .")
+        print("Nextflow's -resume cannot detect that an image changed, so also start that run "
+              "without -resume.")
+        return 1
+    return 0
+
+
 def cmd_mantel(a):
     aln = read_fasta(a.alignment)
     ids = [i for i in aln if not genomes.is_reference_id(i)]
@@ -580,6 +664,10 @@ def register(sp):
 
     s = add("benchmark", "run the analyses on simulated data and score them against truth", cmd_benchmark)
     s.add_argument("--simdir", required=True); s.add_argument("--outdir", required=True)
+
+    s = add("selftest", "check that this installation (or container image) provides everything "
+                        "the workflow calls", cmd_selftest)
+    s.add_argument("--out", help="write the per-command table here")
 
     s = add("read-sim", "simulate a confounded run at READ level (FASTQ + truth + fixed criteria)",
             cmd_read_sim)

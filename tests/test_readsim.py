@@ -311,3 +311,23 @@ def test_downstream_outputs_are_found_in_the_numbered_publish_directories(cohort
     by = {r["criterion"]: r for r in readbench.score_downstream(d, results)}
     assert by["index_hopping_not_a_detection"]["pass"]
     assert by["sequencing_selection_is_reported"]["pass"]
+
+
+def test_selftest_covers_everything_the_workflow_calls():
+    """A container built before a new option existed fails deep inside a task with
+    'unrecognized arguments', and -resume cannot tell that the image changed. The preflight
+    turns that into one clear failure at the start, so its requirement list must stay in step
+    with what the workflow actually invokes."""
+    import re
+    from genosuv.cli_extra import WORKFLOW_REQUIREMENTS
+    root = Path(__file__).resolve().parent.parent
+    nf = "\n".join((root / "workflows" / p).read_text(encoding="utf-8")
+                   for p in ("main.nf", "modules/processes.nf", "modules/extras.nf"))
+    called = set(re.findall(r"genosuv ([a-z][a-z0-9-]+)", nf)) - {"selftest"}
+    declared = {c for c, _ in WORKFLOW_REQUIREMENTS}
+    assert called <= declared, f"the workflow calls commands the preflight does not check: {called - declared}"
+
+
+def test_selftest_passes_on_this_installation():
+    from genosuv.cli import main
+    assert main(["selftest"]) == 0

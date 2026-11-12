@@ -1,6 +1,33 @@
 // GenoSuv process definitions. All tools come from one container (containers/Dockerfile)
 // except BCL Convert, which is Illumina-licensed and supplied via params.bclconvert_container.
 
+// Fails the run immediately when the container image is older than this workflow. Without it
+// the first stale-image symptom is "unrecognized arguments" inside GENOME_QC, minutes in, and
+// -resume cannot tell that the image changed.
+process PREFLIGHT_IMAGE {
+    publishDir "${params.outdir}/00_prepare", mode: 'copy'
+    cpus 1
+    output:
+    path 'image_selftest.tsv', optional: true
+    path 'image_selftest.log'
+    script:
+    """
+    set -uo pipefail
+    if genosuv selftest --out image_selftest.tsv > image_selftest.log 2>&1; then
+        cat image_selftest.log
+    else
+        cat image_selftest.log >&2
+        echo "" >&2
+        echo "The container image (${task.container ?: 'the one configured for this process'}) is older than this workflow." >&2
+        echo "Rebuild it:" >&2
+        echo "    docker build -f containers/Dockerfile -t genosuv:0.1.0 ." >&2
+        echo "then start the run WITHOUT -resume: Nextflow cannot detect that an image changed," >&2
+        echo "so a resumed run would reuse the stale one." >&2
+        exit 1
+    fi
+    """
+}
+
 process VALIDATE {
     publishDir "${params.outdir}/00_prepare", mode: 'copy'
     input:

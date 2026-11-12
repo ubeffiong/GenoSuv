@@ -11,7 +11,7 @@
  */
 nextflow.enable.dsl = 2
 
-include { VALIDATE; BCLCONVERT; MERGE_LANES; FASTP; HOST_DEPLETE; KRAKEN2; MAP_CONSENSUS; SAMPLE_STATS;
+include { PREFLIGHT_IMAGE; VALIDATE; BCLCONVERT; MERGE_LANES; FASTP; HOST_DEPLETE; KRAKEN2; MAP_CONSENSUS; SAMPLE_STATS;
           GENOME_QC; NEXTCLADE; ALIGN_TREE; CLUSTERS; ASSAYS; GPC; PATHOGEN_CALL;
           SUMMARIZE; SURVEILLANCE; REPORT; EXPORT; MULTIQC } from './modules/processes.nf'
 include { NEG_AUDIT; EVOLUTION; ISNV; CONSERVATION; AUSPICE_EXPORT; FORECAST; TREETIME; PHYLO_SIGNAL;
@@ -43,6 +43,9 @@ workflow {
         ['samplesheet', 'metadata'].each { if (!params[it]) error "missing --${it} (or give --prepared_dir from `genosuv ingest`)" }
     }
     if (!params.run_dir && !params.fastq_dir && !params.fasta_dir) error "provide --run_dir (BCL), --fastq_dir (reads) or --fasta_dir (genomes)"
+
+    // Before anything expensive: is the image as new as this workflow?
+    if (!Params.bool(params.skip_image_check, false)) { PREFLIGHT_IMAGE() }
 
     ch_refs = Channel.value(file(params.lasv_refs, checkIfExists: true))
 
