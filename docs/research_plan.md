@@ -511,3 +511,66 @@ benchmark that could not run is never a pass. Nothing here has been executed on 
 the end-to-end mode has not been run in this environment - the tools are not installed on it.
 
 Still not done: BEAST itself and CLASV.
+
+## Addendum 22 - review against the LASV tooling landscape (2026-11-12)
+
+Reviewed the project against an 11-part landscape of LASV pipeline families and 9 proposed
+novel directions. Three things were implementable with the repository and the data actually
+held (191 cases, 136 PCR-positive, outcome known for 108; one 0.3% pilot sequencing run; a
+338-sequence reference panel), and are now implemented. The rest is listed with what each
+would need, because most are blocked by data that does not exist here rather than by code.
+
+**The blocker that mattered most.** `runs/*/refs/lasv_refs.fasta` is labelled SG1-SG9 /
+LG1-LG7 - single-linkage groups this project computed, not lineages I-VII. Every
+lineage-dependent analysis in the landscape (stratified diversity, vaccine matching,
+lineage-vs-outcome, sub-lineage nomenclature) is blocked on that, which is why the audit's
+`ref_group` relabelling was a symptom and not the fix. `genosuv curate-panel` now builds a
+lineage annotation from a Nextclade run over the panel, leaves uncallable references out
+rather than guessing, and reports coverage; `build-refs` then produces a curated panel.
+
+**Implemented**
+- `lineage-regions` (landscape 5, novel 7): region-wise lineage calling. Windows need no gene
+  annotation (the panel has none); named regions are used when coordinates are supplied. A
+  label that changes along one segment is reported as a putative recombinant and the
+  whole-segment label is WITHDRAWN, with the GPC call kept as the clinically usable one -
+  the documented case where NP and GPC disagree and an antibody panel must follow GPC.
+- `vaccine-match` (landscape 9, novel 3): GPC divergence from each immunogen, the status of
+  each supplied antibody contact residue, a mismatch index by state and season, and alerts
+  that fire only above a minimum stratum size. Immunogen sequences and contact residues are
+  user-supplied with their source recorded: writing either from memory would put a wrong
+  residue number into a clinical-sounding alert. A contact table whose wild-type residue
+  disagrees with the immunogen is reported as a numbering mismatch, and an empty contact table
+  reads as "not assessed", never "no escape".
+- `fhir-export` (landscape 10): a FHIR R4 transaction bundle (Specimen, genetics Observations,
+  MolecularSequence per segment) so results can return to the patient record and the HMIS. No
+  Patient resource is written - subjects are referenced by identifier - sequences are included
+  only on explicit confirmation, resource ids are stable so re-sending updates rather than
+  duplicates, and local codes are listed as needing mapping to the receiving system's guide.
+
+**Already covered before this review**: metagenomic/capture consensus recovery with
+diversity-aware reference selection (landscape 1, partially: no de novo assembly), QC and
+metadata gates, index-hopping and contamination handling, de-identification and submission
+exports (2), Nextclade wiring (3), ML trees, clock signal, TreeTime parsing, BEAST input
+gating (4), reassortment and recombination screens (5), iSNV calling and diversity (6),
+pathogen screen and co-detection (8), in-silico assay mismatch (9), SORMAS/DHIS2 linkage (10),
+Nextflow/container packaging and the read-level benchmark (11).
+
+**Not implementable here, and what each needs**
+- Host-read transcriptomics for prognosis (novel 2): the pipeline discards host reads and no
+  archived FASTQs with known outcome are in this repository. Needs the depleted fraction
+  retained, a human transcriptome reference, and secondary-use approval.
+- Dual-genome (host x virus) association (novel 1): needs host genotypes, which do not exist
+  here.
+- Persistence and sequelae genomics (novel 4), One Health reservoir genomics (landscape 7):
+  need survivor compartment samples and rodent sequences respectively; the metadata schema has
+  no specimen-type, timepoint or host-species field, so the first step is schema extension.
+- Phylodynamic burden reconstruction (novel 5), skyline and structured coalescent (landscape
+  4): need BEAST, and sequences from more than one pilot run.
+- Landscape genomics for spillover prediction (novel 6): needs rodent population genomics and
+  remote-sensed covariates.
+- GPC structural modelling (landscape 9): needs AlphaFold/ESMFold.
+- CLASV (landscape 3): its command line is not known here; `lineage-concordance` compares its
+  output once supplied.
+
+Nothing in this addendum has been run on real sequence data: the project still holds only the
+0.3% pilot.

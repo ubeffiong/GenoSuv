@@ -6,9 +6,24 @@ from pathlib import Path
 
 from . import (concordance, assoc, audit, auspice, conservation, diversity, dnds, evolution, forecast,
                genomes, gpc, isnv,
-               integration, metadata, phylo, readbench, readcohort, refs, selection, structure,
-               treetime)
+               fhir, integration, lineagecall, metadata, phylo, readbench, readcohort, refs,
+               selection, structure, treetime, vaccinematch)
 from .seqio import read_fasta, write_fasta
+
+
+def _out(a) -> Path:
+    p = Path(a.outdir)
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def _load_fasta_many(paths) -> dict:
+    """Merge several FASTA files, keeping the first record of a repeated id."""
+    out: dict = {}
+    for p in (paths or []):
+        for k, v in read_fasta(p).items():
+            out.setdefault(k, v)
+    return out
 
 
 def _w(rows, path):
@@ -494,6 +509,106 @@ def cmd_selftest(a):
     return 0
 
 
+def cmd_curate_panel(a):
+    """Turn a Nextclade run over the reference panel into a lineage annotation table.
+
+    The shipped panel is labelled with single-linkage groups (SG1-SG9/LG1-LG7), which are this
+    project's own clustering, not lineages. Until the panel carries curated designations, no
+    analysis here may report a lineage - so this is the step that unblocks the rest."""
+    panel = read_fasta(a.panel)
+    nc = lineagecall.read_nextclade(a.nextclade)
+    rows, report = lineagecall.annotation_from_nextclade(panel, nc)
+    out = _out(a)
+    _w(rows, out / "panel_annotation.tsv")
+    _w(lineagecall.annotation_report(rows, report), out / "panel_annotation_summary.tsv")
+    (out / "panel_annotation_report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+    print(f"{report['annotated']}/{report['panel_size']} references annotated "
+          f"({report['coverage']:.0%}); {report['curated_labels']} carry a curated lineage designation")
+    print(report["note"])
+    if report["unannotated"]:
+        print(f"{report['unannotated']} reference(s) left unannotated on purpose: a guessed lineage "
+              "would poison every comparison. See panel_annotation_report.json")
+    print(f"next: genosuv build-refs --annot {out / 'panel_annotation.tsv'} ...")
+    return 0
+
+
+def cmd_lineage_regions(a):
+    """Region-wise lineage calling: survives recombination and says what is clinically usable."""
+    genomes_ = _load_fasta_many(a.fasta)
+    refs = read_fasta(a.refs)
+    out = _out(a)
+    curated = all(genomes.is_curated_lineage(k.split("|")[1]) for k in refs if k.count("|") >= 2) \
+        if refs else False
+    rows = []
+    if a.regions:
+        rows += lineagecall.gene_calls(genomes_, refs, lineagecall.read_regions(a.regions), k=a.k)
+    win = lineagecall.window_profile(genomes_, refs, window=a.window, step=a.step, k=a.k)
+    _w(win, out / "lineage_windows.tsv")
+    if rows:
+        _w(rows, out / "lineage_regions.tsv")
+    disc = lineagecall.discordance(rows or win)
+    _w(disc, out / "lineage_discordance.tsv")
+    if rows:
+        act = lineagecall.actionable_call(rows, curated, a.clinical_region)
+        _w(act, out / "lineage_clinical_calls.tsv")
+        for r in act[:5]:
+            print(f"{r['sample_id']}: {r['clinical_call']} [{r['discordance']}] -> {r['action']}")
+    flagged = [d for d in disc if d["verdict"].startswith("putative")]
+    print(f"{len(win)} windows over {len(genomes_)} genomes; {len(flagged)} sample(s) with discordant regions")
+    if not curated:
+        print("the panel is NOT curated: these are reference-group calls and must not be reported "
+              "as lineages (run `genosuv curate-panel` first)")
+    return 0
+
+
+def cmd_vaccine_match(a):
+    """GPC divergence from each vaccine immunogen, and the status of antibody contact residues."""
+    prots = {}
+    for k, v in _load_fasta_many(a.gpc_proteins).items():
+        prots[k.split("|")[0]] = v
+    imm = vaccinematch.read_immunogens(a.immunogens)
+    if not imm:
+        raise SystemExit("no immunogen sequences were read: supply a FASTA of GPC proteins, or a TSV "
+                         "with name/protein_sequence/source")
+    contacts = vaccinematch.read_contacts(a.contacts) if a.contacts else []
+    rows = vaccinematch.match_report(prots, imm, contacts, numbering=a.numbering)
+    table = _read(a.table) if a.table else []
+    idx = vaccinematch.mismatch_index(rows, table, by=a.by) if table else []
+    al = vaccinematch.alerts(rows, idx, min_share=a.min_share, min_genomes=a.min_genomes)
+    out = _out(a)
+    _w(rows, out / "vaccine_match.tsv")
+    if idx:
+        _w(idx, out / "vaccine_mismatch_index.tsv")
+    _w(al, out / "vaccine_match_alerts.tsv")
+    print(f"{len(rows)} sample x immunogen comparisons; {len(contacts)} contact residue(s) supplied")
+    if not contacts:
+        print("NO antibody contact residues were supplied: escape was not assessed. An empty escape "
+              "table is not evidence that no escape exists.")
+    for r in al:
+        print(f"  [{r['level']}] {r['message']}")
+    return 0
+
+
+def cmd_fhir_export(a):
+    """FHIR R4 bundle so genomic results can return to the patient record and the HMIS."""
+    rows = _read(a.table)
+    pid = {r["lab_id"]: r["patient_id"] for r in _read(a.patient_ids)} if a.patient_ids else {}
+    seqs = _load_fasta_many(a.consensus) if a.consensus else {}
+    if a.include_sequences and not a.confirm_sequences:
+        raise SystemExit("--include-sequences puts consensus genomes into the patient record: confirm "
+                         "with --confirm-sequences that your data-governance agreement covers it")
+    doc = fhir.bundle(rows, patient_ids=pid, sequences=seqs,
+                      include_sequences=a.include_sequences, organisation=a.organisation)
+    out = _out(a)
+    info = fhir.write(out / "fhir_bundle.json", doc)
+    issues = fhir.validate_bundle(doc)
+    _w(issues, out / "fhir_bundle_issues.tsv")
+    print(f"{info['resources']} resources for {info['samples']} samples -> {out / 'fhir_bundle.json'}")
+    for i in issues:
+        print(f"  [{i['level']}] {i['issue']} -> {i['fix']}")
+    return 1 if any(i["level"] == "error" for i in issues) else 0
+
+
 def cmd_mantel(a):
     aln = read_fasta(a.alignment)
     ids = [i for i in aln if not genomes.is_reference_id(i)]
@@ -668,6 +783,42 @@ def register(sp):
     s = add("selftest", "check that this installation (or container image) provides everything "
                         "the workflow calls", cmd_selftest)
     s.add_argument("--out", help="write the per-command table here")
+
+    s = add("curate-panel", "lineage-annotate the reference panel from a Nextclade run over it",
+            cmd_curate_panel)
+    s.add_argument("panel"); s.add_argument("--nextclade", required=True,
+                                            help="Nextclade TSV for the panel sequences")
+    s.add_argument("--outdir", required=True)
+
+    s = add("lineage-regions", "region-wise lineage calling: recombination-robust, with a clinically "
+                               "usable GPC call", cmd_lineage_regions)
+    s.add_argument("fasta", nargs="+"); s.add_argument("--refs", required=True)
+    s.add_argument("--regions", help="TSV name,segment,start,end in the panel's coordinates")
+    s.add_argument("--clinical-region", dest="clinical_region", default=lineagecall.CLINICAL_REGION)
+    s.add_argument("--window", type=int, default=600); s.add_argument("--step", type=int, default=300)
+    s.add_argument("--k", type=int, default=13); s.add_argument("--outdir", required=True)
+
+    s = add("vaccine-match", "GPC divergence from vaccine immunogens and antibody contact residues",
+            cmd_vaccine_match)
+    s.add_argument("gpc_proteins", nargs="+", help="gpc_proteins.faa from `genosuv gpc`")
+    s.add_argument("--immunogens", required=True, help="FASTA or TSV of immunogen GPC proteins (user-supplied)")
+    s.add_argument("--contacts", help="TSV antibody,position,wildtype,note,source (user-supplied)")
+    s.add_argument("--numbering", default="immunogen", help="what the contact positions are numbered against")
+    s.add_argument("--table", help="sample_table.tsv, for the by-place/season index")
+    s.add_argument("--by", default="state"); s.add_argument("--min-share", dest="min_share", type=float, default=0.25)
+    s.add_argument("--min-genomes", dest="min_genomes", type=int, default=5)
+    s.add_argument("--outdir", required=True)
+
+    s = add("fhir-export", "FHIR R4 bundle (MolecularSequence + genetics Observations) for the HMIS",
+            cmd_fhir_export)
+    s.add_argument("table"); s.add_argument("--outdir", required=True)
+    s.add_argument("--patient-ids", dest="patient_ids", help="TSV lab_id,patient_id from the receiving system")
+    s.add_argument("--consensus", nargs="*", help="consensus FASTA, only needed with --include-sequences")
+    s.add_argument("--include-sequences", dest="include_sequences", action="store_true")
+    s.add_argument("--confirm-sequences", dest="confirm_sequences", action="store_true",
+                   help="you confirm that storing genomes in the patient record is permitted")
+    s.add_argument("--organisation", default="")
+    s.set_defaults(include_sequences=False, confirm_sequences=False)
 
     s = add("read-sim", "simulate a confounded run at READ level (FASTQ + truth + fixed criteria)",
             cmd_read_sim)
