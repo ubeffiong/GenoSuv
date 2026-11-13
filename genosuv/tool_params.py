@@ -35,6 +35,7 @@ CLUST = "Clusters (SNP distance)"
 TREETIME = "TreeTime (time-scaled tree)"
 HYPHY = "HyPhy (selection on the GPC)"
 REPORT = "Reports and public release"
+PHYLOGEO = "Phylogeography (places on the tree)"
 
 
 def _p(id, tool, label, kind, default, help, **kw):
@@ -141,6 +142,18 @@ TOOL_PARAMS: list[dict] = [
     _p("hyphy_pvalue", HYPHY, "Significance level for sites", "float", 0.1, "HyPhy's own threshold for calling a site. Raw p-values across hundreds of sites over-call; "
        "treat the list as leads, not findings.", min=0.001, max=0.5, presets=[0.01, 0.05, 0.1]),
 
+    # ---------------------------------------------------------------- phylogeography
+    _p("run_phylogeo", PHYLOGEO, "Run phylogeography", "bool", False, "Tests whether sequences from the same place cluster on the tree and estimates "
+       "where lineages link. Needs a tree (at least 4 samples) and a place for each sample."),
+    _p("phylogeo_trait", PHYLOGEO, "Place to analyse", "choice", "state", "state is the safer choice: finer places have too few sequences each, "
+       "and a place with very few cases could identify them.", choices=["state", "region", "lineage", "sex", "age_band"]),
+    _p("phylogeo_min_tips", PHYLOGEO, "Fewest sequences for a place to count", "int", 5, "Places with fewer sequences are pooled as 'Other'.",
+       min=3, max=100, presets=[3, 5, 10]),
+    _p("phylogeo_permutations", PHYLOGEO, "Random shuffles for the clustering test", "int", 1000, "More shuffles give a finer p-value and take longer.",
+       min=100, max=100000, presets=[199, 999, 9999]),
+    _p("phylogeo_min_posterior", PHYLOGEO, "Confidence for a well-supported transition", "float", 0.8, "A branch counts only if both ends are assigned a place "
+       "with at least this probability.", min=0.5, max=0.99, presets=[0.7, 0.8, 0.9, 0.95]),
+
     # ---------------------------------------------------------------- reporting
     _p("k_anonymity", REPORT, "Smallest group shown in shared tables (k)", "int", 5, "A table cell with fewer people than this is hidden in the public release and submissions, "
        "so no one can be picked out. Lower values risk re-identification.", min=2, max=100, presets=[3, 5, 10]),
@@ -168,6 +181,7 @@ BY_STEP = {
     "isnv": ["isnv_min_baseq"],
     "tree": [p["id"] for p in TOOL_PARAMS if p["tool"] in (MAFFT, IQTREE, CLUST)],
     "treetime": [p["id"] for p in TOOL_PARAMS if p["tool"] == TREETIME],
+    "phylogeo": [p["id"] for p in TOOL_PARAMS if p["tool"] == PHYLOGEO],
     "gpc": [p["id"] for p in TOOL_PARAMS if p["tool"] == HYPHY],
     "outputs": ["k_anonymity"],
 }

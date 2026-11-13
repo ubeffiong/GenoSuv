@@ -15,7 +15,7 @@ include { PREFLIGHT_IMAGE; VALIDATE; BCLCONVERT; MERGE_LANES; FASTP; HOST_DEPLET
           GENOME_QC; NEXTCLADE; ALIGN_TREE; CLUSTERS; ASSAYS; GPC; PATHOGEN_CALL;
           SUMMARIZE; SURVEILLANCE; REPORT; EXPORT; MULTIQC } from './modules/processes.nf'
 include { NEG_AUDIT; EVOLUTION; ISNV; CONSERVATION; AUSPICE_EXPORT; FORECAST; TREETIME; PHYLO_SIGNAL;
-          GPC_SELECTION; GPC_STRUCTURE } from './modules/extras.nf'
+          GPC_SELECTION; GPC_STRUCTURE; PHYLOGEO } from './modules/extras.nf'
 
 def helpMsg() {
     log.info """
@@ -29,7 +29,7 @@ def helpMsg() {
       --lasv_refs      Multi-FASTA of references, ids 'accession|lineage|segment' (S/L)
       --outdir         Output directory (default: results)
     Optional: --host_ref  --kraken_db  --kraken_targets  --ntc_ids  --assays  --ref_gpc  --epitopes
-              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --run_treetime  --salt  --salt_file
+              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --run_treetime  --run_phylogeo  --salt  --salt_file
     """.stripIndent()
 }
 
@@ -37,7 +37,7 @@ workflow {
     if (Params.bool(params.help)) { helpMsg(); exit 0 }
     // Booleans arrive as strings from the command line; fail loudly on '--flag maybe'
     // rather than silently treating it as true.
-    Params.validateBooleans(params, ['help', 'strict_validation', 'include_refs_in_tree', 'run_treetime'])
+    Params.validateBooleans(params, ['help', 'strict_validation', 'include_refs_in_tree', 'run_treetime', 'run_phylogeo'])
     if (!params.lasv_refs) error "missing --lasv_refs"
     if (!params.prepared_dir) {
         ['samplesheet', 'metadata'].each { if (!params[it]) error "missing --${it} (or give --prepared_dir from `genosuv ingest`)" }
@@ -178,6 +178,9 @@ workflow {
     if (Params.bool(params.run_treetime)) {
         TREETIME(ALIGN_TREE.out.alignments, ALIGN_TREE.out.trees, SUMMARIZE.out.table,
                  PHYLO_SIGNAL.out.files.collect())
+    }
+    if (Params.bool(params.run_phylogeo)) {
+        PHYLOGEO(ALIGN_TREE.out.trees, SUMMARIZE.out.table)
     }
     if (params.ref_gpc) {
         GPC_SELECTION(GPC.out.files)

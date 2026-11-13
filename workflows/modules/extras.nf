@@ -235,3 +235,22 @@ process GPC_STRUCTURE {
     genosuv structure gpc_site_frequencies.tsv ${ep} --model '${params.pdb_model}' --chain ${params.pdb_chain} --offset ${params.pdb_offset} --outdir .
     """
 }
+
+process PHYLOGEO {
+    publishDir "${params.outdir}/22_phylogeo", mode: 'copy'
+    input:
+    path trees
+    path table
+    output:
+    path '*phylogeo_*.tsv'
+    script:
+    // A tree with too little information is reported in <seg>_phylogeo_status.tsv and does not fail the run.
+    def opts = ToolArgs.phylogeo(params)
+    """
+    set -euo pipefail
+    for T in ${trees}; do
+      SEG=\$(basename \$T .treefile)
+      genosuv phylogeo \$T --table ${table} ${opts} --prefix \$SEG --outdir .
+    done
+    """
+}

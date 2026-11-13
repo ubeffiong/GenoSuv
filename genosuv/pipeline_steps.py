@@ -110,6 +110,13 @@ STEPS: list[dict] = [
          does="Screens for S-versus-L discordance and recombination, measures nucleotide diversity, finds conserved regions, tests "
               "temporal signal and isolation by distance, and exports an Auspice tree. These are screens, not confirmations.",
          needs=["Alignments and the sample table"], makes=["Evolution, diversity and conservation tables"]),
+    dict(id="phylogeo", phase="modules", title="Places on the tree (phylogeography)", optional=True, applies=ALL, modes=RUNS, widget=None,
+         params=[], gate=dict(param="run_phylogeo", kind="bool"),
+         short="Do places cluster on the tree?",
+         does="Tests whether sequences from the same state sit closer together on the tree than chance, and estimates between which places "
+              "lineages link. It describes the sequences you have, not the route of spread: places that sequence more are over-represented.",
+         needs=["A tree (at least 4 samples) and a place for each sample in the metadata"],
+         makes=["22_phylogeo: summary, expected transitions between places, and a probability for each tree node"]),
     dict(id="treetime", phase="modules", title="Time-scaled tree (TreeTime)", optional=True, applies=ALL, modes=RUNS, widget=None,
          params=["run_treetime"], gate=dict(param="run_treetime", kind="bool"),
          short="Dated phylogeny, exploratory",

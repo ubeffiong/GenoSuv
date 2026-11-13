@@ -101,6 +101,11 @@
   "--out",
   "--targets"
  ],
+ "phylogeo": [
+  "--outdir",
+  "--prefix",
+  "--table"
+ ],
  "prepare": [
   "--metadata",
   "--outdir",

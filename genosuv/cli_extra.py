@@ -489,6 +489,7 @@ _STATIC_REQUIREMENTS = [
     ("dn-ds", []),
     ("clock-signal", []),
     ("mantel", []),
+    ("phylogeo", ["--prefix", "--min-tips", "--permutations"]),
     ("onset-intervals", []),
     ("treetime-summary", ["--segment", "--aln", "--append-to"]),
     ("integration-export", ["--confirm-release", "--confirm-internal"]),
@@ -707,6 +708,28 @@ def cmd_federated_summary(a):
     print(f"{len(agg)} releasable cell(s) -> {out / 'federated_summary.tsv'}")
     for i in issues:
         print(f"  [{i['level']}] {i['issue']}: {i['detail']}")
+    return 0
+
+
+def cmd_phylogeo(a):
+    from . import phylogeo
+    table = {r["sample_id"]: r for r in _read(a.table) if r.get("sample_id")}
+    traits = {s_: r.get(a.trait, "") for s_, r in table.items()}
+    out = _out(a)
+    pre = (a.prefix + "_") if a.prefix else ""
+    res = phylogeo.analyse(Path(a.tree).read_text(encoding="utf-8"), traits, min_tips=int(a.min_tips),
+                           permutations=int(a.permutations), seed=int(a.seed), min_posterior=float(a.min_posterior))
+    _w([{"tree": Path(a.tree).name, "trait": a.trait, "status": res["status"],
+         "caveat": " | ".join(phylogeo.CAVEATS) if res["status"] == "ok" else ""}], out / f"{pre}phylogeo_status.tsv")
+    if res["status"] != "ok":
+        print(f"phylogeo: {res['status']}")
+        return 0                                   # a tree with too little information is a result, not a failure
+    _w([res["summary"]], out / f"{pre}phylogeo_summary.tsv")
+    _w(res["transitions"], out / f"{pre}phylogeo_transitions.tsv")
+    _w(res["nodes"], out / f"{pre}phylogeo_nodes.tsv")
+    s_ = res["summary"]
+    print(f"phylogeo: {s_['tips_with_value']} tips, states {s_['states']}; changes {s_['observed_changes']} vs {s_['null_mean']} by chance "
+          f"(p={s_['p_clustering']}); {s_['interpretation']}")
     return 0
 
 
@@ -999,6 +1022,16 @@ def register(sp):
     s.add_argument("--min-tips", type=int, default=10); s.add_argument("--permutations", type=int, default=200)
     s.add_argument("--seed", type=int, default=1); s.add_argument("--outdir", required=True)
     s.add_argument("--include-refs", dest="include_refs", action="store_true"); s.set_defaults(include_refs=False)
+
+    s = add("phylogeo", "discrete-trait phylogeography: do places cluster on the tree, and between which places do lineages link",
+            cmd_phylogeo)
+    s.add_argument("tree"); s.add_argument("--table", required=True, help="sample table with a sample_id column")
+    s.add_argument("--trait", default="state", help="column holding the place (state, region) or other category")
+    s.add_argument("--min-tips", dest="min_tips", type=int, default=5, help="places with fewer tips are pooled as 'Other'")
+    s.add_argument("--permutations", type=int, default=1000); s.add_argument("--seed", type=int, default=1)
+    s.add_argument("--min-posterior", dest="min_posterior", type=float, default=0.8,
+                   help="posterior both ends of a branch need for it to count as a well-supported transition")
+    s.add_argument("--prefix", default=""); s.add_argument("--outdir", required=True)
 
     s = add("mantel", "Mantel test: genetic distance vs geographic (or sampling-date) distance", cmd_mantel)
     s.add_argument("alignment"); s.add_argument("--table", required=True)

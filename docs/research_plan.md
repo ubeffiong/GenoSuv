@@ -754,3 +754,26 @@ Follow-up to addenda 23-24 (2026-11-13):
   custom values and rejected inputs. Cross-setting mistakes (custom adapter with no sequence, no branch support, a
   minimum read length longer than the reads) are reported before the run. Not covered: tools whose behaviour is fixed by the
   data rather than a choice (BCL Convert, MultiQC, Nextclade datasets) and the demultiplexer, which has its own settings.
+
+## Addendum 26 - what was taken from the earlier REACH platform (2026-11-13)
+
+Three read-only reviews of `F:\OLD\source\REACH\REACH` (a donor/grants platform with a bioinformatics and modelling layer in
+`reach-api/app/analytics/services`), then a read of the sources chosen for porting. Most of REACH is out of scope (donor, grant,
+AMR, vaccine, GIS and DAG-orchestrator code; a scraper with built-in fake alerts). Its design documents are AI-written
+"complete" reports and several files they name do not exist. Nothing was copied from `.env*` files, deployment guides, user
+folders, the 496 MB human VCF or the databases.
+
+Within GenoSuv's scope, one module was adopted:
+
+- **`genosuv/phylogeo.py` and `genosuv phylogeo`** (optional step "Places on the tree", `--run_phylogeo`). From REACH's Fitch and Mk
+  code, rewritten: a parsimony score is compared with the same score on shuffled tip labels (permutation test); ancestral
+  probabilities come from an inside and an outside pass, so every node, not only the root, is conditioned on all tips (REACH's
+  version used the subtree below each node, which is right only at the root; a brute-force test now pins this); transitions are
+  expected counts per branch rather than counts of branches where best guesses differ; polytomies are scored exactly (Sankoff);
+  places with fewer sequences than a threshold are pooled as "Other". Output states plainly that it describes the sequences, not
+  the route or direction of spread. Validated against closed-form and brute-force values, not against BEAST or another tool.
+- Already present in GenoSuv, so not ported: Robinson-Foulds (`evolution.rf_distance`), Newick parsing (`phylo.parse_newick`), SNP
+  distances and clusters (`distances`, `cluster`), Nei-Gojobori dN/dS (`dnds`).
+- Not ported: the amplicon and QC-gate modules (this pipeline maps capture-library reads to a reference; no primer scheme), the
+  case-count models (Rt, nowcasting, anomaly detection, spatial statistics, compartmental models) and the 774-LGA name list,
+  pending a decision that those belong in a genomic toolkit.

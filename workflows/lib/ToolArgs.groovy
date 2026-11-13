@@ -162,6 +162,15 @@ class ToolArgs {
         a.join(' ')
     }
 
+    // ---------------------------------------------------------------- phylogeography
+    static String phylogeo(Map p) {
+        String trait = pick(p.phylogeo_trait, ['state', 'region', 'lineage', 'sex', 'age_band'], 'state', 'phylogeo_trait')
+        int tips = num(p.phylogeo_min_tips, 5, 3, 100, 'phylogeo_min_tips')
+        int perms = num(p.phylogeo_permutations, 1000, 100, 100000, 'phylogeo_permutations')
+        BigDecimal post = dec(p.phylogeo_min_posterior, 0.8, 0.5, 0.99, 'phylogeo_min_posterior')
+        "--trait ${trait} --min-tips ${tips} --permutations ${perms} --min-posterior ${post.toPlainString()}"
+    }
+
     // ---------------------------------------------------------------- HyPhy
     static String hyphyMethods(Map p) { pick(p.hyphy_methods, ['fel meme', 'fel', 'meme'], 'fel meme', 'hyphy_methods') }
     static String hyphyP(Map p)       { dec(p.hyphy_pvalue, 0.1, 0.001, 0.5, 'hyphy_pvalue').toPlainString() }

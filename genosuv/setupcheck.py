@@ -388,6 +388,28 @@ def _dates_for_treetime(recs: list, out: _Findings):
                  "TreeTime will report 'not testable' or fail; switch it off if the dates cannot be completed.")
 
 
+def _places_for_phylogeo(recs: list, P: dict, out: _Findings):
+    trait = str(P.get("phylogeo_trait") or "state")
+    need = int(P.get("phylogeo_min_tips") or 5)
+    if not recs:
+        out.warn("phylogeo", "phylogeo_no_metadata", "No metadata is set, so there is no place for any sample and the phylogeography step will not run.",
+                 "Add a metadata table with a state column, or switch this step off.")
+        return
+    counts: dict = {}
+    for r in recs:
+        v = str(r.get(trait, "") or "").strip()
+        if v and v.lower() not in ("na", "n/a", "unknown", "none", "null"):
+            counts[v] = counts.get(v, 0) + 1
+    if not counts:
+        out.err("phylogeo", "phylogeo_no_trait", f"No sample has a value in the '{trait}' column, so there is nothing to place on the tree.",
+                "Choose another column, or complete the metadata.", field="phylogeo_trait")
+    elif sum(1 for c in counts.values() if c >= need) < 2:
+        out.warn("phylogeo", "phylogeo_few_places",
+                 f"Fewer than two values of '{trait}' have {need} or more samples ({', '.join(f'{k}={c}' for k, c in sorted(counts.items(), key=lambda kv: -kv[1])[:4])}); "
+                 "the rest are pooled as 'Other', so the step will report that there is nothing to compare.",
+                 "Lower the smallest group size only if you accept results from very few sequences, or switch the step off.", field="phylogeo_min_tips")
+
+
 # ---------------------------------------------------------------- reference panel and optional files
 def _read_headers(path: Path):
     ids, lens, bad, cur = [], [], 0, None
@@ -569,6 +591,8 @@ def _optional(cfg: dict, P: dict, itype: str, mode: str, sample_ids: list, recs:
                         "Download one with `nextclade dataset get`.", field=fid)
     if P.get("run_treetime") and applicable("treetime"):
         _dates_for_treetime(recs, out)
+    if P.get("run_phylogeo") and applicable("phylogeo"):
+        _places_for_phylogeo(recs, P, out)
 
 
 def _assays(path: str, out: _Findings):
