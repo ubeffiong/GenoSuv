@@ -275,6 +275,16 @@ details.more{border:1px solid var(--line);border-radius:10px;margin-top:12px;bac
 .rcard.attn{border-color:var(--warn)}
 .rcard .st{width:12px;height:12px;border-radius:50%;background:var(--mut);box-shadow:0 0 0 4px var(--bg)}
 .rcard .st.ok{background:var(--ok)}.rcard .st.bad{background:var(--bad)}.rcard .st.warn{background:var(--warn)}.rcard .st.info{background:var(--accent)}
+.rday{display:flex;align-items:center;gap:8px;margin:14px 0 6px;font-size:12px;font-weight:600;
+  letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+.rday:first-child{margin-top:4px}
+.rday:after{content:"";flex:1;height:1px;background:var(--line)}
+.rday span{order:3;font-weight:500;text-transform:none;letter-spacing:0;opacity:.8}
+/* the moment a session ran, beside its name: the part that used to be truncated away */
+.rcard .ttl{display:flex;align-items:baseline;gap:8px;min-width:0}
+.rcard .ttl .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rcard .ses{font-size:12px;color:var(--mut);white-space:nowrap;padding:1px 7px;border:1px solid var(--line);
+  border-radius:999px;align-self:center}
 .rcard .nm{font-weight:650;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rcard .sub{grid-column:2;font-size:12.5px;color:var(--mut);display:flex;gap:6px 12px;flex-wrap:wrap}
 .rcard .sub .e{color:var(--bad)}.rcard .sub .w{color:var(--warn)}.rcard .sub .g{color:var(--ok)}
@@ -491,7 +501,7 @@ async function reveal(rel){try{await post('/api/reveal',{rel:rel||''});toast('Op
 async function loadResumable(){
   try{const j=await api('/api/resumable'),c=$('#rescard');c.style.display=j.runs.length?'block':'none';RR.stopped=new Set(j.runs.map(r=>r.name));
    const why={failed:'stopped with an error',cancelled:'was cancelled',interrupted:'was interrupted (server or PC restarted)'};
-   $('#resl').innerHTML=j.runs.map(r=>`<div class="rcard attn"><span class="st warn"></span><div class="nm">${esc(r.name)}</div>
+   $('#resl').innerHTML=j.runs.map(r=>`<div class="rcard attn"><span class="st warn"></span>${runTitle(r.name)}
      <div class="sub"><span>${esc(r.kind==='all'?(r.mode==='full'?'Full run':'Quick test'):r.kind)}</span><span>${why[r.state]||esc(r.state)}${r.step?' during "'+esc(r.step)+'"':''}</span>${r.when?`<span>${new Date(r.when*1000).toLocaleString()}</span>`:''}</div>
      <div class="acts"><button class="ib pri" data-res="${esc(r.name)}" type="button" title="Continue from the last saved point" aria-label="Resume ${esc(r.name)}"><svg class="ico"><use href="#i-play"/></svg>Resume</button>
       <button class="ib" data-fresh="${esc(r.name)}" type="button" title="Ignore saved progress and start over" aria-label="Start ${esc(r.name)} over"><svg class="ico"><use href="#i-play2"/></svg>Start over</button>
@@ -764,21 +774,69 @@ $('#pr_copy').onclick=()=>RP.rep?copyText(summaryText(RP.rep),'Report summary co
 panelInit('p_rep',()=>clearInterval(RP.timer));
 const RR={names:[],stopped:new Set(),runs:[]};
 const RSTATE={done:['ok','Finished'],running:['info','Running'],failed:['bad','Failed'],cancelled:['warn','Cancelled'],interrupted:['warn','Interrupted'],prepared:['info','Prepared'],'-':['','No results yet']};
+/* A session folder is "<run name>_<YYYYmmdd-HHMMSS>". Shown whole it truncates to
+   "261031_Lassa_fever_NS5003..._2..." - the part that identifies the session is the first
+   thing to be cut. Split it: the run's own name is the title, the moment is a chip. */
+function runParts(name){
+  const m=/^(.*)_(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-(\d+))?$/.exec(name||'');
+  if(!m)return {base:name||'',when:null,nth:''};
+  return {base:m[1],when:new Date(+m[2],+m[3]-1,+m[4],+m[5],+m[6],+m[7]),nth:m[8]||''};
+}
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function shortWhen(d){
+  if(!d)return '';
+  const pad=n=>String(n).padStart(2,'0');
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function relTime(sec){
+  if(!sec)return '';
+  const s=Math.max(0,Date.now()/1000-sec);
+  if(s<90)return 'just now';
+  if(s<5400)return `${Math.round(s/60)} min ago`;
+  if(s<172800)return `${Math.round(s/3600)} h ago`;
+  return `${Math.round(s/86400)} days ago`;
+}
+function dayGroup(sec){
+  if(!sec)return 'Earlier';
+  const d=new Date(sec*1000),t=new Date();
+  const same=(a,b)=>a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
+  if(same(d,t))return 'Today';
+  const y=new Date(t.getTime()-86400000);
+  if(same(d,y))return 'Yesterday';
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+/* The name as two parts, for a card title. */
+function runTitle(name){
+  const p=runParts(name),n=esc(p.base);
+  const when=p.when?`<span class="ses" title="${esc(name)}">${esc(shortWhen(p.when))}${p.nth?' ('+esc(p.nth)+')':''}</span>`:'';
+  /* one grid cell, or the chip takes the actions' column and the card wraps */
+  return `<div class="ttl"><span class="nm" title="${esc(name)}">${n}</span>${when}</div>`;
+}
 function drawRuns(){
   const box=$('#runs'),q=($('#rfind').value||'').trim().toLowerCase();
   const rows=RR.runs.filter(r=>!q||r.name.toLowerCase().includes(q)).slice().sort((x,y)=>(y.when||0)-(x.when||0)||x.name.localeCompare(y.name));
   $('#rghd').textContent='Your runs'+(RR.runs.length?` (${q?rows.length+' of ':''}${RR.runs.length})`:'');
   if(!RR.runs.length){box.innerHTML='<div class="rempty"><b>No runs yet</b>Set up a pipeline and press Start. Each run gets its own folder here, with its reports and results.</div>';return}
   if(!rows.length){box.innerHTML='<div class="rempty"><b>No run matches “'+esc(q)+'”</b>Clear the search to see all runs.</div>';return}
-  box.innerHTML=rows.map(r=>{const [cls,lab]=RSTATE[r.state]||['',r.state],e=encodeURIComponent(r.name),n=esc(r.name);
+  /* Runs pile up fast, and a flat list of near-identical names is unreadable. Group them by
+     the day they ran, newest first: "Today" is almost always what the user came for. */
+  const card=r=>{const [cls,lab]=RSTATE[r.state]||['',r.state],e=encodeURIComponent(r.name),n=esc(r.name);
     const f=[r.problems?`<span class="e">${r.problems} problem${r.problems===1?'':'s'}</span>`:'',r.warnings?`<span class="w">${r.warnings} warning${r.warnings===1?'':'s'}</span>`:'',
       r.verdict?`<span>comparison ${esc(r.verdict)}</span>`:'',!r.problems&&!r.warnings&&!r.verdict&&r.has_report?'<span class="g">no problems found</span>':''].join('');
-    return `<div class="rcard"><span class="st ${cls}" title="${esc(lab)}"></span><div class="nm" title="${n}">${n}</div>
-     <div class="sub"><span>${esc(r.state==='-'&&r.reports?'Results available':lab)}</span>${r.reports?`<span>${r.reports} report${r.reports===1?'':'s'}</span>`:''}${f}</div>
-     <div class="acts"><button class="ib pri" data-rep="${n}" type="button" title="View this run's reports" aria-label="View reports of ${n}"><svg class="ico"><use href="#i-doc"/></svg>Reports</button>
+    const rep=r.has_report||r.reports
+      ? `<button class="ib pri" data-rep="${n}" type="button" title="View this run's reports" aria-label="View reports of ${n}"><svg class="ico"><use href="#i-doc"/></svg>Reports</button>`
+      : `<span class="mut" style="font-size:12.5px;align-self:center">No report</span>`;
+    return `<div class="rcard"><span class="st ${cls}" title="${esc(lab)}"></span>${runTitle(r.name)}
+     <div class="sub"><span>${esc(r.state==='-'&&r.reports?'Results available':lab)}</span>${r.when?`<span title="${esc(new Date(r.when*1000).toLocaleString())}">${esc(relTime(r.when))}</span>`:''}${r.reports?`<span>${r.reports} report${r.reports===1?'':'s'}</span>`:''}${f}</div>
+     <div class="acts">${rep}
       <a class="ib" href="/files/${e}/" target="_blank" rel="noopener" title="Browse the run's files in a new tab" aria-label="Browse files of ${n}"><svg class="ico"><use href="#i-files"/></svg></a>
       <button class="ib" data-rel="${n}" type="button" title="Show the folder in your file manager" aria-label="Show ${n} in the file manager"><svg class="ico"><use href="#i-folder"/></svg></button>
-      <button class="ib dng" data-del="${n}" type="button" title="Delete this run" aria-label="Delete ${n}"><svg class="ico"><use href="#i-trash"/></svg></button></div></div>`}).join('');
+      <button class="ib dng" data-del="${n}" type="button" title="Delete this run" aria-label="Delete ${n}"><svg class="ico"><use href="#i-trash"/></svg></button></div></div>`};
+  const groups=[];
+  rows.forEach(r=>{const g=dayGroup(r.when);
+    if(!groups.length||groups[groups.length-1].day!==g)groups.push({day:g,items:[]});
+    groups[groups.length-1].items.push(r)});
+  box.innerHTML=groups.map(g=>`<div class="rday">${esc(g.day)}<span>${g.items.length}</span></div>`+g.items.map(card).join('')).join('');
   box.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>openReports(b.dataset.rep));
   box.querySelectorAll('[data-rel]').forEach(b=>b.onclick=()=>reveal(b.dataset.rel));
   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteRun(b.dataset.del))}
