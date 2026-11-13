@@ -17,7 +17,10 @@ WORKDIR /opt/genosuv
 
 # Tools first: this layer is the expensive one and changes only when the pinned environment does.
 COPY containers/environment.yml /tmp/environment.yml
-RUN micromamba install -y -n base -f /tmp/environment.yml && micromamba clean -a -y
+# One extraction thread, two downloads. With micromamba's default (parallel extraction of ~200 packages) the Docker daemon
+# died while unpacking on an 8 GB machine ("rpc error: Unavailable ... EOF" / "unexpected EOF"), with no message from
+# micromamba. The same install with a single extract thread finishes; it is slower by a minute or two, not by much.
+RUN MAMBA_EXTRACT_THREADS=1 MAMBA_DOWNLOAD_THREADS=2 micromamba install -y -n base -f /tmp/environment.yml && micromamba clean -a -y
 ENV PATH=/opt/conda/bin:$PATH
 
 # bash + procps are needed by the Nextflow task wrappers

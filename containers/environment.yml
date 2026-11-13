@@ -20,7 +20,6 @@ dependencies:
 
   # read QC
   - fastp=0.23.4
-  - fastqc=0.12.1
   - multiqc=1.21
 
   # mapping / variant calling / coverage
@@ -28,26 +27,23 @@ dependencies:
   - samtools=1.20
   - bcftools=1.20
   - mosdepth=0.3.8
-  - ivar=1.4.3
-  - lofreq=2.1.5
-  - picard=3.1.1
 
   # taxonomic screening
   - kraken2=2.1.3
-  - bracken=2.9
 
   # alignment / phylogenetics
   - mafft=7.525
-  - trimal=1.4.1
   - iqtree=2.3.4
   - treetime=0.11.3
-  - snp-dists=0.8.2
 
   # lineage calling and selection
   - nextclade=3.8.2
   - hyphy=2.5.62
 
   # assay design and annotation
-  - primer3=2.6.1
-  - snpeff=5.2
-  - seqkit=2.8.2
+
+# Left out on purpose (2026-11-13): fastqc, ivar, lofreq, picard, bracken, trimal, snp-dists, primer3, snpeff, seqkit.
+# No workflow step or GenoSuv command calls them (checked by search), and three of them (fastqc, picard, snpeff) pull
+# in a Java runtime and a large R stack. With them the image build ran 245 packages / 900 MB through the solver and
+# the build daemon died while unpacking ("rpc error: Unavailable ... EOF") on a machine with 8 GB. Add one back here,
+# pinned, in the same change that adds the step that uses it.
