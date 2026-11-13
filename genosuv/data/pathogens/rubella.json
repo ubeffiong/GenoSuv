@@ -1,0 +1,198 @@
+{
+ "id": "rubella",
+ "name": "Rubella virus",
+ "short": "RuV",
+ "family": "Matonaviridae (Rubivirus)",
+ "category": "Vaccine-preventable",
+ "taxonomy": {
+  "taxid": "11041",
+  "organism": "Rubella virus",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Worldwide; congenital rubella surveillance in Africa",
+ "genome_type": "ssRNA(+)",
+ "topology": "linear",
+ "genome": "ssRNA(+); about 9,762 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 9762,
+   "min_length": 9176,
+   "max_length": 10347,
+   "genes": [
+    "NS",
+    "C",
+    "E2",
+    "E1"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "WHO genotype (for example 1E, 1G, 2B)",
+  "pattern": "^[12][A-J]$",
+  "note": "Genotypes come from a 739-base window of the E1 gene."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_001545.2"
+  },
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 6,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_001545.2",
+     "length": 9762,
+     "title": "Rubella virus, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {
+   "G": "nextstrain/rubella/genome"
+  },
+  "region_datasets": {
+   "E1": "nextstrain/rubella/E1"
+  },
+  "note": "Dataset names were checked against the Nextclade index on 2026-11-13; they change, so re-check with `genosuv pathogens check` or `nextclade dataset list`."
+ },
+ "target_regions": [
+  {
+   "name": "E1",
+   "gene": "E1",
+   "approx_length": 739,
+   "purpose": "WHO genotyping window"
+  }
+ ],
+ "amplicon": {
+  "typical": false,
+  "note": "Most laboratories sequence only the E1 window."
+ },
+ "protocols": [
+  "E1 window only",
+  "metagenomic"
+ ],
+ "flags": {},
+ "programmes": [
+  "WHO Global Measles and Rubella Laboratory Network"
+ ],
+ "antigen": {
+  "gene": "E1 envelope glycoprotein",
+  "product": "E1 envelope glycoprotein",
+  "segment": "G",
+  "derived_from": "NC_001545.2",
+  "protein_length": 481,
+  "protein": "EEAFTYLCTAPGCATQAPVPVRLAGVRFESKIVDGGCFAPWDLEATGACICEIPTDVSCEGLGAWVPAAPCARIWNGTQRACTFWAVNAYSSGGYAQLASYFNPGGSYYKQYHPTACEVEPAFGHSDAACWGFPTDTVMSVFALASYVQHPHKTVRVKFHTETRTVWQLSVAGVSCNVTTEHPFCNTPHGQLEVQVPPDPGDLVEYIMNYTGNQQSRWGLGSPNCHGPDWASPVCQRHSPDCSRLVGATPERPRLRLVDADDPLLRTAPGPGEVWVTPVIGSQARKCGLHIRAGPYGHATVEMPEWIHAHTTSDPWHPPGPLGLKFKTVRPVALPRTLAPPRNVRVTGCYQCGTPALVEGLAPGGGNCHLTVNGEDLGAVPPGKFVTAALLNTPPPYQVSCGGESDRATARVIDPAAQSFTGVVYGTHTTAVSETRQTWAEWAAAHWWQLTLGAICALPLAGLLACCAKCLYYLRGAIAPR"
+ },
+ "reporting": {
+  "icd10": "B06"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "non-structural polyprotein",
+   "protein_id": "NP_062883.2",
+   "start": 41,
+   "end": 6391,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 2116
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "protease p150",
+   "protein_id": "YP_004617077.1",
+   "start": 41,
+   "end": 3943,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 1301
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "RNA-directed RNA polymerase/triphosphatase/helicase p90",
+   "protein_id": "YP_004617078.1",
+   "start": 3944,
+   "end": 6388,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 815
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "structural polyprotein",
+   "protein_id": "NP_062884.1",
+   "start": 6512,
+   "end": 9703,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 1063
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "capsid protein",
+   "protein_id": "NP_740662.1",
+   "start": 6512,
+   "end": 7411,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 300
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "E2 envelope glycoprotein",
+   "protein_id": "NP_740663.1",
+   "start": 7412,
+   "end": 8257,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 282
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "E1 envelope glycoprotein",
+   "protein_id": "NP_740664.1",
+   "start": 8258,
+   "end": 9700,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 481
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "Samples that cover only the E1 window are scored as REGION_ONLY and typed with the E1 dataset."
+ ]
+}

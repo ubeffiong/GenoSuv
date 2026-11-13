@@ -407,7 +407,8 @@ PARAMS: list[dict] = [
          target="nf", help="Automatic uses all CPUs. Lower it to keep the computer usable while a run is going."),
     # --- optional input files (blank = not used)
     dict(id="assays", group="Optional input files", label="Primer/probe table (verified oligos)", kind="path", default="", target="nf", help="Enables assay-mismatch analysis."),
-    dict(id="ref_gpc", group="Optional input files", label="Reference GPC protein", kind="path", default="", target="nf", help="Enables GPC mutation and selection analysis."),
+    dict(id="ref_gpc", group="Optional input files", label="Reference protein of the gene of interest (FASTA)", kind="path", default="", target="nf",
+         help="Enables the gene-of-interest analysis (GPC for Lassa virus) with your own reference protein; blank uses the one in the pathogen profile when that is switched on."),
     dict(id="epitopes", group="Optional input files", label="Curated epitope table", kind="path", default="", target="nf", help=""),
     dict(id="host_ref", group="Optional input files", label="Host (human) reference FASTA", kind="path", default="", target="nf", help="Removes host reads before analysis."),
     dict(id="kraken_db", group="Optional input files", label="Kraken2 database folder", kind="path", default="", target="nf", help="Enables other-pathogen screening."),
@@ -493,7 +494,7 @@ def nf_args(P: dict, w) -> list[str]:
         elif p["id"] == "max_cpus":
             if v:
                 out += ["--max_cpus", str(v)]
-        elif p["kind"] == "text" and not v:
+        elif p["kind"] in ("text", "choice") and v == "":
             continue
         else:
             out += [f"--{p['id']}", str(v)]
@@ -664,13 +665,16 @@ def build_plan(cfg: dict, runs_dir: Path, run: Path | None = None) -> tuple[Path
         from . import pathogens
         pid = str(cfg.get("pathogen") or pathogens.DEFAULT)
         prof = pathogens.load(pid)                     # an unknown name is refused here, with the list of valid ones
+        variant = str(cfg.get("variant") or "")
         if prof.id == pathogens.DEFAULT:
             return run, [{"title": "Download LASV references from NCBI and build the panel",
                           "argv": [sys.executable, str(REPO / "tools" / "fetch_lasv_panel.py"), "--outdir", str(refs)], "progress": None}]
-        if not prof["reference"].get("accessions"):
-            raise ValueError(f"{prof.name} has no reference accession in its profile: provide your own reference panel (accession|label|{prof.primary})")
+        has_ref = any(v.get("accessions") for v in prof.variants) if variant == "all" else bool(prof.reference_accessions(variant or None))
+        if not has_ref:
+            raise ValueError(f"{prof.name} has no reference accession in its profile{' for that variant' if variant else ''}: provide your own reference panel (accession|label|{prof.primary})")
         return run, [{"title": f"Download the {prof.name} reference from NCBI",
-                      "argv": [sys.executable, "-m", "genosuv", "--pathogen", prof.id, "fetch-panel", "--outdir", str(refs)], "progress": None}]
+                      "argv": [sys.executable, "-m", "genosuv", "--pathogen", prof.id, "fetch-panel", "--outdir", str(refs), *(["--variant", variant] if variant else [])],
+                      "progress": None}]
 
     P = validate_params(cfg.get("params"), cfg.get("_user_defaults"))
     cfg = dict(cfg, _P=P)

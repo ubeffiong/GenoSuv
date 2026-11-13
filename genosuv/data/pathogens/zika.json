@@ -1,0 +1,108 @@
+{
+ "id": "zika",
+ "name": "Zika virus",
+ "short": "ZIKV",
+ "family": "Flaviviridae (Orthoflavivirus)",
+ "category": "Vector-borne",
+ "taxonomy": {
+  "taxid": "64320",
+  "organism": "Zika virus",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": false,
+ "regions": "Tropics worldwide; African and Asian lineages",
+ "genome_type": "ssRNA(+)",
+ "topology": "linear",
+ "genome": "ssRNA(+); about 10,794 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 10794,
+   "min_length": 10146,
+   "max_length": 11441,
+   "genes": [
+    "C",
+    "prM",
+    "E",
+    "NS1",
+    "NS5"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "African or Asian lineage",
+  "pattern": null,
+  "note": "Lineages are named descriptively, so no pattern is used."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_012532.1"
+  },
+  "variants": [],
+  "strategy": "single",
+  "min_references": 2,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_012532.1",
+     "length": 10794,
+     "title": "Zika virus strain MR 766, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": "No dataset for this organism is in the current Nextclade index (checked 2026-11-13)."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": true,
+  "note": "Tiled-amplicon schemes are common for Zika."
+ },
+ "protocols": [
+  "tiled amplicon",
+  "metagenomic"
+ ],
+ "flags": {},
+ "programmes": [],
+ "antigen": null,
+ "reporting": {
+  "icd10": "A92.5"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "POLY",
+   "product": "polyprotein",
+   "protein_id": "YP_002790881.1",
+   "start": 107,
+   "end": 10366,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 3419
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "No Nextclade dataset for Zika virus is in the current index.",
+  "Viral loads in blood are low and short-lived, so completeness is often partial."
+ ]
+}

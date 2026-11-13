@@ -1,30 +1,63 @@
 {
-  "id": "other",
-  "name": "Other single-segment virus",
-  "short": "other",
-  "family": "Not specified",
-  "genome": "One genome, length taken from your reference",
-  "segments": [
-    {"id": "G", "name": "Genome", "expected_length": null, "genes": []}
-  ],
-  "primary_segment": "G",
-  "lineage": {
-    "name": "No lineage scheme",
-    "pattern": null,
-    "note": "Reference-panel labels are reported as groups, never as lineages. Use a Nextclade dataset for the organism if one exists."
-  },
-  "genome_qc": {"pass": 0.90, "partial": 0.70, "lineage_min_completeness": 0.70},
-  "reference": {
-    "organism_query": "",
-    "accessions": {},
-    "note": "Provide a reference panel (accession|label|G) for your organism."
-  },
-  "nextclade": {"datasets": {}, "note": ""},
-  "amplicon": {"typical": false, "note": "Give a primer BED if your protocol is a tiled-amplicon scheme."},
-  "modules": [],
-  "status": "A generic starting point: not validated for any organism.",
-  "caveats": [
-    "No expected genome length is known, so completeness is the called share of the sequence you supplied, not of a full genome. Check that the genomes are really complete before relying on a PASS.",
-    "Everything organism-specific (lineages, annotations, clock rates) must come from you."
-  ]
+ "id": "other",
+ "name": "Other virus (single segment)",
+ "short": "other",
+ "family": "Not specified",
+ "category": "Other",
+ "africa_priority": false,
+ "regions": "",
+ "genome_type": "not specified",
+ "topology": "linear",
+ "genome": "One genome, length taken from your reference",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": null,
+   "genes": []
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "No lineage scheme",
+  "pattern": null,
+  "note": "Reference-panel labels are reported as groups, never as lineages. Use a Nextclade dataset for the organism if one exists."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {},
+  "variants": [],
+  "strategy": "single",
+  "min_references": 1,
+  "note": "Provide a reference panel (accession|label|G) for your organism."
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": ""
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": false,
+  "note": "Give a primer BED if your protocol is a tiled-amplicon scheme."
+ },
+ "protocols": [],
+ "flags": {},
+ "programmes": [],
+ "antigen": null,
+ "reporting": {},
+ "annotation": [],
+ "modules": [
+  "assays"
+ ],
+ "status": "A generic starting point: not validated for any organism.",
+ "caveats": [
+  "No expected genome length is known, so completeness is the called share of the sequence you supplied, not of a full genome. Check that the genomes are really complete before relying on a PASS.",
+  "Everything organism-specific (lineages, annotations, clock rates) must come from you."
+ ]
 }

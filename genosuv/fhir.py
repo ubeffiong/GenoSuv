@@ -48,14 +48,42 @@ CODES = {
 LASV_NCBI_TAXON = "11620"
 
 
+def codes() -> dict:
+    """The code table for the active pathogen.
+
+    Lassa virus keeps the table above. For any other pathogen the local codes take its short name instead of `lasv`, the lineage
+    display names it, the NCBI taxon is the one stored in its profile, and the SNOMED organism coding is left out (the profile
+    holds no SNOMED code, and a wrong code is worse than a text description)."""
+    from . import pathogens
+    p = pathogens.active()
+    c = {k: dict(v) for k, v in CODES.items()}
+    if p.id == "lassa":
+        return c
+    import re
+    pre = re.sub(r"[^a-z0-9]+", "-", str(p.get("short") or p.id).lower()).strip("-")
+    for k in ("lineage", "genome_completeness", "cluster", "assay_risk"):
+        c[k]["code"] = c[k]["code"].replace("lasv", pre, 1)
+    c["lineage"]["display"] = f"{p.name} lineage or genotype (call from the pipeline)"
+    c["organism"] = {"system": "text", "code": "", "display": p.name}
+    return c
+
+
+def ncbi_taxon() -> str:
+    from . import pathogens
+    p = pathogens.active()
+    return LASV_NCBI_TAXON if p.id == "lassa" else str(p.taxonomy.get("taxid") or "")
+
+
 def _coding(key: str) -> dict:
-    c = CODES[key]
+    c = codes()[key]
+    if c["system"] == "text":
+        return {"text": c["display"]}
     return {"coding": [{"system": c["system"], "code": c["code"], "display": c["display"]}],
             "text": c["display"]}
 
 
 def _local_codes_used() -> list:
-    return [k for k, v in CODES.items() if v["system"] == "local"]
+    return [k for k, v in codes().items() if v["system"] == "local"]
 
 
 def _id(*parts) -> str:
@@ -100,7 +128,7 @@ def molecular_sequence(row: dict, subject_ref: str, specimen_ref: str, segment: 
                             "referenceSeqId": {"text": reference or "best-matching reference from the "
                                                                    "GenoSuv panel (see run outputs)"}},
            "extension": [{"url": "urn:genosuv:segment", "valueString": segment},
-                         {"url": "urn:genosuv:organism-taxon", "valueString": LASV_NCBI_TAXON}]}
+                         {"url": "urn:genosuv:organism-taxon", "valueString": ncbi_taxon()}]}
     comp = row.get(f"completeness_{segment}")
     if comp not in ("", None):
         res["extension"].append({"url": "urn:genosuv:completeness", "valueString": str(comp)})
@@ -200,8 +228,8 @@ def validate_bundle(doc: dict) -> list:
                               "(genosuv/fhir.py CODES) before production use"})
     # The module's own docstring says a wrong code is worse than a local one. The two coded entries below
     # were written from memory and have not been checked against a terminology server, so say so.
-    external = sorted({f"{c['system'].rsplit('/', 1)[-1]}:{c['code']}" for c in CODES.values()
-                       if c.get("system") not in (None, "local")})
+    external = sorted({f"{c['system'].rsplit('/', 1)[-1]}:{c['code']}" for c in codes().values()
+                       if c.get("system") not in (None, "local", "text")})
     if external:
         issues.append({"level": "warn", "issue": "external codes not verified against a terminology server: "
                                                  + ", ".join(external),

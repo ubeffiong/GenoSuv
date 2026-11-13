@@ -1,0 +1,401 @@
+{
+ "id": "hiv-1",
+ "name": "HIV-1",
+ "short": "HIV-1",
+ "family": "Retroviridae (Lentivirus)",
+ "category": "Hepatitis and blood-borne",
+ "taxonomy": {
+  "taxid": "11676",
+  "organism": "Human immunodeficiency virus 1",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Worldwide; the highest burden is in sub-Saharan Africa",
+ "genome_type": "ssRNA with reverse transcription",
+ "topology": "linear",
+ "genome": "ssRNA with reverse transcription; about 9,181 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 9181,
+   "min_length": 8446,
+   "max_length": 9915,
+   "genes": [
+    "gag",
+    "pol",
+    "env"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Group M subtype (A1, B, C, D and others) or circulating recombinant form (CRF)",
+  "pattern": "^(?:[A-D]\\d?|F[12]|[GHJK]|CRF\\d{2}_[A-Z0-9]+|U)$",
+  "note": "Subtype calls from a reference screen are indicative only: HIV-1 recombines constantly, and recombinant forms need a dedicated tool such as COMET or the Stanford HIVdb."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_001802.1"
+  },
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 20,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_001802.1",
+     "length": 9181,
+     "title": "Human immunodeficiency virus 1, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": "No dataset for this organism is in the current Nextclade index (checked 2026-11-13)."
+ },
+ "target_regions": [
+  {
+   "name": "pol (protease and reverse transcriptase)",
+   "gene": "pol",
+   "approx_length": 1300,
+   "purpose": "drug-resistance genotyping"
+  }
+ ],
+ "amplicon": {
+  "typical": true,
+  "note": "Drug-resistance sequencing amplifies the pol region; whole-genome amplicon methods also exist."
+ },
+ "protocols": [
+  "pol amplicon",
+  "whole-genome amplicon",
+  "metagenomic"
+ ],
+ "flags": {
+  "high_diversity": true,
+  "recombination": true
+ },
+ "programmes": [],
+ "antigen": {
+  "gene": "env",
+  "product": "Envelope surface glycoprotein gp160, precursor",
+  "segment": "G",
+  "derived_from": "NC_001802.1",
+  "protein_length": 856,
+  "protein": "MRVKEKYQHLWRWGWRWGTMLLGMLMICSATEKLWVTVYYGVPVWKEATTTLFCASDAKAYDTEVHNVWATHACVPTDPNPQEVVLVNVTENFNMWKNDMVEQMHEDIISLWDQSLKPCVKLTPLCVSLKCTDLKNDTNTNSSSGRMIMEKGEIKNCSFNISTSIRGKVQKEYAFFYKLDIIPIDNDTTSYKLTSCNTSVITQACPKVSFEPIPIHYCAPAGFAILKCNNKTFNGTGPCTNVSTVQCTHGIRPVVSTQLLLNGSLAEEEVVIRSVNFTDNAKTIIVQLNTSVEINCTRPNNNTRKRIRIQRGPGRAFVTIGKIGNMRQAHCNISRAKWNNTLKQIASKLREQFGNNKTIIFKQSSGGDPEIVTHSFNCGGEFFYCNSTQLFNSTWFNSTWSTEGSNNTEGSDTITLPCRIKQIINMWQKVGKAMYAPPISGQIRCSSNITGLLLTRDGGNSNNESEIFRPGGGDMRDNWRSELYKYKVVKIEPLGVAPTKAKRRVVQREKRAVGIGALFLGFLGAAGSTMGAASMTLTVQARQLLSGIVQQQNNLLRAIEAQQHLLQLTVWGIKQLQARILAVERYLKDQQLLGIWGCSGKLICTTAVPWNASWSNKSLEQIWNHTTWMEWDREINNYTSLIHSLIEESQNQQEKNEQELLELDKWASLWNWFNITNWLWYIKLFIMIVGGLVGLRIVFAVLSIVNRVRQGYSPLSFQTHLPTPRGPDRPEGIEEEGGERDRDRSIRLVNGSLALIWDDLRSLCLFSYHRLRDLLLIVTRIVELLGRRGWEALKYWWNLLQYWSQELKNSAVSLLNATAIAVAEGTDRVIEVVQGACRAIRHIPRRIRQGLERILL"
+ },
+ "reporting": {
+  "icd10": "B20"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "gag-pol",
+   "product": "Gag-Pol",
+   "protein_id": "NP_057849.4",
+   "start": 336,
+   "end": 4642,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 1435
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "gag-pol",
+   "product": "Gag-Pol Transframe peptide",
+   "protein_id": "NP_787043.1",
+   "start": 1632,
+   "end": 1798,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 55
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "gag-pol",
+   "product": "Pol",
+   "protein_id": "NP_789740.1",
+   "start": 1655,
+   "end": 4639,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 995
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "gag-pol",
+   "product": "aspartic peptidase",
+   "protein_id": "NP_705926.1",
+   "start": 1799,
+   "end": 2095,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 99
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "gag-pol",
+   "product": "p66 subunit",
+   "protein_id": "NP_705927.1",
+   "start": 2096,
+   "end": 3775,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 560
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "gag-pol",
+   "product": "reverse transcriptase p51 subunit",
+   "protein_id": "NP_789739.1",
+   "start": 2096,
+   "end": 3415,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 440
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "gag-pol",
+   "product": "integrase",
+   "protein_id": "NP_705928.1",
+   "start": 3776,
+   "end": 4639,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 288
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "gag",
+   "product": "Pr55(Gag)",
+   "protein_id": "NP_057850.1",
+   "start": 336,
+   "end": 1838,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 500
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "gag",
+   "product": "matrix",
+   "protein_id": "NP_579876.2",
+   "start": 336,
+   "end": 731,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 132
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "gag",
+   "product": "capsid",
+   "protein_id": "NP_579880.1",
+   "start": 732,
+   "end": 1424,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 231
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "gag",
+   "product": "p2",
+   "protein_id": "NP_579882.1",
+   "start": 1425,
+   "end": 1466,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 14
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "gag",
+   "product": "nucleocapsid",
+   "protein_id": "NP_579881.1",
+   "start": 1467,
+   "end": 1631,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 55
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "gag",
+   "product": "p1",
+   "protein_id": "NP_787042.1",
+   "start": 1632,
+   "end": 1679,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 16
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "gag",
+   "product": "p6",
+   "protein_id": "NP_579883.1",
+   "start": 1680,
+   "end": 1835,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 52
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "vif",
+   "product": "Vif",
+   "protein_id": "NP_057851.1",
+   "start": 4587,
+   "end": 5165,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 192
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "vpr",
+   "product": "Vpr",
+   "protein_id": "NP_057852.2",
+   "start": 5105,
+   "end": 5396,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 96
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "tat",
+   "product": "Tat",
+   "protein_id": "NP_057853.1",
+   "start": 5377,
+   "end": 7970,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 86
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "rev",
+   "product": "Rev",
+   "protein_id": "NP_057854.1",
+   "start": 5516,
+   "end": 8199,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 116
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "vpu",
+   "product": "Vpu",
+   "protein_id": "NP_057855.1",
+   "start": 5608,
+   "end": 5856,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 82
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "env",
+   "product": "Envelope surface glycoprotein gp160, precursor",
+   "protein_id": "NP_057856.1",
+   "start": 5771,
+   "end": 8341,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 856
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "env",
+   "product": "Envelope surface glycoprotein gp120",
+   "protein_id": "NP_579894.2",
+   "start": 5855,
+   "end": 7303,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 483
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "env",
+   "product": "Envelope transmembrane domain",
+   "protein_id": "NP_579895.1",
+   "start": 7304,
+   "end": 8338,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 345
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "asp",
+   "product": "Asp",
+   "protein_id": "YP_009028572.1",
+   "start": 6919,
+   "end": 7488,
+   "strand": "-",
+   "joined": false,
+   "aa_length": 189
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "nef",
+   "product": "Nef",
+   "protein_id": "NP_057857.2",
+   "start": 8343,
+   "end": 8963,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 206
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "HIV-1 diversity within a person and between people is too high for single-reference consensus calling to be reliable: de novo or subtype-matched methods are usually better. Treat results here as exploratory.",
+  "Samples that cover only the pol region are scored as REGION_ONLY.",
+  "Genotypic drug-resistance interpretation is not done here; use a validated tool, and handle results as the sensitive health information they are."
+ ]
+}

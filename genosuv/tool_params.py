@@ -41,6 +41,7 @@ PHYLOGEO = "Phylogeography (places on the tree)"
 PATHOGEN = "Pathogen"
 NEXTCLADE = "Nextclade (lineage calling)"
 PRIMERS = "Amplicon primers"
+ANTIGEN = "Gene of interest"
 
 
 def _p(id, tool, label, kind, default, help, **kw):
@@ -54,6 +55,14 @@ TOOL_PARAMS: list[dict] = [
     _p("pathogen", PATHOGEN, "Pathogen", "choice", pathogens.DEFAULT, "Sets the segments, expected genome lengths, lineage scheme and which organism-specific "
        "analyses apply. Lassa is the only pathogen run on real data here; the others are profiles to validate before relying on them.",
        choices=pathogens.ids()),
+    _p("variant", PATHOGEN, "Serotype, subtype or clade", "choice", "", "For pathogens that are several viruses (dengue 1 to 4, poliovirus 1 to 3, RSV A or B, the influenza subtypes, mpox clades): "
+       "which one you sequenced. It selects the reference and the Nextclade dataset. Blank = the profile's first variant.", choices=[""] + pathogens.all_variant_ids()),
+    _p("nextclade_auto", NEXTCLADE, "Download the pathogen's Nextclade dataset for the run", "bool", False, "Uses the dataset names in the pathogen profile (checked against the Nextclade index when "
+       "the profile was built) and downloads them inside the run: needs internet. Samples that cover only a target region are typed with that region's dataset. "
+       "Ignored when you give a dataset folder yourself."),
+    _p("run_antigen", ANTIGEN, "Analyse the pathogen's gene of interest", "bool", False, "Extracts the gene (for example Lassa GPC, SARS-CoV-2 spike, the measles H gene) from every genome, "
+       "lists substitutions against the reference protein in the pathogen profile, tracks N-glycosylation sites and tests site-wise selection. "
+       "Alternatively give your own reference protein, which is used instead."),
     _p("primer_bed", PRIMERS, "Primer scheme (BED)", "path", "", "For tiled-amplicon protocols: primer coordinates against the scheme's reference. "
        "Bases from the primers are clipped before calling, so they cannot hide or create variants. Leave blank for capture or metagenomic libraries."),
     _p("nextclade_dataset", NEXTCLADE, "Nextclade dataset (single-segment pathogens)", "path", "", "A dataset folder from `nextclade dataset get`. "
@@ -187,7 +196,7 @@ for _title, _ids in _SUBS.items():
 
 # which step each tool group appears on (pipeline_steps.STEPS lists the ids)
 BY_STEP = {
-    "pathogen": ["pathogen"],
+    "pathogen": ["pathogen", "variant"],
     "qc": [p["id"] for p in TOOL_PARAMS if p["tool"] == FASTP],
     "host": ["host_extra"],
     "screen": [p["id"] for p in TOOL_PARAMS if p["tool"] == KRAKEN],
@@ -196,7 +205,7 @@ BY_STEP = {
     "tree": [p["id"] for p in TOOL_PARAMS if p["tool"] in (MAFFT, IQTREE, CLUST)],
     "treetime": [p["id"] for p in TOOL_PARAMS if p["tool"] == TREETIME],
     "phylogeo": [p["id"] for p in TOOL_PARAMS if p["tool"] == PHYLOGEO],
-    "gpc": [p["id"] for p in TOOL_PARAMS if p["tool"] == HYPHY],
+    "gpc": ["run_antigen"] + [p["id"] for p in TOOL_PARAMS if p["tool"] == HYPHY],
     "outputs": ["k_anonymity"],
-    "nextclade": ["nextclade_dataset"],
+    "nextclade": ["nextclade_dataset", "nextclade_auto"],
 }

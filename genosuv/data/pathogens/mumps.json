@@ -1,0 +1,211 @@
+{
+ "id": "mumps",
+ "name": "Mumps virus",
+ "short": "MuV",
+ "family": "Paramyxoviridae (Orthorubulavirus)",
+ "category": "Vaccine-preventable",
+ "taxonomy": {
+  "taxid": "2560602",
+  "organism": "Mumps orthorubulavirus",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": false,
+ "regions": "Worldwide",
+ "genome_type": "ssRNA(-)",
+ "topology": "linear",
+ "genome": "ssRNA(-); about 15,384 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 15384,
+   "min_length": 14460,
+   "max_length": 16307,
+   "genes": [
+    "N",
+    "V",
+    "M",
+    "F",
+    "SH",
+    "HN",
+    "L"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Genotype (A to N)",
+  "pattern": "^(?:genotype[\\s_-]*)?[A-N]$",
+  "note": "Genotypes are assigned from the 316-base SH gene."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_002200.1"
+  },
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 6,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_002200.1",
+     "length": 15384,
+     "title": "Mumps orthorubulavirus genomic RNA, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {
+   "G": "nextstrain/mumps/genome"
+  },
+  "region_datasets": {
+   "SH": "nextstrain/mumps/sh"
+  },
+  "note": "Dataset names were checked against the Nextclade index on 2026-11-13; they change, so re-check with `genosuv pathogens check` or `nextclade dataset list`."
+ },
+ "target_regions": [
+  {
+   "name": "SH",
+   "gene": "SH",
+   "approx_length": 316,
+   "purpose": "genotyping gene"
+  }
+ ],
+ "amplicon": {
+  "typical": false,
+  "note": "Most laboratories sequence only the SH gene."
+ },
+ "protocols": [
+  "SH gene only",
+  "metagenomic"
+ ],
+ "flags": {},
+ "programmes": [],
+ "antigen": {
+  "gene": "HN",
+  "product": "hemagglutinin-neuraminidase",
+  "segment": "G",
+  "derived_from": "NC_002200.1",
+  "protein_length": 582,
+  "protein": "MEPSKLFTMSDNATFAPGPVINAADKKTFRTCFRILVLSVQAVTLILVIVTLGELVRMINDQGLSNQLSSIADKIRESATMIASAVGVMNQVIHGVTVSLPLQIEGNQNQLLSTLATICTGKKQVSNCSTNIPLVNDLRFINGINKFIIEDYATHDFSIGHPLNMPSFIPTATSPNGCTRIPSFSLGKTHWCYTHNVINANCKDHTSSNQYISMGILVQTASGYPMFKTLKIQYLSDGLNRKSCSIATVPDGCAMYCYVSTQLETDDYAGSSPPTQKLTLLFYNDTVTERTISPTGLEGNWATLVPGVGSGIYFENKLIFPAYGGVLPNSSLGVKSAREFFRPVNPYNPCSGPQQDLDQRALRSYFPSYFSNRRVQSAFLVCAWNQILVTNCELVVPSNNQTLMGAEGRVLLINNRLLYYQRSTSWWPYELLYEISFTFTNSGQSSVNMSWIPIYSFTRPGSGNCSGENVCPTACVSGVYLDPWPLTPYSHQSGINRNFYFTGALLNSSTTRVNPTLYVSALNNLKVLAPYGNQGLFASYTTTTCFQDTGDASVYCVYIMELASNIVGEFQILPVLTRLTIT"
+ },
+ "reporting": {
+  "icd10": "B26"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "NP",
+   "product": "nucleocapsid protein",
+   "protein_id": "NP_054707.1",
+   "start": 146,
+   "end": 1795,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 549
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "V/P",
+   "product": "phoshoprotein",
+   "protein_id": "NP_054708.1",
+   "start": 1979,
+   "end": 3152,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 391
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "V/P",
+   "product": "V protein",
+   "protein_id": "NP_054709.1",
+   "start": 1979,
+   "end": 2653,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 224
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "M",
+   "product": "membrane protein",
+   "protein_id": "NP_054710.1",
+   "start": 3264,
+   "end": 4391,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 375
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "F",
+   "product": "fusion protein",
+   "protein_id": "NP_054711.1",
+   "start": 4546,
+   "end": 6162,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 538
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "SH",
+   "product": "small hydrophobic protein",
+   "protein_id": "NP_054712.1",
+   "start": 6268,
+   "end": 6441,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 57
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "HN",
+   "product": "hemagglutinin-neuraminidase",
+   "protein_id": "NP_054713.1",
+   "start": 6614,
+   "end": 8362,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 582
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "L",
+   "product": "large protein",
+   "protein_id": "NP_054714.1",
+   "start": 8438,
+   "end": 15223,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 2261
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "Samples that cover only the SH gene are scored as REGION_ONLY and typed with the SH dataset."
+ ]
+}

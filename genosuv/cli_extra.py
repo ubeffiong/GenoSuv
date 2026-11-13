@@ -171,26 +171,102 @@ def cmd_fetch_refs(a):
     write_fasta(refs.fetch_genbank(acc, a.email), a.out)
 
 
+def cmd_pathogens(a):
+    """list the pathogen profiles, show one, or check profiles against NCBI and the Nextclade index."""
+    from . import pathogens, profile_verify
+    if a.action == "list":
+        for pid in pathogens.ids():
+            p = pathogens.load(pid)
+            print(f"{pid:24s} {('*' if p.africa_priority else ' ')} {p.category:28s} {','.join(p.segment_ids):14s} {p.name}")
+        print("* = priority in Africa")
+        return 0
+    if not a.id:
+        raise SystemExit("name a pathogen id (see `genosuv pathogens list`)")
+    p = pathogens.load(a.id)
+    if a.action == "show":
+        print(json.dumps(p.public(), indent=1, ensure_ascii=False))
+        return 0
+    ids = [p.id]                                                  # check
+    bad = 0
+    datasets = None
+    try:
+        datasets = profile_verify.nextclade_datasets()
+    except OSError as e:
+        print(f"warning: the Nextclade index could not be reached ({e})")
+    for pid in ids:
+        for sev, text in profile_verify.check_profile(pathogens.load(pid).data, datasets=datasets):
+            print(f"{pid}: {sev}: {text}")
+            bad += sev == "error"
+    print("matches its sources" if not bad else f"{bad} problem(s)")
+    return 1 if bad else 0
+
+
 def cmd_fetch_panel(a):
     """Write the pathogen profile's own reference genome(s) as a panel: ids accession|reference|segment.
 
     It is a starting point, not a lineage panel: its label is 'reference', which is never a lineage designation."""
     from . import pathogens
     prof = pathogens.active()
-    acc = prof["reference"].get("accessions") or {}
-    if not acc:
-        raise SystemExit(f"the {prof.name} profile lists no reference accession: provide your own panel")
-    got = refs.fetch_genbank(list(acc.values()), a.email)
+    # one panel entry per (label, segment): the chosen variant, or every variant with --variant all (each sample then maps to its nearest)
+    wanted = []
+    if a.variant == "all":
+        for v in prof.variants:
+            for seg, ac in (v.get("accessions") or {}).items():
+                wanted.append((v["id"], seg, ac))
+    else:
+        for seg, ac in prof.reference_accessions(a.variant or None).items():
+            wanted.append((a.variant or "reference", seg, ac))
+    if not wanted:
+        raise SystemExit(f"the {prof.name} profile lists no reference accession{' for that variant' if a.variant else ''}: provide your own panel "
+                         f"(accession|label|{prof.primary})")
+    got = refs.fetch_genbank(sorted({ac for _, _, ac in wanted}), a.email)
     out = _out(a)
     panel = {}
-    for seg, ac in acc.items():
+    verified = {r["segment"]: r for r in (prof["reference"].get("verified") or {}).get("records", [])}
+    for label, seg, ac in wanted:
         key = next((k for k in got if k == ac or k.split(".")[0] == ac.split(".")[0]), None)
         if key is None:
             raise SystemExit(f"NCBI did not return {ac}")
-        panel[f"{ac}|reference|{seg}"] = got[key]
+        lo, hi = prof.length_bounds().get(seg, (0, 10 ** 9))
+        if not lo <= len(got[key]) <= hi:
+            raise SystemExit(f"{ac} is {len(got[key]):,} bases, outside the {prof.name} {seg} bounds ({lo:,}-{hi:,}): not a genome of this profile, refusing to write it")
+        panel[f"{ac}|{label}|{seg}"] = got[key]
     write_fasta(panel, out / "lasv_refs.fasta")          # the file name the workflow and page have always used
     _w([{"id": k, "length": len(v)} for k, v in panel.items()], out / "panel_report.tsv")
     print(f"wrote {len(panel)} reference(s) for {prof.name}: {', '.join(panel)}")
+
+
+def cmd_nextclade_merge(a):
+    """One calls table from several Nextclade outputs: seqName, clade, qc.overallStatus (the columns the sample table reads).
+
+    Which result wins for a sequence: the whole-genome dataset's, except for a sequence that covers only a target region
+    (listed in --region-fasta), where the region dataset's wins, because a whole-genome dataset can only call it badly. Where
+    the preferred file has no row for the sequence the other is used. Files that are missing or empty are skipped; with no
+    input at all a header-only table is written."""
+    import csv
+    region_ids: set = set()
+    if getattr(a, "region_fasta", None) and Path(a.region_fasta).is_file():
+        region_ids = {k.split()[0] for k in read_fasta(a.region_fasta)}
+    rows: dict = {}                                    # seqName -> {"genome": row, "region": row}
+    for path in a.inputs:
+        pth = Path(path)
+        if not pth.is_file() or pth.stat().st_size == 0 or pth.name == Path(a.out).name:
+            continue
+        kind = "region" if "_region_" in pth.name else "genome"
+        with open(pth, newline="", encoding="utf-8", errors="replace") as fh:
+            for r in csv.DictReader(fh, delimiter="\t"):
+                name = r.get("seqName") or r.get("seqname") or ""
+                if name and kind not in rows.setdefault(name, {}):
+                    rows[name][kind] = {"seqName": name, "clade": r.get("clade", ""), "qc.overallStatus": r.get("qc.overallStatus", ""), "source": pth.stem}
+    seen = {}
+    for name, d in rows.items():
+        order = ("region", "genome") if name in region_ids else ("genome", "region")
+        seen[name] = next(d[k] for k in order if k in d)
+    if seen:
+        _w(list(seen.values()), a.out)
+    else:
+        Path(a.out).write_text("seqName\tclade\tqc.overallStatus\tsource\n", encoding="utf-8")
+    print(f"{len(seen)} Nextclade calls from {len(a.inputs)} file(s)")
 
 
 def cmd_auspice(a):
@@ -499,7 +575,7 @@ def cmd_read_benchmark(a):
 # cannot see that the image changed, so the same stale image is used again.
 _STATIC_REQUIREMENTS = [
     ("prepare", ["--strict"]),
-    ("consensus-qc", ["--passed", "--segments-out"]),
+    ("consensus-qc", ["--passed", "--segments-out", "--region-out"]),
     ("lineage", ["--consensus-qc", "--min-completeness"]),
     ("split-segments", []),
     ("tree-input", ["--include-refs", "--min-samples", "--max-refs"]),
@@ -512,6 +588,7 @@ _STATIC_REQUIREMENTS = [
     ("clock-signal", []),
     ("mantel", []),
     ("phylogeo", ["--prefix", "--min-tips", "--permutations"]),
+    ("nextclade-merge", ["--out"]),
     ("onset-intervals", []),
     ("treetime-summary", ["--segment", "--aln", "--append-to"]),
     ("integration-export", ["--confirm-release", "--confirm-internal"]),
@@ -894,8 +971,16 @@ def register(sp):
     s = add("fetch-refs", "download accessions from NCBI (network)", cmd_fetch_refs)
     s.add_argument("accessions"); s.add_argument("--email"); s.add_argument("--out", required=True)
 
+    s = add("pathogens", "list the pathogen profiles, show one, or check one against NCBI and the Nextclade index", cmd_pathogens)
+    s.add_argument("action", choices=["list", "show", "check"]); s.add_argument("id", nargs="?")
+
+    s = add("nextclade-merge", "merge Nextclade outputs (whole-genome and region datasets) into one calls table", cmd_nextclade_merge)
+    s.add_argument("--out", required=True); s.add_argument("--region-fasta", dest="region_fasta", help="the REGION_ONLY windows: these sequences take the region dataset's call")
+    s.add_argument("inputs", nargs="*")
+
     s = add("fetch-panel", "download the pathogen profile's reference genome(s) from NCBI as a starting reference panel", cmd_fetch_panel)
     s.add_argument("--outdir", required=True); s.add_argument("--email", help="contact address NCBI asks for (optional)")
+    s.add_argument("--variant", default="", help="serotype, subtype or clade (see the pathogen profile), or 'all' for every one")
 
     s = add("auspice", "Auspice v2 JSON from an alignment + sample table", cmd_auspice)
     s.add_argument("alignment"); s.add_argument("table"); s.add_argument("--title", default="GenoSuv"); s.add_argument("--out", required=True)
@@ -1015,7 +1100,7 @@ def register(sp):
     s.add_argument("--confirm-internal", dest="confirm_internal", action="store_true",
                    help="you confirm the identifiable export stays inside the surveillance system")
     s.add_argument("--lab", help="laboratory name recorded on each SORMAS pathogen test")
-    s.add_argument("--disease", default="LASSA")
+    s.add_argument("--disease", default=None, help="SORMAS disease code; default: the pathogen profile's (LASSA for Lassa virus)")
     s.add_argument("--id-column", dest="id_column", default="lab_id")
     s.add_argument("--mapping", help="filled-in DHIS2 mapping TSV")
     s.add_argument("--org-units", dest="org_units", help="TSV place,uid exported from DHIS2")

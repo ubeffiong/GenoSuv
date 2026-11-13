@@ -1,30 +1,217 @@
 {
-  "id": "ebola",
-  "name": "Ebola virus (Zaire ebolavirus)",
-  "short": "EBOV",
-  "family": "Filoviridae (Orthoebolavirus)",
-  "genome": "One RNA genome, about 19 kb",
-  "segments": [
-    {"id": "G", "name": "Genome", "expected_length": 18959, "min_length": 17500, "max_length": 19500, "genes": ["GP", "NP", "L"]}
-  ],
-  "primary_segment": "G",
-  "lineage": {
-    "name": "No formal lineage scheme",
-    "pattern": null,
-    "note": "There is no curated lineage naming used here, so reference-panel labels are reported as groups and never as lineages."
+ "id": "ebola",
+ "name": "Ebola virus (Zaire ebolavirus)",
+ "short": "EBOV",
+ "family": "Filoviridae (Orthoebolavirus)",
+ "category": "Haemorrhagic fevers",
+ "taxonomy": {
+  "taxid": "186538",
+  "organism": "Zaire ebolavirus",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Central and West Africa (DR Congo, Uganda, Guinea, Liberia, Sierra Leone)",
+ "genome_type": "ssRNA(-)",
+ "topology": "linear",
+ "genome": "ssRNA(-); about 18,959 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 18959,
+   "min_length": 17442,
+   "max_length": 20475,
+   "genes": [
+    "NP",
+    "VP35",
+    "VP40",
+    "GP",
+    "VP30",
+    "VP24",
+    "L"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "No formal lineage scheme",
+  "pattern": null,
+  "note": "There is no curated lineage naming used here, so reference-panel labels are reported as groups and never as lineages."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_002549.1"
   },
-  "genome_qc": {"pass": 0.90, "partial": 0.70, "lineage_min_completeness": 0.70},
-  "reference": {
-    "organism_query": "Zaire ebolavirus[Organism]",
-    "accessions": {"G": "NC_002549.1"},
-    "note": "Mayinga RefSeq. Other ebolavirus species (Sudan, Bundibugyo, Taï Forest) differ far more than lineages within Zaire: use a reference of the right species."
+  "variants": [],
+  "strategy": "single",
+  "min_references": 1,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_002549.1",
+     "length": 18959,
+     "title": "Zaire ebolavirus isolate Ebola virus/H.sapiens-tc/COD/1976/Yambuku-Mayinga, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {
+   "G": "nextstrain/orthoebolavirus/ebov"
   },
-  "nextclade": {"datasets": {}, "note": "No maintained Nextclade dataset is assumed for Ebola virus."},
-  "amplicon": {"typical": true, "note": "Both tiled-amplicon and metagenomic protocols are used. Give a primer BED only for an amplicon protocol."},
-  "modules": [],
-  "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
-  "caveats": [
-    "Low-titre samples give low-completeness genomes; completeness is scored against the whole genome.",
-    "Choose the reference of the species you expect: a Zaire reference maps poorly to other ebolavirus species."
-  ]
+  "region_datasets": {},
+  "note": "Dataset names were checked against the Nextclade index on 2026-11-13; they change, so re-check with `genosuv pathogens check` or `nextclade dataset list`."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": true,
+  "note": "Both tiled-amplicon and metagenomic protocols are used. Give a primer BED only for an amplicon protocol."
+ },
+ "protocols": [
+  "tiled amplicon",
+  "metagenomic",
+  "hybrid capture"
+ ],
+ "flags": {},
+ "programmes": [],
+ "antigen": {
+  "gene": "GP",
+  "product": "spike glycoprotein",
+  "segment": "G",
+  "derived_from": "NC_002549.1",
+  "protein_length": 676,
+  "protein": "MGVTGILQLPRDRFKRTSFFLWVIILFQRTFSIPLGVIHNSTLQVSDVDKLVCRDKLSSTNQLRSVGLNLEGNGVATDVPSATKRWGFRSGVPPKVVNYEAGEWAENCYNLEIKKPDGSECLPAAPDGIRGFPRCRYVHKVSGTGPCAGDFAFHKEGAFFLYDRLASTVIYRGTTFAEGVVAFLILPQAKKDFFSSHPLREPVNATEDPSSGYYSTTIRYQATGFGTNETEYLFEVDNLTYVQLESRFTPQFLLQLNETIYTSGKRSNTTGKLIWKVNPEIDTTIGEWAFWETKKNLTRKIRSEELSFTVVSNGAKNISGQSPARTSSDPGTNTTTEDHKIMASENSSAMVQVHSQGREAAVSHLTTLATISTSPQSLTTKPGPDNSTHNTPVYKLDISEATQVEQHHRRTDNDSTASDTPSATTAAGPPKAENTNTSKSTDFLDPATTTSPQNHSETAGNNNTHHQDTGEESASSGKLGLITNTIAGVAGLITGGRRTRREAIVNAQPKCNPNLHYWTTQDEGAAIGLAWIPYFGPAAEGIYIEGLMHNQDGLICGLRQLANETTQALQLFLRATTELRTFSILNRKAIDFLLQRWGGTCHILGPDCCIEPHDWTKNITDKIDQIIHDFVDKTLPDQGDNDNWWTGWRQWIPAGIGVTGVIIAVIALFCICKFVF"
+ },
+ "reporting": {
+  "icd10": "A98.4",
+  "sormas_disease": "EVD"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "NP",
+   "product": "nucleoprotein",
+   "protein_id": "NP_066243.1",
+   "start": 470,
+   "end": 2689,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 739
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP35",
+   "product": "polymerase complex protein",
+   "protein_id": "NP_066244.1",
+   "start": 3129,
+   "end": 4151,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 340
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP40",
+   "product": "matrix protein",
+   "protein_id": "NP_066245.1",
+   "start": 4479,
+   "end": 5459,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 326
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "GP",
+   "product": "spike glycoprotein",
+   "protein_id": "NP_066246.1",
+   "start": 6039,
+   "end": 8068,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 676
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "GP",
+   "product": "small secreted glycoprotein",
+   "protein_id": "NP_066247.1",
+   "start": 6039,
+   "end": 7133,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 364
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "GP",
+   "product": "second secreted glycoprotein",
+   "protein_id": "NP_066248.1",
+   "start": 6039,
+   "end": 6933,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 297
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP30",
+   "product": "minor nucleoprotein",
+   "protein_id": "NP_066249.1",
+   "start": 8509,
+   "end": 9375,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 288
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP24",
+   "product": "membrane-associated protein",
+   "protein_id": "NP_066250.1",
+   "start": 10345,
+   "end": 11100,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 251
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "L",
+   "product": "RNA-dependent RNA polymerase",
+   "protein_id": "NP_066251.1",
+   "start": 11581,
+   "end": 18219,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 2212
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "Low-titre samples give low-completeness genomes; completeness is scored against the whole genome.",
+  "Choose the reference of the species you expect: a Zaire reference maps poorly to the other ebolavirus species (see the Sudan and Bundibugyo profiles)."
+ ]
 }

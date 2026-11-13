@@ -1,0 +1,338 @@
+{
+ "id": "poliovirus",
+ "name": "Poliovirus (serotypes 1 to 3)",
+ "short": "PV",
+ "family": "Picornaviridae (Enterovirus C)",
+ "category": "Vaccine-preventable",
+ "taxonomy": {
+  "taxid": "138950",
+  "organism": "Enterovirus C",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Worldwide eradication programme; circulating vaccine-derived poliovirus type 2 in Africa",
+ "genome_type": "ssRNA(+)",
+ "topology": "linear",
+ "genome": "ssRNA(+); about 7,440 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 7440,
+   "min_length": 6993,
+   "max_length": 7886,
+   "genes": [
+    "VP4",
+    "VP2",
+    "VP3",
+    "VP1",
+    "2A",
+    "3D"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Serotype and vaccine-derived classification",
+  "pattern": null,
+  "note": "Poliovirus is classified by how far VP1 has diverged from the vaccine strain (the thresholds differ by serotype); that calculation is not done here, so no label is called a lineage."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_002058.3"
+  },
+  "variants": [
+   {
+    "id": "pv1",
+    "name": "Serotype 1 (Mahoney)",
+    "accessions": {
+     "G": "NC_002058.3"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 7440
+    }
+   },
+   {
+    "id": "sabin2",
+    "name": "Serotype 2 (Sabin 2)",
+    "accessions": {
+     "G": "AY184220.1"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 7439
+    }
+   },
+   {
+    "id": "sabin3",
+    "name": "Serotype 3 (Sabin 3)",
+    "accessions": {
+     "G": "AY184221.1"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 7432
+    }
+   }
+  ],
+  "strategy": "variant-matched",
+  "min_references": 1,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_002058.3",
+     "length": 7440,
+     "title": "Poliovirus, complete genome"
+    },
+    {
+     "segment": "pv1:G",
+     "accession": "NC_002058.3",
+     "length": 7440,
+     "title": "Poliovirus, complete genome"
+    },
+    {
+     "segment": "sabin2:G",
+     "accession": "AY184220.1",
+     "length": 7439,
+     "title": "Human poliovirus 2 strain Sabin 2, complete genome"
+    },
+    {
+     "segment": "sabin3:G",
+     "accession": "AY184221.1",
+     "length": 7432,
+     "title": "Human poliovirus 3 strain Sabin 3, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": "No dataset for this organism is in the current Nextclade index (checked 2026-11-13)."
+ },
+ "target_regions": [
+  {
+   "name": "VP1",
+   "gene": "VP1",
+   "approx_length": 906,
+   "purpose": "poliovirus surveillance sequencing region"
+  }
+ ],
+ "amplicon": {
+  "typical": false,
+  "note": "Surveillance usually sequences the VP1 region; whole-genome methods exist."
+ },
+ "protocols": [
+  "VP1 only",
+  "whole-genome",
+  "metagenomic"
+ ],
+ "flags": {
+  "recombination": true
+ },
+ "programmes": [
+  "WHO Global Polio Eradication Initiative"
+ ],
+ "antigen": {
+  "gene": "capsid protein VP1",
+  "product": "capsid protein VP1",
+  "segment": "G",
+  "derived_from": "NC_002058.3",
+  "protein_length": 302,
+  "protein": "GLGQMLESMIDNTVRETVGAATSRDALPNTEASGPTHSKEIPALTAVETGATNPLVPSDTVQTRHVVQHRSRSESSIESFFARGACVTIMTVDNPASTTNKDKLFAVWKITYKDTVQLRRKLEFFTYSRFDMELTFVVTANFTETNNGHALNQVYQIMYVPPGAPVPEKWDDYTWQTSSNPSIFYTYGTAPARISVPYVGISNAYSHFYDGFSKVPLKDQSAALGDSLYGAASLNDFGILAVRVVNDHNPTKVTSKIRVYLKPKHIRVWCPRPPRAVAYYGPGVDYKDGTLTPLSTKDLTTY"
+ },
+ "reporting": {
+  "icd10": "A80"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "genome polyprotein",
+   "protein_id": "NP_041277.1",
+   "start": 743,
+   "end": 7372,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 2209
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "capsid protein VP4",
+   "protein_id": "NP_740468.1",
+   "start": 746,
+   "end": 949,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 68
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "capsid protein VP2",
+   "protein_id": "NP_740469.1",
+   "start": 950,
+   "end": 1765,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 272
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "capsid protein VP3",
+   "protein_id": "NP_740470.1",
+   "start": 1766,
+   "end": 2479,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 238
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "capsid protein VP1",
+   "protein_id": "NP_740471.1",
+   "start": 2480,
+   "end": 3385,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 302
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "protease 2A",
+   "protein_id": "NP_740477.1",
+   "start": 3386,
+   "end": 3832,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 149
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "protein 2B",
+   "protein_id": "NP_740472.1",
+   "start": 3833,
+   "end": 4123,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 97
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "protein 2C",
+   "protein_id": "NP_740473.1",
+   "start": 4124,
+   "end": 5110,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 329
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "protein 3AB",
+   "protein_id": "YP_007353733.1",
+   "start": 5111,
+   "end": 5437,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 109
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "protein 3A",
+   "protein_id": "NP_740474.1",
+   "start": 5111,
+   "end": 5371,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 87
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "viral protein genome-linked",
+   "protein_id": "NP_740475.1",
+   "start": 5372,
+   "end": 5437,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 22
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "protein 3CD",
+   "protein_id": "YP_007353734.1",
+   "start": 5438,
+   "end": 7369,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 644
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "protease 3C",
+   "protein_id": "NP_740476.2",
+   "start": 5438,
+   "end": 5986,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 183
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "",
+   "product": "RNA-directed RNA polymerase",
+   "protein_id": "NP_740478.2",
+   "start": 5987,
+   "end": 7369,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 461
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "Choose the serotype first: reads of one serotype map poorly to another.",
+  "Enteroviruses recombine often; a VP1 tree can differ from a whole-genome tree.",
+  "Samples that cover only VP1 are scored as REGION_ONLY.",
+  "Poliovirus work needs biosafety and containment approvals that this software does not address."
+ ]
+}

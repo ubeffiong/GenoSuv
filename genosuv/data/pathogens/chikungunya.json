@@ -1,0 +1,131 @@
+{
+ "id": "chikungunya",
+ "name": "Chikungunya virus",
+ "short": "CHIKV",
+ "family": "Togaviridae (Alphavirus)",
+ "category": "Vector-borne",
+ "taxonomy": {
+  "taxid": "37124",
+  "organism": "Chikungunya virus",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Africa, Asia, the Indian Ocean and the Americas",
+ "genome_type": "ssRNA(+)",
+ "topology": "linear",
+ "genome": "ssRNA(+); about 11,826 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 11826,
+   "min_length": 11116,
+   "max_length": 12535,
+   "genes": [
+    "nsP1",
+    "nsP2",
+    "nsP3",
+    "nsP4",
+    "C",
+    "E3",
+    "E2",
+    "6K",
+    "E1"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Genotype (ECSA, West African, Asian) and Indian Ocean lineage",
+  "pattern": null,
+  "note": "Genotypes are named descriptively, so no pattern is used."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_004162.2"
+  },
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 3,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_004162.2",
+     "length": 11826,
+     "title": "Chikungunya virus, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": "No dataset for this organism is in the current Nextclade index (checked 2026-11-13)."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": true,
+  "note": "Tiled-amplicon schemes exist."
+ },
+ "protocols": [
+  "tiled amplicon",
+  "metagenomic"
+ ],
+ "flags": {},
+ "programmes": [],
+ "antigen": {
+  "gene": "structural polyprotein (C, E3, E2, 6K, E1)",
+  "product": "structural polyprotein",
+  "segment": "G",
+  "derived_from": "NC_004162.2",
+  "protein_length": 1248,
+  "protein": "MEFIPTQTFYNRRYQPRPWTPRPTIQVIRPRPRPQRQAGQLAQLISAVNKLTMRAVPQQKPRKNRKNKKQKQKQQAPQNNTNQKKQPPKKKPAQKKKKPGRRERMCMKIENDCIFEVKHEGKVTGYACLVGDKVMKPAHVKGTIDNADLAKLAFKRSSKYDLECAQIPVHMKSDASKFTHEKPEGYYNWHHGAVQYSGGRFTIPTGAGKPGDSGRPIFDNKGRVVAIVLGGANEGARTALSVVTWNKDIVTKITPEGAEEWSLAIPVMCLLANTTFPCSQPPCIPCCYEKEPEETLRMLEDNVMRPGYYQLLQASLTCSPHRQRRSTKDNFNVYKATRPYLAHCPDCGEGHSCHSPVALERIRNEATDGTLKIQVSLQIGIGTDDSHDWTKLRYMDNHIPADAGRAGLFVRTSAPCTITGTMGHFILARCPKGETLTVGFTDSRKISHSCTHPFHHDPPVIGREKFHSRPQHGKELPCSTYVQSNAATAEEIEVHMPPDTPDRTLLSQQSGNVKITVNSQTVRYKCNCGGSNEGLITTDKVINNCKVDQCHAAVTNHKKWQYNSPLVPRNAELGDRKGKIHIPFPLANVTCMVPKARNPTVTYGKNQVIMLLYPDHPTLLSYRSMGEEPNYQEEWVTHKKEVVLTVPTEGLEVTWGNNEPYKYWPQLSANGTAHGHPHEIILYYYELYPTMTVVVVSVASFILLSMVGMAVGMCMCARRRCITPYELTPGATVPFLLSLICCIRTAKAATYQEAAVYLWNEQQPLFWLQALIPLAALIVLCNCLRLLPCCCKTLAFLAVMSIGAHTVSAYEHVTVIPNTVGVPYKTLVNRPGYSPMVLEMELLSVTLEPTLSLDYITCEYKTVIPSPYVKCCGTAECKDKNLPDYSCKVFTGVYPFMWGGAYCFCDAENTQLSEAHVEKSESCKTEFASAYRAHTASASAKLRVLYQGNNITVTAYANGDHAVTVKDAKFIVGPMSSAWTPFDNKIVVYKGDVYNMDYPPFGAGRPGQFGDIQSRTPESKDVYANTQLVLQRPAAGTVHVPYSQAPSGFKYWLKERGASLQHTAPFGCQIATNPVRAMNCAVGNMPISIDIPDAAFTRVVDAPSLTDMSCEVPACTHSSDFGGVAIIKYAVSKKGKCAVHSMTNAVTIREAEIEVEGNSQLQISFSTALASAEFRVQVCSTQVHCAAECHPPKDHIVNYPASHTTLGVQDISATAMSWVQKITGGVGLVVAVAALILIVVLCVSFSRH"
+ },
+ "reporting": {
+  "icd10": "A92.0"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "nonstructural polyprotein",
+   "protein_id": "NP_690588.1",
+   "start": 77,
+   "end": 7501,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 2474
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "structural polyprotein",
+   "protein_id": "NP_690589.2",
+   "start": 7567,
+   "end": 11313,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 1248
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "No Nextclade dataset for chikungunya virus is in the current index.",
+  "Choose a reference of the genotype you expect (the ECSA and Asian genotypes differ by several percent)."
+ ]
+}

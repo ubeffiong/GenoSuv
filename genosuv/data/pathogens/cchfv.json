@@ -1,0 +1,172 @@
+{
+ "id": "cchfv",
+ "name": "Crimean-Congo haemorrhagic fever virus",
+ "short": "CCHFV",
+ "family": "Nairoviridae (Orthonairovirus)",
+ "category": "Haemorrhagic fevers",
+ "taxonomy": {
+  "taxid": "3052518",
+  "organism": "Orthonairovirus haemorrhagiae",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Africa, the Middle East, south-eastern Europe and central Asia",
+ "genome_type": "ssRNA(-)",
+ "topology": "linear, three segments",
+ "genome": "ssRNA(-); S 1,672 bases, M 5,366 bases, L 12,108 bases",
+ "segments": [
+  {
+   "id": "S",
+   "name": "S segment",
+   "expected_length": 1672,
+   "min_length": 1504,
+   "max_length": 1839,
+   "genes": [
+    "N"
+   ]
+  },
+  {
+   "id": "M",
+   "name": "M segment",
+   "expected_length": 5366,
+   "min_length": 4829,
+   "max_length": 5902,
+   "genes": [
+    "GPC"
+   ]
+  },
+  {
+   "id": "L",
+   "name": "L segment",
+   "expected_length": 12108,
+   "min_length": 10897,
+   "max_length": 13318,
+   "genes": [
+    "L"
+   ]
+  }
+ ],
+ "primary_segment": "S",
+ "lineage": {
+  "name": "Genotype (clade I to VI)",
+  "pattern": "^(?:(?:clade|genotype)[\\s_-]*)?(VI|IV|V|III|II|I)$",
+  "note": "Genotypes are defined on the S segment, with several African clades. The M and L segments reassort, so a genotype from one segment does not describe the others."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "S": "NC_005302.1",
+   "M": "NC_005300.2",
+   "L": "NC_005301.3"
+  },
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 4,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "S",
+     "accession": "NC_005302.1",
+     "length": 1672,
+     "title": "Crimean-Congo hemorrhagic fever virus segment S, complete sequence"
+    },
+    {
+     "segment": "M",
+     "accession": "NC_005300.2",
+     "length": 5366,
+     "title": "Crimean-Congo hemorrhagic fever virus segment M, complete sequence"
+    },
+    {
+     "segment": "L",
+     "accession": "NC_005301.3",
+     "length": 12108,
+     "title": "Crimean-Congo hemorrhagic fever virus segment L, complete sequence"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": "No dataset for this organism is in the current Nextclade index (checked 2026-11-13)."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": false,
+  "note": "Metagenomic and capture libraries are typical; clinical loads are often low."
+ },
+ "protocols": [
+  "hybrid capture",
+  "metagenomic"
+ ],
+ "flags": {
+  "high_diversity": true,
+  "reassortment": true
+ },
+ "programmes": [],
+ "antigen": {
+  "gene": "glycoprotein precursor",
+  "product": "glycoprotein precursor",
+  "segment": "M",
+  "derived_from": "NC_005300.2",
+  "protein_length": 1684,
+  "protein": "MHISLMYAILCLQLCGLGETHGSHNETRHNKTDTMTTPGDNPSSEPPVSTALSITLDPSTVTPTTPASGLEGSGEVYTSPPITTGSLPLSETTPELPVTTGTDTLSAGDVDPSTQTAGGTSAPTVRTSLPNSPSTPSTPQDTHHPVRNLLSVTSPGPDETSTPSGTGKESSATSSPHPVSNRPPTPPATAQGPTENDSHNATEHPESLTQSATPGLMTSPTQIVHPQSATPITVQDTHPSPTNRSKRNLKMEIILTLSQGLKKYYGKILRLLQLTLEEDTEGLLEWCKRNLGLDCDDTFFQKRIEEFFITGEGHFNEVLQFRTPGTLSTTESTPAGLPTAEPFKSYFAKGFLSIDSGYYSAKCYSGTSNSGLQLINITRHSTRIVDTPGPKITNLKTINCINLKASIFKEHREVEINVLLPQVAVNLSNCHVVIKSHVCDYSLDIDGAVRLPHIYHEGVFIPGTYKIVIDKKNKLNDRCTLFTDCVIKGREVRKGQSVLRQYKTEIRIGKASTGSRRLLSEEPSDDCISRTQLLRTETAEIHGDNYGGPGDKITICNGSTIVDQRLGSELGCYTINRVRSFKLCENSATGKNCEIDSVPVKCRQGYCLRITQEGRGHVKLSRGSEVVLDACDTSCEIMIPKGTGDILVDCSGGQQHFLKDNLIDLGCPKIPLLGKMAIYICRMSNHPKTTMAFLFWFSFGYVITCILCKAIFYLLIIVGTLGKRLKQYRELKPQTCTICETTPVNAIDAEMHDLNCSYNICPYCASRLTSDGLARHVIQCPKRKEKVEETELYLNLERIPWVVRKLLQVSESTGVALKRSSWLIVLLVLFTVSLSPVQSAPIGQGKTIEAYRAREGYTSICLFVLGSILFIVSCLMKGLVDSVGNSFFPGLSICKTCSISSINGFEIESHKCYCSLFCCPYCRHCSTDKEIHKLHLSICKKRKKGSNVMLAVCKLMCFRATMEVSNRALFIRSIINTTFVLCILILAVCVVSTSAVEMENLPAGTWEREEDLTNFCHQECQVTETECLCPYEALVLRKPLFLDSTAKGMKNLLNSTSLETSLSIEAPWGAINVQSTYKPTVSTANIALSWSSVEHRGNKILVSGRSESIMKLEERTGISWDLGVEDASESKLLTVSVMDLSQMYSPVFEYLSGDRQVGEWPKATCTGDCPERCGCTSSTCLHKEWPHSRNWRCNPTWCWGVGTGCTCCGLDVKDLFTDYMFVKWKVEYIKTEAIVCVELTSQERQCSLIEAGTRFNLGPVTITLSEPRNIQQKLPPEIITLHPRIEEGFFDLMHVQKVLSASTVCKLQSCTHGVPGDLQVYHIGNLLKGDKVNGHLIHKIEPHFNTSWMSWDGCDLDYYCNMGDWPSCTYTGVTQHNHASFVNLLNIETDYTKNFHFHSKRVTAHGDTPQLDLKARPTYGAGEITVLVEVADMELHTKKIEISGLKFASLACTGCYACSSGISCKVRIHVDEPDELTVHVKSDDPDVVAASSSLMARKLEFGTDSTFKAFSAMPKTSLCFYIVEREHCKSCSEEDTKKCVNTKLEQPQSILIEHKGTIIGKQNSTCTAKASCWLESVKSFFYGLKNMLSGIFGNVFMGIFLFLAPFILLILFFMFGWRILFCFKCCRRTRGLFKYRHLKDDEETGYRRIIEKLNNKKGKNKLLDGERLADRRIAELFSTKTHIG"
+ },
+ "reporting": {
+  "icd10": "A98.0"
+ },
+ "annotation": [
+  {
+   "segment": "S",
+   "key": "CDS",
+   "gene": "",
+   "product": "nucleoprotein",
+   "protein_id": "NP_950237.1",
+   "start": 56,
+   "end": 1504,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 482
+  },
+  {
+   "segment": "M",
+   "key": "CDS",
+   "gene": "",
+   "product": "glycoprotein precursor",
+   "protein_id": "NP_950235.1",
+   "start": 93,
+   "end": 5147,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 1684
+  },
+  {
+   "segment": "L",
+   "key": "CDS",
+   "gene": "RdRp",
+   "product": "putative polyprotein",
+   "protein_id": "YP_325663.1",
+   "start": 77,
+   "end": 11914,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 3945
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "The virus is very diverse and the segments reassort: a single reference per segment maps divergent strains poorly. Use a panel with several genotypes.",
+  "Analyse each segment on its own and do not combine their trees without checking for reassortment."
+ ]
+}

@@ -12,7 +12,7 @@
 nextflow.enable.dsl = 2
 
 include { PREFLIGHT_IMAGE; VALIDATE; BCLCONVERT; MERGE_LANES; FASTP; HOST_DEPLETE; KRAKEN2; MAP_CONSENSUS; SAMPLE_STATS;
-          GENOME_QC; NEXTCLADE; ALIGN_TREE; CLUSTERS; ASSAYS; GPC; PATHOGEN_CALL;
+          GENOME_QC; NEXTCLADE; NEXTCLADE_AUTO; ALIGN_TREE; CLUSTERS; ASSAYS; GPC; PATHOGEN_CALL;
           SUMMARIZE; SURVEILLANCE; REPORT; EXPORT; MULTIQC } from './modules/processes.nf'
 include { NEG_AUDIT; EVOLUTION; ISNV; CONSERVATION; AUSPICE_EXPORT; FORECAST; TREETIME; PHYLO_SIGNAL;
           GPC_SELECTION; GPC_STRUCTURE; PHYLOGEO } from './modules/extras.nf'
@@ -29,7 +29,7 @@ def helpMsg() {
       --lasv_refs      Multi-FASTA of references, ids 'accession|lineage|segment' (S/L)
       --outdir         Output directory (default: results)
     Optional: --host_ref  --kraken_db  --kraken_targets  --ntc_ids  --assays  --ref_gpc  --epitopes
-              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --pathogen  --run_treetime  --run_phylogeo  --salt  --salt_file
+              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --pathogen  --variant  --nextclade_auto  --run_antigen  --run_treetime  --run_phylogeo  --salt  --salt_file
     """.stripIndent()
 }
 
@@ -37,7 +37,7 @@ workflow {
     if (Params.bool(params.help)) { helpMsg(); exit 0 }
     // Booleans arrive as strings from the command line; fail loudly on '--flag maybe'
     // rather than silently treating it as true.
-    Params.validateBooleans(params, ['help', 'strict_validation', 'include_refs_in_tree', 'run_treetime', 'run_phylogeo'])
+    Params.validateBooleans(params, ['help', 'strict_validation', 'include_refs_in_tree', 'run_treetime', 'run_phylogeo', 'nextclade_auto', 'run_antigen'])
     def prof = Pathogen.load(params, workflow.projectDir)      // fails at once, with the valid names, for an unknown --pathogen
     log.info "Pathogen profile: ${prof.name} (segments: ${Pathogen.segmentWords(params, workflow.projectDir)})"
     if (!(params.refs ?: params.lasv_refs)) error "missing --refs (or --lasv_refs): the reference panel"
@@ -137,7 +137,12 @@ workflow {
 
     GENOME_QC(ch_fa, ch_refs)
     def ncS = params.nextclade_s ?: params.nextclade_dataset
-    if (ncS || params.nextclade_l) {
+    def ncAuto = Params.bool(params.nextclade_auto, false) && !(ncS || params.nextclade_l)
+    Pathogen.variantId(params, workflow.projectDir)            // fails at once for a variant this pathogen does not have
+    if (ncAuto && (Pathogen.nextcladeSegments(params, workflow.projectDir) || Pathogen.nextcladeRegions(params, workflow.projectDir))) {
+        NEXTCLADE_AUTO(ch_fa, GENOME_QC.out.regions)
+        ch_nextclade = NEXTCLADE_AUTO.out.calls
+    } else if (ncS || params.nextclade_l) {
         NEXTCLADE(ch_fa, ncS ? file(ncS) : file('NO_FILE'),
                   params.nextclade_l ? file(params.nextclade_l) : file('NO_FILE'))
         ch_nextclade = NEXTCLADE.out.calls
@@ -156,10 +161,11 @@ workflow {
     } else {
         ch_assay = Channel.value(file('NO_FILE'))
     }
-    def gpcOn = params.ref_gpc && Pathogen.hasModule(params, workflow.projectDir, 'gpc')
-    if (params.ref_gpc && !gpcOn) { log.warn "--ref_gpc is set but the GPC analysis is Lassa-specific and is skipped for ${prof.name}" }
+    def antigenOn = Params.bool(params.run_antigen, false)
+    if (antigenOn && !params.ref_gpc && !prof.antigen) { log.warn "--run_antigen is on but ${prof.name} has no gene of interest in its profile and no --ref_gpc was given: skipped" }
+    def gpcOn = params.ref_gpc || (antigenOn && prof.antigen)
     if (gpcOn) {
-        GPC(ch_fa, file(params.ref_gpc, checkIfExists: true), params.epitopes ? file(params.epitopes) : file('NO_FILE'))
+        GPC(ch_fa, params.ref_gpc ? file(params.ref_gpc, checkIfExists: true) : file('NO_FILE'), params.epitopes ? file(params.epitopes) : file('NO_FILE'))
     }
 
     // Too few sample genomes passed QC for a tree -> no alignment -> CLUSTERS never runs. That must

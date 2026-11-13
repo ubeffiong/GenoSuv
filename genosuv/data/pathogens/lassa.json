@@ -1,32 +1,172 @@
 {
-  "id": "lassa",
-  "name": "Lassa virus",
-  "short": "LASV",
-  "family": "Arenaviridae (Mammarenavirus)",
-  "genome": "Two RNA segments: S (about 3.4 kb) and L (about 7.2 kb)",
-  "segments": [
-    {"id": "S", "name": "S segment", "expected_length": 3400, "min_length": 2500, "max_length": 3700, "genes": ["GPC", "NP"]},
-    {"id": "L", "name": "L segment", "expected_length": 7200, "min_length": 6000, "max_length": 7600, "genes": ["L", "Z"]}
-  ],
-  "length_split": 5000,
-  "primary_segment": "S",
-  "lineage": {
-    "name": "Lassa lineage (I to VII)",
-    "pattern": "^(?:LINEAGE[\\s_-]*)?(VII|VI|IV|V|III|II|I)$",
-    "note": "A reference panel is treated as lineage-labelled only when every reference carries a designation I to VII. Authoritative calls come from Nextclade or CLASV, not from the k-mer screen."
+ "id": "lassa",
+ "name": "Lassa virus",
+ "short": "LASV",
+ "family": "Arenaviridae (Mammarenavirus)",
+ "category": "Haemorrhagic fevers",
+ "taxonomy": {
+  "taxid": "3052310",
+  "organism": "Mammarenavirus lassaense",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "West Africa (Nigeria, Sierra Leone, Liberia, Guinea, Benin, Togo)",
+ "genome_type": "ssRNA(-) ambisense",
+ "topology": "linear, two segments",
+ "genome": "ssRNA(-) ambisense; S 3,400 bases, L 7,200 bases",
+ "segments": [
+  {
+   "id": "S",
+   "name": "S segment",
+   "expected_length": 3400,
+   "min_length": 2500,
+   "max_length": 3700,
+   "genes": [
+    "GPC",
+    "NP"
+   ]
   },
-  "genome_qc": {"pass": 0.90, "partial": 0.70, "lineage_min_completeness": 0.70},
-  "reference": {
-    "organism_query": "Lassa mammarenavirus[Organism]",
-    "accessions": {"S": "NC_004296.1", "L": "NC_004297.1"},
-    "note": "Josiah strain RefSeq (lineage IV). Reference ids in a panel are accession|lineage|segment."
+  {
+   "id": "L",
+   "name": "L segment",
+   "expected_length": 7200,
+   "min_length": 6000,
+   "max_length": 7600,
+   "genes": [
+    "L",
+    "Z"
+   ]
+  }
+ ],
+ "primary_segment": "S",
+ "lineage": {
+  "name": "Lassa lineage (I to VII)",
+  "pattern": "^(?:LINEAGE[\\s_-]*)?(VII|VI|IV|V|III|II|I)$",
+  "note": "A reference panel is treated as lineage-labelled only when every reference carries a designation I to VII. Authoritative calls come from Nextclade or CLASV, not from the k-mer screen."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "S": "NC_004296.1",
+   "L": "NC_004297.1"
   },
-  "nextclade": {"datasets": {}, "note": "No maintained Nextclade dataset is assumed for Lassa virus; provide your own folder for each segment."},
-  "amplicon": {"typical": false, "note": "Reads from hybrid-capture or metagenomic libraries are the usual input here; set a primer BED only for a tiled-amplicon protocol."},
-  "modules": ["assays", "gpc"],
-  "status": "Run on real data in this project (a pilot sequencing run). Other analyses are checked on synthetic and public data only.",
-  "caveats": [
-    "S and L segments are analysed separately; a sample with one segment is reported as MISSING_<segment>, not as complete.",
-    "Lassa virus is highly diverse: references more than a few lineages away map poorly, and a k-mer nearest-reference label is not a lineage call."
-  ]
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 6,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "S",
+     "accession": "NC_004296.1",
+     "length": 3402,
+     "title": "Lassa virus segment S, complete sequence"
+    },
+    {
+     "segment": "L",
+     "accession": "NC_004297.1",
+     "length": 7279,
+     "title": "Lassa virus segment L, complete sequence"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": "No Nextclade dataset for Lassa virus is in the current index; give your own dataset folder for each segment if you have one."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": false,
+  "note": "Hybrid-capture and metagenomic libraries are the usual input here; set a primer BED only for a tiled-amplicon protocol."
+ },
+ "protocols": [
+  "hybrid capture",
+  "metagenomic"
+ ],
+ "flags": {
+  "high_diversity": true,
+  "reassortment": true
+ },
+ "programmes": [],
+ "antigen": {
+  "gene": "glycoprotein",
+  "product": "glycoprotein",
+  "segment": "S",
+  "derived_from": "NC_004296.1",
+  "protein_length": 491,
+  "protein": "MGQIVTFFQEVPHVIEEVMNIVLIALSVLAVLKGLYNFATCGLVGLVTFLLLCGRSCTTSLYKGVYELQTLELNMETLNMTMPLSCTKNNSHHYIMVGNETGLELTLTNTSIINHKFCNLSDAHKKNLYDHALMSIISTFHLSIPNFNQYEAMSCDFNGGKISVQYNLSHSYAGDAANHCGTVANGVLQTFMRMAWGGSYIALDSGRGNWDCIMTSYQYLIIQNTTWEDHCQFSRPSPIGYLGLLSQRTRDIYISRRLLGTFTWTLSDSEGKDTPGGYCLTRWMLIEAELKCFGNTAVAKCNEKHDEEFCDMLRLFDFNKQAIQRLKAEAQMSIQLINKAVNALINDQLIMKNHLRDIMGIPYCNYSKYWYLNHTTTGRTSLPKCWLVSNGSYLNETHFSDDIEQQADNMITEMLQKEYMERQGKTPLGLVDLFVFSTSFYLISIFLHLVKIPTHRHIVGKSCPKPHRLNHMGICSCGLYKQPGVPVKWKR"
+ },
+ "reporting": {
+  "icd10": "A96.2",
+  "sormas_disease": "LASSA"
+ },
+ "annotation": [
+  {
+   "segment": "S",
+   "key": "CDS",
+   "gene": "",
+   "product": "nucleoprotein",
+   "protein_id": "NP_694869.1",
+   "start": 101,
+   "end": 1810,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 569
+  },
+  {
+   "segment": "S",
+   "key": "CDS",
+   "gene": "",
+   "product": "glycoprotein",
+   "protein_id": "NP_694870.1",
+   "start": 1872,
+   "end": 3347,
+   "strand": "-",
+   "joined": false,
+   "aa_length": 491
+  },
+  {
+   "segment": "L",
+   "key": "CDS",
+   "gene": "",
+   "product": "Z protein",
+   "protein_id": "NP_694871.1",
+   "start": 66,
+   "end": 365,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 99
+  },
+  {
+   "segment": "L",
+   "key": "CDS",
+   "gene": "",
+   "product": "L protein",
+   "protein_id": "NP_694872.1",
+   "start": 466,
+   "end": 7122,
+   "strand": "-",
+   "joined": false,
+   "aa_length": 2218
+  }
+ ],
+ "modules": [
+  "assays",
+  "gpc"
+ ],
+ "status": "Run on real data in this project (a pilot sequencing run). Other analyses are checked on synthetic and public data only.",
+ "caveats": [
+  "S and L segments are analysed separately; a sample with one segment is reported as MISSING_<segment>, not as complete.",
+  "Lassa virus is highly diverse: references more than a few lineages away map poorly, and a k-mer nearest-reference label is not a lineage call."
+ ],
+ "length_split": 5000
 }

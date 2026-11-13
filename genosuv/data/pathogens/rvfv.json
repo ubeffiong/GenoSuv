@@ -1,0 +1,186 @@
+{
+ "id": "rvfv",
+ "name": "Rift Valley fever virus",
+ "short": "RVFV",
+ "family": "Phenuiviridae (Phlebovirus)",
+ "category": "Haemorrhagic fevers",
+ "taxonomy": {
+  "taxid": "11588",
+  "organism": "Rift Valley fever virus",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Africa (East Africa, the Sahel, Madagascar) and the Arabian Peninsula",
+ "genome_type": "ssRNA(-) and ambisense",
+ "topology": "linear, three segments",
+ "genome": "ssRNA(-) and ambisense; S 1,690 bases, M 3,885 bases, L 6,404 bases",
+ "segments": [
+  {
+   "id": "S",
+   "name": "S segment",
+   "expected_length": 1690,
+   "min_length": 1521,
+   "max_length": 1859,
+   "genes": [
+    "N",
+    "NSs"
+   ]
+  },
+  {
+   "id": "M",
+   "name": "M segment",
+   "expected_length": 3885,
+   "min_length": 3496,
+   "max_length": 4273,
+   "genes": [
+    "Gn",
+    "Gc",
+    "NSm"
+   ]
+  },
+  {
+   "id": "L",
+   "name": "L segment",
+   "expected_length": 6404,
+   "min_length": 5763,
+   "max_length": 7044,
+   "genes": [
+    "L"
+   ]
+  }
+ ],
+ "primary_segment": "M",
+ "lineage": {
+  "name": "Lineage (A to O)",
+  "pattern": "^(?:lineage[\\s_-]*)?[A-O]$",
+  "note": "Lineages were defined on partial sequences and the segments can reassort; a lineage from one segment may not describe the others."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "S": "NC_014395.1",
+   "M": "NC_014396.1",
+   "L": "NC_014397.1"
+  },
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 3,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "S",
+     "accession": "NC_014395.1",
+     "length": 1690,
+     "title": "Rift Valley fever virus segment S, complete genome"
+    },
+    {
+     "segment": "M",
+     "accession": "NC_014396.1",
+     "length": 3885,
+     "title": "Rift Valley fever virus segment M, complete genome"
+    },
+    {
+     "segment": "L",
+     "accession": "NC_014397.1",
+     "length": 6404,
+     "title": "Rift Valley fever virus segment L, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": "No dataset for this organism is in the current Nextclade index (checked 2026-11-13)."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": false,
+  "note": "Metagenomic and capture libraries are typical."
+ },
+ "protocols": [
+  "hybrid capture",
+  "metagenomic"
+ ],
+ "flags": {
+  "reassortment": true
+ },
+ "programmes": [],
+ "antigen": {
+  "gene": "glycoprotein",
+  "product": "glycoprotein",
+  "segment": "M",
+  "derived_from": "NC_014396.1",
+  "protein_length": 1197,
+  "protein": "MYVLLTILISVLVCEAVIRVSLSSTREETCFGDSTNPEMIEGAWDSLREEEMPEELSCSISGIREVKTSSQELYRALKAIIAADGLNNITCHGKDPEDKISLIKGPPHKKRVGIVRCERRRDAKQIGRETMAGIAMTVLPALAVFALAPVVFAEDPHLRNRPGKGHNYIDGMTQEDATCKPVTYAGACSSFDVLLEKGKFPLFQSYAHHRTLLEAVHDTIIAKADPPSCDLLSAHGNPCMKEKLVMKTHCPNDYQSAHYLNNDGKMASVKCPPKYELTEDCNFCRQMTGASLKKGSYPLQDLFCQSSEDDGSKLKTKMKGVCEVGVQALKKCDGQLSTAHEVVPFAVFKNSKKVYLDKLDLKTEENLLPDSFVCFEHKGQYKGTMDSGQTKRELKSFDISQCPKIGGHGSKKCTGDAAFCSAYECTAQYANAYCSHANGSGIVQIQVSGVWKKPLCVGYERVVVKRELSAKPIQRVEPCTTCITKCEPHGLVVRSTGFKISSAVACASGVCVTGSQSPSTEITLKYPGISQSSGGDIGVHMAHDDQSVSSKIVAHCPPQDPCLVHDCIVCAHGLINYQCHTALSAFVVVFVFSSIAIICLAILYRVLKCLKIAPRKVLNPLMWITAFIRWIYKKMVARVADNINQVNREIGWMEGGQLVLGNPAPIPRHAPIPRYSTYLMLLLIVSYASACSELIQASSRITTCSTEGVNTKCRLSGTALIRAGSVGAEACLMLKGVKEDQTKFLKIKTVSSELSCREGQSYWTGSFSPKCLSSRRCHLVGECHVNRCLSWRDNETSAEFSFVGESTTMRENKCFEQCGGWGCGCFNVNPSCLFVHTYLQSVRKEALRVFNCIDWVHKLTLEITDFDGSVSTIDLGASSSRFTNWGSVSLSLDAEGISGSNSFSFIESPGKGYAIVDEPFSEIPRQGFLGEIRCNSESSVLSAHESCLRAPNLISYKPMIDQLECTTNLIDPFVVFERGSLPQTRNDKTFAASKGNRGVQAFSKGSVQADLTLMFDNFEVDFVGAAVSCDAAFLNLTGCYSCNAGARVCLSITSTGTGSLSAHNKDGSLHIVLPSENGTKDQCQILHFTVPEVEEEFMYSCDGDERPLLVKGTLIAIDPFDDRREAGGESTVVNPKSGSWNFFDWFSGLMSWFGGPLKTILLICLYVALSIGLFFLLIYLGRTGLSKMWLAATKKAS"
+ },
+ "reporting": {
+  "icd10": "A92.4"
+ },
+ "annotation": [
+  {
+   "segment": "S",
+   "key": "CDS",
+   "gene": "NSs",
+   "product": "non-structural protein",
+   "protein_id": "YP_003848706.1",
+   "start": 35,
+   "end": 832,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 265
+  },
+  {
+   "segment": "S",
+   "key": "CDS",
+   "gene": "NP",
+   "product": "nucleocapsid",
+   "protein_id": "YP_003848707.1",
+   "start": 915,
+   "end": 1652,
+   "strand": "-",
+   "joined": false,
+   "aa_length": 245
+  },
+  {
+   "segment": "M",
+   "key": "CDS",
+   "gene": "",
+   "product": "glycoprotein",
+   "protein_id": "YP_003848705.1",
+   "start": 21,
+   "end": 3614,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 1197
+  },
+  {
+   "segment": "L",
+   "key": "CDS",
+   "gene": "",
+   "product": "polymerase",
+   "protein_id": "YP_003848704.1",
+   "start": 19,
+   "end": 6297,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 2092
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "The segments reassort: analyse each segment on its own.",
+  "Samples often come from animals and mosquitoes as well as people; the metadata columns are written for human cases."
+ ]
+}

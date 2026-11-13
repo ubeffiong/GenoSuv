@@ -38,12 +38,20 @@ def _release(rows, salt, consent_confirmed, k, geo="state"):
 
 
 # ---------------------------------------------------------------- GenBank
+def _organism_name() -> str:
+    """The organism name for a submission: the verified name from the active pathogen's profile (Lassa keeps its historical one)."""
+    from . import pathogens
+    p = pathogens.active()
+    return "Lassa mammarenavirus" if p.id == "lassa" else str(p.taxonomy.get("organism") or p.name)
+
+
 def genbank_source_modifiers(rows: list, salt: str, consent_confirmed: bool = False, k: int = 5,
-                             organism: str = "Lassa mammarenavirus", country: str = "Nigeria") -> tuple:
+                             organism: str | None = None, country: str = "Nigeria") -> tuple:
     """(rows, issues) for a GenBank/BankIt source-modifier table.
 
     One row per sequence; `Sequence_ID` must match the FASTA header of the submitted sequence,
     so the aliases here are the same pseudonyms used everywhere else in the release."""
+    organism = organism or _organism_name()
     rel = _release(rows, salt, consent_confirmed, k)
     out, issues = [], [VALIDATE_NOTE + " (GenBank source modifiers, segment and collection-date formats)"]
     for r in rel:
@@ -106,7 +114,19 @@ SORMAS_FIELDS = ("sample.sampleUuid", "sample.labSampleId", "sample.sampleDateTi
                  "pathogenTest.testResultText", "pathogenTest.lab")
 
 
-def sormas_pathogen_tests(rows: list, lab: str, disease: str = "LASSA",
+def sormas_disease_code(disease: str | None = None) -> str:
+    """The SORMAS disease for the active pathogen, from its profile; refuses where the profile has none rather than guessing."""
+    if disease:
+        return disease
+    from . import pathogens
+    p = pathogens.active()
+    code = p.reporting.get("sormas_disease")
+    if not code:
+        raise ValueError(f"no SORMAS disease is recorded for {p.name} in its profile: pass the disease code explicitly")
+    return code
+
+
+def sormas_pathogen_tests(rows: list, lab: str, disease: str | None = None,
                           test_type: str = "SEQUENCING", id_column: str = "lab_id") -> tuple:
     """(rows, issues) for a SORMAS pathogen-test import.
 
@@ -114,6 +134,7 @@ def sormas_pathogen_tests(rows: list, lab: str, disease: str = "LASSA",
     the case, keyed by the laboratory sample id, so it must only be used inside that system's
     own governance. It carries no clinical detail beyond the genomic result.
     """
+    disease = sormas_disease_code(disease)
     out, issues = [], [VALIDATE_NOTE + " (SORMAS import template for your server version)",
                        "this export is identifiable by design (it joins on the laboratory sample id) and "
                        "must never be published or sent outside the surveillance system"]
@@ -152,6 +173,18 @@ def sormas_pathogen_tests(rows: list, lab: str, disease: str = "LASSA",
 
 
 # ---------------------------------------------------------------- DHIS2
+def dhis2_fields() -> tuple:
+    """DHIS2_FIELDS for the active pathogen: its name and its own segments."""
+    from . import pathogens
+    p = pathogens.active()
+    if p.id == "lassa":
+        return DHIS2_FIELDS
+    seg = tuple((f"completeness_{s['id']}", f"{s['name']} completeness") for s in p.segments)
+    return (("genome_status", "Whole-genome sequencing result"), ("lineage", f"{p.name} lineage or genotype (curated call only)"),
+            ("ref_group", "Nearest-reference group (not a lineage)"), ("cluster", "Genomic cluster"), *seg,
+            ("assay_risk", "In-silico assay mismatch risk"), ("sequencing_run", "Sequencing run"))
+
+
 DHIS2_FIELDS = (("genome_status", "Whole-genome sequencing result"),
                 ("lineage", "Lassa lineage (curated call only)"),
                 ("ref_group", "Nearest-reference group (not a lineage)"),
@@ -169,7 +202,7 @@ def dhis2_mapping_template() -> list:
     installation. There is no correct value we could supply, and inventing one would either
     fail on import or write into the wrong element."""
     return [{"genosuv_field": f, "description": d, "dhis2_dataElement_uid": "",
-             "dhis2_programStage_uid": "", "value_type": "TEXT"} for f, d in DHIS2_FIELDS]
+             "dhis2_programStage_uid": "", "value_type": "TEXT"} for f, d in dhis2_fields()]
 
 
 def dhis2_events(rows: list, mapping: list, org_unit_column: str = "lga",

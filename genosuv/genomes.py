@@ -18,6 +18,51 @@ def detect_segment(gid: str, seq: str) -> str:
     return pathogens.active().detect_segment(gid, seq)
 
 
+def called_span(seq: str) -> tuple:
+    """(first, last) index of the called bases (A, C, G, T), or None when nothing is called."""
+    first = next((i for i, c in enumerate(seq) if c in "ACGT"), None)
+    if first is None:
+        return None
+    last = len(seq) - 1 - next(i for i, c in enumerate(reversed(seq)) if c in "ACGT")
+    return first, last
+
+
+def region_only(seq: str, prof) -> dict | None:
+    """Is this a sample that covers one surveillance target region and little else?
+
+    Some surveillance sequences only a short region (measles N450, poliovirus VP1, the HIV-1 pol region). Mapped to a whole-genome
+    reference such a sample is almost all N, so a whole-genome completeness calls it FAIL even when it is exactly what the protocol
+    asked for. A sample counts as REGION_ONLY when ALL of these hold: the organism's profile lists target regions; the called
+    bases lie inside one window no larger than 1.35 times the largest region; that window is at least 90 percent called;
+    and it holds at least 80 percent of the smallest region's length. No coordinates are needed, so it does not depend on which
+    reference the sample was mapped to. Returns {'region', 'span', 'completeness', 'start', 'end'} or None."""
+    regs = prof.target_regions
+    if not regs:
+        return None
+    sp = called_span(seq)
+    if sp is None:
+        return None
+    first, last = sp
+    span = last - first + 1
+    called = sum(1 for c in seq[first:last + 1] if c in "ACGT")
+    biggest = max(r["approx_length"] for r in regs)
+    smallest = min(r["approx_length"] for r in regs)
+    if span > 1.35 * biggest or called < 0.8 * smallest or called / span < prof.pass_frac:
+        return None
+    return {"region": prof.region_for_span(span)["name"], "span": span, "completeness": called / span, "start": first, "end": last}
+
+
+def _qc_note(reg, expected_length) -> str:
+    if reg:
+        return (f"covers only the {reg['region']} target region ({reg['span']} bases, {reg['completeness']:.0%} called): "
+                "scored as a region, not as a genome")
+    if expected_length:
+        return ("completeness is called_bases/expected_segment_length; expected lengths are "
+                "approximate defaults, override with --expected-length")
+    return ("no expected length is known for this pathogen profile: completeness is the called share of "
+            "the sequence supplied, not of a full genome")
+
+
 def consensus_qc(genomes: dict, expected: dict | None = None) -> list:
     prof = pathogens.active()
     expected = expected or prof.expected_lengths()
@@ -32,13 +77,15 @@ def consensus_qc(genomes: dict, expected: dict | None = None) -> list:
         exp = expected.get(seg, n) or n
         comp = min(called / exp, 1.0)          # a longer-than-reference assembly is not >100% complete
         status = "PASS" if comp >= pass_f else "PARTIAL" if comp >= partial_f else "FAIL"
+        reg = region_only(seq, prof) if status == "FAIL" else None
+        if reg:
+            status = "REGION_ONLY"
         rows.append({"genome": gid, "segment": seg, "length": n, "called_bases": called, "n_bases": nn,
                      "ambiguous_bases": amb, "completeness": round(comp, 4), "expected_length": exp,
                      "status": status,
-                     "note": ("completeness is called_bases/expected_segment_length; expected lengths are "
-                              "approximate defaults, override with --expected-length") if expected.get(seg) else
-                             "no expected length is known for this pathogen profile: completeness is the called share of "
-                             "the sequence supplied, not of a full genome"})
+                     "region_completeness": round(reg["completeness"], 4) if reg else "", "target_region": reg["region"] if reg else "",
+                     "region_span": reg["span"] if reg else "", "region_start": reg["start"] + 1 if reg else "", "region_end": reg["end"] + 1 if reg else "",
+                     "note": _qc_note(reg, expected.get(seg))})
     return rows
 
 

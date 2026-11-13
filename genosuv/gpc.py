@@ -7,20 +7,57 @@ from __future__ import annotations
 import csv
 import re
 
-from .seqio import find_orfs, kmers
+from .seqio import find_orfs, find_orfs_both, kmers, revcomp
+
+
+def window_in_protein(prot: str, ref: str, k: int = 4):
+    """(start, end) of the stretch of `prot` that matches `ref`, found by voting on the diagonal of shared k-mers.
+
+    For a gene that is one mature protein inside a polyprotein (the flavivirus envelope protein E inside a 3,400-residue
+    polyprotein): the ORF is the polyprotein, the antigen is a window of it. Returns None when nothing lines up."""
+    idx: dict = {}
+    for j in range(len(prot) - k + 1):
+        idx.setdefault(prot[j:j + k], []).append(j)
+    votes: dict = {}
+    for i in range(len(ref) - k + 1):
+        for j in idx.get(ref[i:i + k], ()):
+            votes[j - i] = votes.get(j - i, 0) + 1
+    if not votes:
+        return None
+    off = max(votes, key=votes.get)
+    return max(0, off), min(len(prot), off + len(ref))
 
 
 def extract_gpc(s_segment: str, ref_protein: str, min_identity: float = 0.5, both_strands: bool = True):
-    """Return GPC protein from an S segment by picking the ORF most similar to the reference."""
+    """Return the gene of interest (named GPC for Lassa virus, but any protein works) from a segment: the ORF most similar to the reference.
+
+    Both strands are searched, so a gene annotated on the complementary strand is found. When the best ORF is much longer than the
+    reference (a mature protein inside a polyprotein) the matching window of it is returned. `cds` is the coding sequence in
+    coding orientation; nt_start and nt_end are 1-based positions on the given strand."""
     best, best_score = None, 0.0
     rk = kmers_aa(ref_protein)
-    for start, end, prot in find_orfs(s_segment, min_aa=100):
+    orfs = find_orfs_both(s_segment, min_aa=100) if both_strands else ((a, b, c, "+") for a, b, c in find_orfs(s_segment, min_aa=100))
+    for start, end, prot, strand in orfs:
         sc = len(kmers_aa(prot) & rk) / max(1, len(rk))
         if sc > best_score:
-            best, best_score = (start, end, prot), sc
+            best, best_score = (start, end, prot, strand), sc
     if best is None or best_score < min_identity * 0.3:
         return None
-    return {"nt_start": best[0] + 1, "nt_end": best[1], "protein": best[2], "kmer_similarity": round(best_score, 3)}
+    start, end, prot, strand = best
+    if len(prot) > len(ref_protein) + 5:
+        w = window_in_protein(prot, ref_protein)
+        if w:
+            a, b = w
+            if len(prot) - b <= 20:                       # an ORF that simply ends a little after the reference keeps its end
+                b = len(prot)
+            if strand == "+":
+                start, end = start + 3 * a, start + 3 * b
+            else:
+                start, end = end - 3 * b, end - 3 * a            # the ORF's amino-terminal end is at its high coordinate
+            prot = prot[a:b]
+    nt = s_segment[start:end]
+    return {"nt_start": start + 1, "nt_end": end, "protein": prot, "kmer_similarity": round(best_score, 3), "strand": strand,
+            "cds": nt if strand == "+" else revcomp(nt)}
 
 
 def kmers_aa(p: str, k: int = 4) -> set:

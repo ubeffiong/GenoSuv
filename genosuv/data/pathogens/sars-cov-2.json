@@ -1,31 +1,570 @@
 {
-  "id": "sars-cov-2",
-  "name": "SARS-CoV-2",
-  "short": "SARS-CoV-2",
-  "family": "Coronaviridae (Betacoronavirus)",
-  "genome": "One RNA genome, about 29.9 kb",
-  "segments": [
-    {"id": "G", "name": "Genome", "expected_length": 29903, "min_length": 25000, "max_length": 31000, "genes": ["S", "N", "ORF1ab"]}
-  ],
-  "primary_segment": "G",
-  "lineage": {
-    "name": "Pango lineage or Nextstrain clade",
-    "pattern": "^(?:[A-Z]{1,3}(?:\\.\\d+)*|\\d{2}[A-Z])$",
-    "note": "Pango names (B.1.1.7, BA.2.86, JN.1) and Nextstrain clades (21K, 24A). Designations change often: use Nextclade or Pangolin, not the k-mer screen, for any lineage you report."
+ "id": "sars-cov-2",
+ "name": "SARS-CoV-2",
+ "short": "SARS-CoV-2",
+ "family": "Coronaviridae (Betacoronavirus)",
+ "category": "Respiratory",
+ "taxonomy": {
+  "taxid": "2697049",
+  "organism": "Severe acute respiratory syndrome coronavirus 2",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": false,
+ "regions": "Worldwide",
+ "genome_type": "ssRNA(+)",
+ "topology": "linear",
+ "genome": "ssRNA(+); about 29,903 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 29903,
+   "min_length": 27809,
+   "max_length": 31996,
+   "genes": [
+    "ORF1ab",
+    "S",
+    "ORF3a",
+    "E",
+    "M",
+    "N"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Pango lineage or Nextstrain clade",
+  "pattern": "^(?:[A-Z]{1,3}(?:\\.\\d+)*|\\d{2}[A-Z])$",
+  "note": "Pango names (B.1.1.7, BA.2.86, JN.1) and Nextstrain clades (21K, 24A). Designations change often: use Nextclade or Pangolin, not the k-mer screen, for any lineage you report."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_045512.2"
   },
-  "genome_qc": {"pass": 0.90, "partial": 0.70, "lineage_min_completeness": 0.70},
-  "reference": {
-    "organism_query": "Severe acute respiratory syndrome coronavirus 2[Organism]",
-    "accessions": {"G": "NC_045512.2"},
-    "note": "Wuhan-Hu-1 RefSeq. The panel is only context: Nextclade does the lineage assignment against its own reference."
+  "variants": [],
+  "strategy": "single",
+  "min_references": 1,
+  "synonyms": {
+   "MN908947.3": "NC_045512.2"
   },
-  "nextclade": {"datasets": {"G": "nextstrain/sars-cov-2/wuhan-hu-1/orfs"}, "note": "Download with `nextclade dataset get --name <name> --output-dir <folder>`. Dataset names change: check `nextclade dataset list`."},
-  "amplicon": {"typical": true, "note": "Most SARS-CoV-2 genomes are made with tiled amplicons (for example ARTIC or Midnight). Give the scheme's primer BED so primer-derived bases are clipped before calling."},
-  "modules": [],
-  "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
-  "caveats": [
-    "Without primer trimming, bases from primers can hide real variants at the ends of each amplicon. Set the primer BED in the mapping step.",
-    "Recombinants exist; a single tree can mislead for them. Run recombination screening on suspected recombinants.",
-    "Very large public panels are available; keep the context panel small, because the tree step grows with it."
-  ]
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_045512.2",
+     "length": 29903,
+     "title": "Severe acute respiratory syndrome coronavirus 2 isolate Wuhan-Hu-1, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {
+   "G": "nextstrain/sars-cov-2/wuhan-hu-1/orfs"
+  },
+  "region_datasets": {},
+  "note": "Dataset names were checked against the Nextclade index on 2026-11-13; they change, so re-check with `genosuv pathogens check` or `nextclade dataset list`."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": true,
+  "note": "Most SARS-CoV-2 genomes are made with tiled amplicons (for example ARTIC or Midnight). Give the scheme's primer BED so primer-derived bases are clipped before calling."
+ },
+ "protocols": [
+  "tiled amplicon",
+  "metagenomic",
+  "hybrid capture"
+ ],
+ "flags": {
+  "recombination": true
+ },
+ "programmes": [],
+ "antigen": {
+  "gene": "S",
+  "product": "surface glycoprotein",
+  "segment": "G",
+  "derived_from": "NC_045512.2",
+  "protein_length": 1273,
+  "protein": "MFVFLVLLPLVSSQCVNLTTRTQLPPAYTNSFTRGVYYPDKVFRSSVLHSTQDLFLPFFSNVTWFHAIHVSGTNGTKRFDNPVLPFNDGVYFASTEKSNIIRGWIFGTTLDSKTQSLLIVNNATNVVIKVCEFQFCNDPFLGVYYHKNNKSWMESEFRVYSSANNCTFEYVSQPFLMDLEGKQGNFKNLREFVFKNIDGYFKIYSKHTPINLVRDLPQGFSALEPLVDLPIGINITRFQTLLALHRSYLTPGDSSSGWTAGAAAYYVGYLQPRTFLLKYNENGTITDAVDCALDPLSETKCTLKSFTVEKGIYQTSNFRVQPTESIVRFPNITNLCPFGEVFNATRFASVYAWNRKRISNCVADYSVLYNSASFSTFKCYGVSPTKLNDLCFTNVYADSFVIRGDEVRQIAPGQTGKIADYNYKLPDDFTGCVIAWNSNNLDSKVGGNYNYLYRLFRKSNLKPFERDISTEIYQAGSTPCNGVEGFNCYFPLQSYGFQPTNGVGYQPYRVVVLSFELLHAPATVCGPKKSTNLVKNKCVNFNFNGLTGTGVLTESNKKFLPFQQFGRDIADTTDAVRDPQTLEILDITPCSFGGVSVITPGTNTSNQVAVLYQDVNCTEVPVAIHADQLTPTWRVYSTGSNVFQTRAGCLIGAEHVNNSYECDIPIGAGICASYQTQTNSPRRARSVASQSIIAYTMSLGAENSVAYSNNSIAIPTNFTISVTTEILPVSMTKTSVDCTMYICGDSTECSNLLLQYGSFCTQLNRALTGIAVEQDKNTQEVFAQVKQIYKTPPIKDFGGFNFSQILPDPSKPSKRSFIEDLLFNKVTLADAGFIKQYGDCLGDIAARDLICAQKFNGLTVLPPLLTDEMIAQYTSALLAGTITSGWTFGAGAALQIPFAMQMAYRFNGIGVTQNVLYENQKLIANQFNSAIGKIQDSLSSTASALGKLQDVVNQNAQALNTLVKQLSSNFGAISSVLNDILSRLDKVEAEVQIDRLITGRLQSLQTYVTQQLIRAAEIRASANLAATKMSECVLGQSKRVDFCGKGYHLMSFPQSAPHGVVFLHVTYVPAQEKNFTTAPAICHDGKAHFPREGVFVSNGTHWFVTQRNFYEPQIITTDNTFVSGNCDVVIGIVNNTVYDPLQPELDSFKEELDKYFKNHTSPDVDLGDISGINASVVNIQKEIDRLNEVAKNLNESLIDLQELGKYEQYIKWPWYIWLGFIAGLIAIVMVTIMLCCMTSCCSCLKGCCSCGSCCKFDEDDSEPVLKGVKLHYT"
+ },
+ "reporting": {
+  "icd10": "U07.1",
+  "sormas_disease": "CORONAVIRUS"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "ORF1ab",
+   "product": "ORF1ab polyprotein",
+   "protein_id": "YP_009724389.1",
+   "start": 266,
+   "end": 21555,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 7096
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "leader protein",
+   "protein_id": "YP_009725297.1",
+   "start": 266,
+   "end": 805,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 180
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp2",
+   "protein_id": "YP_009725298.1",
+   "start": 806,
+   "end": 2719,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 638
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp3",
+   "protein_id": "YP_009725299.1",
+   "start": 2720,
+   "end": 8554,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 1945
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp4",
+   "protein_id": "YP_009725300.1",
+   "start": 8555,
+   "end": 10054,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 500
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "3C-like proteinase",
+   "protein_id": "YP_009725301.1",
+   "start": 10055,
+   "end": 10972,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 306
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp6",
+   "protein_id": "YP_009725302.1",
+   "start": 10973,
+   "end": 11842,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 290
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp7",
+   "protein_id": "YP_009725303.1",
+   "start": 11843,
+   "end": 12091,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 83
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp8",
+   "protein_id": "YP_009725304.1",
+   "start": 12092,
+   "end": 12685,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 198
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp9",
+   "protein_id": "YP_009725305.1",
+   "start": 12686,
+   "end": 13024,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 113
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp10",
+   "protein_id": "YP_009725306.1",
+   "start": 13025,
+   "end": 13441,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 139
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "RNA-dependent RNA polymerase",
+   "protein_id": "YP_009725307.1",
+   "start": 13442,
+   "end": 16236,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 931
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "helicase",
+   "protein_id": "YP_009725308.1",
+   "start": 16237,
+   "end": 18039,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 601
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "3'-to-5' exonuclease",
+   "protein_id": "YP_009725309.1",
+   "start": 18040,
+   "end": 19620,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 527
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "endoRNAse",
+   "protein_id": "YP_009725310.1",
+   "start": 19621,
+   "end": 20658,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 346
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "2'-O-ribose methyltransferase",
+   "protein_id": "YP_009725311.1",
+   "start": 20659,
+   "end": 21552,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 298
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "ORF1ab",
+   "product": "ORF1a polyprotein",
+   "protein_id": "YP_009725295.1",
+   "start": 266,
+   "end": 13483,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 4405
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "leader protein",
+   "protein_id": "YP_009742608.1",
+   "start": 266,
+   "end": 805,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 180
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp2",
+   "protein_id": "YP_009742609.1",
+   "start": 806,
+   "end": 2719,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 638
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp3",
+   "protein_id": "YP_009742610.1",
+   "start": 2720,
+   "end": 8554,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 1945
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp4",
+   "protein_id": "YP_009742611.1",
+   "start": 8555,
+   "end": 10054,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 500
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "3C-like proteinase",
+   "protein_id": "YP_009742612.1",
+   "start": 10055,
+   "end": 10972,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 306
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp6",
+   "protein_id": "YP_009742613.1",
+   "start": 10973,
+   "end": 11842,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 290
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp7",
+   "protein_id": "YP_009742614.1",
+   "start": 11843,
+   "end": 12091,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 83
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp8",
+   "protein_id": "YP_009742615.1",
+   "start": 12092,
+   "end": 12685,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 198
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp9",
+   "protein_id": "YP_009742616.1",
+   "start": 12686,
+   "end": 13024,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 113
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp10",
+   "protein_id": "YP_009742617.1",
+   "start": 13025,
+   "end": 13441,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 139
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1ab",
+   "product": "nsp11",
+   "protein_id": "YP_009725312.1",
+   "start": 13442,
+   "end": 13480,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 13
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "S",
+   "product": "surface glycoprotein",
+   "protein_id": "YP_009724390.1",
+   "start": 21563,
+   "end": 25384,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 1273
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "ORF3a",
+   "product": "ORF3a protein",
+   "protein_id": "YP_009724391.1",
+   "start": 25393,
+   "end": 26220,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 275
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "E",
+   "product": "envelope protein",
+   "protein_id": "YP_009724392.1",
+   "start": 26245,
+   "end": 26472,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 75
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "M",
+   "product": "membrane glycoprotein",
+   "protein_id": "YP_009724393.1",
+   "start": 26523,
+   "end": 27191,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 222
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "ORF6",
+   "product": "ORF6 protein",
+   "protein_id": "YP_009724394.1",
+   "start": 27202,
+   "end": 27387,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 61
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "ORF7a",
+   "product": "ORF7a protein",
+   "protein_id": "YP_009724395.1",
+   "start": 27394,
+   "end": 27759,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 121
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "ORF7b",
+   "product": "ORF7b",
+   "protein_id": "YP_009725318.1",
+   "start": 27756,
+   "end": 27887,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 43
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "ORF8",
+   "product": "ORF8 protein",
+   "protein_id": "YP_009724396.1",
+   "start": 27894,
+   "end": 28259,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 121
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "N",
+   "product": "nucleocapsid phosphoprotein",
+   "protein_id": "YP_009724397.2",
+   "start": 28274,
+   "end": 29533,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 419
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "ORF10",
+   "product": "ORF10 protein",
+   "protein_id": "YP_009725255.1",
+   "start": 29558,
+   "end": 29674,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 38
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "Without primer trimming, bases from primers can hide real variants at the ends of each amplicon. Set the primer BED in the mapping step.",
+  "Recombinants exist; a single tree can mislead for them.",
+  "Keep the context panel small: the tree step grows with it."
+ ]
 }

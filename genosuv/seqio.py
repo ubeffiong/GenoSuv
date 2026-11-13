@@ -72,6 +72,19 @@ def kmers(s: str, k: int) -> set:
     return {s[i:i + k] for i in range(len(s) - k + 1) if re.fullmatch(r"[ACGT]+", s[i:i + k])}
 
 
+def find_orfs_both(nt: str, min_aa: int = 100):
+    """ORFs on both strands: yields (start0, end0, protein, strand) with coordinates on the GIVEN strand (start0 < end0).
+
+    A reverse-strand ORF is found on the reverse complement and mapped back, so a gene that RefSeq annotates as `complement(...)`
+    (for example Lassa virus GPC on the S segment, in genome sense) is found. The nucleotides of such a gene are
+    revcomp(nt[start0:end0])."""
+    for s, e, p in find_orfs(nt, min_aa):
+        yield s, e, p, "+"
+    n = len(nt)
+    for s, e, p in find_orfs(revcomp(nt), min_aa):
+        yield n - e, n - s, p, "-"
+
+
 def find_orfs(nt: str, min_aa: int = 100):
     """Forward-strand ORFs starting with ATG: yields (start0, end0, protein)."""
     for frame in range(3):

@@ -1,0 +1,414 @@
+{
+ "id": "influenza-a",
+ "name": "Influenza A virus",
+ "short": "IAV",
+ "family": "Orthomyxoviridae (Alphainfluenzavirus)",
+ "category": "Respiratory",
+ "taxonomy": {
+  "taxid": "211044",
+  "organism": "Influenza A virus (A/Puerto Rico/8/1934(H1N1))",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": false,
+ "regions": "Worldwide",
+ "genome_type": "ssRNA(-)",
+ "topology": "linear, eight segments",
+ "genome": "ssRNA(-); PB2 2,341 bases, PB1 2,341 bases, PA 2,233 bases, HA 1,778 bases, NP 1,565 bases, NA 1,413 bases, M 1,027 bases, NS 890 bases",
+ "segments": [
+  {
+   "id": "PB2",
+   "name": "PB2",
+   "expected_length": 2341,
+   "min_length": 1989,
+   "max_length": 2692,
+   "genes": [
+    "PB2"
+   ]
+  },
+  {
+   "id": "PB1",
+   "name": "PB1",
+   "expected_length": 2341,
+   "min_length": 1989,
+   "max_length": 2692,
+   "genes": [
+    "PB1"
+   ]
+  },
+  {
+   "id": "PA",
+   "name": "PA",
+   "expected_length": 2233,
+   "min_length": 1898,
+   "max_length": 2567,
+   "genes": [
+    "PA"
+   ]
+  },
+  {
+   "id": "HA",
+   "name": "HA",
+   "expected_length": 1778,
+   "min_length": 1511,
+   "max_length": 2044,
+   "genes": [
+    "HA"
+   ]
+  },
+  {
+   "id": "NP",
+   "name": "NP",
+   "expected_length": 1565,
+   "min_length": 1330,
+   "max_length": 1799,
+   "genes": [
+    "NP"
+   ]
+  },
+  {
+   "id": "NA",
+   "name": "NA",
+   "expected_length": 1413,
+   "min_length": 1201,
+   "max_length": 1624,
+   "genes": [
+    "NA"
+   ]
+  },
+  {
+   "id": "M",
+   "name": "M",
+   "expected_length": 1027,
+   "min_length": 872,
+   "max_length": 1181,
+   "genes": [
+    "M1",
+    "M2"
+   ]
+  },
+  {
+   "id": "NS",
+   "name": "NS",
+   "expected_length": 890,
+   "min_length": 756,
+   "max_length": 1023,
+   "genes": [
+    "NS1",
+    "NEP"
+   ]
+  }
+ ],
+ "primary_segment": "HA",
+ "lineage": {
+  "name": "Subtype and HA clade (for example H3N2, H1N1pdm09)",
+  "pattern": null,
+  "note": "Subtype and clade names are assigned from the HA segment with the Nextclade datasets for the subtype; no pattern is used for panel labels."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "PB2": "NC_002023.1",
+   "PB1": "NC_002021.1",
+   "PA": "NC_002022.1",
+   "HA": "NC_002017.1",
+   "NP": "NC_002019.1",
+   "NA": "NC_002018.1",
+   "M": "NC_002016.1",
+   "NS": "NC_002020.1"
+  },
+  "variants": [
+   {
+    "id": "h3n2",
+    "name": "H3N2",
+    "accessions": {},
+    "nextclade": {
+     "HA": "nextstrain/flu/h3n2/ha/EPI1857216",
+     "NA": "nextstrain/flu/h3n2/na/EPI1857215"
+    }
+   },
+   {
+    "id": "h1n1pdm",
+    "name": "H1N1pdm09",
+    "accessions": {},
+    "nextclade": {
+     "HA": "nextstrain/flu/h1n1pdm/ha/MW626062",
+     "NA": "nextstrain/flu/h1n1pdm/na/MW626056"
+    }
+   }
+  ],
+  "strategy": "variant-matched",
+  "min_references": 2,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "PB2",
+     "accession": "NC_002023.1",
+     "length": 2341,
+     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 1, complete sequence"
+    },
+    {
+     "segment": "PB1",
+     "accession": "NC_002021.1",
+     "length": 2341,
+     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 2, complete sequence"
+    },
+    {
+     "segment": "PA",
+     "accession": "NC_002022.1",
+     "length": 2233,
+     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 3, complete sequence"
+    },
+    {
+     "segment": "HA",
+     "accession": "NC_002017.1",
+     "length": 1778,
+     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 4, complete sequence"
+    },
+    {
+     "segment": "NP",
+     "accession": "NC_002019.1",
+     "length": 1565,
+     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 5, complete sequence"
+    },
+    {
+     "segment": "NA",
+     "accession": "NC_002018.1",
+     "length": 1413,
+     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 6, complete sequence"
+    },
+    {
+     "segment": "M",
+     "accession": "NC_002016.1",
+     "length": 1027,
+     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 7, complete sequence"
+    },
+    {
+     "segment": "NS",
+     "accession": "NC_002020.1",
+     "length": 890,
+     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 8, complete sequence"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {
+   "HA": "nextstrain/flu/h3n2/ha/EPI1857216",
+   "NA": "nextstrain/flu/h3n2/na/EPI1857215"
+  },
+  "region_datasets": {},
+  "note": "Dataset names were checked against the Nextclade index on 2026-11-13; they change, so re-check with `genosuv pathogens check` or `nextclade dataset list`."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": true,
+  "note": "Multi-segment RT-PCR amplification of all eight segments is the usual method."
+ },
+ "protocols": [
+  "multi-segment RT-PCR",
+  "metagenomic"
+ ],
+ "flags": {
+  "reassortment": true,
+  "high_diversity": true
+ },
+ "programmes": [
+  "WHO Global Influenza Surveillance and Response System"
+ ],
+ "antigen": {
+  "gene": "haemagglutinin",
+  "product": "haemagglutinin",
+  "segment": "HA",
+  "derived_from": "NC_002017.1",
+  "protein_length": 566,
+  "protein": "MKANLLVLLCALAAADADTICIGYHANNSTDTVDTVLEKNVTVTHSVNLLEDSHNGKLCRLKGIAPLQLGKCNIAGWLLGNPECDPLLPVRSWSYIVETPNSENGICYPGDFIDYEELREQLSSVSSFERFEIFPKESSWPNHNTTKGVTAACSHAGKSSFYRNLLWLTEKEGSYPKLKNSYVNKKGKEVLVLWGIHHPSNSKDQQNIYQNENAYVSVVTSNYNRRFTPEIAERPKVRDQAGRMNYYWTLLKPGDTIIFEANGNLIAPRYAFALSRGFGSGIITSNASMHECNTKCQTPLGAINSSLPFQNIHPVTIGECPKYVRSAKLRMVTGLRNIPSIQSRGLFGAIAGFIEGGWTGMIDGWYGYHHQNEQGSGYAADQKSTQNAINGITNKVNSVIEKMNIQFTAVGKEFNKLEKRMENLNKKVDDGFLDIWTYNAELLVLLENERTLDFHDSNVKNLYEKVKSQLKNNAKEIGNGCFEFYHKCDNECMESVRNGTYDYPKYSEESKLNREKVDGVKLESMGIYQILAIYSTVASSLVLLVSLGAISFWMCSNGSLQCRICI"
+ },
+ "reporting": {},
+ "annotation": [
+  {
+   "segment": "PB2",
+   "key": "CDS",
+   "gene": "PB2",
+   "product": "polymerase PB2",
+   "protein_id": "NP_040987.1",
+   "start": 28,
+   "end": 2307,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 759
+  },
+  {
+   "segment": "PB1",
+   "key": "CDS",
+   "gene": "PB1",
+   "product": "polymerase PB1",
+   "protein_id": "NP_040985.1",
+   "start": 25,
+   "end": 2298,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 757
+  },
+  {
+   "segment": "PB1",
+   "key": "CDS",
+   "gene": "PB1-F2",
+   "product": "PB1-F2 protein",
+   "protein_id": "YP_418248.1",
+   "start": 119,
+   "end": 382,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 87
+  },
+  {
+   "segment": "PA",
+   "key": "CDS",
+   "gene": "PA",
+   "product": "polymerase PA",
+   "protein_id": "NP_040986.1",
+   "start": 25,
+   "end": 2175,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 716
+  },
+  {
+   "segment": "PA",
+   "key": "CDS",
+   "gene": "PA-X",
+   "product": "PA-X protein",
+   "protein_id": "YP_006495785.1",
+   "start": 25,
+   "end": 784,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 252
+  },
+  {
+   "segment": "HA",
+   "key": "CDS",
+   "gene": "HA",
+   "product": "haemagglutinin",
+   "protein_id": "NP_040980.1",
+   "start": 33,
+   "end": 1733,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 566
+  },
+  {
+   "segment": "HA",
+   "key": "mat_peptide",
+   "gene": "HA",
+   "product": "HA1",
+   "protein_id": "YP_163735.1",
+   "start": 84,
+   "end": 1064,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 327
+  },
+  {
+   "segment": "HA",
+   "key": "mat_peptide",
+   "gene": "HA",
+   "product": "HA2",
+   "protein_id": "YP_163736.1",
+   "start": 1065,
+   "end": 1730,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 222
+  },
+  {
+   "segment": "NP",
+   "key": "CDS",
+   "gene": "NP",
+   "product": "nucleoprotein",
+   "protein_id": "NP_040982.1",
+   "start": 46,
+   "end": 1542,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 498
+  },
+  {
+   "segment": "NA",
+   "key": "CDS",
+   "gene": "NA",
+   "product": "neuraminidase",
+   "protein_id": "NP_040981.1",
+   "start": 21,
+   "end": 1385,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 454
+  },
+  {
+   "segment": "M",
+   "key": "CDS",
+   "gene": "M2",
+   "product": "matrix protein 2",
+   "protein_id": "NP_040979.2",
+   "start": 26,
+   "end": 1007,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 97
+  },
+  {
+   "segment": "M",
+   "key": "CDS",
+   "gene": "M1",
+   "product": "matrix protein 1",
+   "protein_id": "NP_040978.1",
+   "start": 26,
+   "end": 784,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 252
+  },
+  {
+   "segment": "NS",
+   "key": "CDS",
+   "gene": "NEP",
+   "product": "nonstructural protein 2",
+   "protein_id": "NP_040983.1",
+   "start": 27,
+   "end": 864,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 121
+  },
+  {
+   "segment": "NS",
+   "key": "CDS",
+   "gene": "NS1",
+   "product": "nonstructural protein 1",
+   "protein_id": "NP_040984.1",
+   "start": 27,
+   "end": 719,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 230
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "The RefSeq genome is the 1934 H1N1 laboratory strain, a poor reference for current viruses. Give a panel of current references of the subtype you sequenced, one set per subtype, with each segment tagged (|PB2, |HA and so on).",
+  "Segments reassort: build and read each segment's tree separately.",
+  "Segment lengths are close for PB2, PB1 and PA, so segments must be tagged in the sequence ids; length alone cannot tell them apart."
+ ]
+}

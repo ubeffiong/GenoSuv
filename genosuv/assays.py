@@ -126,16 +126,13 @@ def score_oligo(role: str, seq: str, genome: str) -> dict:
 
 
 def evaluate(genomes: dict, assays: list) -> list:
-    """Per genome x oligo rows; genome headers must carry the segment/target info in the assay table
-    via the 'segment' column ('S','L' or '*') matched against the genome id suffix '|S' / '|L'
-    or detected by length (>5000 nt = L)."""
+    """Per genome x oligo rows. The assay table's 'segment' column names the target segment of the active pathogen
+    (S or L for Lassa virus, G for a single-segment virus, HA for influenza) or '*' for any; it is matched against the
+    segment of the genome, taken from the id suffix (`|S`) or, failing that, from the length (genomes.detect_segment)."""
+    from . import genomes as _g
     out = []
     for gid, seq in genomes.items():
-        seg = "L" if len(seq) > 5000 else "S"
-        if "|" in gid:
-            tag = gid.split("|")[-1].upper()
-            if tag in ("S", "L"):
-                seg = tag
+        seg = _g.detect_segment(gid, seq)
         for a in assays:
             if a.get("segment", "*") not in ("*", "", seg):
                 continue

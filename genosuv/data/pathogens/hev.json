@@ -1,0 +1,137 @@
+{
+ "id": "hev",
+ "name": "Hepatitis E virus",
+ "short": "HEV",
+ "family": "Hepeviridae (Paslahepevirus)",
+ "category": "Hepatitis and blood-borne",
+ "taxonomy": {
+  "taxid": "291484",
+  "organism": "Hepatitis E virus",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Worldwide; large outbreaks in Africa and South Asia (genotypes 1 and 2)",
+ "genome_type": "ssRNA(+)",
+ "topology": "linear",
+ "genome": "ssRNA(+); about 7,176 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 7176,
+   "min_length": 6745,
+   "max_length": 7606,
+   "genes": [
+    "ORF1",
+    "ORF2",
+    "ORF3"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Genotype (1 to 8)",
+  "pattern": "^(?:genotype[\\s_-]*)?[1-8]$",
+  "note": "Genotypes 1 and 2 cause human outbreaks; 3 and 4 are zoonotic."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_001434.1"
+  },
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 4,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_001434.1",
+     "length": 7176,
+     "title": "Hepatitis E virus, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": "No dataset for this organism is in the current Nextclade index (checked 2026-11-13)."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": true,
+  "note": "Short partial regions are commonly sequenced for typing."
+ },
+ "protocols": [
+  "partial region",
+  "amplicon",
+  "metagenomic"
+ ],
+ "flags": {},
+ "programmes": [],
+ "antigen": {
+  "gene": "capsid protein",
+  "product": "capsid protein",
+  "segment": "G",
+  "derived_from": "NC_001434.1",
+  "protein_length": 660,
+  "protein": "MRPRPILLLLLMFLPMLPAPPPGQPSGRRRGRRSGGSGGGFWGDRADSQPFAIPYIHPTNPFAPDVTAAAGAGPRVRQPARPLGSAWRDQAQRPAAASRRRPTTAGAAPLTAVAPAHDTPPVPDVDSRGAILRRQYNLSTSPLTSSVATGTNLVLYAAPLSPLLPLQDGTNTHIMATEASNYAQYRVVRATIRYRPLVPNAVGGYAISISFWPQTTTTPTSVDMNSITSTDVRILVQPGIASEHVIPSERLHYRNQGWRSVETSGVAEEEATSGLVMLCIHGSLVNSYTNTPYTGALGLLDFALELEFRNLTPGNTNTRVSRYSSTARHRLRRGADGTAELTTTAATRFMKDLYFTSTNGVGEIGRGIALTLFNLADTLLGGLPTELISSAGGQLFYSRPVVSANGEPTVKLYTSVENAQQDKGIAIPHDIDLGESRVVIQDYDNQHEQDRPTPSPAPSRPFSVLRANDVLWLSLTAAEYDQSTYGSSTGPVYVSDSVTLVNVATGAQAVARSLDWTKVTLDGRPLSTTQQYSKTFFVLPLRGKLSFWEAGTTKAGYPYNYNTTASDQLLVENAAGHRVAISTYTTSLGAGPVSISAVAVLAPHSALALLEDTMDYPARAHTFDDFCPECRPLGLQGCAFQSTVAELQRLKMKVGKTREL"
+ },
+ "reporting": {
+  "icd10": "B17.2"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "polyprotein",
+   "protein_id": "NP_056779.1",
+   "start": 4,
+   "end": 5085,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 1693
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "hypothetical protein",
+   "protein_id": "YP_003864075.1",
+   "start": 5109,
+   "end": 5453,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 114
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "capsid protein",
+   "protein_id": "NP_056788.1",
+   "start": 5123,
+   "end": 7105,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 660
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "Genotypes differ substantially: use a panel, not one reference."
+ ]
+}

@@ -1,0 +1,189 @@
+{
+ "id": "marburg",
+ "name": "Marburg virus (Marburg marburgvirus)",
+ "short": "MARV",
+ "family": "Filoviridae (Orthomarburgvirus)",
+ "category": "Haemorrhagic fevers",
+ "taxonomy": {
+  "taxid": "33727",
+  "organism": "Marburg virus - Musoke, Kenya, 1980",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "East, Central and West Africa (Uganda, Rwanda, Tanzania, Ghana, Guinea, Equatorial Guinea)",
+ "genome_type": "ssRNA(-)",
+ "topology": "linear",
+ "genome": "ssRNA(-); about 19,112 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 19112,
+   "min_length": 17583,
+   "max_length": 20640,
+   "genes": [
+    "NP",
+    "VP35",
+    "VP40",
+    "GP",
+    "VP30",
+    "VP24",
+    "L"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "No formal lineage scheme",
+  "pattern": null,
+  "note": "No curated lineage naming is used here."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_001608.4"
+  },
+  "variants": [],
+  "strategy": "single",
+  "min_references": 1,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_001608.4",
+     "length": 19112,
+     "title": "Marburg virus - Musoke, Kenya, 1980, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": "No dataset for this organism is in the current Nextclade index (checked 2026-11-13)."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": true,
+  "note": "Tiled-amplicon and metagenomic protocols are both used."
+ },
+ "protocols": [
+  "tiled amplicon",
+  "metagenomic"
+ ],
+ "flags": {},
+ "programmes": [],
+ "antigen": {
+  "gene": "GP",
+  "product": "glycoprotein",
+  "segment": "G",
+  "derived_from": "NC_001608.4",
+  "protein_length": 681,
+  "protein": "MKTTCFLISLILIQGTKNLPILEIASNNQPQNVDSVCSGTLQKTEDVHLMGFTLSGQKVADSPLEASKRWAFRTGVPPKNVEYTEGEEAKTCYNISVTDPSGKSLLLDPPTNIRDYPKCKTIHHIQGQNPHAQGIALHLWGAFFLYDRIASTTMYRGKVFTEGNIAAMIVNKTVHKMIFSRQGQGYRHMNLTSTNKYWTSSNGTQTNDTGCFGALQEYNSTKNQTCAPSKIPPPLPTARPEIKLTSTPTDATKLNTTDPSSDDEDLATSGSGSGEREPHTTSDAVTKQGLSSTMPPTPSPQPSTPQQGGNNTNHSQDAVTELDKNNTTAQPSMPPHNTTTISTNNTSKHNFSTLSAPLQNTTNDNTQSTITENEQTSAPSITTLPPTGNPTTAKSTSSKKGPATTAPNTTNEHFTSPPPTPSSTAQHLVYFRRKRSILWREGDMFPFLDGLINAPIDFDPVPNTKTIFDESSSSGASAEEDQHASPNISLTLSYFPNINENTAYSGENENDCDAELRIWSVQEDDLAAGLSWIPFFGPGIEGLYTAGLIKNQNNLVCRLRRLANQTAKSLELLLRVTTEERTFSLINRHAIDFLLTRWGGTCKVLGPDCCIGIEDLSKNISEQIDQIKKDEQKEGTGWGLGGKWWTSDWGVLTNLGILLLLSIAVLIALSCICRIFTKYIG"
+ },
+ "reporting": {
+  "icd10": "A98.3"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "NP",
+   "product": "nucleoprotein",
+   "protein_id": "YP_001531153.1",
+   "start": 104,
+   "end": 2191,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 695
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP35",
+   "product": "VP35",
+   "protein_id": "YP_001531154.1",
+   "start": 2945,
+   "end": 3934,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 329
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP40",
+   "product": "VP40",
+   "protein_id": "YP_001531155.1",
+   "start": 4568,
+   "end": 5479,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 303
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "GP",
+   "product": "glycoprotein",
+   "protein_id": "YP_001531156.2",
+   "start": 5941,
+   "end": 7986,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 681
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP30",
+   "product": "VP30",
+   "protein_id": "YP_001531157.1",
+   "start": 8869,
+   "end": 9714,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 281
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP24",
+   "product": "VP24",
+   "protein_id": "YP_001531158.1",
+   "start": 10207,
+   "end": 10968,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 253
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "L",
+   "product": "L protein",
+   "protein_id": "YP_001531159.2",
+   "start": 11481,
+   "end": 18476,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 2331
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "No Nextclade dataset for Marburg virus is in the current index.",
+  "Outbreaks are small: a one-reference panel is the norm."
+ ]
+}

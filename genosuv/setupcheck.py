@@ -494,7 +494,10 @@ def _refs(cfg: dict, mode: str, P: dict, out: _Findings):
         missing = [sg for sg, n in counts.items() if not n]
         out.err("refs", "refs_segment", f"The panel has no {' or '.join(missing)} segment reference{'s' if len(missing) > 1 else ''}: that segment cannot be reconstructed.",
                 f"Add references for {' and '.join(missing)}, labelled in the third part of the id.", field="refs")
-    elif min(counts.values()) < 3:
+    elif min(counts.values()) < 3 and prof.min_references >= 3:
+        out.warn("refs", "refs_few", f"Only {min(counts.values())} reference(s) for one segment: {prof.name} is diverse, and reads from divergent lineages may map poorly "
+                 f"(at least {prof.min_references} references are recommended).", field="refs")
+    elif min(counts.values()) < 3 and prof.id == "lassa":
         out.warn("refs", "refs_few", f"Only {min(counts.values())} reference(s) for one segment: reads from divergent lineages may map poorly.", field="refs")
     if lens and min(lens) < 500:
         out.warn("refs", "refs_short", f"{sum(1 for n in lens if n < 500)} reference(s) are shorter than 500 bases: they are probably fragments, not genomes.", field="refs")
@@ -516,6 +519,28 @@ def _pathogen_notes(cfg: dict, P: dict, itype: str, mode: str, out: _Findings):
     prof = _profile(P)
     if mode == "check":
         return
+    variant = str(P.get("variant") or "")
+    if variant and variant not in [v["id"] for v in prof.variants]:
+        out.err("pathogen", "variant_unknown", f"{prof.name} has no variant '{variant}'"
+                + (f" (available: {', '.join(v['id'] for v in prof.variants)})." if prof.variants else ": it has no variants."),
+                "Choose one of its variants, or leave the setting blank.", field="variant")
+    elif prof.variants and not variant and prof.strategy == "variant-matched":
+        out.info("pathogen", "variant_default", f"{prof.name} is several viruses ({', '.join(v['name'] for v in prof.variants)}). No variant is chosen, so "
+                 f"{prof.variants[0]['name']} is assumed for the reference and the Nextclade dataset.",
+                 "Choose the variant you sequenced, or give a reference panel that holds all of them.", field="variant")
+    fl = {} if re.match(r"(?i)^run on real data", prof.status) else prof.flags      # advice for a profile not yet run here
+    if fl.get("high_diversity") and prof.strategy != "single":
+        out.info("pathogen", "diversity", f"{prof.name} is highly diverse: a single reference maps divergent strains poorly. A panel of at least "
+                 f"{prof.min_references} references covering the types you expect gives better genomes.", field="refs")
+    if fl.get("recombination"):
+        out.info("pathogen", "recombination", f"{prof.name} recombines: one tree can mislead for recombinant genomes.")
+    if fl.get("reassortment") and prof.multi_segment:
+        out.info("pathogen", "reassortment", f"The segments of {prof.name} reassort: each segment is analysed on its own, and their trees may differ.")
+    if prof.target_regions and itype != "fasta":
+        out.info("pathogen", "target_regions", f"Samples that cover only the {' or '.join(r['name'] for r in prof.target_regions)} region are scored as REGION_ONLY, "
+                 "not as failed genomes" + (" and typed with the region's Nextclade dataset when Nextclade download is on." if prof.region_datasets() else "."))
+    if str(prof.get("topology") or "").startswith("circular") and itype != "fasta":
+        out.info("pathogen", "circular", f"The {prof.name} genome is circular: reads that span the origin map in two pieces on a linear reference, so the ends have lower depth.")
     if not re.match(r"(?i)^run on real data", prof.status):
         out.info("pathogen", "pathogen_unvalidated", f"{prof.name}: " + prof.status, "Run it on a small public dataset and check the genomes, lineages and tree before relying on results.")
     if itype != "fasta" and (prof.get("amplicon") or {}).get("typical") and not str(P.get("primer_bed") or "").strip():
@@ -585,6 +610,14 @@ def _tool_settings(cfg: dict, P: dict, itype: str, mode: str, out: _Findings):
         out.info("treetime", "rate_unused", "A fixed clock rate is entered but the time-scaled tree is off.", field="treetime_clock_rate")
 
 
+def _gate_set(v) -> bool:
+    """Is a gating setting 'set'? A file or folder path is set when not blank; a yes/no setting only when it is on."""
+    if isinstance(v, bool):
+        return v
+    s = str(v or "").strip()
+    return s not in ("", "false", "False")
+
+
 def _optional(cfg: dict, P: dict, itype: str, mode: str, sample_ids: list, recs: list, out: _Findings):
     steps = {s["id"]: s for s in pipeline_steps.STEPS}
     for sid, st in steps.items():
@@ -592,7 +625,7 @@ def _optional(cfg: dict, P: dict, itype: str, mode: str, sample_ids: list, recs:
             continue
         g = st["gate"]
         vals = {pid: P.get(pid) for pid in [g["param"], *(g.get("also") or [])]}
-        on = bool(vals[g["param"]]) if g["kind"] == "bool" else any(str(v or "").strip() for v in vals.values())
+        on = bool(vals[g["param"]]) if g["kind"] == "bool" else any(_gate_set(v) for v in vals.values())
         if not on:
             continue
         if itype not in st["applies"]:

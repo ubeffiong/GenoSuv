@@ -36,7 +36,7 @@ def test_gates_point_at_real_settings_of_the_right_kind():
         assert g["param"] in s["params"], f"{s['id']}: the gate setting must belong to the step"
         assert by[g["param"]]["kind"] == g["kind"], f"{s['id']}: gate kind does not match the setting"
         for extra in g.get("also", []):
-            assert extra in s["params"] and by[extra]["kind"] == "path"
+            assert extra in s["params"] and by[extra]["kind"] in ("path", "bool")      # a yes/no switch may open a file-gated step (it counts only when on)
         if g["kind"] == "path":
             assert by[g["param"]]["default"] == "", "a path-gated step must be off by default"
 

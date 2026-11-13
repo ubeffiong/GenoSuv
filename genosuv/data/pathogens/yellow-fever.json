@@ -1,0 +1,288 @@
+{
+ "id": "yellow-fever",
+ "name": "Yellow fever virus",
+ "short": "YFV",
+ "family": "Flaviviridae (Orthoflavivirus)",
+ "category": "Vector-borne",
+ "taxonomy": {
+  "taxid": "11089",
+  "organism": "Yellow fever virus",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Tropical Africa and South America",
+ "genome_type": "ssRNA(+)",
+ "topology": "linear",
+ "genome": "ssRNA(+); about 10,862 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 10862,
+   "min_length": 10210,
+   "max_length": 11513,
+   "genes": [
+    "C",
+    "prM",
+    "E",
+    "NS1",
+    "NS2A",
+    "NS2B",
+    "NS3",
+    "NS4A",
+    "NS4B",
+    "NS5"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Genotype",
+  "pattern": null,
+  "note": "Genotypes (West Africa I and II, East/Central Africa, Angola, South America I and II) are named descriptively, so no pattern is used."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_002031.1"
+  },
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 4,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_002031.1",
+     "length": 10862,
+     "title": "Yellow fever virus, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {
+   "G": "nextstrain/yellow-fever/prM-E"
+  },
+  "region_datasets": {
+   "prM-E": "nextstrain/yellow-fever/prM-E"
+  },
+  "note": "The dataset covers the prM-E region, not the whole genome."
+ },
+ "target_regions": [
+  {
+   "name": "prM-E",
+   "gene": "prM and E",
+   "approx_length": 2100,
+   "purpose": "genotyping (the Nextclade dataset covers this region)"
+  }
+ ],
+ "amplicon": {
+  "typical": true,
+  "note": "Tiled-amplicon schemes exist; many laboratories sequence only the prM-E region."
+ },
+ "protocols": [
+  "tiled amplicon",
+  "partial region",
+  "metagenomic"
+ ],
+ "flags": {},
+ "programmes": [],
+ "antigen": {
+  "gene": "envelope protein",
+  "product": "envelope protein",
+  "segment": "G",
+  "derived_from": "NC_002031.1",
+  "protein_length": 493,
+  "protein": "AHCIGITDRDFIEGVHGGTWVSATLEQDKCVTVMAPDKPSLDISLETVAIDRPAEVRKVCYNAVLTHVKINDKCPSTGEAHLAEENEGDNACKRTYSDRGWGNGCGLFGKGSIVACAKFTCAKSMSLFEVDQTKIQYVIRAQLHVGAKQENWNTDIKTLKFDALSGSQEVEFIGYGKATLECQVQTAVDFGNSYIAEMETESWIVDRQWAQDLTLPWQSGSGGVWREMHHLVEFEPPHAATIRVLALGNQEGSLKTALTGAMRVTKDTNDNNLYKLHGGHVSCRVKLSALTLKGTSYKICTDKMFFVKNPTDTGHGTVVMQVKVSKGAPCRIPVIVADDLTAAINKGILVTVNPIASTNDDEVLIEVNPPFGDSYIIVGRGDSRLTYQWHKEGSSIGKLFTQTMKGVERLAVMGDTAWDFSSAGGFFTSVGKGIHTVFGSAFQGLFGGLNWITKVIMGAVLIWVGINTRNMTMSMSMILVGVIMMFLSLGVGA"
+ },
+ "reporting": {
+  "icd10": "A95",
+  "sormas_disease": "YELLOW_FEVER"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "POLY",
+   "product": "polyprotein",
+   "protein_id": "NP_041726.1",
+   "start": 119,
+   "end": 10354,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 3411
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "anchored core protein C",
+   "protein_id": "NP_775999.1",
+   "start": 119,
+   "end": 481,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 121
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "core protein C",
+   "protein_id": "NP_775998.1",
+   "start": 119,
+   "end": 421,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 101
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "M protein precursor",
+   "protein_id": "NP_776000.1",
+   "start": 482,
+   "end": 973,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 164
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "matrix protein M",
+   "protein_id": "NP_776001.1",
+   "start": 749,
+   "end": 973,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 75
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "envelope protein",
+   "protein_id": "NP_740305.1",
+   "start": 974,
+   "end": 2452,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 493
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "non-structural protein NS1",
+   "protein_id": "NP_776002.1",
+   "start": 2453,
+   "end": 3508,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 352
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "non-structural protein NS2a",
+   "protein_id": "NP_776003.1",
+   "start": 3509,
+   "end": 4180,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 224
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "non-structural protein NS2b",
+   "protein_id": "NP_776004.1",
+   "start": 4181,
+   "end": 4570,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 130
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "non-structural protein NS3",
+   "protein_id": "NP_776005.1",
+   "start": 4571,
+   "end": 6439,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 623
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "non-structural protein NS4a",
+   "protein_id": "NP_776006.1",
+   "start": 6440,
+   "end": 6817,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 126
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "2K protein",
+   "protein_id": "NP_776007.1",
+   "start": 6818,
+   "end": 6886,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 23
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "non-structural protein NS4b",
+   "protein_id": "NP_776008.1",
+   "start": 6887,
+   "end": 7636,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 250
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "RNA-dependent RNA polymerase",
+   "protein_id": "NP_776009.1",
+   "start": 7637,
+   "end": 10351,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 905
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "Samples sequenced over the prM-E region only are scored as REGION_ONLY, not as failed genomes."
+ ]
+}

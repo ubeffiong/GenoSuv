@@ -1,0 +1,355 @@
+{
+ "id": "influenza-b",
+ "name": "Influenza B virus",
+ "short": "IBV",
+ "family": "Orthomyxoviridae (Betainfluenzavirus)",
+ "category": "Respiratory",
+ "taxonomy": {
+  "taxid": "518987",
+  "organism": "Influenza B virus (B/Lee/1940)",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": false,
+ "regions": "Worldwide",
+ "genome_type": "ssRNA(-)",
+ "topology": "linear, eight segments",
+ "genome": "ssRNA(-); PB1 2,368 bases, PB2 2,313 bases, PA 2,204 bases, HA 1,882 bases, NP 1,841 bases, NA 1,557 bases, M 1,191 bases, NS 1,096 bases",
+ "segments": [
+  {
+   "id": "PB1",
+   "name": "PB1",
+   "expected_length": 2368,
+   "min_length": 2012,
+   "max_length": 2723,
+   "genes": [
+    "PB1"
+   ]
+  },
+  {
+   "id": "PB2",
+   "name": "PB2",
+   "expected_length": 2313,
+   "min_length": 1966,
+   "max_length": 2659,
+   "genes": [
+    "PB2"
+   ]
+  },
+  {
+   "id": "PA",
+   "name": "PA",
+   "expected_length": 2204,
+   "min_length": 1873,
+   "max_length": 2534,
+   "genes": [
+    "PA"
+   ]
+  },
+  {
+   "id": "HA",
+   "name": "HA",
+   "expected_length": 1882,
+   "min_length": 1599,
+   "max_length": 2164,
+   "genes": [
+    "HA"
+   ]
+  },
+  {
+   "id": "NP",
+   "name": "NP",
+   "expected_length": 1841,
+   "min_length": 1564,
+   "max_length": 2117,
+   "genes": [
+    "NP"
+   ]
+  },
+  {
+   "id": "NA",
+   "name": "NA",
+   "expected_length": 1557,
+   "min_length": 1323,
+   "max_length": 1790,
+   "genes": [
+    "NA"
+   ]
+  },
+  {
+   "id": "M",
+   "name": "M",
+   "expected_length": 1191,
+   "min_length": 1012,
+   "max_length": 1369,
+   "genes": [
+    "M1",
+    "BM2"
+   ]
+  },
+  {
+   "id": "NS",
+   "name": "NS",
+   "expected_length": 1096,
+   "min_length": 931,
+   "max_length": 1260,
+   "genes": [
+    "NS1",
+    "NEP"
+   ]
+  }
+ ],
+ "primary_segment": "HA",
+ "lineage": {
+  "name": "Lineage (Victoria, Yamagata) and HA clade",
+  "pattern": null,
+  "note": "Lineage and clade are assigned from the HA segment with the Nextclade datasets."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "PB1": "NC_002204.1",
+   "PB2": "NC_002205.1",
+   "PA": "NC_002206.1",
+   "HA": "NC_002207.1",
+   "NP": "NC_002208.1",
+   "NA": "NC_002209.1",
+   "M": "NC_002210.1",
+   "NS": "NC_002211.1"
+  },
+  "variants": [
+   {
+    "id": "victoria",
+    "name": "B/Victoria",
+    "accessions": {},
+    "nextclade": {
+     "HA": "nextstrain/flu/vic/ha/KX058884",
+     "NA": "nextstrain/flu/vic/na/CY073894"
+    }
+   }
+  ],
+  "strategy": "variant-matched",
+  "min_references": 2,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "PB1",
+     "accession": "NC_002204.1",
+     "length": 2368,
+     "title": "Influenza B virus RNA 1, complete sequence"
+    },
+    {
+     "segment": "PB2",
+     "accession": "NC_002205.1",
+     "length": 2313,
+     "title": "Influenza B virus (B/Lee/1940) segment 2, complete sequence"
+    },
+    {
+     "segment": "PA",
+     "accession": "NC_002206.1",
+     "length": 2204,
+     "title": "Influenza B virus (B/Lee/1940) segment 3, complete sequence"
+    },
+    {
+     "segment": "HA",
+     "accession": "NC_002207.1",
+     "length": 1882,
+     "title": "Influenza B virus (B/Lee/1940) segment 4, complete sequence"
+    },
+    {
+     "segment": "NP",
+     "accession": "NC_002208.1",
+     "length": 1841,
+     "title": "Influenza B virus (B/Lee/1940) segment 5, complete sequence"
+    },
+    {
+     "segment": "NA",
+     "accession": "NC_002209.1",
+     "length": 1557,
+     "title": "Influenza B virus (B/Lee/1940) segment 6, complete sequence"
+    },
+    {
+     "segment": "M",
+     "accession": "NC_002210.1",
+     "length": 1191,
+     "title": "Influenza B virus (B/Lee/1940) segment 7, complete sequence"
+    },
+    {
+     "segment": "NS",
+     "accession": "NC_002211.1",
+     "length": 1096,
+     "title": "Influenza B virus (B/Lee/1940) segment 8, complete sequence"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {
+   "HA": "nextstrain/flu/vic/ha/KX058884",
+   "NA": "nextstrain/flu/vic/na/CY073894"
+  },
+  "region_datasets": {},
+  "note": "Dataset names were checked against the Nextclade index on 2026-11-13; they change, so re-check with `genosuv pathogens check` or `nextclade dataset list`."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": true,
+  "note": "Multi-segment RT-PCR amplification of all eight segments is the usual method."
+ },
+ "protocols": [
+  "multi-segment RT-PCR",
+  "metagenomic"
+ ],
+ "flags": {
+  "reassortment": true
+ },
+ "programmes": [
+  "WHO Global Influenza Surveillance and Response System"
+ ],
+ "antigen": {
+  "gene": "hemagglutinin",
+  "product": "hemagglutinin",
+  "segment": "HA",
+  "derived_from": "NC_002207.1",
+  "protein_length": 584,
+  "protein": "MKAIIVLLMVVTSNADRICTGITSSNSPHVVKTATQGEVNVTGVIPLTTTPTKSHFANLKGTQTRGKLCPNCFNCTDLDVALGRPKCMGNTPSAKVSILHEVKPATSGCFPIMHDRTKIRQLPNLLRGYENIRLSTSNVINTETAPGGPYKVGTSGSCPNVANGNGFFNTMAWVIPKDNNKTAINPVTVEVPYICSEGEDQITVWGFHSDDKTQMERLYGDSNPQKFTSSANGVTTHYVSQIGGFPNQTEDEGLKQSGRIVVDYMVQKPGKTGTIVYQRGILLPQKVWCASGRSKVIKGSLPLIGEADCLHEKYGGLNKSKPYYTGEHAKAIGNCPIWVKTPLKLANGTKYRPPAKLLKERGFFGAIAGFLEGGWEGMIAGWHGYTSHGAHGVAVAADLKSTQEAINKITKNLNYLSELEVKNLQRLSGAMNELHDEILELDEKVDDLRADTISSQIELAVLLSNEGIINSEDEHLLALERKLKKMLGPSAVEIGNGCFETKHKCNQTCLDRIAAGTFNAGDFSLPTFDSLNITAASLNDDGLDNHTILLYYSTAASSLAVTLMIAIFIVYMVSRDNVSCSICL"
+ },
+ "reporting": {},
+ "annotation": [
+  {
+   "segment": "PB1",
+   "key": "CDS",
+   "gene": "PB1",
+   "product": "polymerase PB1",
+   "protein_id": "NP_056657.1",
+   "start": 21,
+   "end": 2279,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 752
+  },
+  {
+   "segment": "PB2",
+   "key": "CDS",
+   "gene": "PB2",
+   "product": "polymerase PB2",
+   "protein_id": "NP_056658.1",
+   "start": 1,
+   "end": 2313,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 770
+  },
+  {
+   "segment": "PA",
+   "key": "CDS",
+   "gene": "PA",
+   "product": "polymerase PA",
+   "protein_id": "NP_056659.1",
+   "start": 1,
+   "end": 2181,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 726
+  },
+  {
+   "segment": "HA",
+   "key": "CDS",
+   "gene": "HA",
+   "product": "hemagglutinin",
+   "protein_id": "NP_056660.1",
+   "start": 34,
+   "end": 1788,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 584
+  },
+  {
+   "segment": "NP",
+   "key": "CDS",
+   "gene": "NP",
+   "product": "nucleoprotein",
+   "protein_id": "NP_056661.1",
+   "start": 58,
+   "end": 1740,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 560
+  },
+  {
+   "segment": "NA",
+   "key": "CDS",
+   "gene": "NB",
+   "product": "NB protein",
+   "protein_id": "NP_056662.1",
+   "start": 47,
+   "end": 349,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 100
+  },
+  {
+   "segment": "NA",
+   "key": "CDS",
+   "gene": "NA",
+   "product": "neuraminidase",
+   "protein_id": "NP_056663.1",
+   "start": 54,
+   "end": 1454,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 466
+  },
+  {
+   "segment": "M",
+   "key": "CDS",
+   "gene": "M1",
+   "product": "matrix protein M1",
+   "protein_id": "NP_056664.1",
+   "start": 25,
+   "end": 771,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 248
+  },
+  {
+   "segment": "NS",
+   "key": "CDS",
+   "gene": "NEP",
+   "product": "nonstructural protein NS-2",
+   "protein_id": "NP_056665.1",
+   "start": 43,
+   "end": 1066,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 122
+  },
+  {
+   "segment": "NS",
+   "key": "CDS",
+   "gene": "NS1",
+   "product": "nonstructural protein NS-1",
+   "protein_id": "NP_056666.1",
+   "start": 43,
+   "end": 888,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 281
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "The RefSeq genome is the 1940 B/Lee laboratory strain, a poor reference for current viruses: give a panel of current references with each segment tagged.",
+  "The B/Yamagata lineage has not been confirmed in circulation since 2020; check current guidance before assuming it."
+ ]
+}

@@ -1,0 +1,287 @@
+{
+ "id": "rsv",
+ "name": "Respiratory syncytial virus (A and B)",
+ "short": "RSV",
+ "family": "Pneumoviridae (Orthopneumovirus)",
+ "category": "Respiratory",
+ "taxonomy": {
+  "taxid": "11250",
+  "organism": "human respiratory syncytial virus",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": false,
+ "regions": "Worldwide",
+ "genome_type": "ssRNA(-)",
+ "topology": "linear",
+ "genome": "ssRNA(-); about 15,222 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 15222,
+   "min_length": 14308,
+   "max_length": 16135,
+   "genes": [
+    "NS1",
+    "NS2",
+    "N",
+    "P",
+    "M",
+    "SH",
+    "G",
+    "F",
+    "M2",
+    "L"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Genotype and lineage (for example A.D.1)",
+  "pattern": null,
+  "note": "RSV genotype and lineage names are assigned with the Nextclade datasets; no pattern is used for panel labels."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_038235.1"
+  },
+  "variants": [
+   {
+    "id": "rsv-a",
+    "name": "RSV-A",
+    "accessions": {
+     "G": "NC_038235.1"
+    },
+    "nextclade": {
+     "G": "nextstrain/rsv/a/EPI_ISL_412866"
+    },
+    "lengths": {
+     "G": 15222
+    }
+   },
+   {
+    "id": "rsv-b",
+    "name": "RSV-B",
+    "accessions": {
+     "G": "NC_001781.1"
+    },
+    "nextclade": {
+     "G": "nextstrain/rsv/b/EPI_ISL_1653999"
+    },
+    "lengths": {
+     "G": 15225
+    }
+   }
+  ],
+  "strategy": "variant-matched",
+  "min_references": 2,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_038235.1",
+     "length": 15222,
+     "title": "Human respiratory syncytial virus isolate HRSV/A/USA/001/198X, complete genome"
+    },
+    {
+     "segment": "rsv-a:G",
+     "accession": "NC_038235.1",
+     "length": 15222,
+     "title": "Human respiratory syncytial virus isolate HRSV/A/USA/001/198X, complete genome"
+    },
+    {
+     "segment": "rsv-b:G",
+     "accession": "NC_001781.1",
+     "length": 15225,
+     "title": "Human orthopneumovirus Subgroup B, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {
+   "G": "nextstrain/rsv/a/EPI_ISL_412866"
+  },
+  "region_datasets": {},
+  "note": "Dataset names were checked against the Nextclade index on 2026-11-13; they change, so re-check with `genosuv pathogens check` or `nextclade dataset list`."
+ },
+ "target_regions": [
+  {
+   "name": "G gene",
+   "gene": "G",
+   "approx_length": 920,
+   "purpose": "traditional genotyping region"
+  }
+ ],
+ "amplicon": {
+  "typical": true,
+  "note": "Tiled-amplicon schemes exist for whole genomes; many laboratories sequence only the G gene."
+ },
+ "protocols": [
+  "tiled amplicon",
+  "G gene only",
+  "metagenomic"
+ ],
+ "flags": {},
+ "programmes": [],
+ "antigen": {
+  "gene": "F",
+  "product": "fusion glycoprotein",
+  "segment": "G",
+  "derived_from": "NC_038235.1",
+  "protein_length": 574,
+  "protein": "MELLILKANAITTILTAVTFCFASGQNITEEFYQSTCSAVSKGYLSALRTGWYTSVITIELSNIKENKCNGTDAKVKLIKQELDKYKNAVTELQLLMQSTPPTNNRARRELPRFMNYTLNNAKKTNVTLSKKRKRRFLVFLLGVGSAIASGVAVSKVLHLEGEVNKIKSALLSTNKALVSLSNGVSVLTSKVLDLKNYIDKQLLPIVNKQSCSISNIETVIEFQQKNNRLLEITREFSVNAGVTTPVSTYMLTNSELLSLINDMPITNDQKKLMSNNVQIVRQQSYSIMSIIKEEVLAYVVQLPLYGVIDTPCWKLHTSPLCTTNTKEGSNICLTRTDRGWYCDNAGSVSFFPQAETCKVQSNRVFCDTMNSLTLPSEINLCNVDIFNPKYDCKIMTSKTDVSSSVITSLGAIVSCYGKTKCTASNKNRGIIKTFSNGCDYVSNKGMDTVSVGNTLYYVNKQEGKSLYVKGEPIINFYDPLVFPSDEFDASISQVNEKINQSLAFIRKSDELLHNVNAGKSTTNIMITTIIIVIIVILLSLIAVGLLLYCKARSTPVTLSKDQLSGINNIAFSN"
+ },
+ "reporting": {},
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "NS1",
+   "product": "nonstructural protein 1",
+   "protein_id": "YP_009518850.1",
+   "start": 99,
+   "end": 518,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 139
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "NS2",
+   "product": "nonstructural protein 2",
+   "protein_id": "YP_009518851.1",
+   "start": 628,
+   "end": 1002,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 124
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "N",
+   "product": "nucleoprotein",
+   "protein_id": "YP_009518852.1",
+   "start": 1140,
+   "end": 2315,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 391
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "P",
+   "product": "phosphoprotein",
+   "protein_id": "YP_009518853.1",
+   "start": 2346,
+   "end": 3071,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 241
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "M",
+   "product": "matrix protein",
+   "protein_id": "YP_009518854.1",
+   "start": 3261,
+   "end": 4031,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 256
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "SH",
+   "product": "small hydrophobic protein",
+   "protein_id": "YP_009518855.1",
+   "start": 4303,
+   "end": 4497,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 64
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "G",
+   "product": "attachment glycoprotein",
+   "protein_id": "YP_009518856.1",
+   "start": 4688,
+   "end": 5584,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 298
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "F",
+   "product": "fusion glycoprotein",
+   "protein_id": "YP_009518857.1",
+   "start": 5661,
+   "end": 7385,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 574
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "M2",
+   "product": "M2-1 protein",
+   "protein_id": "YP_009518858.1",
+   "start": 7606,
+   "end": 8190,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 194
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "M2",
+   "product": "M2-2 protein",
+   "protein_id": "YP_009518859.1",
+   "start": 8159,
+   "end": 8431,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 90
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "L",
+   "product": "polymerase protein",
+   "protein_id": "YP_009518860.1",
+   "start": 8498,
+   "end": 14995,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 2165
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "RSV-A and RSV-B are different viruses (about 80 percent identical): choose the variant, or give a panel with both.",
+  "Samples that cover only the G gene are scored as REGION_ONLY."
+ ]
+}

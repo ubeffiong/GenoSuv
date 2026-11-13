@@ -28,7 +28,8 @@ def extract(workflows_dir) -> dict:
     Only the module files are read: main.nf's help text and error messages mention commands and
     flags that are not calls."""
     root = Path(workflows_dir)
-    text = "\n".join(p.read_text(encoding="utf-8") for p in sorted((root / "modules").glob("*.nf")))
+    files = sorted((root / "modules").glob("*.nf")) + sorted((root / "lib").glob("*.groovy"))     # lib/ builds some shell (the Nextclade runs)
+    text = "\n".join(p.read_text(encoding="utf-8") for p in files)
     calls: dict = {}
     for m in _CALL.finditer(text):
         sub = m.group(1)

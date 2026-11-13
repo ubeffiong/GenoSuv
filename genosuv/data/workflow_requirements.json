@@ -24,6 +24,7 @@
  "consensus-qc": [
   "--out",
   "--passed",
+  "--region-out",
   "--segments-out"
  ],
  "conservation": [
@@ -50,8 +51,7 @@
   "--outdir"
  ],
  "gpc": [
-  "--outdir",
-  "--ref-protein"
+  "--outdir"
  ],
  "hyphy-summary": [
   "--out",
@@ -88,6 +88,10 @@
  "negatives-audit": [
   "--mapstats",
   "--out"
+ ],
+ "nextclade-merge": [
+  "--out",
+  "--region-fasta"
  ],
  "onset-intervals": [
   "--out",

@@ -1,0 +1,370 @@
+{
+ "id": "dengue",
+ "name": "Dengue virus (serotypes 1 to 4)",
+ "short": "DENV",
+ "family": "Flaviviridae (Orthoflavivirus)",
+ "category": "Vector-borne",
+ "taxonomy": {
+  "taxid": "11060",
+  "organism": "dengue virus type 2",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Tropics worldwide, including West and East Africa",
+ "genome_type": "ssRNA(+)",
+ "topology": "linear",
+ "genome": "ssRNA(+); about 10,723 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 10723,
+   "min_length": 10079,
+   "max_length": 11366,
+   "genes": [
+    "C",
+    "prM",
+    "E",
+    "NS1",
+    "NS2A",
+    "NS2B",
+    "NS3",
+    "NS4A",
+    "NS4B",
+    "NS5"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Serotype and genotype (for example DENV-2 Cosmopolitan)",
+  "pattern": "^(?:DENV[\\s_-]*)?[1-4](?:[\\s_.-]?[A-Za-z0-9]+)*$",
+  "note": "Four serotypes, each with genotypes. A reference of the wrong serotype maps poorly (the serotypes differ by roughly 30 percent): choose the variant below."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_001474.2"
+  },
+  "variants": [
+   {
+    "id": "denv2",
+    "name": "DENV-2",
+    "accessions": {
+     "G": "NC_001474.2"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 10723
+    }
+   },
+   {
+    "id": "denv1",
+    "name": "DENV-1",
+    "accessions": {
+     "G": "NC_001477.1"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 10735
+    }
+   },
+   {
+    "id": "denv3",
+    "name": "DENV-3",
+    "accessions": {
+     "G": "NC_001475.2"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 10707
+    }
+   },
+   {
+    "id": "denv4",
+    "name": "DENV-4",
+    "accessions": {
+     "G": "NC_002640.1"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 10649
+    }
+   }
+  ],
+  "strategy": "variant-matched",
+  "min_references": 1,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_001474.2",
+     "length": 10723,
+     "title": "Dengue virus 2, complete genome"
+    },
+    {
+     "segment": "denv2:G",
+     "accession": "NC_001474.2",
+     "length": 10723,
+     "title": "Dengue virus 2, complete genome"
+    },
+    {
+     "segment": "denv1:G",
+     "accession": "NC_001477.1",
+     "length": 10735,
+     "title": "Dengue virus 1, complete genome"
+    },
+    {
+     "segment": "denv3:G",
+     "accession": "NC_001475.2",
+     "length": 10707,
+     "title": "Dengue virus 3, complete genome"
+    },
+    {
+     "segment": "denv4:G",
+     "accession": "NC_002640.1",
+     "length": 10649,
+     "title": "Dengue virus 4, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {
+   "G": "nextstrain/dengue/all"
+  },
+  "region_datasets": {},
+  "note": "Dataset names were checked against the Nextclade index on 2026-11-13; they change, so re-check with `genosuv pathogens check` or `nextclade dataset list`."
+ },
+ "target_regions": [
+  {
+   "name": "E gene",
+   "gene": "E",
+   "approx_length": 1485,
+   "purpose": "genotyping from the envelope gene"
+  }
+ ],
+ "amplicon": {
+  "typical": true,
+  "note": "Serotype-specific tiled-amplicon schemes exist; a multi-serotype scheme needs the matching reference per sample."
+ },
+ "protocols": [
+  "tiled amplicon",
+  "partial region",
+  "metagenomic"
+ ],
+ "flags": {
+  "high_diversity": true
+ },
+ "programmes": [],
+ "antigen": {
+  "gene": "envelope protein E",
+  "product": "envelope protein E",
+  "segment": "G",
+  "derived_from": "NC_001474.2",
+  "protein_length": 495,
+  "protein": "MRCIGMSNRDFVEGVSGGSWVDIVLEHGSCVTTMAKNKPTLDFELIKTEAKQPATLRKYCIEAKLTNTTTESRCPTQGEPSLNEEQDKRFVCKHSMVDRGWGNGCGLFGKGGIVTCAMFRCKKNMEGKVVQPENLEYTIVITPHSGEEHAVGNDTGKHGKEIKITPQSSITEAELTGYGTVTMECSPRTGLDFNEMVLLQMENKAWLVHRQWFLDLPLPWLPGADTQGSNWIQKETLVTFKNPHAKKQDVVVLGSQEGAMHTALTGATEIQMSSGNLLFTGHLKCRLRMDKLQLKGMSYSMCTGKFKVVKEIAETQHGTIVIRVQYEGDGSPCKIPFEIMDLEKRHVLGRLITVNPIVTEKDSPVNIEAEPPFGDSYIIIGVEPGQLKLNWFKKGSSIGQMFETTMRGAKRMAILGDTAWDFGSLGGVFTSIGKALHQVFGAIYGAAFSGVSWTMKILIGVIITWIGMNSRSTSLSVTLVLVGIVTLYLGVMVQA"
+ },
+ "reporting": {
+  "icd10": "A90",
+  "sormas_disease": "DENGUE"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "POLY",
+   "product": "polyprotein",
+   "protein_id": "NP_056776.2",
+   "start": 97,
+   "end": 10272,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 3391
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "anchored capsid protein ancC",
+   "protein_id": "NP_739581.2",
+   "start": 97,
+   "end": 438,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 114
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "capsid protein C",
+   "protein_id": "NP_739591.2",
+   "start": 97,
+   "end": 396,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 100
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "membrane glycoprotein precursor prM",
+   "protein_id": "NP_739582.2",
+   "start": 439,
+   "end": 936,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 166
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "protein pr",
+   "protein_id": "YP_009164954.1",
+   "start": 439,
+   "end": 711,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 91
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "membrane glycoprotein M",
+   "protein_id": "NP_739592.2",
+   "start": 712,
+   "end": 936,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 75
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "envelope protein E",
+   "protein_id": "NP_739583.2",
+   "start": 937,
+   "end": 2421,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 495
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS1",
+   "protein_id": "NP_739584.2",
+   "start": 2422,
+   "end": 3477,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 352
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS2A",
+   "protein_id": "NP_739585.2",
+   "start": 3478,
+   "end": 4131,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 218
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS2B",
+   "protein_id": "NP_739586.2",
+   "start": 4132,
+   "end": 4521,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 130
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS3",
+   "protein_id": "NP_739587.2",
+   "start": 4522,
+   "end": 6375,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 618
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS4A",
+   "protein_id": "NP_739588.2",
+   "start": 6376,
+   "end": 6756,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 127
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "protein 2K",
+   "protein_id": "NP_739593.2",
+   "start": 6757,
+   "end": 6825,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 23
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS4B",
+   "protein_id": "NP_739589.2",
+   "start": 6826,
+   "end": 7569,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 248
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "RNA-dependent RNA polymerase NS5",
+   "protein_id": "NP_739590.2",
+   "start": 7570,
+   "end": 10269,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 900
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "Dengue is four viruses. Pick the serotype first (or give a panel that holds all four and let each sample map to its nearest).",
+  "Samples sequenced over the E gene only are scored as REGION_ONLY."
+ ]
+}

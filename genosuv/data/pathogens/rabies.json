@@ -1,0 +1,175 @@
+{
+ "id": "rabies",
+ "name": "Rabies virus",
+ "short": "RABV",
+ "family": "Rhabdoviridae (Lyssavirus)",
+ "category": "Other zoonotic and enteric",
+ "taxonomy": {
+  "taxid": "11292",
+  "organism": "Lyssavirus rabies",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Worldwide; the burden is highest in Africa and Asia (dog-mediated)",
+ "genome_type": "ssRNA(-)",
+ "topology": "linear",
+ "genome": "ssRNA(-); about 11,932 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 11932,
+   "min_length": 11216,
+   "max_length": 12647,
+   "genes": [
+    "N",
+    "P",
+    "M",
+    "G",
+    "L"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Clade and lineage (for example Cosmopolitan, Africa 2, Africa 3)",
+  "pattern": null,
+  "note": "Clades are named descriptively, so no pattern is used."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_001542.1"
+  },
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 6,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_001542.1",
+     "length": 11932,
+     "title": "Rabies virus, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": "No dataset for this organism is in the current Nextclade index (checked 2026-11-13)."
+ },
+ "target_regions": [
+  {
+   "name": "N gene",
+   "gene": "N",
+   "approx_length": 1353,
+   "purpose": "the usual surveillance gene"
+  }
+ ],
+ "amplicon": {
+  "typical": false,
+  "note": "Most surveillance sequences the N gene, or part of it."
+ },
+ "protocols": [
+  "N gene only",
+  "whole-genome",
+  "metagenomic"
+ ],
+ "flags": {},
+ "programmes": [
+  "Zero by 30 (WHO, WOAH, FAO and Global Alliance for Rabies Control)"
+ ],
+ "antigen": {
+  "gene": "transmembrane glycoprotein G",
+  "product": "transmembrane glycoprotein G",
+  "segment": "G",
+  "derived_from": "NC_001542.1",
+  "protein_length": 524,
+  "protein": "MVPQALLFVPLLVFPLCFGKFPIYTIPDKLGPWSPIDIHHLSCPNNLVVEDEGCTNLSGFSYMELKVGYISAIKMNGFTCTGVVTEAETYTNFVGYVTTTFKRKHFRPTPDACRAAYNWKMAGDPRYEESLHNPYPDYHWLRTVKTTKESLVIISPSVADLDPYDRSLHSRVFPGGNCSGVAVSSTYCSTNHDYTIWMPENPRLGMSCDIFTNSRGKRASKGSETCGFVDERGLYKSLKGACKLKLCGVLGLRLMDGTWVAMQTSNETKWCPPGQLVNLHDFRSDEIEHLVVEELVKKREECLDALESIMTTKSVSFRRLSHLRKLVPGFGKAYTIFNKTLMEADAHYKSVRTWNEIIPSKGCLRVGGRCHPHVNGVFFNGIILGPDGNVLIPEMQSSLLQQHMELLVSSVIPLMHPLADPSTVFKNGDEAEDFVEVHLPDVHERISGVDLGLPNWGKYVLLSAGALTALMLIIFLMTCWRRVNRSEPTQHNLRGTGREVSVTPQSGKIISSWESYKSGGETGL"
+ },
+ "reporting": {
+  "icd10": "A82",
+  "sormas_disease": "RABIES"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "nucleoprotein N",
+   "protein_id": "NP_056793.1",
+   "start": 71,
+   "end": 1423,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 450
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "phosphoprotein M1",
+   "protein_id": "NP_056794.1",
+   "start": 1514,
+   "end": 2407,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 297
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "M2 protein",
+   "protein_id": "NP_056795.1",
+   "start": 2496,
+   "end": 3104,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 202
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "transmembrane glycoprotein G",
+   "protein_id": "NP_056796.1",
+   "start": 3318,
+   "end": 4892,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 524
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "L protein",
+   "protein_id": "NP_056797.1",
+   "start": 5418,
+   "end": 11846,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 2142
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "Samples are mostly from animals; the metadata columns are written for human cases.",
+  "Samples that cover only the N gene are scored as REGION_ONLY.",
+  "The RefSeq genome is a laboratory strain: use a panel of the regional clades."
+ ]
+}

@@ -203,7 +203,14 @@ process GPC_SELECTION {
     path 'selection_*'
     path 'dnds.tsv', optional: true
     script:
+    // Selection needs several sequences. With too few (low-coverage samples such as wastewater, or a gene the genomes do not cover)
+    // the step says so and ends cleanly: an analysis that cannot be done must not fail the run.
     """
+    N=\$(grep -c '>' gpc_proteins.faa || true)
+    if [ "\${N:-0}" -lt 4 ]; then
+      echo "Selection analysis skipped: only \${N:-0} sample(s) have the gene extracted; at least 4 are needed." | tee selection_SKIPPED.txt
+      exit 0
+    fi
     mafft ${ToolArgs.mafft(params)} --thread ${task.cpus} gpc_proteins.faa > prot.aln.fasta
     genosuv codon-align prot.aln.fasta gpc_cds.fasta --out codon.aln.fasta
     IQ=\$(command -v iqtree2 || command -v iqtree3 || command -v iqtree)
@@ -232,6 +239,10 @@ process GPC_STRUCTURE {
     script:
     def ep = epitopes.name != 'NO_FILE' ? "--epitopes ${epitopes}" : ''
     """
+    if [ \$(wc -l < gpc_site_frequencies.tsv) -lt 2 ]; then
+      echo "Structure colouring skipped: no sites were found (the gene was not extracted from any sample)." | tee gpc_variation.SKIPPED.txt
+      exit 0
+    fi
     genosuv structure gpc_site_frequencies.tsv ${ep} --model '${params.pdb_model}' --chain ${params.pdb_chain} --offset ${params.pdb_offset} --outdir .
     """
 }

@@ -177,10 +177,11 @@ def test_no_workflow_code_names_the_lassa_segments_any_more():
     assert "env.GENOSUV_PATHOGEN = params.pathogen" in cfg and "pathogen = 'lassa'" in cfg
 
 
-def test_lassa_only_steps_are_hidden_for_other_pathogens():
+def test_assay_and_gene_of_interest_steps_now_apply_to_every_pathogen():
     from genosuv import pipeline_steps
     by = {s["id"]: s for s in pipeline_steps.STEPS}
-    assert by["assays"]["pathogens"] == ["lassa"] and by["gpc"]["pathogens"] == ["lassa"]
+    assert by["assays"]["pathogens"] is None and by["gpc"]["pathogens"] is None       # no longer Lassa-only
+    assert "run_antigen" in by["gpc"]["params"] and "run_antigen" in by["gpc"]["gate"]["also"]
     assert by["qc"]["pathogens"] is None and by["pathogen"]["widget"] == "pathogen"
     assert pipeline_steps.STEPS[0]["id"] == "pathogen"                          # the user starts by choosing the organism
 

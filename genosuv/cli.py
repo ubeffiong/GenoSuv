@@ -109,15 +109,24 @@ def cmd_consensus_qc(a):
     if getattr(a, "passed", None):
         keep = {r["genome"] for r in rows if r["status"] in ("PASS", "PARTIAL")}
         write_fasta({k: v for k, v in g.items() if k in keep}, a.passed)
+    if getattr(a, "region_out", None):
+        # the called window of each REGION_ONLY sample (with a little margin), for the organism's region-level Nextclade dataset
+        part = {}
+        for r in rows:
+            if r["status"] == "REGION_ONLY":
+                lo, hi = max(0, int(r["region_start"]) - 1 - 25), int(r["region_end"]) + 25
+                part[r["genome"]] = g[r["genome"]][lo:hi]
+        write_fasta(part, a.region_out)
     if getattr(a, "segments_out", None):
         _w(genomes.segment_presence(rows), Path(a.segments_out))
     print(f"{len(rows)} genomes; " + ", ".join(f"{s}={sum(1 for r in rows if r['status'] == s)}"
-                                              for s in ("PASS", "PARTIAL", "FAIL")))
+                                              for s in ("PASS", "PARTIAL", "REGION_ONLY", "FAIL") if s != "REGION_ONLY" or any(r["status"] == s for r in rows)))
 
 
 def cmd_lineage(a):
     g = _load_all_fasta(a.fasta)
-    comp = {r["genome"]: r["completeness"] for r in _read(getattr(a, "consensus_qc", None))}
+    comp = {r["genome"]: (r.get("region_completeness") or r["completeness"]) if r.get("status") == "REGION_ONLY" else r["completeness"]
+            for r in _read(getattr(a, "consensus_qc", None))}                       # a region-only sample is judged on its region
     rows = genomes.lineage_screen(g, read_fasta(a.refs), k=a.k, completeness=comp or None,
                                   min_completeness=a.min_completeness)
     _w(rows, Path(a.out))
@@ -210,16 +219,23 @@ def cmd_cluster(a):
 
 
 def cmd_gpc(a):
-    raw = Path(a.ref_protein).read_text(encoding="utf-8", errors="replace").strip()
-    ref = "".join(l.strip() for l in raw.splitlines() if not l.startswith(">")).upper()
+    prof = pathogens.active()
+    if a.ref_protein:
+        raw = Path(a.ref_protein).read_text(encoding="utf-8", errors="replace").strip()
+        ref = "".join(l.strip() for l in raw.splitlines() if not l.startswith(">")).upper()
+    elif prof.antigen:
+        ref = prof.antigen["protein"].upper()              # the RefSeq protein stored in the profile
+    else:
+        raise SystemExit(f"no reference protein: give --ref-protein, or use a pathogen profile that has a gene of interest ({prof.name} has none)")
+    seg = (prof.antigen or {}).get("segment") or ("S" if "S" in prof.segment_ids else prof.primary)
     prots, cds = {}, {}
     for gid, seq in _load_all_fasta(a.fasta).items():
-        if genomes.detect_segment(gid, seq) != "S":
+        if genomes.detect_segment(gid, seq) != seg:
             continue
         r = gpc.extract_gpc(seq, ref)
         if r:
             prots[gid.split("|")[0]] = r["protein"]
-            cds[gid.split("|")[0]] = seq[r["nt_start"] - 1:r["nt_end"]]
+            cds[gid.split("|")[0]] = r["cds"]
     eps = gpc.load_epitopes(a.epitopes) if a.epitopes else None
     m, s, sites = gpc.analyse(prots, ref, eps)
     out = Path(a.outdir)
@@ -308,8 +324,11 @@ def cmd_summarize(a):
         pc = cq.get(sid, {}).get(pathogens.active().primary)
         row["completeness_primary"] = pc["completeness"] if pc else ""
         sts = [cq.get(sid, {}).get(s, {}).get("status") for s in seg_ids]
-        row["genome_status"] = ("PASS" if "PASS" in sts else "PARTIAL" if "PARTIAL" in sts
+        row["genome_status"] = ("PASS" if "PASS" in sts else "PARTIAL" if "PARTIAL" in sts else "REGION_ONLY" if "REGION_ONLY" in sts
                                 else "FAIL" if "FAIL" in sts else "NO_GENOME")
+        reg = next((cq[sid][s] for s in seg_ids if sid in cq and s in cq[sid] and cq[sid][s].get("status") == "REGION_ONLY"), None)
+        row["target_region"] = reg.get("target_region", "") if reg else ""
+        row["region_completeness"] = reg.get("region_completeness", "") if reg else ""
         have = [s for s in seg_ids if s in cq.get(sid, {})]
         row["segments_present"] = ",".join(have)
         row["segments_missing"] = ",".join(s for s in seg_ids if s not in have)
@@ -504,6 +523,7 @@ def main(argv=None):
     s = sp.add_parser("consensus-qc"); s.add_argument("fasta", nargs="+"); s.add_argument("--out", required=True)
     s.add_argument("--passed", help="also write the PASS/PARTIAL genomes to this FASTA")
     s.add_argument("--segments-out", help="also write a per-sample segment-presence table")
+    s.add_argument("--region-out", dest="region_out", help="also write the called window of each REGION_ONLY sample (target-region surveillance)")
     s.set_defaults(f=cmd_consensus_qc)
 
     s = sp.add_parser("lineage", help="nearest-reference screen vs panel (accession|label|segment); "
@@ -542,7 +562,7 @@ def main(argv=None):
     s.set_defaults(f=cmd_cluster, include_refs=False)
 
     s = sp.add_parser("gpc", help="GPC mutations/glycosites/epitope hits")
-    s.add_argument("fasta", nargs="+"); s.add_argument("--ref-protein", required=True)
+    s.add_argument("fasta", nargs="+"); s.add_argument("--ref-protein", help="reference protein FASTA; omitted: the pathogen profile's own gene of interest")
     s.add_argument("--epitopes"); s.add_argument("--outdir", required=True); s.set_defaults(f=cmd_gpc)
 
     s = sp.add_parser("pathogen", help="apply pre-set detection rule to Kraken2 reports")

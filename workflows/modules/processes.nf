@@ -225,10 +225,12 @@ process PATHOGEN_CALL {
 // calling all ignore them) before anything is counted. The primer BED names its contig by the scheme's reference accession;
 // it applies only when the reference chosen for the sample carries that accession (a panel for amplicon data normally holds
 // just the scheme's reference). Whatever happens is written to <sample>.primer_trim.tsv: a skipped trim is never silent.
-def primerClip(String sid, primers) {
+def primerClip(String sid, primers, String synonyms) {
+    // synonyms: "MN908947=NC_045512,..." - accessions of the same sequence (the primer schemes are published against the GenBank
+    // accession, the panel holds the RefSeq one), taken from the pathogen profile where they were checked to be identical.
     return """
         BEST_ACC=\$(echo "\$BEST" | cut -d'|' -f1)
-        awk -F'\\t' -v a="\$BEST_ACC" -v b="\$BEST" 'BEGIN{OFS="\\t"} {c=\$1; sub(/\\.[0-9]+\$/,"",c); x=a; sub(/\\.[0-9]+\$/,"",x); if (\$1==a || \$1==b || c==x) {\$1=b; print}}' ${primers} > primers_\$SEG.bed
+        awk -F'\\t' -v a="\$BEST_ACC" -v b="\$BEST" -v syn='${synonyms}' 'BEGIN{OFS="\\t"; n=split(syn,p,","); for(i=1;i<=n;i++){split(p[i],kv,"="); al[kv[1]]=kv[2]}} {c=\$1; sub(/\\.[0-9]+\$/,"",c); x=a; sub(/\\.[0-9]+\$/,"",x); y=c; if (c in al) y=al[c]; if (\$1==a || \$1==b || c==x || y==x) {\$1=b; print}}' ${primers} > primers_\$SEG.bed
         if [ -s primers_\$SEG.bed ]; then
           samtools ampliconclip --soft-clip --both-ends -b primers_\$SEG.bed -o \$SEG.clip.bam \$SEG.bam
           samtools sort -@2 -o \$SEG.bam \$SEG.clip.bam
@@ -243,7 +245,7 @@ def primerClip(String sid, primers) {
 process MAP_CONSENSUS {
     tag "$sid"
     cpus 4
-    publishDir "${params.outdir}/04_consensus", mode: 'copy', pattern: '*.{fasta,bam,bam.bai}'
+    publishDir "${params.outdir}/04_consensus", mode: 'copy', pattern: '*.{fasta,bam,bam.bai,primer_trim.tsv}'
     input:
     tuple val(sid), path(r1), path(r2)
     path refs
@@ -269,6 +271,7 @@ process MAP_CONSENSUS {
     def smq = ToolArgs.screenMapq(params)
     def mq  = ToolArgs.minMapq(params)
     def haveBed = primers.name != 'NO_FILE'
+    def syn = Pathogen.synonymList(params, workflow.projectDir)
     def pe = r2.name != 'NO_FILE' && r2.size() > 0
     def reads = pe ? "${r1} ${r2}" : "${r1}"                  // single-end: map the one file
     """
@@ -316,7 +319,7 @@ process MAP_CONSENSUS {
         samtools faidx ${refs} "\$BEST" > ref_\$SEG.fa
         samtools faidx ref_\$SEG.fa
         minimap2 -ax sr ${mx} -t ${task.cpus} ref_\$SEG.fa ${reads} | samtools sort -@2 -o \$SEG.bam -
-        ${haveBed ? primerClip(sid, primers) : ''}
+        ${haveBed ? primerClip(sid, primers, syn) : ''}
         samtools index \$SEG.bam
         # depth filters must match the mpileup that calls the variants, or the mask and the calls
         # disagree about which sites had evidence (-q 13 = mpileup's default min base quality)
@@ -411,6 +414,7 @@ process GENOME_QC {
     path 'consensus_qc.tsv',  emit: qc
     path 'lineage_screen.tsv', emit: lineage
     path 'segment_presence.tsv', emit: segments
+    path 'region_only.fasta', emit: regions
     path 'passed.fasta',      emit: passed
     path 'all_consensus.fasta'
     script:
@@ -420,10 +424,33 @@ process GENOME_QC {
     set -euo pipefail
     cat ${fastas} > all_consensus.fasta
     genosuv consensus-qc all_consensus.fasta --out consensus_qc.tsv \\
-        --passed passed.fasta --segments-out segment_presence.tsv
+        --passed passed.fasta --segments-out segment_presence.tsv --region-out region_only.fasta
     genosuv lineage all_consensus.fasta --refs ${refs} --out lineage_screen.tsv \\
         --consensus-qc consensus_qc.tsv --min-completeness ${params.lineage_min_completeness}
-    touch passed.fasta
+    touch passed.fasta region_only.fasta
+    """
+}
+
+// Nextclade with the pathogen's own datasets, downloaded for the run (needs internet in the task).
+// The datasets come from the pathogen profile (and the chosen variant); samples that cover only a target region are typed with
+// that region's dataset.
+process NEXTCLADE_AUTO {
+    publishDir "${params.outdir}/06_nextclade", mode: 'copy'
+    input:
+    path fastas
+    path regionfasta
+    output:
+    path 'nextclade_*.tsv', emit: tsv
+    path 'nextclade_calls.tsv', emit: calls
+    path 'nextclade_datasets.txt', emit: datasets
+    path 'nextclade_*.FAILED.txt', optional: true
+    script:
+    def runs = Pathogen.nextcladeAutoScript(params, workflow.projectDir, regionfasta.name)
+    """
+    set -euo pipefail
+    cat ${fastas} > all.fasta
+    genosuv split-segments all.fasta --outdir .
+    ${runs}
     """
 }
 
@@ -533,9 +560,10 @@ process GPC {
     path 'gpc_*', emit: files
     script:
     def ep = epitopes.name != 'NO_FILE' ? "--epitopes ${epitopes}" : ''
+    def rp = ref.name != 'NO_FILE' ? "--ref-protein ${ref}" : ''          // none given: the gene of interest in the pathogen profile
     """
     cat ${fastas} > all.fasta
-    genosuv gpc all.fasta --ref-protein ${ref} ${ep} --outdir .
+    genosuv gpc all.fasta ${rp} ${ep} --outdir .
     for f in gpc_*; do :; done
     """
 }

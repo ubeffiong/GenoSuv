@@ -1,0 +1,216 @@
+{
+ "id": "sudan-ebolavirus",
+ "name": "Sudan virus (Sudan ebolavirus)",
+ "short": "SUDV",
+ "family": "Filoviridae (Orthoebolavirus)",
+ "category": "Haemorrhagic fevers",
+ "taxonomy": {
+  "taxid": "186540",
+  "organism": "Sudan ebolavirus",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "East Africa (Uganda, South Sudan)",
+ "genome_type": "ssRNA(-)",
+ "topology": "linear",
+ "genome": "ssRNA(-); about 18,875 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 18875,
+   "min_length": 17365,
+   "max_length": 20385,
+   "genes": [
+    "NP",
+    "VP35",
+    "VP40",
+    "GP",
+    "VP30",
+    "VP24",
+    "L"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "No formal lineage scheme",
+  "pattern": null,
+  "note": "No curated lineage naming is used here."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_006432.1"
+  },
+  "variants": [],
+  "strategy": "single",
+  "min_references": 1,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_006432.1",
+     "length": 18875,
+     "title": "Sudan ebolavirus isolate Sudan virus/H.sapiens-tc/UGA/2000/Gulu-808892, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {
+   "G": "nextstrain/orthoebolavirus/sudv"
+  },
+  "region_datasets": {},
+  "note": "Dataset names were checked against the Nextclade index on 2026-11-13; they change, so re-check with `genosuv pathogens check` or `nextclade dataset list`."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": true,
+  "note": "Tiled-amplicon and metagenomic protocols are both used."
+ },
+ "protocols": [
+  "tiled amplicon",
+  "metagenomic"
+ ],
+ "flags": {},
+ "programmes": [],
+ "antigen": {
+  "gene": "GP",
+  "product": "spike glycoprotein",
+  "segment": "G",
+  "derived_from": "NC_006432.1",
+  "protein_length": 676,
+  "protein": "MGGLSLLQLPRDKFRKSSFFVWVIILFQKAFSMPLGVVTNSTLEVTEIDQLVCKDHLASTDQLKSVGLNLEGSGVSTDIPSATKRWGFRSGVPPKVVSYEAGEWAENCYNLEIKKPDGSECLPPPPDGVRGFPRCRYVHKAQGTGPCPGDYAFHKDGAFFLYDRLASTVIYRGVNFAEGVIAFLILAKPKETFLQSPPIREAVNYTENTSSYYATSYLEYEIENFGAQHSTTLFKIDNNTFVRLDRPHTPQFLFQLNDTIHLHQQLSNTTGRLIWTLDANINADIGEWAFWENKKNLSEQLRGEELSFEALSLNETEDDDAASSRITKGRISDRATRKYSDLVPKNSPGMVPLHIPEGETTLPSQNSTEGRRVGVNTQETITETAATIIGTNGNHMQISTIGIRPSSSQIPSSSPTTAPSPEAQTPTTHTSGPSVMATEEPTTPPGSSPGPTTEAPTLTTPENITTAVKTVLPQESTSNGLITSTVTGILGSLGLRKRSRRQTNTKATGKCNPNLHYWTAQEQHNAAGIAWIPYFGPGAEGIYTEGLMHNQNALVCGLRQLANETTQALQLFLRATTELRTYTILNRKAIDFLLRRWGGTCRILGPDCCIEPHDWTKNITDKINQIIHDFIDNPLPNQDNDDNWWTGWRQWIPAGIGITGIIIAIIALLCVCKLLC"
+ },
+ "reporting": {
+  "icd10": "A98.4",
+  "sormas_disease": "EVD"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "NP",
+   "product": "nucleoprotein",
+   "protein_id": "YP_138520.1",
+   "start": 458,
+   "end": 2674,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 738
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP35",
+   "product": "polymerase complex protein",
+   "protein_id": "YP_138521.1",
+   "start": 3138,
+   "end": 4127,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 329
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP40",
+   "product": "matrix protein",
+   "protein_id": "YP_138522.1",
+   "start": 4454,
+   "end": 5434,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 326
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "GP",
+   "product": "spike glycoprotein",
+   "protein_id": "YP_138523.1",
+   "start": 5998,
+   "end": 8027,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 676
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "GP",
+   "product": "small secreted glycoprotein",
+   "protein_id": "YP_138524.1",
+   "start": 5998,
+   "end": 7116,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 372
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "GP",
+   "product": "second secreted glycoprotein",
+   "protein_id": "YP_009246341.1",
+   "start": 5998,
+   "end": 6955,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 318
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP30",
+   "product": "minor nucleoprotein",
+   "protein_id": "YP_138525.1",
+   "start": 8441,
+   "end": 9307,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 288
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP24",
+   "product": "membrane-associated protein",
+   "protein_id": "YP_138526.1",
+   "start": 10299,
+   "end": 11054,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 251
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "L",
+   "product": "RNA-dependent RNA polymerase",
+   "protein_id": "YP_138527.1",
+   "start": 11535,
+   "end": 18167,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 2210
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "Outbreaks are small and infrequent, so there are few public genomes: a one-reference panel is the norm.",
+  "Do not map Sudan virus reads to a Zaire ebolavirus reference."
+ ]
+}

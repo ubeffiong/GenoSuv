@@ -1,0 +1,215 @@
+{
+ "id": "bundibugyo-ebolavirus",
+ "name": "Bundibugyo virus (Bundibugyo ebolavirus)",
+ "short": "BDBV",
+ "family": "Filoviridae (Orthoebolavirus)",
+ "category": "Haemorrhagic fevers",
+ "taxonomy": {
+  "taxid": "565995",
+  "organism": "Bundibugyo virus",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Central and East Africa (DR Congo, Uganda)",
+ "genome_type": "ssRNA(-)",
+ "topology": "linear",
+ "genome": "ssRNA(-); about 18,940 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 18940,
+   "min_length": 17424,
+   "max_length": 20455,
+   "genes": [
+    "NP",
+    "VP35",
+    "VP40",
+    "GP",
+    "VP30",
+    "VP24",
+    "L"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "No formal lineage scheme",
+  "pattern": null,
+  "note": "No curated lineage naming is used here."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_014373.1"
+  },
+  "variants": [],
+  "strategy": "single",
+  "min_references": 1,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_014373.1",
+     "length": 18940,
+     "title": "Bundibugyo ebolavirus, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {
+   "G": "nextstrain/orthoebolavirus/bdbv"
+  },
+  "region_datasets": {},
+  "note": "Dataset names were checked against the Nextclade index on 2026-11-13; they change, so re-check with `genosuv pathogens check` or `nextclade dataset list`."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": true,
+  "note": "Tiled-amplicon and metagenomic protocols are both used."
+ },
+ "protocols": [
+  "tiled amplicon",
+  "metagenomic"
+ ],
+ "flags": {},
+ "programmes": [],
+ "antigen": {
+  "gene": "GP",
+  "product": "spike glycoprotein",
+  "segment": "G",
+  "derived_from": "NC_014373.1",
+  "protein_length": 676,
+  "protein": "MVTSGILQLPRERFRKTSFFVWVIILFHKVFPIPLGVVHNNTLQVSDIDKLVCRDKLSSTSQLKSVGLNLEGNGVATDVPTATKRWGFRAGVPPKVVNYEAGEWAENCYNLDIKKADGSECLPEAPEGVRGFPRCRYVHKVSGTGPCPEGYAFHKEGAFFLYDRLASTIIYRSTTFSEGVVAFLILPETKKDFFQSPPLHEPANMTTDPSSYYHTVTLNYVADNFGTNMTNFLFQVDHLTYVQLEPRFTPQFLVQLNETIYTNGRRSNTTGTLIWKVNPTVDTGVGEWAFWENKKNFTKTLSSEELSVIFVPRAQDPGSNQKTKVTPTSFANNQTSKNHEDLVPEDPASVVQVRDLQRENTVPTPPPDTVPTTLIPDTMEEQTTSHYEPPNISRNHQERNNTAHPETLANNPPDNTTPSTPPQDGERTSSHTTPSPRPVPTSTIHPTTRETHIPTTMTTSHDTDSNRPNPIDISESTEPGPLTNTTRGAANLLTGSRRTRREITLRTQAKCNPNLHYWTTQDEGAAIGLAWIPYFGPAAEGIYTEGIMHNQNGLICGLRQLANETTQALQLFLRATTELRTFSILNRKAIDFLLQRWGGTCHILGPDCCIEPHDWTKNITDKIDQIIHDFIDKPLPDQTDNDNWWTGWRQWVPAGIGITGVIIAVIALLCICKFLL"
+ },
+ "reporting": {
+  "icd10": "A98.4",
+  "sormas_disease": "EVD"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "NP",
+   "product": "nucleoprotein",
+   "protein_id": "YP_003815432.1",
+   "start": 458,
+   "end": 2677,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 739
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP35",
+   "product": "polymerase complex protein",
+   "protein_id": "YP_003815433.1",
+   "start": 3108,
+   "end": 4133,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 341
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP40",
+   "product": "matrix protein",
+   "protein_id": "YP_003815434.1",
+   "start": 4461,
+   "end": 5441,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 326
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "GP",
+   "product": "spike glycoprotein",
+   "protein_id": "YP_003815435.1",
+   "start": 6021,
+   "end": 8050,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 676
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "GP",
+   "product": "small secreted glycoprotein",
+   "protein_id": "YP_003815436.1",
+   "start": 6021,
+   "end": 7142,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 373
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "GP",
+   "product": "second secreted glycoprotein",
+   "protein_id": "YP_003815437.1",
+   "start": 6021,
+   "end": 6930,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 302
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP30",
+   "product": "minor nucleoprotein",
+   "protein_id": "YP_003815438.1",
+   "start": 8496,
+   "end": 9365,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 289
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "VP24",
+   "product": "membrane-associated protein",
+   "protein_id": "YP_003815439.1",
+   "start": 10335,
+   "end": 11090,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 251
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "L",
+   "product": "RNA-dependent RNA polymerase",
+   "protein_id": "YP_003815440.1",
+   "start": 11567,
+   "end": 18199,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 2210
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "Few public genomes exist; do not map Bundibugyo virus reads to a Zaire ebolavirus reference."
+ ]
+}

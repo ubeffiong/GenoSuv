@@ -1,0 +1,252 @@
+{
+ "id": "hcv",
+ "name": "Hepatitis C virus",
+ "short": "HCV",
+ "family": "Flaviviridae (Hepacivirus)",
+ "category": "Hepatitis and blood-borne",
+ "taxonomy": {
+  "taxid": "41856",
+  "organism": "Hepatitis C virus genotype 1",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Worldwide; genotypes 1, 2, 4 and 5 are common in Africa",
+ "genome_type": "ssRNA(+)",
+ "topology": "linear",
+ "genome": "ssRNA(+); about 9,646 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 9646,
+   "min_length": 8874,
+   "max_length": 10417,
+   "genes": [
+    "Core",
+    "E1",
+    "E2",
+    "NS3",
+    "NS5A",
+    "NS5B"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Genotype (1 to 8) and subtype (for example 1a, 4a)",
+  "pattern": "^[1-8][a-z]?$",
+  "note": "Genotypes differ by 30 percent or more; subtypes by 15 to 30 percent."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_004102.1"
+  },
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 10,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_004102.1",
+     "length": 9646,
+     "title": "Hepatitis C virus genotype 1, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": "No dataset for this organism is in the current Nextclade index (checked 2026-11-13)."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": true,
+  "note": "Genotype-specific amplicon methods are common."
+ },
+ "protocols": [
+  "amplicon",
+  "metagenomic",
+  "hybrid capture"
+ ],
+ "flags": {
+  "high_diversity": true,
+  "recombination": true
+ },
+ "programmes": [],
+ "antigen": {
+  "gene": "envelope protein E2",
+  "product": "envelope protein E2",
+  "segment": "G",
+  "derived_from": "NC_004102.1",
+  "protein_length": 363,
+  "protein": "ETHVTGGSAGRTTAGLVGLLTPGAKQNIQLINTNGSWHINSTALNCNESLNTGWLAGLFYQHKFNSSGCPERLASCRRLTDFAQGWGPISYANGSGLDERPYCWHYPPRPCGIVPAKSVCGPVYCFTPSPVVVGTTDRSGAPTYSWGANDTDVFVLNNTRPPLGNWFGCTWMNSTGFTKVCGAPPCVIGGVGNNTLLCPTDCFRKHPEATYSRCGSGPWITPRCMVDYPYRLWHYPCTINYTIFKVRMYVGGVEHRLEAACNWTRGERCDLEDRDRSELSPLLLSTTQWQVLPCSFTTLPALSTGLIHLHQNIVDVQYLYGVGSSIASWAIKWEYVVLLFLLLADARVCSCLWMMLLISQAEA"
+ },
+ "reporting": {
+  "icd10": "B17.1"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "POLY",
+   "product": "polyprotein",
+   "protein_id": "NP_671491.1",
+   "start": 342,
+   "end": 9377,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 3011
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "core protein",
+   "protein_id": "NP_751919.1",
+   "start": 342,
+   "end": 914,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 191
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "envelope protein E1",
+   "protein_id": "NP_751920.1",
+   "start": 915,
+   "end": 1490,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 192
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "envelope protein E2",
+   "protein_id": "NP_751921.1",
+   "start": 1491,
+   "end": 2579,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 363
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "protein p7",
+   "protein_id": "NP_751922.1",
+   "start": 2580,
+   "end": 2768,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 63
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS2",
+   "protein_id": "NP_751923.1",
+   "start": 2769,
+   "end": 3419,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 217
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "protease/helicase protein NS3",
+   "protein_id": "NP_803144.1",
+   "start": 3420,
+   "end": 5312,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 631
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS4A",
+   "protein_id": "NP_751925.1",
+   "start": 5313,
+   "end": 5474,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 54
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS4B",
+   "protein_id": "NP_751926.1",
+   "start": 5475,
+   "end": 6257,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 261
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS5A",
+   "protein_id": "NP_751927.1",
+   "start": 6258,
+   "end": 7601,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 448
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "RNA-dependent RNA polymerase NS5B",
+   "protein_id": "NP_751928.1",
+   "start": 7602,
+   "end": 9374,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 591
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "POLY",
+   "product": "protein F",
+   "protein_id": "NP_803170.1",
+   "start": 342,
+   "end": 828,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 161
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "The RefSeq genome is genotype 1a. Reads of other genotypes map poorly: give a panel with every genotype you expect and let each sample map to its nearest.",
+  "Genotyping is usually done on NS5B or core/E1 regions rather than whole genomes."
+ ]
+}

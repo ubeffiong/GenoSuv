@@ -1,0 +1,332 @@
+{
+ "id": "west-nile",
+ "name": "West Nile virus",
+ "short": "WNV",
+ "family": "Flaviviridae (Orthoflavivirus)",
+ "category": "Vector-borne",
+ "taxonomy": {
+  "taxid": "11082",
+  "organism": "West Nile virus",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Africa, the Mediterranean, Europe, the Middle East and the Americas",
+ "genome_type": "ssRNA(+)",
+ "topology": "linear",
+ "genome": "ssRNA(+); about 11,029 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 11029,
+   "min_length": 10367,
+   "max_length": 11690,
+   "genes": [
+    "C",
+    "prM",
+    "E",
+    "NS1",
+    "NS5"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Lineage (1 to 9) and clade",
+  "pattern": "^(?:lineage[\\s_-]*)?[1-9][a-z]?$",
+  "note": "Lineages 1 and 2 are the most common causes of human disease."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_009942.1"
+  },
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 3,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_009942.1",
+     "length": 11029,
+     "title": "West Nile virus lineage 1, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {
+   "G": "nextstrain/wnv/all-lineages"
+  },
+  "region_datasets": {},
+  "note": "Dataset names were checked against the Nextclade index on 2026-11-13; they change, so re-check with `genosuv pathogens check` or `nextclade dataset list`."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": true,
+  "note": "Tiled-amplicon schemes exist."
+ },
+ "protocols": [
+  "tiled amplicon",
+  "metagenomic"
+ ],
+ "flags": {},
+ "programmes": [],
+ "antigen": {
+  "gene": "envelope protein E",
+  "product": "envelope protein E",
+  "segment": "G",
+  "derived_from": "NC_009942.1",
+  "protein_length": 501,
+  "protein": "FNCLGMSNRDFLEGVSGATWVDLVLEGDSCVTIMSKDKPTIDVKMMNMEAANLAEVRSYCYLATVSDLSTKAACPTMGEAHNDKRADPAFVCRQGVVDRGWGNGCGLFGKGSIDTCAKFACSTKAIGRTILKENIKYEVAIFVHGPTTVESHGNYSTQVGATQAGRLSITPAAPSYTLKLGEYGEVTVDCEPRSGIDTNAYYVMTVGTKTFLVHREWFMDLNLPWSSAGSTVWRNRETLMEFEEPHATKQSVIALGSQEGALHQALAGAIPVEFSSNTVKLTSGHLKCRVKMEKLQLKGTTYGVCSKAFKFLGTPADTGHGTVVLELQYTGTDGPCKVPISSVASLNDLTPVGRLVTVNPFVSVATANAKVLIELEPPFGDSYIVVGRGEQQINHHWHKSGSSIGKAFTTTLKGAQRLAALGDTAWDFGSVGGVFTSVGKAVHQVFGGAFRSLFGGMSWITQGLLGALLLWMGINARDRSIALTFLAVGGVLLFLSVNVHA"
+ },
+ "reporting": {
+  "icd10": "A92.3"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "POLY",
+   "product": "polyprotein",
+   "protein_id": "YP_001527877.1",
+   "start": 97,
+   "end": 10398,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 3433
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "anchored capsid protein ancC",
+   "protein_id": "YP_005097850.1",
+   "start": 97,
+   "end": 465,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 123
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "capsid protein C",
+   "protein_id": "YP_001527878.1",
+   "start": 97,
+   "end": 411,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 105
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "membrane glycoprotein precursor prM",
+   "protein_id": "YP_001527879.1",
+   "start": 466,
+   "end": 966,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 167
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "protein pr",
+   "protein_id": "YP_009164953.1",
+   "start": 466,
+   "end": 741,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 92
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "membrane glycoprotein M",
+   "protein_id": "YP_001527879.1",
+   "start": 742,
+   "end": 966,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 75
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "envelope protein E",
+   "protein_id": "YP_001527880.1",
+   "start": 967,
+   "end": 2469,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 501
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS1",
+   "protein_id": "YP_001527881.1",
+   "start": 2470,
+   "end": 3525,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 352
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS2A",
+   "protein_id": "YP_001527882.1",
+   "start": 3526,
+   "end": 4218,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 231
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS2B",
+   "protein_id": "YP_001527883.1",
+   "start": 4219,
+   "end": 4611,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 131
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS3",
+   "protein_id": "YP_001527884.1",
+   "start": 4612,
+   "end": 6468,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 619
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS4A",
+   "protein_id": "YP_001527885.1",
+   "start": 6469,
+   "end": 6846,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 126
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "protein 2K",
+   "protein_id": "YP_001527885.1",
+   "start": 6847,
+   "end": 6915,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 23
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS4B",
+   "protein_id": "YP_001527886.1",
+   "start": 6916,
+   "end": 7680,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 255
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "RNA-dependent RNA polymerase NS5",
+   "protein_id": "YP_001527887.1",
+   "start": 7681,
+   "end": 10395,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 905
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "POLY",
+   "product": "truncated polyprotein WARF4",
+   "protein_id": "YP_009246337.1",
+   "start": 97,
+   "end": 7757,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 2553
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "N-NS4B/WARF4",
+   "protein_id": "YP_009246339.1",
+   "start": 6916,
+   "end": 7754,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 279
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "POLY",
+   "product": "truncated polyprotein NS1 prime",
+   "protein_id": "YP_006485883.2",
+   "start": 97,
+   "end": 3683,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 1195
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "POLY",
+   "product": "nonstructural protein NS1 prime",
+   "protein_id": "YP_009246338.1",
+   "start": 2470,
+   "end": 3680,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 403
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "The RefSeq genome is lineage 1; lineage 2 differs by more than ten percent, so use a panel with both."
+ ]
+}

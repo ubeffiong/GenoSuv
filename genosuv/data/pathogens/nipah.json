@@ -1,0 +1,209 @@
+{
+ "id": "nipah",
+ "name": "Nipah virus",
+ "short": "NiV",
+ "family": "Paramyxoviridae (Henipavirus)",
+ "category": "Other zoonotic and enteric",
+ "taxonomy": {
+  "taxid": "3052225",
+  "organism": "Henipavirus nipahense",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": false,
+ "regions": "South and South-East Asia (Bangladesh, India, Malaysia)",
+ "genome_type": "ssRNA(-)",
+ "topology": "linear",
+ "genome": "ssRNA(-); about 18,246 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 18246,
+   "min_length": 17151,
+   "max_length": 19340,
+   "genes": [
+    "N",
+    "P",
+    "M",
+    "F",
+    "G",
+    "L"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Genotype (Bangladesh, Malaysia)",
+  "pattern": null,
+  "note": "Genotypes are named descriptively, so no pattern is used."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_002728.1"
+  },
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 2,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_002728.1",
+     "length": 18246,
+     "title": "Nipah virus, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": "No dataset for this organism is in the current Nextclade index (checked 2026-11-13)."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": true,
+  "note": "Tiled-amplicon and metagenomic protocols both exist."
+ },
+ "protocols": [
+  "tiled amplicon",
+  "metagenomic"
+ ],
+ "flags": {},
+ "programmes": [],
+ "antigen": {
+  "gene": "G",
+  "product": "attachment glycoprotein",
+  "segment": "G",
+  "derived_from": "NC_002728.1",
+  "protein_length": 602,
+  "protein": "MPAENKKVRFENTTSDKGKIPSKVIKSYYGTMDIKKINEGLLDSKILSAFNTVIALLGSIVIIVMNIMIIQNYTRSTDNQAVIKDALQGIQQQIKGLADKIGTEIGPKVSLIDTSSTITIPANIGLLGSKISQSTASINENVNEKCKFTLPPLKIHECNISCPNPLPFREYRPQTEGVSNLVGLPNNICLQKTSNQILKPKLISYTLPVVGQSGTCITDPLLAMDEGYFAYSHLERIGSCSRGVSKQRIIGVGEVLDRGDEVPSLFMTNVWTPPNPNTVYHCSAVYNNEFYYVLCAVSTVGDPILNSTYWSGSLMMTRLAVKPKSNGGGYNQHQLALRSIEKGRYDKVMPYGPSGIKQGDTLYFPAVGFLVRTEFKYNDSNCPITKCQYSKPENCRLSMGIRPNSHYILRSGLLKYNLSDGENPKVVFIEISDQRLSIGSPSKIYDSLGQPVFYQASFSWDTMIKFGDVLTVNPLVVNWRNNTVISRPGQSQCPRFNTCPEICWEGVYNDAFLIDRINWISAGVFLDSNQTAENPVFTVFKDNEILYRAQLASEDTNAQKTITNCFLLKNKIWCISLVEIYDTGDNVIRPKLFAVKIPEQCT"
+ },
+ "reporting": {},
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "N",
+   "product": "nucleocapsid protein",
+   "protein_id": "NP_112021.1",
+   "start": 113,
+   "end": 1711,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 532
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "P phosphoprotein",
+   "protein_id": "NP_112022.1",
+   "start": 2406,
+   "end": 4535,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 709
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "V protein",
+   "protein_id": "NP_112023.1",
+   "start": 2406,
+   "end": 3775,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 456
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "W protein",
+   "protein_id": "YP_007188592.1",
+   "start": 2406,
+   "end": 3757,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 449
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "",
+   "product": "C protein",
+   "protein_id": "NP_112024.1",
+   "start": 2428,
+   "end": 2928,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 166
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "M",
+   "product": "matrix protein",
+   "protein_id": "NP_112025.1",
+   "start": 5108,
+   "end": 6166,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 352
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "F",
+   "product": "fusion protein",
+   "protein_id": "NP_112026.1",
+   "start": 6654,
+   "end": 8294,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 546
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "G",
+   "product": "attachment glycoprotein",
+   "protein_id": "NP_112027.1",
+   "start": 8943,
+   "end": 10751,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 602
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "L",
+   "product": "polymerase",
+   "protein_id": "NP_112028.1",
+   "start": 11412,
+   "end": 18146,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 2244
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "The RefSeq genome is the Malaysia genotype; the Bangladesh genotype differs by several percent."
+ ]
+}

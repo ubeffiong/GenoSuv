@@ -1,0 +1,222 @@
+{
+ "id": "norovirus",
+ "name": "Norovirus (genogroup II)",
+ "short": "NoV",
+ "family": "Caliciviridae (Norovirus)",
+ "category": "Other zoonotic and enteric",
+ "taxonomy": {
+  "taxid": "122929",
+  "organism": "Norovirus GII",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": false,
+ "regions": "Worldwide",
+ "genome_type": "ssRNA(+)",
+ "topology": "linear",
+ "genome": "ssRNA(+); about 7,567 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 7567,
+   "min_length": 6961,
+   "max_length": 8172,
+   "genes": [
+    "ORF1",
+    "ORF2",
+    "ORF3"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Genotype (for example GII.4, GII.17) with polymerase type (P16, P31)",
+  "pattern": null,
+  "note": "Norovirus is typed on both the polymerase and capsid regions; no pattern is used."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_039477.1"
+  },
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 8,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_039477.1",
+     "length": 7567,
+     "title": "Norovirus GII, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": "No dataset for this organism is in the current Nextclade index (checked 2026-11-13)."
+ },
+ "target_regions": [
+  {
+   "name": "RdRp-VP1 junction",
+   "gene": "ORF1/ORF2",
+   "approx_length": 400,
+   "purpose": "dual typing region"
+  }
+ ],
+ "amplicon": {
+  "typical": true,
+  "note": "Short typing regions are commonly amplified; whole-genome methods exist."
+ },
+ "protocols": [
+  "junction amplicon",
+  "whole-genome",
+  "metagenomic"
+ ],
+ "flags": {
+  "high_diversity": true,
+  "recombination": true
+ },
+ "programmes": [
+  "CaliciNet and NoroNet"
+ ],
+ "antigen": {
+  "gene": "VP1",
+  "product": "VP1",
+  "segment": "G",
+  "derived_from": "NC_039477.1",
+  "protein_length": 540,
+  "protein": "MKMASSDANPSDGSAANLVPEVNNEVMALEPVVGAAIAAPVAGQQNVIDPWIRNNFVQAPGGEFTVSPRNAPGEILWSAPLGPDLNPYLSHLARMYNGYAGGFEVQVILAGNAFTAGKIIFAAVPPNFPTEGLSPSQVTMFPHIIVDVRQLEPVLIPLPDVRNNFYHYNQSNDSTIKLIAMLYTPLRANNAGDDVFTVSCRVLTRPSPDFDFIFLVPPTVESRTKPFSVPVLTVEEMTNSRFPIPLEKLFTGPSSAFVVQPQNGRCTTDGVLLGTTQLSPVNICTFRGDVTHITGSRNYTMNLASQNWNNYDPTEEIPAPLGTPDFVGKIQGMLTQTTRTDGSTRGHKATVYTGSADFAPKLGRVQFETDTDHDFEANQNTKFTPVGVIQDGSTTHRNEPQQWVLPSYSGRNTHNVHLAPAVAPTFPGEQLLFFRSTMPGCSGYPNMDLDCLLPQEWVQYFYQEAAPAQSDVALLRFVNPDTGRVLFECKLHKSGYVTVAHTGQHDLVIPPNGYFRFDSWVNQFYTLAPMGNGTGRRRVV"
+ },
+ "reporting": {
+  "icd10": "A08.1"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "ORF1",
+   "product": "nonstructural polyprotein",
+   "protein_id": "YP_009518841.1",
+   "start": 5,
+   "end": 5104,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 1699
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1",
+   "product": "p48",
+   "protein_id": "YP_009518844.1",
+   "start": 5,
+   "end": 1000,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 332
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1",
+   "product": "NTPase",
+   "protein_id": "YP_009518845.1",
+   "start": 1001,
+   "end": 2098,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 366
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1",
+   "product": "p22",
+   "protein_id": "YP_009518846.1",
+   "start": 2099,
+   "end": 2629,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 177
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1",
+   "product": "VPg",
+   "protein_id": "YP_009518847.1",
+   "start": 2630,
+   "end": 3028,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 133
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1",
+   "product": "Pro",
+   "protein_id": "YP_009518848.1",
+   "start": 3029,
+   "end": 3571,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 181
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "ORF1",
+   "product": "RdRp",
+   "protein_id": "YP_009518849.1",
+   "start": 3572,
+   "end": 5101,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 510
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "ORF2",
+   "product": "VP1",
+   "protein_id": "YP_009518842.1",
+   "start": 5085,
+   "end": 6707,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 540
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "ORF3",
+   "product": "VP2",
+   "protein_id": "YP_009518843.1",
+   "start": 6707,
+   "end": 7513,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 268
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "Norovirus recombines at the ORF1/ORF2 junction, so one genome can carry two types.",
+  "Samples that cover only the typing region are scored as REGION_ONLY."
+ ]
+}

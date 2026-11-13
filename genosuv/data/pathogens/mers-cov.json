@@ -1,0 +1,545 @@
+{
+ "id": "mers-cov",
+ "name": "MERS coronavirus",
+ "short": "MERS-CoV",
+ "family": "Coronaviridae (Merbecovirus)",
+ "category": "Respiratory",
+ "taxonomy": {
+  "taxid": "1335626",
+  "organism": "Middle East respiratory syndrome-related coronavirus",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": false,
+ "regions": "Arabian Peninsula; camels in Africa carry related viruses",
+ "genome_type": "ssRNA(+)",
+ "topology": "linear",
+ "genome": "ssRNA(+); about 30,119 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 30119,
+   "min_length": 28311,
+   "max_length": 31926,
+   "genes": [
+    "ORF1ab",
+    "S",
+    "N"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "Clade (A, B, C)",
+  "pattern": "^(?:clade[\\s_-]*)?[A-C]\\d?$",
+  "note": "Clades are named descriptively; sub-clade names are not recognised."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_019843.3"
+  },
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 3,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_019843.3",
+     "length": 30119,
+     "title": "Middle East respiratory syndrome-related coronavirus isolate HCoV-EMC/2012, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {},
+  "region_datasets": {},
+  "note": "No dataset for this organism is in the current Nextclade index (checked 2026-11-13)."
+ },
+ "target_regions": [],
+ "amplicon": {
+  "typical": true,
+  "note": "Tiled-amplicon schemes exist."
+ },
+ "protocols": [
+  "tiled amplicon",
+  "metagenomic"
+ ],
+ "flags": {
+  "recombination": true
+ },
+ "programmes": [],
+ "antigen": {
+  "gene": "S$|spike",
+  "product": "spike protein",
+  "segment": "G",
+  "derived_from": "NC_019843.3",
+  "protein_length": 1353,
+  "protein": "MIHSVFLLMFLLTPTESYVDVGPDSVKSACIEVDIQQTFFDKTWPRPIDVSKADGIIYPQGRTYSNITITYQGLFPYQGDHGDMYVYSAGHATGTTPQKLFVANYSQDVKQFANGFVVRIGAAANSTGTVIISPSTSATIRKIYPAFMLGSSVGNFSDGKMGRFFNHTLVLLPDGCGTLLRAFYCILEPRSGNHCPAGNSYTSFATYHTPATDCSDGNYNRNASLNSFKEYFNLRNCTFMYTYNITEDEILEWFGITQTAQGVHLFSSRYVDLYGGNMFQFATLPVYDTIKYYSIIPHSIRSIQSDRKAWAAFYVYKLQPLTFLLDFSVDGYIRRAIDCGFNDLSQLHCSYESFDVESGVYSVSSFEAKPSGSVVEQAEGVECDFSPLLSGTPPQVYNFKRLVFTNCNYNLTKLLSLFSVNDFTCSQISPAAIASNCYSSLILDYFSYPLSMKSDLSVSSAGPISQFNYKQSFSNPTCLILATVPHNLTTITKPLKYSYINKCSRLLSDDRTEVPQLVNANQYSPCVSIVPSTVWEDGDYYRKQLSPLEGGGWLVASGSTVAMTEQLQMGFGITVQYGTDTNSVCPKLEFANDTKIASQLGNCVEYSLYGVSGRGVFQNCTAVGVRQQRFVYDAYQNLVGYYSDDGNYYCLRACVSVPVSVIYDKETKTHATLFGSVACEHISSTMSQYSRSTRSMLKRRDSTYGPLQTPVGCVLGLVNSSLFVEDCKLPLGQSLCALPDTPSTLTPRSVRSVPGEMRLASIAFNHPIQVDQLNSSYFKLSIPTNFSFGVTQEYIQTTIQKVTVDCKQYVCNGFQKCEQLLREYGQFCSKINQALHGANLRQDDSVRNLFASVKSSQSSPIIPGFGGDFNLTLLEPVSISTGSRSARSAIEDLLFDKVTIADPGYMQGYDDCMQQGPASARDLICAQYVAGYKVLPPLMDVNMEAAYTSSLLGSIAGVGWTAGLSSFAAIPFAQSIFYRLNGVGITQQVLSENQKLIANKFNQALGAMQTGFTTTNEAFQKVQDAVNNNAQALSKLASELSNTFGAISASIGDIIQRLDVLEQDAQIDRLINGRLTTLNAFVAQQLVRSESAALSAQLAKDKVNECVKAQSKRSGFCGQGTHIVSFVVNAPNGLYFMHVGYYPSNHIEVVSAYGLCDAANPTNCIAPVNGYFIKTNNTRIVDEWSYTGSSFYAPEPITSLNTKYVAPQVTYQNISTNLPPPLLGNSTGIDFQDELDEFFKNVSTSIPNFGSLTQINTTLLDLTYEMLSLQQVVKALNESYIDLKELGNYTYYNKWPWYIWLGFIAGLVALALCVFFILCCTGCGTNCMGKLKCNRCCDRYEEYDLEPHKVHVH"
+ },
+ "reporting": {},
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "orf1ab",
+   "product": "1AB polyprotein",
+   "protein_id": "YP_009047202.1",
+   "start": 279,
+   "end": 21514,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 7078
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp1 protein",
+   "protein_id": "YP_009047213.1",
+   "start": 279,
+   "end": 857,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 193
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp2 protein",
+   "protein_id": "YP_009047214.1",
+   "start": 858,
+   "end": 2837,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 660
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp3 protein",
+   "protein_id": "YP_009047215.1",
+   "start": 2838,
+   "end": 8498,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 1887
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp4 protein",
+   "protein_id": "YP_009047216.1",
+   "start": 8499,
+   "end": 10019,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 507
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp5 protein",
+   "protein_id": "YP_009047217.1",
+   "start": 10020,
+   "end": 10937,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 306
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp6 protein",
+   "protein_id": "YP_009047218.1",
+   "start": 10938,
+   "end": 11813,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 292
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp7 protein",
+   "protein_id": "YP_009047219.1",
+   "start": 11814,
+   "end": 12062,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 83
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp8 protein",
+   "protein_id": "YP_009047220.1",
+   "start": 12063,
+   "end": 12659,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 199
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp9 protein",
+   "protein_id": "YP_009047221.1",
+   "start": 12660,
+   "end": 12989,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 110
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp10 protein",
+   "protein_id": "YP_009047222.1",
+   "start": 12990,
+   "end": 13409,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 140
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "RNA-dependent RNA polymerase",
+   "protein_id": "YP_009047223.1",
+   "start": 13410,
+   "end": 16207,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 932
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "Hel",
+   "protein_id": "YP_009047224.1",
+   "start": 16208,
+   "end": 18001,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 598
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "ExoN",
+   "protein_id": "YP_009047225.1",
+   "start": 18002,
+   "end": 19573,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 524
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "NendoU",
+   "protein_id": "YP_009047226.1",
+   "start": 19574,
+   "end": 20602,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 343
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "2'-O-methyltransferase",
+   "protein_id": "YP_009047227.1",
+   "start": 20603,
+   "end": 21511,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 303
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "orf1ab",
+   "product": "1A polyprotein",
+   "protein_id": "YP_009047203.1",
+   "start": 279,
+   "end": 13454,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 4391
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp1 protein",
+   "protein_id": "YP_009047229.1",
+   "start": 279,
+   "end": 857,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 193
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp2 protein",
+   "protein_id": "YP_009047230.1",
+   "start": 858,
+   "end": 2837,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 660
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp3 protein",
+   "protein_id": "YP_009047231.1",
+   "start": 2838,
+   "end": 8498,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 1887
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp4 protein",
+   "protein_id": "YP_009047232.1",
+   "start": 8499,
+   "end": 10019,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 507
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp5 protein",
+   "protein_id": "YP_009047233.1",
+   "start": 10020,
+   "end": 10937,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 306
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp6 protein",
+   "protein_id": "YP_009047234.1",
+   "start": 10938,
+   "end": 11813,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 292
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp7 protein",
+   "protein_id": "YP_009047235.1",
+   "start": 11814,
+   "end": 12062,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 83
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp8 protein",
+   "protein_id": "YP_009047236.1",
+   "start": 12063,
+   "end": 12659,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 199
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp9 protein",
+   "protein_id": "YP_009047237.1",
+   "start": 12660,
+   "end": 12989,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 110
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp10 protein",
+   "protein_id": "YP_009047238.1",
+   "start": 12990,
+   "end": 13409,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 140
+  },
+  {
+   "segment": "G",
+   "key": "mat_peptide",
+   "gene": "orf1ab",
+   "product": "nsp11 protein",
+   "protein_id": "YP_009047228.1",
+   "start": 13410,
+   "end": 13451,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 14
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "S",
+   "product": "spike protein",
+   "protein_id": "YP_009047204.1",
+   "start": 21456,
+   "end": 25517,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 1353
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "orf3",
+   "product": "NS3 protein",
+   "protein_id": "YP_009047205.1",
+   "start": 25532,
+   "end": 25843,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 103
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "orf4a",
+   "product": "NS4A protein",
+   "protein_id": "YP_009047206.1",
+   "start": 25852,
+   "end": 26181,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 109
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "orf4b",
+   "product": "NS4B protein",
+   "protein_id": "YP_009047207.1",
+   "start": 26093,
+   "end": 26833,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 246
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "orf5",
+   "product": "NS5 protein",
+   "protein_id": "YP_009047208.1",
+   "start": 26840,
+   "end": 27514,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 224
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "E",
+   "product": "envelope protein",
+   "protein_id": "YP_009047209.1",
+   "start": 27590,
+   "end": 27838,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 82
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "M",
+   "product": "membrane protein",
+   "protein_id": "YP_009047210.1",
+   "start": 27853,
+   "end": 28512,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 219
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "N",
+   "product": "nucleocapsid protein",
+   "protein_id": "YP_009047211.1",
+   "start": 28566,
+   "end": 29807,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 413
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "orf8b",
+   "product": "ORF8b protein",
+   "protein_id": "YP_009047212.1",
+   "start": 28762,
+   "end": 29100,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 112
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "No Nextclade dataset for MERS-CoV is in the current index.",
+  "Recombination is common between clades."
+ ]
+}

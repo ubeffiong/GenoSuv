@@ -1,30 +1,215 @@
 {
-  "id": "measles",
-  "name": "Measles virus",
-  "short": "MeV",
-  "family": "Paramyxoviridae (Morbillivirus)",
-  "genome": "One RNA genome, about 15.9 kb",
-  "segments": [
-    {"id": "G", "name": "Genome", "expected_length": 15894, "min_length": 14500, "max_length": 16500, "genes": ["N", "H"]}
-  ],
-  "primary_segment": "G",
-  "lineage": {
-    "name": "WHO genotype (for example B3, D8, H1)",
-    "pattern": "^(?:genotype[\\s_-]*)?[A-H]\\d{0,2}$",
-    "note": "Genotypes come from a 450-base region of the nucleoprotein gene (N450). Named strains and distinct genetic lineages within a genotype are not recognised here."
+ "id": "measles",
+ "name": "Measles virus",
+ "short": "MeV",
+ "family": "Paramyxoviridae (Morbillivirus)",
+ "category": "Vaccine-preventable",
+ "taxonomy": {
+  "taxid": "11234",
+  "organism": "Measles morbillivirus",
+  "source": "NCBI nuccore record of the reference"
+ },
+ "africa_priority": true,
+ "regions": "Worldwide; large outbreaks in Africa and South Asia",
+ "genome_type": "ssRNA(-)",
+ "topology": "linear",
+ "genome": "ssRNA(-); about 15,894 bases",
+ "segments": [
+  {
+   "id": "G",
+   "name": "Genome",
+   "expected_length": 15894,
+   "min_length": 14940,
+   "max_length": 16847,
+   "genes": [
+    "N",
+    "P",
+    "M",
+    "F",
+    "H",
+    "L"
+   ]
+  }
+ ],
+ "primary_segment": "G",
+ "lineage": {
+  "name": "WHO genotype (for example B3, D8, H1)",
+  "pattern": "^(?:genotype[\\s_-]*)?[A-H]\\d{0,2}$",
+  "note": "Genotypes come from a 450-base region of the nucleoprotein gene (N450). Named strains and distinct genetic lineages within a genotype are not recognised here."
+ },
+ "genome_qc": {
+  "pass": 0.9,
+  "partial": 0.7,
+  "lineage_min_completeness": 0.7
+ },
+ "reference": {
+  "organism_query": "",
+  "accessions": {
+   "G": "NC_001498.1"
   },
-  "genome_qc": {"pass": 0.90, "partial": 0.70, "lineage_min_completeness": 0.70},
-  "reference": {
-    "organism_query": "Measles morbillivirus[Organism]",
-    "accessions": {"G": "NC_001498.1"},
-    "note": "RefSeq genome (Edmonston). The expected length is approximate."
+  "variants": [],
+  "strategy": "lineage-panel",
+  "min_references": 8,
+  "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
+  "verified": {
+   "date": "2026-11-13",
+   "source": "NCBI nuccore (esummary, efetch)",
+   "records": [
+    {
+     "segment": "G",
+     "accession": "NC_001498.1",
+     "length": 15894,
+     "title": "Measles virus, complete genome"
+    }
+   ]
+  }
+ },
+ "nextclade": {
+  "datasets": {
+   "G": "nextstrain/measles/genome/WHO-2012"
   },
-  "nextclade": {"datasets": {"G": "nextstrain/measles/genome/WHO-2012"}, "note": "Download with `nextclade dataset get --name <name> --output-dir <folder>`. Dataset names change: check `nextclade dataset list`, and prefer the N450 dataset for N450-only data."},
-  "amplicon": {"typical": false, "note": "Whole-genome amplicon schemes exist, but many laboratories sequence only the N450 region."},
-  "modules": [],
-  "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
-  "caveats": [
-    "Measles genotyping uses N450 only, and many laboratories sequence only that region. This pipeline scores whole-genome completeness, so N450-only samples will be reported as FAIL or PARTIAL even when they are enough to genotype.",
-    "For N450-only data use the Nextclade N450 dataset directly and treat the completeness figure as not applicable."
-  ]
+  "region_datasets": {
+   "N450": "nextstrain/measles/N450/WHO-2012"
+  },
+  "note": "Dataset names were checked against the Nextclade index on 2026-11-13; they change, so re-check with `genosuv pathogens check` or `nextclade dataset list`."
+ },
+ "target_regions": [
+  {
+   "name": "N450",
+   "gene": "N",
+   "approx_length": 450,
+   "purpose": "WHO genotyping region"
+  }
+ ],
+ "amplicon": {
+  "typical": false,
+  "note": "Whole-genome amplicon schemes exist, but many laboratories sequence only the N450 region."
+ },
+ "protocols": [
+  "N450 only",
+  "whole-genome amplicon",
+  "metagenomic"
+ ],
+ "flags": {},
+ "programmes": [
+  "WHO Global Measles and Rubella Laboratory Network"
+ ],
+ "antigen": {
+  "gene": "H",
+  "product": "hemagglutinin protein",
+  "segment": "G",
+  "derived_from": "NC_001498.1",
+  "protein_length": 617,
+  "protein": "MSPQRDRINAFYKDNPHPKGSRIVINREHLMIDRPYVLLAVLFVMFLSLIGLLAIAGIRLHRAAIYTAEIHKSLSTNLDVTNSIEHQVKDVLTPLFKIIGDEVGLRTPQRFTDLVKFISDKIKFLNPDREYDFRDLTWCINPPERIKLDYDQYCADVAAEELMNALVNSTLLEARATNQFLAVSKGNCSGPTTIRGQFSNMSLSLLDLYLSRGYNVSSIVTMTSQGMYGGTYLVGKPNLSSKGSELSQLSMHRVFEVGVIRNPGLGAPVFHMTNYFEQPVSNDFSNCMVALGELKFAALCHREDSITIPYQGSGKGVSFQLVKLGVWKSPTDMRSWVPLSTDDPVIDRLYLSSHRGVIADNQAKWAVPTTRTDDKLRMETCFQQACKGKNQALCENPEWAPLKDNRIPSYGVLSVNLSLTVELKIKIASGFGPLITHGSGMDLYKTNHNNVYWLTIPPMKNLALGVINTLEWIPRFKVSPNLFTVPIKEAGEDCHAPTYLPAEVDGDVKLSSNLVILPGQDLQYVLATYDTSRVEHAVVYYVYSPSRSFSYFYPFRLPIKGVPIELQVECFTWDKKLWCRHFCVLADSESGGHITHSGMVGMGVSCTVTREDGTNRR"
+ },
+ "reporting": {
+  "icd10": "B05",
+  "sormas_disease": "MEASLES"
+ },
+ "annotation": [
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "N",
+   "product": "nucleocapsid protein",
+   "protein_id": "NP_056918.1",
+   "start": 108,
+   "end": 1685,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 525
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "P/V/C",
+   "product": "phosphoprotein",
+   "protein_id": "NP_056919.1",
+   "start": 1807,
+   "end": 3330,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 507
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "P/V/C",
+   "product": "V protein",
+   "protein_id": "YP_003873249.2",
+   "start": 1807,
+   "end": 2705,
+   "strand": "+",
+   "joined": true,
+   "aa_length": 299
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "P/V/C",
+   "product": "C protein",
+   "protein_id": "NP_056920.1",
+   "start": 1829,
+   "end": 2389,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 186
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "M",
+   "product": "matrix protein",
+   "protein_id": "NP_056921.1",
+   "start": 3438,
+   "end": 4445,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 335
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "F",
+   "product": "fusion protein",
+   "protein_id": "NP_056922.1",
+   "start": 5458,
+   "end": 7110,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 550
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "H",
+   "product": "hemagglutinin protein",
+   "protein_id": "NP_056923.1",
+   "start": 7271,
+   "end": 9124,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 617
+  },
+  {
+   "segment": "G",
+   "key": "CDS",
+   "gene": "L",
+   "product": "large polymerase protein",
+   "protein_id": "NP_056924.1",
+   "start": 9234,
+   "end": 15785,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 2183
+  }
+ ],
+ "modules": [
+  "assays"
+ ],
+ "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+ "caveats": [
+  "Samples that cover only the N450 region are scored as REGION_ONLY and typed with the N450 dataset, not failed as genomes.",
+  "Genotype assignment needs the 450-base region to be fully called."
+ ]
 }

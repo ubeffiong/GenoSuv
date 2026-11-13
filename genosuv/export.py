@@ -141,7 +141,7 @@ _MISSING_UNKNOWN = "not collected"
 
 
 def submission_table(rows: list, salt: str, institution: str, consent_confirmed: bool = False,
-                     k: int = 5, scientific_name: str = "Lassa mammarenavirus", tax_id: str = "11620") -> tuple:
+                     k: int = 5, scientific_name: str | None = None, tax_id: str | None = None) -> tuple:
     """(rows, issues): sample metadata for an ENA submission, built from the anonymised public release.
 
     Refuses to run unless the caller states that ethics approval / consent covers public release
@@ -150,6 +150,13 @@ def submission_table(rows: list, salt: str, institution: str, consent_confirmed:
     pseudonyms: this is the same disclosure level as `public_release`, never finer.
     `issues` lists mandatory fields that are empty or withheld, so a submission is not attempted
     blind."""
+    from . import pathogens
+    prof = pathogens.active()
+    if prof.id == "lassa":
+        scientific_name, tax_id = scientific_name or "Lassa mammarenavirus", tax_id or "11620"
+    else:
+        scientific_name = scientific_name or str(prof.taxonomy.get("organism") or prof.name)
+        tax_id = tax_id or str(prof.taxonomy.get("taxid") or "")
     if not consent_confirmed:
         raise ValueError("submission tables are only produced after you confirm that consent/ethics approval and the "
                          "data-sharing agreement cover public release (--confirm-release)")

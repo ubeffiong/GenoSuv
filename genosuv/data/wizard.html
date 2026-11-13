@@ -308,6 +308,7 @@ details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 
 .rng{color:var(--mut);white-space:nowrap}
 
 /* pathogen step */
+.pth .pick input[type=text]{flex:1 1 220px;min-width:200px}.pth .pick select{flex:1 1 260px}
 .pth{display:grid;gap:14px}.pth .pick{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pth .pick select{max-width:340px}
 .pthcard{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--card)}.pthcard h3{margin:0 0 2px;font-size:17px}
 .pthcard .fam{color:var(--mut);font-size:13px;margin-bottom:10px}.pthcard .row{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;font-size:13.5px;margin:6px 0}
@@ -1183,7 +1184,7 @@ const applicable=st=>st.applies.includes(dataKind()||'bcl')&&pathOk(st);
 const naWhy=st=>pathOk(st)?('Not used for '+(KIND_LABEL[dataKind()]||'this data')):('Not available for '+profile().name);
 const inMode=st=>st.modes.includes(S.cfg.mode);
 const gateIds=st=>st.gate?[st.gate.param,...(st.gate.also||[])]:[];
-const pathSet=st=>gateIds(st).some(id=>String(eff(id)||'').trim()!=='');
+const pathSet=st=>gateIds(st).some(id=>{const v=eff(id);return v===true||(v!==false&&String(v||'').trim()!==''&&String(v)!=='false')});
 function isOn(st){if(!st.optional)return true;if(st.id in S.on)return S.on[st.id];
   return st.gate.kind==='bool'?!!eff(st.gate.param):pathSet(st)}
 function setOn(st,on){S.on[st.id]=on;const g=st.gate;
@@ -1374,7 +1375,7 @@ function renderStep(){
   else if(st.widget==='demux')left+=wDemuxHtml();
   else if(st.widget==='refs')left+=wRefsHtml();
   else if(st.widget==='review')left+=wReviewHtml();
-  const skip=st.widget==='pathogen'?['pathogen']:st.widget==='demux'?['demux_method','mismatches','i2','lanes','pilot_tiles','workers','compare_deep','pipeline_fastq','bs_confirm','bs_experiment_name','bs_cli','bs_use_run_sheet','bs_replace_partial','bs_download','bs_subset_n','bs_tiles','bs_poll_seconds']:[];
+  const skip=st.widget==='pathogen'?['pathogen','variant']:st.widget==='demux'?['demux_method','mismatches','i2','lanes','pilot_tiles','workers','compare_deep','pipeline_fastq','bs_confirm','bs_experiment_name','bs_cli','bs_use_run_sheet','bs_replace_partial','bs_download','bs_subset_n','bs_tiles','bs_poll_seconds']:[];
   const ids=st.params.filter(p=>!skip.includes(p));
   if(ids.length)left+=(st.widget&&st.widget!=='review'?'<div class="grp">Settings</div>':'')+fieldsHtml(ids);
   if(!left)left=`<p class="mut" style="margin:0">${st.optional?'':'Nothing to set here: this step has no settings. '}It runs automatically with the settings of the steps around it.</p>`;
@@ -1482,34 +1483,55 @@ function wRefsHtml(){return `<div class="fld" data-f="refs"><label for="rf">${es
 function bindRefs(){
   const r=$('#rf');r.onchange=()=>{S.cfg.refs=r.value.trim();saveDraft();renderSteps()};
   $('#brf').onclick=()=>pick('Choose the reference FASTA','file',S.cfg.refs||S.cfg.run_dir||S.cfg.input_path||'',p=>{S.cfg.refs=p;saveDraft();renderMain()});
-  $('#dlr').onclick=async()=>{try{const j=await post('/api/start',{kind:'fetch_refs',run_name:S.cfg.run_name||'run',pathogen:curPath()});
+  $('#dlr').onclick=async()=>{try{const j=await post('/api/start',{kind:'fetch_refs',run_name:S.cfg.run_name||'run',pathogen:curPath(),variant:String(eff('variant')||'')});
     monitor(j.id,{kind:'refs',title:'Downloading the reference panel',onDone:jj=>{if(jj.state==='done'&&jj.refs){S.cfg.refs=jj.refs;saveDraft()}}})}catch(e){toast(e.message)}}}
 
 
 /* ---------- Pathogen: choose the organism; everything after follows from it ---------- */
+function pthLabel(x){return (x.africa_priority?'★ ':'')+x.name}
+function pthOptions(q){
+  const ps=(S.pathogens||[]).filter(x=>!q||[x.name,x.short,x.family,x.category,x.regions].join(' ').toLowerCase().includes(q.toLowerCase()));
+  const cur=curPath(),cats=[];ps.forEach(x=>{if(!cats.includes(x.category||'Other'))cats.push(x.category||'Other')});
+  return cats.map(c=>`<optgroup label="${esc(c)}">${ps.filter(x=>(x.category||'Other')===c).map(x=>`<option value="${esc(x.id)}" ${x.id===cur?'selected':''}>${esc(pthLabel(x))}</option>`).join('')}</optgroup>`).join('')||'<option disabled>No pathogen matches</option>'}
+function pthRow(k,v){return v?`<div class="row"><b>${esc(k)}</b><span>${v}</span></div>`:''}
 function wPathogenHtml(){
-  const ps=S.pathogens||[],p=profile(),v=!/^profile only|^a generic/i.test(p.status||'');
-  const opts=ps.map(x=>`<option value="${esc(x.id)}" ${x.id===p.id?'selected':''}>${esc(x.name)}</option>`).join('');
-  const segs=(p.segments||[]).map(s=>`<tr><td><b>${esc(s.id)}</b></td><td>${esc(s.name)}</td><td>${s.expected_length?'about '+Number(s.expected_length).toLocaleString()+' bases':'taken from your sequences'}</td></tr>`).join('');
-  const refs=Object.entries((p.reference||{}).accessions||{}).map(([k,a])=>`${esc(k)}: ${esc(a)}`).join(' · ');
-  const nc=Object.entries(((p.nextclade||{}).datasets)||{}).map(([k,a])=>`${esc(a)}`).join(', ');
-  return `<div class="pth"><div class="fld" data-f="pathogen"><label for="pthsel">Pathogen</label><div class="pick"><select id="pthsel" aria-label="Pathogen">${opts}</select>
-   <button class="sec" type="button" id="pthrst" ${p.id==='lassa'?'disabled':''}>Back to Lassa virus</button></div>
-   <div class="h">Choose the organism you sequenced. The segments, expected lengths, lineage scheme and which optional analyses apply all follow from this choice.</div></div>
-   <div class="pthcard"><h3>${esc(p.name)}<span class="badge2 ${v?'val':'unv'}">${v?'run on real data here':'profile only: validate first'}</span></h3><div class="fam">${esc(p.family||'')}</div>
-    <div class="row"><b>Genome</b><span>${esc(p.genome||'')}</span></div>
+  const ps=S.pathogens||[],p=profile(),v=/^run on real data/i.test(p.status||''),ref=p.reference||{},nc=p.nextclade||{},vars=ref.variants||[],fl=p.flags||{};
+  const segs=(p.segments||[]).map(s=>`<tr><td><b>${esc(s.id)}</b></td><td>${esc(s.name)}</td><td>${s.expected_length?Number(s.expected_length).toLocaleString()+' bases':'from your sequences'}</td><td class="mut">${esc((s.genes||[]).join(', '))}</td></tr>`).join('');
+  const acc=Object.entries(ref.accessions||{}).map(([k,a])=>`${p.segment_ids.length>1?esc(k)+': ':''}${esc(a)}`).join(' · ');
+  const ver=(ref.verified||{}).date?`Accessions and lengths were checked against NCBI on ${esc(ref.verified.date)}.`:'';
+  const strat={'single':'One reference is enough.','lineage-panel':`A panel of at least ${ref.min_references||2} references covering the types you expect gives better genomes.`,'variant-matched':'The reference must match the serotype, subtype or clade: choose the variant below.'}[ref.strategy]||'';
+  const dsn=Object.values(nc.datasets||{}).concat(Object.values(nc.region_datasets||{}));
+  const flagTxt=[fl.high_diversity&&'high diversity',fl.recombination&&'recombines',fl.reassortment&&'segments reassort',fl.repeats&&('repeats: '+fl.repeats)].filter(Boolean);
+  const regs=(p.target_regions||[]).map(r=>`${esc(r.name)} (about ${Number(r.approx_length).toLocaleString()} bases: ${esc(r.purpose||'')})`).join('<br>');
+  const chips=[p.category,p.africa_priority?'Priority in Africa':'',p.genome_type,p.topology,(p.segment_ids||[]).length>1?(p.segment_ids.length+' segments'):''].filter(Boolean).map(c=>`<span class="chip">${esc(c)}</span>`).join(' ');
+  const vsel=vars.length?`<div class="fld" data-f="variant"><label for="pthvar">Serotype, subtype or clade</label><div class="pick"><select id="pthvar" aria-label="Variant"><option value="">${esc(vars[0].name)} (default)</option>${vars.slice(1).map(x=>`<option value="${esc(x.id)}" ${String(eff('variant'))===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+   <div class="h">${esc(p.name)} is more than one virus. This selects the reference and the Nextclade dataset.</div></div>`:'';
+  return `<div class="pth"><div class="fld" data-f="pathogen"><label for="pthq">Find a pathogen</label><div class="pick"><input type="text" id="pthq" placeholder="Search by name, family, region or group" aria-label="Search pathogens" style="max-width:340px">
+   <select id="pthsel" aria-label="Pathogen">${pthOptions('')}</select><button class="sec" type="button" id="pthrst" ${p.id==='lassa'?'disabled':''}>Back to Lassa virus</button></div>
+   <div class="h">★ marks pathogens of priority in Africa. ${ps.length-1} profiles are included, plus “Other” for an organism that is not listed. The choice sets the segments, expected lengths, lineage scheme and which analyses apply.</div></div>${vsel}
+   <div class="pthcard"><h3>${esc(p.name)}<span class="badge2 ${v?'val':'unv'}">${v?'run on real data here':'profile only: validate first'}</span></h3><div class="fam">${esc(p.family||'')}</div><div style="margin:-2px 0 10px">${chips}</div>
+    ${pthRow('Where it occurs',esc(p.regions||''))}
+    ${pthRow('Genome',esc(p.genome||''))}
     <div class="row"><b>Segments</b><span><table class="seg-t"><tbody>${segs}</tbody></table></span></div>
-    <div class="row"><b>Lineage scheme</b><span>${esc((p.lineage||{}).name||'none')}<br><span class="mut">${esc((p.lineage||{}).note||'')}</span></span></div>
-    <div class="row"><b>Reference to start from</b><span>${refs||'<span class="mut">none: provide your own panel</span>'}<br><span class="mut">${esc((p.reference||{}).note||'')}</span></span></div>
-    <div class="row"><b>Nextclade dataset</b><span>${nc||'<span class="mut">none assumed</span>'}<br><span class="mut">${esc((p.nextclade||{}).note||'')}</span></span></div>
-    <div class="row"><b>Library type</b><span>${(p.amplicon||{}).typical?'Often tiled amplicons':'Capture or metagenomic reads are typical'}<br><span class="mut">${esc((p.amplicon||{}).note||'')}</span></span></div>
-    <div class="row"><b>Status</b><span>${esc(p.status||'')}</span></div>
+    ${pthRow('Lineage scheme',esc((p.lineage||{}).name||'none')+'<br><span class="mut">'+esc((p.lineage||{}).note||'')+'</span>')}
+    ${pthRow('Reference to start from',(acc||'<span class="mut">none: provide your own panel</span>')+'<br><span class="mut">'+esc(strat)+' '+esc(ver)+'</span>')}
+    ${vars.length?pthRow('Variants',vars.map(x=>esc(x.name)).join(' · ')):''}
+    ${pthRow('Whole-region sequencing',regs?regs+'<br><span class="mut">Samples that cover only this region are scored as REGION_ONLY, not as failed genomes.</span>':'')}
+    ${pthRow('Nextclade',(dsn.length?dsn.map(esc).join('<br>'):'<span class="mut">no dataset in the current index</span>')+'<br><span class="mut">'+esc(nc.note||'')+'</span>')}
+    ${pthRow('Library type',((p.protocols||[]).length?esc(p.protocols.join(', '))+'<br>':'')+'<span class="mut">'+esc((p.amplicon||{}).note||'')+'</span>')}
+    ${pthRow('Reliability notes',flagTxt.length?flagTxt.map(x=>`<span class="chip na">${esc(x)}</span>`).join(' '):'')}
+    ${pthRow('Gene of interest',p.antigen?esc(p.antigen.gene)+' ('+esc(p.antigen.product||'')+', '+p.antigen.protein_length+' amino acids): used for mutation, selection and structure analyses.':'')}
+    ${pthRow('Reporting codes',(p.reporting&&p.reporting.icd10?'ICD-10 '+esc(p.reporting.icd10):'')+(p.reporting&&p.reporting.sormas_disease?' · SORMAS '+esc(p.reporting.sormas_disease):''))}
+    ${pthRow('Programmes',esc((p.programmes||[]).join('; ')))}
+    ${pthRow('Status',esc(p.status||''))}
     ${(p.caveats||[]).length?`<div class="row"><b>Know before you rely on it</b><span><ul>${p.caveats.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></span></div>`:''}
    </div></div>`}
 function bindPathogen(){
   const sel=$('#pthsel');if(!sel)return;
-  const set=v=>{setParam('pathogen',v);saveDraft();renderSteps();renderMain();queueValidate(50)};
-  sel.onchange=()=>set(sel.value);const r=$('#pthrst');if(r)r.onclick=()=>set('lassa')}
+  const set=v=>{setParam('pathogen',v);delete S.cfg.params.variant;saveDraft();renderSteps();renderMain();queueValidate(50)};
+  sel.onchange=()=>set(sel.value);const r=$('#pthrst');if(r)r.onclick=()=>set('lassa');
+  const q=$('#pthq');if(q)q.oninput=()=>{sel.innerHTML=pthOptions(q.value.trim())};
+  const vr=$('#pthvar');if(vr)vr.onchange=()=>{setParam('variant',vr.value);saveDraft();renderSteps();queueValidate(50)}}
 
 /* ---------- Review & run ---------- */
 async function loadEnv(){try{S.env=(await api('/api/env')).checks}catch(e){S.env=null}try{S.ei=await api('/api/envinfo')}catch(e){S.ei=null}}

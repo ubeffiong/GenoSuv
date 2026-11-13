@@ -130,22 +130,23 @@ STEPS: list[dict] = [
               "come from the model, not your data. The result is checked against the clock-signal test.",
          needs=["Collection dates for most samples", "Temporal signal in the data"],
          makes=["20_treetime: dated tree, rate and root date with an interval"]),
-    dict(id="assays", phase="modules", title="Diagnostic assay check", optional=True, applies=ALL, modes=RUNS, widget=None, pathogens=["lassa"],
+    dict(id="assays", phase="modules", title="Diagnostic assay check", optional=True, applies=ALL, modes=RUNS, widget=None,
          params=["assays", "offtarget"], gate=dict(param="assays", kind="path"),
          short="Primer/probe mismatches",
          does="Scores primer and probe mismatches against each genome (3' mismatches weigh most) and compares them with Ct values. "
               "A mismatch is a hypothesis about a false negative, not proof.",
          needs=["A table of verified primer/probe sequences", "Optional: non-target genomes to check specificity"],
          makes=["09_assays: mismatch summary per genome and assay"]),
-    dict(id="gpc", phase="modules", title="GPC, selection & structure", optional=True, applies=ALL, modes=RUNS, widget=None, pathogens=["lassa"],
-         params=["ref_gpc", "epitopes", "pdb_offset", "pdb_chain", "pdb_model"], gate=dict(param="ref_gpc", kind="path"),
+    dict(id="gpc", phase="modules", title="Gene of interest: mutations, selection & structure", optional=True, applies=ALL, modes=RUNS, widget=None,
+         params=["ref_gpc", "epitopes", "pdb_offset", "pdb_chain", "pdb_model"], gate=dict(param="ref_gpc", kind="path", also=["run_antigen"]),
          short="Mutations, glycosylation, selection",
-         does="Extracts the glycoprotein precursor, lists substitutions against a reference protein, tracks N-glycosylation sites, "
-              "tests site-wise selection and writes structure-colouring scripts. Epitope overlap needs your curated table.",
-         needs=["A reference GPC protein", "Optional: curated epitope table"],
+         does="Extracts the pathogen's gene of interest (GPC for Lassa virus, the spike for SARS-CoV-2, and so on) from every genome, lists substitutions against "
+              "a reference protein, tracks N-glycosylation sites, tests site-wise selection and writes structure-colouring scripts. "
+              "Epitope overlap needs your curated table.",
+         needs=["A reference protein: your own, or the one in the pathogen profile", "Optional: curated epitope table"],
          makes=["10_gpc: mutations, glycosylation, selection tables and structure scripts"]),
     dict(id="nextclade", phase="modules", title="Nextclade lineage calls", optional=True, applies=ALL, modes=RUNS, widget=None,
-         params=["nextclade_s", "nextclade_l"], gate=dict(param="nextclade_s", kind="path", also=["nextclade_l", "nextclade_dataset"]),
+         params=["nextclade_s", "nextclade_l"], gate=dict(param="nextclade_s", kind="path", also=["nextclade_l", "nextclade_dataset", "nextclade_auto"]),
          short="Authoritative clade assignment",
          does="Runs Nextclade with datasets you supply and uses its calls in the sample table. This is what turns nearest-reference "
               "groups into real lineage assignments.",
