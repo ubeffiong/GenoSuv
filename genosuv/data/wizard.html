@@ -188,6 +188,11 @@ details.more{border:1px solid var(--line);border-radius:10px;margin-top:12px;bac
 .statebadge{display:inline-flex;align-items:center;gap:6px;font-weight:650}.statebadge:before{content:"";width:10px;height:10px;border-radius:50%;background:var(--mut)}
 .statebadge.running:before{background:var(--accent);animation:pulse 1.2s infinite}.statebadge.done:before{background:var(--ok)}.statebadge.failed:before{background:var(--bad)}
 @keyframes pulse{50%{opacity:.35}}
+/* Console header: a running job shows a small animator, not a sentence. The step name moves to
+   the title/aria-label, so it is still available on hover and to a screen reader. */
+#cst{display:inline-flex;align-items:center}
+#cst .cspin{width:11px;height:11px;border:2px solid rgba(159,176,198,.35);border-top-color:#9fb0c6;border-radius:50%;animation:spin .9s linear infinite}
+@media (prefers-reduced-motion:reduce){#cst .cspin{animation:pulse 1.2s ease-in-out infinite}}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:8px 0}.tiles>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card)}.tiles b{display:block;font-size:20px}
 .viewhd{display:flex;align-items:center;gap:12px;margin-bottom:12px}.viewhd h2{margin:0;font-size:24px}.viewhd .sp{flex:1}
 #v_setup .panel,#v_bs .panel,#v_git .panel,#v_rep .panel{margin:0;box-shadow:var(--shadow);border-radius:var(--radius)}
@@ -495,16 +500,28 @@ $('#csel').onclick=()=>{const t=String(getSelection());t?copyText(t,'Selection c
 $('#cfold').onclick=()=>{const r=window._cRun;r?reveal(r):toast('No run selected yet')};
 let drag=null;$('#grip').onmousedown=e=>{drag=true;e.preventDefault()};
 addEventListener('mousemove',e=>{if(drag){cOpen=true;setCons(Math.max(34,Math.min(innerHeight*.85,innerHeight-e.clientY)))}});addEventListener('mouseup',()=>drag=null);
+/* The console header shows WHETHER something is running, not a running commentary: the step
+   name changed every few seconds and made the bar twitch. It stays in the tooltip. */
+function setConsState(j,text){
+  const el=$('#cst');
+  if(!el)return;
+  if(text!==undefined){el.innerHTML='';el.textContent=text;el.removeAttribute('title');el.removeAttribute('aria-label');return}
+  if(!j||!j.job||j.state!=='running'){el.innerHTML='';el.removeAttribute('title');el.removeAttribute('aria-label');return}
+  const step=j.step||'';
+  if(!el.querySelector('.cspin'))el.innerHTML='<span class="cspin" role="img" aria-label="running"></span>';
+  const label=step?('Running: '+step):'Running';
+  el.title=label;el.setAttribute('aria-label',label);
+}
 async function pollCons(){
   const b=$('#cb'),atEnd=b.scrollTop+b.clientHeight>=b.scrollHeight-30;
   try{
    if(cTab==='live'){const j=await api('/api/console?job='+encodeURIComponent(cJob));
      const sel=$('#cj');sel.innerHTML=j.jobs.map(x=>`<option value="${esc(x.id)}">${esc(x.label)} (${x.state})</option>`).join('')||'<option>no runs yet</option>';
      if(j.job)sel.value=j.job;
-     window._cRun=j.run||'';window._cState=j.state||'';$('#cst').textContent=j.job?`${j.state}${j.step?' · '+j.step:''}`:'';
+     window._cRun=j.run||'';window._cState=j.state||'';setConsState(j);
      b.textContent=j.text||'No runs yet in this session. Start one from the setup window; its live output appears here.';
      if(j.state==='running'&&!cOpen&&!window._autoOpened){window._autoOpened=true;toggleCons(true)}}
-   else{const j=await api('/api/sessions?limit=300');$('#cst').textContent='session '+j.session;
+   else{const j=await api('/api/sessions?limit=300');setConsState(null,'session '+j.session);
      b.textContent=j.events.map(e=>{const {t,session,kind,...r}=e;return `${t}  ${kind.padEnd(10)} ${Object.entries(r).map(([k,v])=>k+'='+v).join(' ')}`}).join('\n')||'No events yet.'}
    if(atEnd)b.scrollTop=b.scrollHeight}catch(e){}}
 /* Poll only when this tab is visible and something is actually running: a hidden tab used

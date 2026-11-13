@@ -341,3 +341,16 @@ def test_a_job_starts_even_when_the_server_root_does_not_exist(tmp_path):
         assert "ran" in web.JOBS[jid]["log"]
     finally:
         srv.shutdown()
+
+
+def test_console_header_shows_an_animator_not_a_running_commentary():
+    """The header used to read "running · <current step>". The step changed every few seconds,
+    so the bar twitched and the text competed with the log underneath it. A running job now
+    shows a small spinner; the step name stays reachable as the tooltip."""
+    from pathlib import Path
+    page = (Path(web.__file__).parent / "data" / "wizard.html").read_text(encoding="utf-8")
+    assert "${j.state}${j.step?' · '+j.step:''}" not in page, "the step sentence is back in the header"
+    assert "cspin" in page and "@keyframes spin" in page
+    assert "prefers-reduced-motion" in page, "an animation needs a reduced-motion fallback"
+    # the information is not lost, only moved
+    assert "aria-label" in page and "'Running: '+step" in page
