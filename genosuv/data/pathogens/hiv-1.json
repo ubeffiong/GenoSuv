@@ -42,11 +42,113 @@
  "reference": {
   "organism_query": "",
   "accessions": {
-   "G": "NC_001802.1"
+   "G": "K03455.1"
   },
-  "variants": [],
+  "variants": [
+   {
+    "id": "B",
+    "name": "Subtype B (HXB2)",
+    "accessions": {
+     "G": "K03455.1"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 9719
+    }
+   },
+   {
+    "id": "A1",
+    "name": "Subtype A1 (Q23-17)",
+    "accessions": {
+     "G": "AF004885.1"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 9160
+    }
+   },
+   {
+    "id": "C",
+    "name": "Subtype C",
+    "accessions": {
+     "G": "U46016.1"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 9031
+    }
+   },
+   {
+    "id": "D",
+    "name": "Subtype D (ELI)",
+    "accessions": {
+     "G": "K03454.1"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 9176
+    }
+   },
+   {
+    "id": "F1",
+    "name": "Subtype F1",
+    "accessions": {
+     "G": "AF075703.1"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 8925
+    }
+   },
+   {
+    "id": "G",
+    "name": "Subtype G (92NG083)",
+    "accessions": {
+     "G": "U88826.1"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 8987
+    }
+   },
+   {
+    "id": "J",
+    "name": "Subtype J",
+    "accessions": {
+     "G": "AF082394.1"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 8943
+    }
+   },
+   {
+    "id": "CRF01_AE",
+    "name": "CRF01_AE (CM240)",
+    "accessions": {
+     "G": "U54771.1"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 9203
+    }
+   },
+   {
+    "id": "CRF02_AG",
+    "name": "CRF02_AG (IbNG)",
+    "accessions": {
+     "G": "L39106.1"
+    },
+    "nextclade": {},
+    "lengths": {
+     "G": 9201
+    }
+   }
+  ],
   "strategy": "lineage-panel",
-  "min_references": 20,
+  "min_references": 9,
+  "default_panel": "all",
+  "synonyms": {},
   "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
   "verified": {
    "date": "2026-11-13",
@@ -57,6 +159,60 @@
      "accession": "NC_001802.1",
      "length": 9181,
      "title": "Human immunodeficiency virus 1, complete genome"
+    },
+    {
+     "segment": "B:G",
+     "accession": "K03455.1",
+     "length": 9719,
+     "title": "Human immunodeficiency virus type 1 (HXB2), complete genome; HIV1/HTLV-III/LAV reference genome"
+    },
+    {
+     "segment": "A1:G",
+     "accession": "AF004885.1",
+     "length": 9160,
+     "title": "HIV-1 isolate Q23-17 from Kenya, complete genome"
+    },
+    {
+     "segment": "C:G",
+     "accession": "U46016.1",
+     "length": 9031,
+     "title": "Human immunodeficiency virus type 1 subtype C complete proviral genome"
+    },
+    {
+     "segment": "D:G",
+     "accession": "K03454.1",
+     "length": 9176,
+     "title": "Human immunodeficiency virus type 1, isolate ELI, complete genome"
+    },
+    {
+     "segment": "F1:G",
+     "accession": "AF075703.1",
+     "length": 8925,
+     "title": "HIV-1 isolate FIN9363 subtype F1 from Finland, complete genome"
+    },
+    {
+     "segment": "G:G",
+     "accession": "U88826.1",
+     "length": 8987,
+     "title": "HIV-1 isolate 92NG083 from Nigeria complete genome"
+    },
+    {
+     "segment": "J:G",
+     "accession": "AF082394.1",
+     "length": 8943,
+     "title": "HIV-1 subtype J strain SE9280 from Sweden gag protein (gag), pol protein (pol), vif protein (vif), vpr protein (vpr), tat protein (tat), rev protein (rev), vpu protein (vpu), envelope glycoprotein (env), and nef protein (nef) genes, complete cds"
+    },
+    {
+     "segment": "CRF01_AE:G",
+     "accession": "U54771.1",
+     "length": 9203,
+     "title": "HIV-1 strain CM240, partial genome"
+    },
+    {
+     "segment": "CRF02_AG:G",
+     "accession": "L39106.1",
+     "length": 9201,
+     "title": "Human immunodeficiency virus type 1 gag polyprotein (gag), pol polyprotein (pol), vpr protein (vpr), vif protein (vif), rev protein (rev), vpu protein (vpu), env polyprotein (env), and nef protein (nef) genes, complete cds"
     }
    ]
   }
@@ -394,7 +550,8 @@
  ],
  "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
  "caveats": [
-  "HIV-1 diversity within a person and between people is too high for single-reference consensus calling to be reliable: de novo or subtype-matched methods are usually better. Treat results here as exploratory.",
+  "HIV-1 diversity within a person and between people is too high for ONE reference. The default reference download is therefore a nine-subtype panel (B, A1, C, D, F1, G, J, CRF01_AE, CRF02_AG) and every sample maps to its nearest, which gives better consensus genomes and a subtype screen. It is still reference-based: recombinants and divergent sequences are poorly served, and de novo or iterative methods are better for them. Treat consensus results as exploratory.",
+  "Which subtype each accession represents comes from the Los Alamos reference set. NCBI confirms the accession, length and, for C, F1 and J, a subtype in the record title; it does not confirm A1, D, G or the CRFs. Check them against the Los Alamos HIV database if the subtype call matters.",
   "Samples that cover only the pol region are scored as REGION_ONLY.",
   "Genotypic drug-resistance interpretation is not done here; use a validated tool, and handle results as the sensitive health information they are."
  ]

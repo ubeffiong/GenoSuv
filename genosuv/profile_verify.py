@@ -43,9 +43,62 @@ def esummary(accessions: list) -> dict:
         for uid in d.get("result", {}).get("uids", []):
             v = d["result"][uid]
             out[v["accessionversion"].split(".")[0]] = {"accession": v["accessionversion"], "length": int(v["slen"]), "title": v["title"],
-                                                        "taxid": str(v.get("taxid", "")), "organism": v.get("organism", "")}
+                                                        "taxid": str(v.get("taxid", "")), "organism": v.get("organism", ""),
+                                                        "created": str(v.get("createdate", ""))}
         time.sleep(0.35)                                # NCBI asks for no more than about three requests a second
     return out
+
+
+def esearch(term: str, retmax: int = 80) -> list:
+    q = {"db": "nuccore", "term": term, "retmax": str(retmax), "retmode": "json", "tool": TOOL}
+    d = json.loads(_get(EUTILS + "esearch.fcgi?" + urllib.parse.urlencode(q)))
+    time.sleep(0.35)
+    return d.get("esearchresult", {}).get("idlist", [])
+
+
+def esummary_ids(uids: list) -> list:
+    """Full esummary records for NCBI uids (not accessions)."""
+    out = []
+    for i in range(0, len(uids), 40):
+        q = {"db": "nuccore", "id": ",".join(uids[i:i + 40]), "retmode": "json", "tool": TOOL}
+        d = json.loads(_get(EUTILS + "esummary.fcgi?" + urllib.parse.urlencode(q)))
+        out += [d["result"][u] for u in d["result"].get("uids", [])]
+        time.sleep(0.35)
+    return out
+
+
+# which gene a record of an influenza segment holds, from its title (segment NUMBERS are not used: influenza A and B number them differently)
+FLU_WORDS = (("PB2", r"\bPB2\b"), ("PB1", r"\bPB1\b"), ("PA", r"polymerase PA\b|\(PA\)"), ("HA", r"hemagglutinin|\(HA\)"),
+             ("NP", r"nucleoprotein|nucleocapsid protein"), ("NA", r"neuraminidase|\(NA\)"), ("M", r"matrix protein"), ("NS", r"nonstructural|nuclear export"))
+
+
+def resolve_flu_strain(strain: str, expected: dict, low: float = 0.85, high: float = 1.15) -> dict:
+    """{segment: {'accession','length','title','created'}} for the eight segments of ONE named strain, or raise LookupError.
+
+    Looks for GenBank records titled with the strain name, keeps those that hold a complete coding sequence of plausible length
+    (`expected` gives each segment's typical length; GenBank records without the untranslated ends are a little shorter than RefSeq),
+    excludes clones and partial records, and for each segment takes the most recently created record, so a set submitted together stays together."""
+    import re
+    uids = esearch(f'"{strain}"[Title] AND ("complete cds"[Title] OR "complete genome"[Title])')
+    rows = esummary_ids(uids) if uids else []
+    best: dict = {}
+    for r in rows:
+        title = r.get("title", "")
+        if strain not in title or "clone" in title.lower() or "partial" in title.lower():
+            continue
+        seg = next((sid for sid, pat in FLU_WORDS if re.search(pat, title)), None)
+        if seg is None or seg not in expected:
+            continue
+        n = int(r["slen"])
+        if not (low * expected[seg] <= n <= high * expected[seg]):
+            continue
+        rec = {"accession": r["accessionversion"], "length": n, "title": title, "created": str(r.get("createdate", ""))}
+        if seg not in best or rec["created"] > best[seg]["created"]:
+            best[seg] = rec
+    missing = [s for s in expected if s not in best]
+    if missing:
+        raise LookupError(f"{strain}: no complete record found for {', '.join(missing)}")
+    return best
 
 
 def efetch_genbank(accession: str) -> str:

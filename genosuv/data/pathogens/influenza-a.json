@@ -5,22 +5,22 @@
  "family": "Orthomyxoviridae (Alphainfluenzavirus)",
  "category": "Respiratory",
  "taxonomy": {
-  "taxid": "211044",
-  "organism": "Influenza A virus (A/Puerto Rico/8/1934(H1N1))",
+  "taxid": "11320",
+  "organism": "Influenza A virus",
   "source": "NCBI nuccore record of the reference"
  },
  "africa_priority": false,
  "regions": "Worldwide",
  "genome_type": "ssRNA(-)",
  "topology": "linear, eight segments",
- "genome": "ssRNA(-); PB2 2,341 bases, PB1 2,341 bases, PA 2,233 bases, HA 1,778 bases, NP 1,565 bases, NA 1,413 bases, M 1,027 bases, NS 890 bases",
+ "genome": "ssRNA(-); PB2 2,280 bases, PB1 2,274 bases, PA 2,151 bases, HA 1,718 bases, NP 1,497 bases, NA 1,439 bases, M 982 bases, NS 838 bases",
  "segments": [
   {
    "id": "PB2",
    "name": "PB2",
-   "expected_length": 2341,
-   "min_length": 1989,
-   "max_length": 2692,
+   "expected_length": 2280,
+   "min_length": 1938,
+   "max_length": 2622,
    "genes": [
     "PB2"
    ]
@@ -28,9 +28,9 @@
   {
    "id": "PB1",
    "name": "PB1",
-   "expected_length": 2341,
-   "min_length": 1989,
-   "max_length": 2692,
+   "expected_length": 2274,
+   "min_length": 1932,
+   "max_length": 2615,
    "genes": [
     "PB1"
    ]
@@ -38,9 +38,9 @@
   {
    "id": "PA",
    "name": "PA",
-   "expected_length": 2233,
-   "min_length": 1898,
-   "max_length": 2567,
+   "expected_length": 2151,
+   "min_length": 1828,
+   "max_length": 2473,
    "genes": [
     "PA"
    ]
@@ -48,9 +48,9 @@
   {
    "id": "HA",
    "name": "HA",
-   "expected_length": 1778,
-   "min_length": 1511,
-   "max_length": 2044,
+   "expected_length": 1718,
+   "min_length": 1460,
+   "max_length": 1975,
    "genes": [
     "HA"
    ]
@@ -58,9 +58,9 @@
   {
    "id": "NP",
    "name": "NP",
-   "expected_length": 1565,
-   "min_length": 1330,
-   "max_length": 1799,
+   "expected_length": 1497,
+   "min_length": 1272,
+   "max_length": 1721,
    "genes": [
     "NP"
    ]
@@ -68,9 +68,9 @@
   {
    "id": "NA",
    "name": "NA",
-   "expected_length": 1413,
-   "min_length": 1201,
-   "max_length": 1624,
+   "expected_length": 1439,
+   "min_length": 1223,
+   "max_length": 1654,
    "genes": [
     "NA"
    ]
@@ -78,9 +78,9 @@
   {
    "id": "M",
    "name": "M",
-   "expected_length": 1027,
-   "min_length": 872,
-   "max_length": 1181,
+   "expected_length": 982,
+   "min_length": 834,
+   "max_length": 1129,
    "genes": [
     "M1",
     "M2"
@@ -89,9 +89,9 @@
   {
    "id": "NS",
    "name": "NS",
-   "expected_length": 890,
-   "min_length": 756,
-   "max_length": 1023,
+   "expected_length": 838,
+   "min_length": 712,
+   "max_length": 963,
    "genes": [
     "NS1",
     "NEP"
@@ -112,37 +112,78 @@
  "reference": {
   "organism_query": "",
   "accessions": {
-   "PB2": "NC_002023.1",
-   "PB1": "NC_002021.1",
-   "PA": "NC_002022.1",
-   "HA": "NC_002017.1",
-   "NP": "NC_002019.1",
-   "NA": "NC_002018.1",
-   "M": "NC_002016.1",
-   "NS": "NC_002020.1"
+   "PB1": "PX230027.1",
+   "PB2": "PX230026.1",
+   "PA": "PX230025.1",
+   "M": "PX230024.1",
+   "NS": "PX230023.1",
+   "NP": "PX230022.1",
+   "HA": "PX230021.1",
+   "NA": "PX230020.1"
   },
   "variants": [
    {
     "id": "h3n2",
     "name": "H3N2",
-    "accessions": {},
+    "accessions": {
+     "PB1": "PX230027.1",
+     "PB2": "PX230026.1",
+     "PA": "PX230025.1",
+     "M": "PX230024.1",
+     "NS": "PX230023.1",
+     "NP": "PX230022.1",
+     "HA": "PX230021.1",
+     "NA": "PX230020.1"
+    },
     "nextclade": {
      "HA": "nextstrain/flu/h3n2/ha/EPI1857216",
      "NA": "nextstrain/flu/h3n2/na/EPI1857215"
+    },
+    "strain": "A/Darwin/6/2021(H3N2)",
+    "lengths": {
+     "PB1": 2274,
+     "PB2": 2280,
+     "PA": 2151,
+     "M": 982,
+     "NS": 838,
+     "NP": 1497,
+     "HA": 1718,
+     "NA": 1439
     }
    },
    {
     "id": "h1n1pdm",
     "name": "H1N1pdm09",
-    "accessions": {},
+    "accessions": {
+     "PB1": "OQ719021.1",
+     "PB2": "OQ719020.1",
+     "PA": "OQ719019.1",
+     "M": "OQ719018.1",
+     "NS": "OQ719017.1",
+     "NP": "OQ719016.1",
+     "HA": "OQ719015.1",
+     "NA": "OQ719014.1"
+    },
     "nextclade": {
      "HA": "nextstrain/flu/h1n1pdm/ha/MW626062",
      "NA": "nextstrain/flu/h1n1pdm/na/MW626056"
+    },
+    "strain": "A/Victoria/2570/2019(H1N1)",
+    "lengths": {
+     "PB1": 2316,
+     "PB2": 2316,
+     "PA": 2208,
+     "M": 1027,
+     "NS": 890,
+     "NP": 1540,
+     "HA": 1745,
+     "NA": 1421
     }
    }
   ],
   "strategy": "variant-matched",
   "min_references": 2,
+  "synonyms": {},
   "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
   "verified": {
    "date": "2026-11-13",
@@ -150,51 +191,147 @@
    "records": [
     {
      "segment": "PB2",
-     "accession": "NC_002023.1",
-     "length": 2341,
-     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 1, complete sequence"
+     "accession": "PX230026.1",
+     "length": 2280,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 1 polymerase PB2 (PB2) gene, complete cds"
     },
     {
      "segment": "PB1",
-     "accession": "NC_002021.1",
-     "length": 2341,
-     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 2, complete sequence"
+     "accession": "PX230027.1",
+     "length": 2274,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 2 polymerase PB1 (PB1) and PB1-F2 protein (PB1-F2) genes, complete cds"
     },
     {
      "segment": "PA",
-     "accession": "NC_002022.1",
-     "length": 2233,
-     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 3, complete sequence"
+     "accession": "PX230025.1",
+     "length": 2151,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 3 polymerase PA (PA) and PA-X protein (PA-X) genes, complete cds"
     },
     {
      "segment": "HA",
-     "accession": "NC_002017.1",
-     "length": 1778,
-     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 4, complete sequence"
+     "accession": "PX230021.1",
+     "length": 1718,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 4 hemagglutinin (HA) gene, complete cds"
     },
     {
      "segment": "NP",
-     "accession": "NC_002019.1",
-     "length": 1565,
-     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 5, complete sequence"
+     "accession": "PX230022.1",
+     "length": 1497,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 5 nucleocapsid protein (NP) gene, complete cds"
     },
     {
      "segment": "NA",
-     "accession": "NC_002018.1",
-     "length": 1413,
-     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 6, complete sequence"
+     "accession": "PX230020.1",
+     "length": 1439,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 6 neuraminidase (NA) gene, complete cds"
     },
     {
      "segment": "M",
-     "accession": "NC_002016.1",
-     "length": 1027,
-     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 7, complete sequence"
+     "accession": "PX230024.1",
+     "length": 982,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 7 matrix protein 2 (M2) and matrix protein 1 (M1) genes, complete cds"
     },
     {
      "segment": "NS",
-     "accession": "NC_002020.1",
+     "accession": "PX230023.1",
+     "length": 838,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 8 nuclear export protein (NEP) and nonstructural protein 1 (NS1) genes, complete cds"
+    },
+    {
+     "segment": "h3n2:PB1",
+     "accession": "PX230027.1",
+     "length": 2274,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 2 polymerase PB1 (PB1) and PB1-F2 protein (PB1-F2) genes, complete cds"
+    },
+    {
+     "segment": "h3n2:PB2",
+     "accession": "PX230026.1",
+     "length": 2280,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 1 polymerase PB2 (PB2) gene, complete cds"
+    },
+    {
+     "segment": "h3n2:PA",
+     "accession": "PX230025.1",
+     "length": 2151,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 3 polymerase PA (PA) and PA-X protein (PA-X) genes, complete cds"
+    },
+    {
+     "segment": "h3n2:M",
+     "accession": "PX230024.1",
+     "length": 982,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 7 matrix protein 2 (M2) and matrix protein 1 (M1) genes, complete cds"
+    },
+    {
+     "segment": "h3n2:NS",
+     "accession": "PX230023.1",
+     "length": 838,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 8 nuclear export protein (NEP) and nonstructural protein 1 (NS1) genes, complete cds"
+    },
+    {
+     "segment": "h3n2:NP",
+     "accession": "PX230022.1",
+     "length": 1497,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 5 nucleocapsid protein (NP) gene, complete cds"
+    },
+    {
+     "segment": "h3n2:HA",
+     "accession": "PX230021.1",
+     "length": 1718,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 4 hemagglutinin (HA) gene, complete cds"
+    },
+    {
+     "segment": "h3n2:NA",
+     "accession": "PX230020.1",
+     "length": 1439,
+     "title": "Influenza A virus (A/Darwin/6/2021(H3N2)) segment 6 neuraminidase (NA) gene, complete cds"
+    },
+    {
+     "segment": "h1n1pdm:PB1",
+     "accession": "OQ719021.1",
+     "length": 2316,
+     "title": "Influenza A virus (A/Victoria/2570/2019(H1N1)) segment 2 polymerase PB1 (PB1) gene, complete cds; and nonfunctional PB1-F2 protein (PB1-F2) gene, complete sequence"
+    },
+    {
+     "segment": "h1n1pdm:PB2",
+     "accession": "OQ719020.1",
+     "length": 2316,
+     "title": "Influenza A virus (A/Victoria/2570/2019(H1N1)) segment 1 polymerase PB2 (PB2) gene, complete cds"
+    },
+    {
+     "segment": "h1n1pdm:PA",
+     "accession": "OQ719019.1",
+     "length": 2208,
+     "title": "Influenza A virus (A/Victoria/2570/2019(H1N1)) segment 3 polymerase PA (PA) and PA-X protein (PA-X) genes, complete cds"
+    },
+    {
+     "segment": "h1n1pdm:M",
+     "accession": "OQ719018.1",
+     "length": 1027,
+     "title": "Influenza A virus (A/Victoria/2570/2019(H1N1)) segment 7 matrix protein 2 (M2) and matrix protein 1 (M1) genes, complete cds"
+    },
+    {
+     "segment": "h1n1pdm:NS",
+     "accession": "OQ719017.1",
      "length": 890,
-     "title": "Influenza A virus (A/Puerto Rico/8/1934(H1N1)) segment 8, complete sequence"
+     "title": "Influenza A virus (A/Victoria/2570/2019(H1N1)) segment 8 nuclear export protein (NEP) and nonstructural protein 1 (NS1) genes, complete cds"
+    },
+    {
+     "segment": "h1n1pdm:NP",
+     "accession": "OQ719016.1",
+     "length": 1540,
+     "title": "Influenza A virus (A/Victoria/2570/2019(H1N1)) segment 5 nucleocapsid protein (NP) gene, complete cds"
+    },
+    {
+     "segment": "h1n1pdm:HA",
+     "accession": "OQ719015.1",
+     "length": 1745,
+     "title": "Influenza A virus (A/Victoria/2570/2019(H1N1)) segment 4 hemagglutinin (HA) gene, complete cds"
+    },
+    {
+     "segment": "h1n1pdm:NA",
+     "accession": "OQ719014.1",
+     "length": 1421,
+     "title": "Influenza A virus (A/Victoria/2570/2019(H1N1)) segment 6 neuraminidase (NA) gene, complete cds"
     }
    ]
   }
@@ -224,12 +361,12 @@
   "WHO Global Influenza Surveillance and Response System"
  ],
  "antigen": {
-  "gene": "haemagglutinin",
-  "product": "haemagglutinin",
+  "gene": "hemagglutinin",
+  "product": "hemagglutinin",
   "segment": "HA",
-  "derived_from": "NC_002017.1",
+  "derived_from": "PX230021.1",
   "protein_length": 566,
-  "protein": "MKANLLVLLCALAAADADTICIGYHANNSTDTVDTVLEKNVTVTHSVNLLEDSHNGKLCRLKGIAPLQLGKCNIAGWLLGNPECDPLLPVRSWSYIVETPNSENGICYPGDFIDYEELREQLSSVSSFERFEIFPKESSWPNHNTTKGVTAACSHAGKSSFYRNLLWLTEKEGSYPKLKNSYVNKKGKEVLVLWGIHHPSNSKDQQNIYQNENAYVSVVTSNYNRRFTPEIAERPKVRDQAGRMNYYWTLLKPGDTIIFEANGNLIAPRYAFALSRGFGSGIITSNASMHECNTKCQTPLGAINSSLPFQNIHPVTIGECPKYVRSAKLRMVTGLRNIPSIQSRGLFGAIAGFIEGGWTGMIDGWYGYHHQNEQGSGYAADQKSTQNAINGITNKVNSVIEKMNIQFTAVGKEFNKLEKRMENLNKKVDDGFLDIWTYNAELLVLLENERTLDFHDSNVKNLYEKVKSQLKNNAKEIGNGCFEFYHKCDNECMESVRNGTYDYPKYSEESKLNREKVDGVKLESMGIYQILAIYSTVASSLVLLVSLGAISFWMCSNGSLQCRICI"
+  "protein": "MKTIIALSNILCLVFAQKIPGNDNSTATLCLGHHAVPNGTIVKTITNDRIEVTNATELVQNSSIGEICGSPHQILDGGNCTLIDALLGDPQCDGFQNKEWDLFVERSRANSNCYPYDVPDYASLRSLVASSGTLEFKNESFNWTGVKQNGTSSACIRGSSSSFFSRLNWLTSLNNIYPAQNVTMPNKEQFDKLYIWGVHHPDTDKNQISLFAQSSGRITVSTKRSQQAVIPNIGSRPRIRDIPSRISIYWTIVKPGDILLINSTGNLIAPRGYFKIRSGKSSIMRSDAPIGKCKSECITPNGSIPNDKPFQNVNRITYGACPRYVKQSTLKLATGMRNVPEKQTRGIFGAIAGFIENGWEGMVDGWYGFRHQNSEGRGQAADLKSTQAAIDQINGKLNRLIGKTNEKFHQIEKEFSEVEGRVQDLEKYVEDTKIDLWSYNAELLVALENQHTIDLTDSEMNKLFEKTKKQLRENAEDMGNGCFKIYHKCDNACIGSIRNETYDHNVYRDEALNNRFQIKGVELKSGYKDWILWISFAMSCFLLCIALLGFIMWACQKGNIRCNICI"
  },
  "reporting": {},
  "annotation": [
@@ -238,9 +375,9 @@
    "key": "CDS",
    "gene": "PB2",
    "product": "polymerase PB2",
-   "protein_id": "NP_040987.1",
-   "start": 28,
-   "end": 2307,
+   "protein_id": "XZO11160.1",
+   "start": 1,
+   "end": 2280,
    "strand": "+",
    "joined": false,
    "aa_length": 759
@@ -250,9 +387,9 @@
    "key": "CDS",
    "gene": "PB1",
    "product": "polymerase PB1",
-   "protein_id": "NP_040985.1",
-   "start": 25,
-   "end": 2298,
+   "protein_id": "XZO11161.1",
+   "start": 1,
+   "end": 2274,
    "strand": "+",
    "joined": false,
    "aa_length": 757
@@ -262,9 +399,9 @@
    "key": "CDS",
    "gene": "PB1-F2",
    "product": "PB1-F2 protein",
-   "protein_id": "YP_418248.1",
-   "start": 119,
-   "end": 382,
+   "protein_id": "XZO11162.1",
+   "start": 95,
+   "end": 358,
    "strand": "+",
    "joined": false,
    "aa_length": 87
@@ -274,9 +411,9 @@
    "key": "CDS",
    "gene": "PA",
    "product": "polymerase PA",
-   "protein_id": "NP_040986.1",
-   "start": 25,
-   "end": 2175,
+   "protein_id": "XZO11158.1",
+   "start": 1,
+   "end": 2151,
    "strand": "+",
    "joined": false,
    "aa_length": 716
@@ -286,9 +423,9 @@
    "key": "CDS",
    "gene": "PA-X",
    "product": "PA-X protein",
-   "protein_id": "YP_006495785.1",
-   "start": 25,
-   "end": 784,
+   "protein_id": "XZO11159.1",
+   "start": 1,
+   "end": 760,
    "strand": "+",
    "joined": true,
    "aa_length": 252
@@ -297,10 +434,10 @@
    "segment": "HA",
    "key": "CDS",
    "gene": "HA",
-   "product": "haemagglutinin",
-   "protein_id": "NP_040980.1",
-   "start": 33,
-   "end": 1733,
+   "product": "hemagglutinin",
+   "protein_id": "XZO11152.1",
+   "start": 1,
+   "end": 1701,
    "strand": "+",
    "joined": false,
    "aa_length": 566
@@ -310,33 +447,33 @@
    "key": "mat_peptide",
    "gene": "HA",
    "product": "HA1",
-   "protein_id": "YP_163735.1",
-   "start": 84,
-   "end": 1064,
+   "protein_id": "",
+   "start": 49,
+   "end": 1035,
    "strand": "+",
    "joined": false,
-   "aa_length": 327
+   "aa_length": 329
   },
   {
    "segment": "HA",
    "key": "mat_peptide",
    "gene": "HA",
    "product": "HA2",
-   "protein_id": "YP_163736.1",
-   "start": 1065,
-   "end": 1730,
+   "protein_id": "",
+   "start": 1036,
+   "end": 1698,
    "strand": "+",
    "joined": false,
-   "aa_length": 222
+   "aa_length": 221
   },
   {
    "segment": "NP",
    "key": "CDS",
    "gene": "NP",
-   "product": "nucleoprotein",
-   "protein_id": "NP_040982.1",
-   "start": 46,
-   "end": 1542,
+   "product": "nucleocapsid protein",
+   "protein_id": "XZO11153.1",
+   "start": 1,
+   "end": 1497,
    "strand": "+",
    "joined": false,
    "aa_length": 498
@@ -346,21 +483,21 @@
    "key": "CDS",
    "gene": "NA",
    "product": "neuraminidase",
-   "protein_id": "NP_040981.1",
-   "start": 21,
-   "end": 1385,
+   "protein_id": "XZO11151.1",
+   "start": 8,
+   "end": 1417,
    "strand": "+",
    "joined": false,
-   "aa_length": 454
+   "aa_length": 469
   },
   {
    "segment": "M",
    "key": "CDS",
    "gene": "M2",
    "product": "matrix protein 2",
-   "protein_id": "NP_040979.2",
-   "start": 26,
-   "end": 1007,
+   "protein_id": "XZO11157.1",
+   "start": 1,
+   "end": 982,
    "strand": "+",
    "joined": true,
    "aa_length": 97
@@ -370,9 +507,9 @@
    "key": "CDS",
    "gene": "M1",
    "product": "matrix protein 1",
-   "protein_id": "NP_040978.1",
-   "start": 26,
-   "end": 784,
+   "protein_id": "XZO11156.1",
+   "start": 1,
+   "end": 759,
    "strand": "+",
    "joined": false,
    "aa_length": 252
@@ -381,10 +518,10 @@
    "segment": "NS",
    "key": "CDS",
    "gene": "NEP",
-   "product": "nonstructural protein 2",
-   "protein_id": "NP_040983.1",
-   "start": 27,
-   "end": 864,
+   "product": "nuclear export protein",
+   "protein_id": "XZO11155.1",
+   "start": 1,
+   "end": 838,
    "strand": "+",
    "joined": true,
    "aa_length": 121
@@ -394,9 +531,9 @@
    "key": "CDS",
    "gene": "NS1",
    "product": "nonstructural protein 1",
-   "protein_id": "NP_040984.1",
-   "start": 27,
-   "end": 719,
+   "protein_id": "XZO11154.1",
+   "start": 1,
+   "end": 693,
    "strand": "+",
    "joined": false,
    "aa_length": 230
@@ -407,7 +544,8 @@
  ],
  "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
  "caveats": [
-  "The RefSeq genome is the 1934 H1N1 laboratory strain, a poor reference for current viruses. Give a panel of current references of the subtype you sequenced, one set per subtype, with each segment tagged (|PB2, |HA and so on).",
+  "The references are recent vaccine-era strains of each subtype (see the variant), taken from GenBank complete sequences; they are single strains, so a panel of several current viruses of your subtype, with each segment tagged (|PB2, |HA and so on), maps divergent clades better.",
+  "A reference of the wrong subtype maps the HA and NA segments poorly (the subtypes share almost no HA or NA sequence): choose the variant.",
   "Segments reassort: build and read each segment's tree separately.",
   "Segment lengths are close for PB2, PB1 and PA, so segments must be tagged in the sequence ids; length alone cannot tell them apart."
  ]

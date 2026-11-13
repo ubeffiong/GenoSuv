@@ -64,6 +64,8 @@ def build_one(spec: dict, summaries: dict, datasets: set, records: dict) -> dict
     variants = []
     for v in spec.get("variants", []) or []:
         vv = {"id": v["id"], "name": v["name"], "accessions": v.get("accessions", {}), "nextclade": v.get("nextclade", {})}
+        if v.get("strain"):
+            vv["strain"] = v["strain"]
         lens = {}
         for seg, a in vv["accessions"].items():
             got = summaries.get(a.split(".")[0])
@@ -106,7 +108,7 @@ def build_one(spec: dict, summaries: dict, datasets: set, records: dict) -> dict
         "lineage": {"name": spec["lineage"]["name"], "pattern": spec["lineage"]["pattern"], "note": spec["lineage"]["note"]},
         "genome_qc": {"pass": 0.90, "partial": 0.70, "lineage_min_completeness": 0.70},
         "reference": {"organism_query": spec.get("organism_query", ""), "accessions": ref_acc, "variants": variants, "strategy": spec["strategy"],
-                      "min_references": spec["min_references"], "synonyms": verified_synonyms(spec.get("synonyms") or {}),
+                      "min_references": spec["min_references"], **({"default_panel": spec["default_panel"]} if spec.get("default_panel") else {}), "synonyms": verified_synonyms(spec.get("synonyms") or {}),
                       "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
                       "verified": {"date": datetime.date.today().isoformat(), "source": "NCBI nuccore (esummary, efetch)", "records": verified}},
         "nextclade": {"datasets": spec.get("nextclade") or {}, "region_datasets": spec.get("region_nextclade") or {},
@@ -137,6 +139,43 @@ OTHER = {
     "caveats": ["No expected genome length is known, so completeness is the called share of the sequence you supplied, not of a full genome. Check that the genomes are really complete before relying on a PASS.",
                 "Everything organism-specific (lineages, annotations, clock rates) must come from you."],
 }
+
+
+def resolve_strain_variants(specs: list) -> None:
+    """For a variant given as strain names (influenza: there is no per-subtype RefSeq, and the RefSeq genomes are laboratory strains of
+    1934 and 1940), find the eight segment records of the first strain that resolves, and make the default variant's records the
+    profile's reference. Mutates the specs; a variant that cannot be resolved is dropped with a message, and the build fails if the
+    default one cannot."""
+    for s in specs:
+        vs = s.get("variants") or []
+        if not any(v.get("strains") for v in vs):
+            continue
+        expected = {seg: x.get("expected") for seg, x in s["segments"].items()}
+        # typical segment lengths come from the RefSeq records the registry names (a lower bound for complete coding sequences)
+        refsum = pv.esummary([x["accession"].split(".")[0] for x in s["segments"].values()])
+        expected = {seg: refsum[x["accession"].split(".")[0]]["length"] for seg, x in s["segments"].items()}
+        kept = []
+        for i, v in enumerate(vs):
+            got = None
+            for strain in v["strains"]:
+                try:
+                    got = pv.resolve_flu_strain(strain, expected)
+                    v["strain"] = strain
+                    break
+                except LookupError as e:
+                    print(f"  {s['id']} {v['id']}: {e}", file=sys.stderr)
+            if got is None:
+                if i == 0:
+                    raise SystemExit(f"{s['id']}: the default variant {v['id']} could not be resolved from {v['strains']}")
+                print(f"  {s['id']}: variant {v['id']} dropped (none of {v['strains']} has eight complete records)", file=sys.stderr)
+                continue
+            v["accessions"] = {seg: r["accession"] for seg, r in got.items()}
+            v["strain_records"] = {seg: r for seg, r in got.items()}
+            kept.append(v)
+        s["variants"] = kept
+        default = kept[0]
+        for seg in s["segments"]:                      # the default variant's records become the segments' reference
+            s["segments"][seg]["accession"] = default["accessions"][seg]
 
 
 def fetch_all(specs):
@@ -174,6 +213,7 @@ def main():
         print("all profiles match their sources" if not bad else f"{bad} problem(s)")
         return 1 if bad else 0
     specs = [s for s in REGISTRY if not a.only or s["id"] == a.only]
+    resolve_strain_variants(specs)
     datasets = pv.nextclade_datasets()
     summaries, records = fetch_all(specs)
     OUT.mkdir(parents=True, exist_ok=True)

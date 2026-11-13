@@ -101,7 +101,10 @@ def test_screening_mapq_is_separate_from_the_stats_mapq():
     best reference's reads often have MAPQ 0 and were discarded."""
     cfg = (ROOT / "workflows" / "nextflow.config").read_text(encoding="utf-8")
     assert "screen_min_mapq" in cfg
-    assert "-q ${params.screen_min_mapq} screen.bam" in _nf("processes.nf")
+    nf = _nf("processes.nf")
+    assert "-q ${smq} screen.bam" in nf                                           # the screening cut is its own value...
+    assert "def smq = ToolArgs.screenMapq(params)" in nf                          # ...read from params.screen_min_mapq, validated
+    assert "-q ${mq} \$SEG.bam" in nf or "-q ${mq}" in nf                       # and the stats cut (min_mapq) is a different one
 
 
 def test_too_few_genomes_for_a_tree_does_not_stop_the_summary():

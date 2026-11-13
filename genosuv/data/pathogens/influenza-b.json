@@ -5,22 +5,22 @@
  "family": "Orthomyxoviridae (Betainfluenzavirus)",
  "category": "Respiratory",
  "taxonomy": {
-  "taxid": "518987",
-  "organism": "Influenza B virus (B/Lee/1940)",
+  "taxid": "11520",
+  "organism": "Influenza B virus",
   "source": "NCBI nuccore record of the reference"
  },
  "africa_priority": false,
  "regions": "Worldwide",
  "genome_type": "ssRNA(-)",
  "topology": "linear, eight segments",
- "genome": "ssRNA(-); PB1 2,368 bases, PB2 2,313 bases, PA 2,204 bases, HA 1,882 bases, NP 1,841 bases, NA 1,557 bases, M 1,191 bases, NS 1,096 bases",
+ "genome": "ssRNA(-); PB1 2,340 bases, PB2 2,367 bases, PA 2,276 bases, HA 1,876 bases, NP 1,815 bases, NA 1,557 bases, M 1,154 bases, NS 1,067 bases",
  "segments": [
   {
    "id": "PB1",
    "name": "PB1",
-   "expected_length": 2368,
-   "min_length": 2012,
-   "max_length": 2723,
+   "expected_length": 2340,
+   "min_length": 1989,
+   "max_length": 2691,
    "genes": [
     "PB1"
    ]
@@ -28,9 +28,9 @@
   {
    "id": "PB2",
    "name": "PB2",
-   "expected_length": 2313,
-   "min_length": 1966,
-   "max_length": 2659,
+   "expected_length": 2367,
+   "min_length": 2011,
+   "max_length": 2722,
    "genes": [
     "PB2"
    ]
@@ -38,9 +38,9 @@
   {
    "id": "PA",
    "name": "PA",
-   "expected_length": 2204,
-   "min_length": 1873,
-   "max_length": 2534,
+   "expected_length": 2276,
+   "min_length": 1934,
+   "max_length": 2617,
    "genes": [
     "PA"
    ]
@@ -48,9 +48,9 @@
   {
    "id": "HA",
    "name": "HA",
-   "expected_length": 1882,
-   "min_length": 1599,
-   "max_length": 2164,
+   "expected_length": 1876,
+   "min_length": 1594,
+   "max_length": 2157,
    "genes": [
     "HA"
    ]
@@ -58,9 +58,9 @@
   {
    "id": "NP",
    "name": "NP",
-   "expected_length": 1841,
-   "min_length": 1564,
-   "max_length": 2117,
+   "expected_length": 1815,
+   "min_length": 1542,
+   "max_length": 2087,
    "genes": [
     "NP"
    ]
@@ -78,9 +78,9 @@
   {
    "id": "M",
    "name": "M",
-   "expected_length": 1191,
-   "min_length": 1012,
-   "max_length": 1369,
+   "expected_length": 1154,
+   "min_length": 980,
+   "max_length": 1327,
    "genes": [
     "M1",
     "BM2"
@@ -89,9 +89,9 @@
   {
    "id": "NS",
    "name": "NS",
-   "expected_length": 1096,
-   "min_length": 931,
-   "max_length": 1260,
+   "expected_length": 1067,
+   "min_length": 906,
+   "max_length": 1227,
    "genes": [
     "NS1",
     "NEP"
@@ -112,28 +112,49 @@
  "reference": {
   "organism_query": "",
   "accessions": {
-   "PB1": "NC_002204.1",
-   "PB2": "NC_002205.1",
-   "PA": "NC_002206.1",
-   "HA": "NC_002207.1",
-   "NP": "NC_002208.1",
-   "NA": "NC_002209.1",
-   "M": "NC_002210.1",
-   "NS": "NC_002211.1"
+   "HA": "PX494157.1",
+   "NA": "PX494156.1",
+   "PA": "MN325123.1",
+   "NP": "MN155754.1",
+   "PB1": "MN155752.1",
+   "NS": "MN155751.1",
+   "PB2": "MN155750.1",
+   "M": "MN155749.1"
   },
   "variants": [
    {
     "id": "victoria",
     "name": "B/Victoria",
-    "accessions": {},
+    "accessions": {
+     "HA": "PX494157.1",
+     "NA": "PX494156.1",
+     "PA": "MN325123.1",
+     "NP": "MN155754.1",
+     "PB1": "MN155752.1",
+     "NS": "MN155751.1",
+     "PB2": "MN155750.1",
+     "M": "MN155749.1"
+    },
     "nextclade": {
      "HA": "nextstrain/flu/vic/ha/KX058884",
      "NA": "nextstrain/flu/vic/na/CY073894"
+    },
+    "strain": "B/Washington/02/2019",
+    "lengths": {
+     "HA": 1876,
+     "NA": 1557,
+     "PA": 2276,
+     "NP": 1815,
+     "PB1": 2340,
+     "NS": 1067,
+     "PB2": 2367,
+     "M": 1154
     }
    }
   ],
   "strategy": "variant-matched",
   "min_references": 2,
+  "synonyms": {},
   "note": "RefSeq genome(s) as a starting point; a panel of several references of the types you expect is better where the organism is diverse.",
   "verified": {
    "date": "2026-11-13",
@@ -141,51 +162,99 @@
    "records": [
     {
      "segment": "PB1",
-     "accession": "NC_002204.1",
-     "length": 2368,
-     "title": "Influenza B virus RNA 1, complete sequence"
+     "accession": "MN155752.1",
+     "length": 2340,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 1 polymerase PB1 (PB1) gene, complete cds"
     },
     {
      "segment": "PB2",
-     "accession": "NC_002205.1",
-     "length": 2313,
-     "title": "Influenza B virus (B/Lee/1940) segment 2, complete sequence"
+     "accession": "MN155750.1",
+     "length": 2367,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 2 polymerase PB2 (PB2) gene, complete cds"
     },
     {
      "segment": "PA",
-     "accession": "NC_002206.1",
-     "length": 2204,
-     "title": "Influenza B virus (B/Lee/1940) segment 3, complete sequence"
+     "accession": "MN325123.1",
+     "length": 2276,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 3 polymerase PA (PA) gene, complete cds"
     },
     {
      "segment": "HA",
-     "accession": "NC_002207.1",
-     "length": 1882,
-     "title": "Influenza B virus (B/Lee/1940) segment 4, complete sequence"
+     "accession": "PX494157.1",
+     "length": 1876,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 4 hemagglutinin (HA) gene, complete cds"
     },
     {
      "segment": "NP",
-     "accession": "NC_002208.1",
-     "length": 1841,
-     "title": "Influenza B virus (B/Lee/1940) segment 5, complete sequence"
+     "accession": "MN155754.1",
+     "length": 1815,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 5 nucleoprotein (NP) gene, complete cds"
     },
     {
      "segment": "NA",
-     "accession": "NC_002209.1",
+     "accession": "PX494156.1",
      "length": 1557,
-     "title": "Influenza B virus (B/Lee/1940) segment 6, complete sequence"
+     "title": "Influenza B virus (B/Washington/02/2019) segment 6 NB protein (NB) and neuraminidase (NA) genes, complete cds"
     },
     {
      "segment": "M",
-     "accession": "NC_002210.1",
-     "length": 1191,
-     "title": "Influenza B virus (B/Lee/1940) segment 7, complete sequence"
+     "accession": "MN155749.1",
+     "length": 1154,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 7 matrix protein 1 (M1) and BM2 protein (BM2) genes, complete cds"
     },
     {
      "segment": "NS",
-     "accession": "NC_002211.1",
-     "length": 1096,
-     "title": "Influenza B virus (B/Lee/1940) segment 8, complete sequence"
+     "accession": "MN155751.1",
+     "length": 1067,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 8 nuclear export protein (NEP) and nonstructural protein 1 (NS1) genes, complete cds"
+    },
+    {
+     "segment": "victoria:HA",
+     "accession": "PX494157.1",
+     "length": 1876,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 4 hemagglutinin (HA) gene, complete cds"
+    },
+    {
+     "segment": "victoria:NA",
+     "accession": "PX494156.1",
+     "length": 1557,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 6 NB protein (NB) and neuraminidase (NA) genes, complete cds"
+    },
+    {
+     "segment": "victoria:PA",
+     "accession": "MN325123.1",
+     "length": 2276,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 3 polymerase PA (PA) gene, complete cds"
+    },
+    {
+     "segment": "victoria:NP",
+     "accession": "MN155754.1",
+     "length": 1815,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 5 nucleoprotein (NP) gene, complete cds"
+    },
+    {
+     "segment": "victoria:PB1",
+     "accession": "MN155752.1",
+     "length": 2340,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 1 polymerase PB1 (PB1) gene, complete cds"
+    },
+    {
+     "segment": "victoria:NS",
+     "accession": "MN155751.1",
+     "length": 1067,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 8 nuclear export protein (NEP) and nonstructural protein 1 (NS1) genes, complete cds"
+    },
+    {
+     "segment": "victoria:PB2",
+     "accession": "MN155750.1",
+     "length": 2367,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 2 polymerase PB2 (PB2) gene, complete cds"
+    },
+    {
+     "segment": "victoria:M",
+     "accession": "MN155749.1",
+     "length": 1154,
+     "title": "Influenza B virus (B/Washington/02/2019) segment 7 matrix protein 1 (M1) and BM2 protein (BM2) genes, complete cds"
     }
    ]
   }
@@ -217,9 +286,9 @@
   "gene": "hemagglutinin",
   "product": "hemagglutinin",
   "segment": "HA",
-  "derived_from": "NC_002207.1",
-  "protein_length": 584,
-  "protein": "MKAIIVLLMVVTSNADRICTGITSSNSPHVVKTATQGEVNVTGVIPLTTTPTKSHFANLKGTQTRGKLCPNCFNCTDLDVALGRPKCMGNTPSAKVSILHEVKPATSGCFPIMHDRTKIRQLPNLLRGYENIRLSTSNVINTETAPGGPYKVGTSGSCPNVANGNGFFNTMAWVIPKDNNKTAINPVTVEVPYICSEGEDQITVWGFHSDDKTQMERLYGDSNPQKFTSSANGVTTHYVSQIGGFPNQTEDEGLKQSGRIVVDYMVQKPGKTGTIVYQRGILLPQKVWCASGRSKVIKGSLPLIGEADCLHEKYGGLNKSKPYYTGEHAKAIGNCPIWVKTPLKLANGTKYRPPAKLLKERGFFGAIAGFLEGGWEGMIAGWHGYTSHGAHGVAVAADLKSTQEAINKITKNLNYLSELEVKNLQRLSGAMNELHDEILELDEKVDDLRADTISSQIELAVLLSNEGIINSEDEHLLALERKLKKMLGPSAVEIGNGCFETKHKCNQTCLDRIAAGTFNAGDFSLPTFDSLNITAASLNDDGLDNHTILLYYSTAASSLAVTLMIAIFIVYMVSRDNVSCSICL"
+  "derived_from": "PX494157.1",
+  "protein_length": 582,
+  "protein": "MKAIIVLLMVVTSNADRICTGITSSNSPHVVKTATQGEVNVTGVIPLTTTPTKSHFANLKGTETRGKLCPKCLNCTDLDVALGRPKCTGKIPSARVSILHEVRPVTSGCFPIMHDRTKIRQLPNLLRGYEHVRLSTHNVINAEDAPGRPYEIGTSGSCPNITNGNGFFATMAWAVPKNKTATNPLTIEVPYICTEGEDQITVWGFHSDNETQMAKLYGDSKPQKFTSSANGVTTHYVSQIGGFPNQTEDGGLPQSGRIVVDYMVQKSGKTGTITYQRGILLPQKVWCASGRSKVIKGSLPLIGEADCLHEKYGGLNKSKPYYTGEHAKAIGNCPIWVKTPLKLANGTKYRPPAKLLKERGFFGAIAGFLEGGWEGMIAGWHGYTSHGAHGVAVAADLKSTQEAINKITKNLNSLSELEVKNLQRLSGAMDELHNEILELDEKVDDLRADTISSQIELAVLLSNEGIINSEDEHLLALERKLKKMLGPSAVEIGNGCFETKHKCNQTCLDRIAAGTFDAGEFSLPTFDSLNITAASLNDDGLDNHTILLYYSTAASSLAVTLMIAIFVVYMVSRDNVSCSICL"
  },
  "reporting": {},
  "annotation": [
@@ -228,9 +297,9 @@
    "key": "CDS",
    "gene": "PB1",
    "product": "polymerase PB1",
-   "protein_id": "NP_056657.1",
-   "start": 21,
-   "end": 2279,
+   "protein_id": "QDJ74340.1",
+   "start": 8,
+   "end": 2266,
    "strand": "+",
    "joined": false,
    "aa_length": 752
@@ -240,9 +309,9 @@
    "key": "CDS",
    "gene": "PB2",
    "product": "polymerase PB2",
-   "protein_id": "NP_056658.1",
-   "start": 1,
-   "end": 2313,
+   "protein_id": "QDJ74337.1",
+   "start": 10,
+   "end": 2322,
    "strand": "+",
    "joined": false,
    "aa_length": 770
@@ -252,9 +321,9 @@
    "key": "CDS",
    "gene": "PA",
    "product": "polymerase PA",
-   "protein_id": "NP_056659.1",
-   "start": 1,
-   "end": 2181,
+   "protein_id": "QEE04607.1",
+   "start": 16,
+   "end": 2196,
    "strand": "+",
    "joined": false,
    "aa_length": 726
@@ -264,21 +333,21 @@
    "key": "CDS",
    "gene": "HA",
    "product": "hemagglutinin",
-   "protein_id": "NP_056660.1",
+   "protein_id": "YBR34410.1",
    "start": 34,
-   "end": 1788,
+   "end": 1782,
    "strand": "+",
    "joined": false,
-   "aa_length": 584
+   "aa_length": 582
   },
   {
    "segment": "NP",
    "key": "CDS",
    "gene": "NP",
    "product": "nucleoprotein",
-   "protein_id": "NP_056661.1",
-   "start": 58,
-   "end": 1740,
+   "protein_id": "QDJ74342.1",
+   "start": 47,
+   "end": 1729,
    "strand": "+",
    "joined": false,
    "aa_length": 560
@@ -288,7 +357,7 @@
    "key": "CDS",
    "gene": "NB",
    "product": "NB protein",
-   "protein_id": "NP_056662.1",
+   "protein_id": "YBR34408.1",
    "start": 47,
    "end": 349,
    "strand": "+",
@@ -300,7 +369,7 @@
    "key": "CDS",
    "gene": "NA",
    "product": "neuraminidase",
-   "protein_id": "NP_056663.1",
+   "protein_id": "YBR34409.1",
    "start": 54,
    "end": 1454,
    "strand": "+",
@@ -311,37 +380,49 @@
    "segment": "M",
    "key": "CDS",
    "gene": "M1",
-   "product": "matrix protein M1",
-   "protein_id": "NP_056664.1",
-   "start": 25,
-   "end": 771,
+   "product": "matrix protein 1",
+   "protein_id": "QDJ74335.1",
+   "start": 8,
+   "end": 754,
    "strand": "+",
    "joined": false,
    "aa_length": 248
   },
   {
+   "segment": "M",
+   "key": "CDS",
+   "gene": "BM2",
+   "product": "BM2 protein",
+   "protein_id": "QDJ74336.1",
+   "start": 754,
+   "end": 1083,
+   "strand": "+",
+   "joined": false,
+   "aa_length": 109
+  },
+  {
    "segment": "NS",
    "key": "CDS",
    "gene": "NEP",
-   "product": "nonstructural protein NS-2",
-   "protein_id": "NP_056665.1",
-   "start": 43,
-   "end": 1066,
+   "product": "nuclear export protein",
+   "protein_id": "QDJ74339.1",
+   "start": 29,
+   "end": 1055,
    "strand": "+",
    "joined": true,
-   "aa_length": 122
+   "aa_length": 123
   },
   {
    "segment": "NS",
    "key": "CDS",
    "gene": "NS1",
-   "product": "nonstructural protein NS-1",
-   "protein_id": "NP_056666.1",
-   "start": 43,
-   "end": 888,
+   "product": "nonstructural protein 1",
+   "protein_id": "QDJ74338.1",
+   "start": 29,
+   "end": 877,
    "strand": "+",
    "joined": false,
-   "aa_length": 281
+   "aa_length": 282
   }
  ],
  "modules": [
@@ -349,7 +430,7 @@
  ],
  "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
  "caveats": [
-  "The RefSeq genome is the 1940 B/Lee laboratory strain, a poor reference for current viruses: give a panel of current references with each segment tagged.",
+  "The reference is a recent B/Victoria-lineage strain taken from GenBank complete sequences; a panel of several current viruses, with each segment tagged, maps divergent clades better.",
   "The B/Yamagata lineage has not been confirmed in circulation since 2020; check current guidance before assuming it."
  ]
 }

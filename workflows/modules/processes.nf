@@ -500,6 +500,8 @@ process ALIGN_TREE {
     for SEG in ${segs}; do
       [ -s \$SEG.fasta ] || continue
       mafft ${ToolArgs.mafft(params)} --thread ${task.cpus} \$SEG.fasta > \$SEG.aln.fasta
+      # IQ-TREE cannot build a tree from fewer than 3 sequences; say so and go on instead of failing the run
+      if [ \$(grep -c '>' \$SEG.aln.fasta) -lt 3 ]; then echo "\$SEG: fewer than 3 sequences, no tree" | tee \$SEG.no_tree.txt; continue; fi
       IQ=\$(command -v iqtree2 || command -v iqtree3 || command -v iqtree)
       \$IQ -s \$SEG.aln.fasta ${ToolArgs.iqtree(params)} -T ${task.cpus} --prefix \$SEG
     done

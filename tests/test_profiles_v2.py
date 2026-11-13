@@ -91,7 +91,11 @@ def test_variants_choose_the_reference_and_the_nextclade_dataset():
     flu = pathogens.load("influenza-a")
     assert flu.nextclade_datasets("h1n1pdm")["HA"].startswith("nextstrain/flu/h1n1pdm/ha/")
     assert flu.nextclade_datasets()["HA"].startswith("nextstrain/flu/h3n2/ha/")
-    assert flu.reference_accessions("h3n2") == {} and flu.reference_accessions() != {}      # no subtype-specific RefSeq: the panel must be supplied
+    # the references are recent strains of each subtype (GenBank complete sequences), not the 1934 laboratory RefSeq genome
+    assert set(flu.reference_accessions("h3n2")) == set(flu.segment_ids) == set(flu.reference_accessions("h1n1pdm"))
+    assert flu.reference_accessions() == flu.reference_accessions("h3n2") != flu.reference_accessions("h1n1pdm")
+    assert flu.variant("h3n2")["strain"].startswith("A/") and "2021" in flu.variant("h3n2")["strain"] and "2019" in flu.variant("h1n1pdm")["strain"]
+    assert not any(a.startswith("NC_") for a in flu.reference_accessions().values())
     assert pathogens.load("rsv").nextclade_datasets("rsv-b")["G"] == "nextstrain/rsv/b/EPI_ISL_1653999"
     assert {"denv1", "sabin2", "clade-i", "rsv-b", "h3n2"} <= set(pathogens.all_variant_ids())
 
@@ -207,8 +211,10 @@ def test_the_reference_download_can_take_a_variant_or_all_of_them(tmp_path):
     assert argv[argv.index("--variant") + 1] == "denv3"
     run, steps = wizard.build_plan({"kind": "fetch_refs", "run_name": "r", "pathogen": "dengue", "variant": "all"}, tmp_path)
     assert "all" in [str(x) for x in steps[0]["argv"]]
+    run, steps = wizard.build_plan({"kind": "fetch_refs", "run_name": "r", "pathogen": "influenza-a", "variant": "h1n1pdm"}, tmp_path)
+    assert "h1n1pdm" in [str(x) for x in steps[0]["argv"]]                                    # the subtype has its own references now
     with pytest.raises(ValueError):
-        wizard.build_plan({"kind": "fetch_refs", "run_name": "r", "pathogen": "influenza-a", "variant": "h3n2"}, tmp_path)      # no subtype reference in the profile
+        wizard.build_plan({"kind": "fetch_refs", "run_name": "r", "pathogen": "other", "variant": ""}, tmp_path)   # no accession in that profile
     with pytest.raises(pathogens.ProfileError):
         wizard.build_plan({"kind": "fetch_refs", "run_name": "r", "pathogen": "dengue", "variant": "nope"}, tmp_path)
 
@@ -392,3 +398,33 @@ def test_the_selection_and_structure_steps_end_cleanly_when_there_is_nothing_to_
     assert "Structure colouring skipped" in text and "gpc_variation.SKIPPED.txt" in text
     main = (ROOT / "workflows" / "main.nf").read_text(encoding="utf-8")
     assert "nextclade_auto" in main and "NEXTCLADE_AUTO(ch_fa, GENOME_QC.out.regions)" in main
+
+
+# ------------------------------------------------------------------ influenza and HIV-1: references that fit the organism
+def test_influenza_references_are_recent_strains_with_a_whole_set_of_segments():
+    for pid in ("influenza-a", "influenza-b"):
+        p = pathogens.load(pid)
+        for v in p.variants:
+            recs = v["strain_records"] if "strain_records" in v else None
+            assert v.get("strain") and set(v["accessions"]) == set(p.segment_ids), (pid, v["id"])
+            year = int(re.search(r"/(\d{4})", v["strain"]).group(1))
+            assert year >= 2012, (pid, v["strain"])                                 # not the 1934 or 1940 laboratory strains
+        ver = [r["title"] for r in p.data["reference"]["verified"]["records"]]
+        assert any(v["strain"].split("(")[0] in t for v in p.variants for t in ver)  # the stored titles name the strain
+        assert not any(a.startswith("NC_") for a in p.reference_accessions().values())
+
+
+def test_hiv_defaults_to_a_subtype_panel_whose_labels_form_a_subtype_screen():
+    p = pathogens.load("hiv-1")
+    assert p.data["reference"]["default_panel"] == "all" and len(p.variants) >= 9 and p.min_references == len(p.variants)
+    assert {"B", "C", "A1", "D", "CRF01_AE", "CRF02_AG"} <= {v["id"] for v in p.variants}
+    pathogens.set_active("hiv-1")
+    panel = {f"{v['accessions']['G']}|{v['id']}|G": "ACGT" for v in p.variants}
+    assert genomes.panel_is_curated(panel)                                          # every label is a recognised subtype: the screen reports subtypes
+    assert any("Los Alamos" in c for c in p.get("caveats"))                          # and the caveat says what NCBI did not confirm
+
+
+def test_the_default_reference_download_for_hiv_asks_for_the_whole_panel(tmp_path):
+    run, steps = wizard.build_plan({"kind": "fetch_refs", "run_name": "r", "pathogen": "hiv-1"}, tmp_path)
+    assert "fetch-panel" in [str(x) for x in steps[0]["argv"]]
+    assert "default_panel" in (ROOT / "genosuv" / "cli_extra.py").read_text(encoding="utf-8")

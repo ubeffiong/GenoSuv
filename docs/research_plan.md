@@ -881,3 +881,36 @@ each whole-genome sample. (The Nextclade calls on those random genomes are meani
 their reference data checked against NCBI but no run. Gene annotation of the nonstructural genes is stored but not used. Rotavirus and other
 multi-segment enteric viruses, bacteria and parasites are not covered. The influenza RefSeq genomes are 1934 and 1940 laboratory strains: a current
 panel must be supplied. HIV-1 reference-based consensus is unreliable by nature and is flagged as exploratory.
+
+## Addendum 29 - references that fit influenza and HIV-1, and results checked against known types (2026-11-13)
+
+**Influenza.** The RefSeq genomes (A/Puerto Rico/8/1934 and B/Lee/1940) are laboratory strains and were poor references. Each subtype
+now has recent strains taken from GenBank complete sequences: H3N2 A/Darwin/6/2021, H1N1pdm09 A/Victoria/2570/2019, B/Victoria
+B/Washington/02/2019. The builder finds the eight segment records of a named strain (`profile_verify.resolve_flu_strain`: complete coding
+sequences of plausible length, no clones or partial records, the most recently created record for each segment), tries fallback strains
+if one has no complete set, and records which strain and which accessions it used. `genosuv fetch-panel --variant all` writes a
+two-subtype panel with every segment tagged. Not done: the B/Yamagata lineage (no complete recent set was found, and it has not been
+confirmed in circulation since 2020); and B/Washington/02/2019 is assembled from records of several submissions of the same strain.
+
+**HIV-1.** One reference cannot serve a virus this diverse. The profile now carries a nine-subtype panel (B, A1, C, D, F1, G, J, CRF01_AE,
+CRF02_AG) and `fetch-panel` downloads all of it by default (`reference.default_panel`); each sample maps to its nearest reference, and the
+labels form a recognised subtype scheme, so the screen reports subtypes. NCBI confirms the accession and length of each reference, and a
+subtype in the record title for C, F1 and J only; A1, D, G and the CRFs follow the Los Alamos reference set and are not confirmed by NCBI.
+The profile says so. HIV-1 consensus remains reference-based and is still described as exploratory: recombinants and highly divergent
+sequences are poorly served.
+
+**Checked against known types, not only against themselves.** Reads were simulated from real GenBank genomes whose type is stated in the
+record, and run through the Docker pipeline with the matching pathogen profile:
+- Measles: nine samples from six real genomes (genotypes D8, B3 and H1; the record states the genotype). Six were whole genomes (PASS,
+  93 to 97.5 percent complete), three were sequenced over the N450 region only (REGION_ONLY). Nextclade, downloaded by the run, called the
+  right genotype for all nine: the whole-genome dataset for the six, the N450 dataset for the three region-only samples.
+- Influenza A: real A/Perth/16/2009 (H3N2) and A/Michigan/45/2015 (H1N1pdm09), eight segments each, against the two-subtype panel: both
+  assigned the correct subtype, all eight segments PASS (96.9 to 100 percent).
+- HIV-1: real NL4-3 (B), 21068 (C) and 92UG037 (A1): each assigned its own subtype by the screen, PASS (94.7 to 100 percent).
+These are simulated reads of real genomes (0.3 percent errors, no host or adapter content): they test the references, QC, region logic
+and typing, not a laboratory's wet-lab noise. They replace the earlier synthetic measles check, whose Nextclade calls meant nothing.
+
+**A defect found by the influenza run:** with `--tree_min_samples 2` IQ-TREE refused two-sequence alignments and the whole run failed.
+A segment with fewer than three sequences now gets "no tree" and the run goes on.
+
+**Full test suite.** Run in full: 771 passed, 1 skipped, 1 deselected (it takes about 100 minutes on this machine). One static test that pinned the old text of a workflow line was updated; nothing else failed.

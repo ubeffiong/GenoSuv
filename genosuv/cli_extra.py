@@ -209,6 +209,8 @@ def cmd_fetch_panel(a):
     prof = pathogens.active()
     # one panel entry per (label, segment): the chosen variant, or every variant with --variant all (each sample then maps to its nearest)
     wanted = []
+    if not a.variant and (prof["reference"].get("default_panel") == "all") and prof.variants:
+        a.variant = "all"                                  # an organism with no single good reference (HIV-1): the whole subtype panel by default
     if a.variant == "all":
         for v in prof.variants:
             for seg, ac in (v.get("accessions") or {}).items():
