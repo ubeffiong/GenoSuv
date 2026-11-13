@@ -42,6 +42,7 @@ input[type=text]{width:100%;padding:8px;border:1px solid var(--line);border-radi
 .bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--brand);width:0;transition:width .5s}
 .list{border:1px solid var(--line);border-radius:8px;max-height:300px;overflow:auto}.list div{padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--line);font-size:14px}
 .list div:hover{background:var(--bg)}table{width:100%;border-collapse:collapse}td{padding:5px 8px;border-bottom:1px solid var(--line);font-size:13px}
+html{--cons:max(120px,20vh)}
 body{padding-bottom:calc(var(--cons,34px) + 16px)}
 #cons{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0f1722;color:#d8e1ee;border-top:2px solid var(--brand);display:flex;flex-direction:column;height:var(--cons,34px)}
 #ch{display:flex;gap:8px;align-items:center;padding:4px 10px;background:#18222f;font-size:12px;flex:none}
@@ -365,7 +366,7 @@ details.more{border:1px solid var(--line);border-radius:10px;margin-top:12px;bac
 <div id="cons"><div id="grip"></div>
  <div id="ch"><b>Console</b><button id="tc" class="on">Live output</button><button id="ts">Session log</button><select id="cj"></select>
   <span id="cst" class="mut" style="color:#9fb0c6"></span><span class="sp"></span>
-  <button id="ccp" title="Copy everything shown here">Copy</button><button id="csel" title="Copy only the highlighted text">Copy selection</button><button id="cfold" title="Show this run's folder in the file manager">Open folder</button><button id="cx">Expand</button></div>
+  <button id="ccp" title="Copy everything shown here">Copy</button><button id="csel" title="Copy only the highlighted text">Copy selection</button><button id="cfold" title="Show this run's folder in the file manager">Open folder</button><button id="cx">Expand</button><button id="chide" title="Fold the console to its title bar">Hide</button></div>
  <pre id="cb">No runs yet in this session.</pre></div>
 <script>
 const $=s=>document.querySelector(s);
@@ -476,10 +477,15 @@ function loadTree(){treeLevel('',$('#tree'))}
 $('#trf').onclick=loadTree;loadTree();
 
 /* ---------- footer console ---------- */
-let cTab='live',cJob='',cOpen=false,cExpanded=false;
+let cTab='live',cJob='',cOpen=true,cExpanded=false;
+/* the console is a fixed footer, 20% of the window tall (never under 120px) and open from the start; Hide folds it to its title bar */
+const consBase=()=>Math.max(120,Math.round(innerHeight*.2));
 function setCons(h){document.documentElement.style.setProperty('--cons',h+'px')}
-function toggleCons(open,h){cOpen=open;setCons(open?(h||(cExpanded?Math.round(innerHeight*.6):190)):34);$('#cx').textContent=cExpanded?'Shrink':'Expand'}
+function toggleCons(open,h){cOpen=open;setCons(open?(h||(cExpanded?Math.round(innerHeight*.6):consBase())):34);$('#cx').textContent=cExpanded?'Shrink':'Expand';const hb=$('#chide');if(hb)hb.textContent=open?'Hide':'Show'}
+addEventListener('resize',()=>{if(cOpen&&!cExpanded&&!drag)setCons(consBase())});
+toggleCons(true);
 $('#ch').addEventListener('dblclick',e=>{if(e.target.id==='ch')toggleCons(!cOpen)});
+$('#chide').onclick=()=>toggleCons(!cOpen);
 $('#cx').onclick=()=>{if(!cOpen){toggleCons(true);return}cExpanded=!cExpanded;toggleCons(true)};
 $('#tc').onclick=()=>{cTab='live';$('#tc').classList.add('on');$('#ts').classList.remove('on');$('#cj').style.display='';pollCons();toggleCons(true)};
 $('#ts').onclick=()=>{cTab='sess';$('#ts').classList.add('on');$('#tc').classList.remove('on');$('#cj').style.display='none';pollCons();toggleCons(true)};
