@@ -83,7 +83,7 @@ SLOG = None   # SessionLog of the active working folder (None while it is unavai
 TERM = None   # PowerShell terminal rooted in the working folder (None while unavailable)
 ALLOW_TERMINAL = True   # set False when the server listens on a non-loopback address
 WS = None     # workspace.Workspace: the active working folder
-API_LEVEL = 15   # bump whenever an endpoint the page depends on is added; the page refuses to pretend an older server works
+API_LEVEL = 16   # bump whenever an endpoint the page depends on is added; the page refuses to pretend an older server works
 PAGE = b""      # wizard.html, read ONCE per server process so the page and the API code always come from the same version
 BUILD = ""
 SERVER_ARGV: list[str] = []
@@ -137,7 +137,8 @@ def _env():
     # and tools such as micromamba and Nextflow print UTF-8 box-drawing characters that showed up as "â”€â”€".
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUTF8"] = "1"
-    return env
+    from . import ncbi
+    return ncbi.child_env(env)             # the NCBI key, when the user has set one: for commands that look things up at NCBI
 
 
 def _err(e: Exception) -> str:
@@ -441,7 +442,7 @@ def make_handler(root: Path, workdir: str | None = None, use_config: bool = Fals
             return org is None or urlparse(org).netloc == host
 
         # ---------------------------------------------------------- GET
-        NO_WS = ("/api/workspace", "/api/env", "/api/browse", "/api/detect", "/api/params", "/api/defaults", "/api/setup", "/api/envinfo", "/api/wslconfig", "/api/git", "/api/bs", "/api/inputs")
+        NO_WS = ("/api/workspace", "/api/env", "/api/browse", "/api/detect", "/api/params", "/api/defaults", "/api/ncbi", "/api/setup", "/api/envinfo", "/api/wslconfig", "/api/git", "/api/bs", "/api/inputs")
 
         def unavailable_msg(self) -> str:
             return (f"The working folder {WS.path} is not available (drive disconnected or folder removed). Reconnect it and press Retry, "
@@ -714,6 +715,9 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                                 "has_report": (d / "session_report.html").exists(), "reports": len(run_reports(d)),
                                 "when": int(max((x.stat().st_mtime for x in (d / "run_state.json", d / "results") if x.exists()), default=d.stat().st_mtime))})
                 return self.jsend(200, {"runs": out})
+            if path == "/api/ncbi":
+                from . import ncbi
+                return self.jsend(200, ncbi.status())                  # whether a key is set and where from: never the key
             if path == "/api/setup":
                 st = installer.status()
                 req = [i for i in st if i["group"] == "required"]
@@ -1135,6 +1139,20 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 return
             if path in ("/api/workspace/set", "/api/workspace/retry"):
                 return self.jsend(200, self.change_workspace(body, retry=path.endswith("retry")))
+            if path in ("/api/ncbi", "/api/ncbi/test"):
+                from . import ncbi
+                if path.endswith("/test"):
+                    return self.jsend(200, ncbi.test_key())
+                if body.get("clear"):
+                    ncbi.clear_key()
+                else:
+                    try:
+                        ncbi.set_key(str(body.get("key") or ""))
+                    except ValueError as e:
+                        return self.jsend(400, {"error": str(e)})
+                if SLOG:
+                    SLOG.event("ncbi_key_" + ("removed" if body.get("clear") else "saved"))      # the event, never the key
+                return self.jsend(200, ncbi.status())
             if path == "/api/defaults":                # remember the user's own defaults (validated; {} resets to built-in)
                 vals = wizard.validate_params(body.get("params"))
                 keep = {k: v for k, v in vals.items() if v != wizard.PARAM_BY_ID[k]["default"] and k not in wizard.NO_SAVE}

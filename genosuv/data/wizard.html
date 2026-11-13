@@ -416,7 +416,12 @@ details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 
   <section class="panel" id="p_setup">
    <div class="ph"><b>Set up this computer</b><span class="mut" id="ps_sum"></span><span class="sp"></span><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
    <div class="pb" id="ps_body"></div></section>
- </section>
+ 
+  <section class="card" id="ncbicard" style="margin-top:14px"><h3 style="margin-top:0">NCBI access</h3>
+   <p class="mut" style="margin-top:0">An NCBI API key raises the limit for looking up references and genomes from about 3 to 10 requests a second. It is optional. It is kept in your user profile on this computer, never shown again, never put in a run folder, and only used by commands this app starts on this computer.</p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="password" id="nk" autocomplete="off" spellcheck="false" placeholder="paste an NCBI API key" aria-label="NCBI API key" style="max-width:340px">
+    <button type="button" id="nks">Save</button><button type="button" class="sec" id="nkt">Test</button><button type="button" class="sec" id="nkr">Remove</button></div>
+   <div class="mut" id="nkst" style="margin-top:8px" role="status"></div></section></section>
  <section class="view" id="v_bs" hidden>
   <section class="panel" id="p_bs">
    <div class="ph"><b>Illumina BaseSpace</b><span class="mut" id="pb_sum"></span><span class="sp"></span><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
@@ -1532,6 +1537,14 @@ function bindPathogen(){
   sel.onchange=()=>set(sel.value);const r=$('#pthrst');if(r)r.onclick=()=>set('lassa');
   const q=$('#pthq');if(q)q.oninput=()=>{sel.innerHTML=pthOptions(q.value.trim())};
   const vr=$('#pthvar');if(vr)vr.onchange=()=>{setParam('variant',vr.value);saveDraft();renderSteps();queueValidate(50)}}
+
+
+/* ---------- NCBI key (never shown: only whether one is set) ---------- */
+async function ncbiStatus(){try{const j=await api('/api/ncbi');$('#nkst').textContent=j.set?'A key is set'+(j.source==='environment'?' (from the NCBI_API_KEY environment variable).':'.'):'No key is set: NCBI is asked more slowly.';$('#nkr').disabled=!j.set||j.source==='environment'}catch(e){$('#nkst').textContent=e.message}}
+$('#nks').onclick=async()=>{const k=$('#nk').value.trim();if(!k)return toast('Paste the key first');try{await post('/api/ncbi',{key:k});$('#nk').value='';toast('NCBI key saved');ncbiStatus()}catch(e){toast(e.message)}};
+$('#nkr').onclick=async()=>{try{await post('/api/ncbi',{clear:true});toast('NCBI key removed');ncbiStatus()}catch(e){toast(e.message)}};
+$('#nkt').onclick=async()=>{$('#nkst').textContent='Asking NCBI…';try{const j=await post('/api/ncbi/test',{});$('#nkst').textContent=j.message}catch(e){$('#nkst').textContent=e.message}};
+ncbiStatus();
 
 /* ---------- Review & run ---------- */
 async function loadEnv(){try{S.env=(await api('/api/env')).checks}catch(e){S.env=null}try{S.ei=await api('/api/envinfo')}catch(e){S.ei=null}}

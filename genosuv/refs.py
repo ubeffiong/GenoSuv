@@ -66,7 +66,8 @@ def fetch_genbank(accessions: list, email: str | None = None, batch: int = 100) 
              "tool": "genosuv"}
         if email:
             q["email"] = email
-        url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?" + urllib.parse.urlencode(q)
+        from . import ncbi
+        url = ncbi.sign("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?" + urllib.parse.urlencode(q))
         with urllib.request.urlopen(url, timeout=120) as r:
             text = r.read().decode()
         name, buf = None, []

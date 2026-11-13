@@ -150,6 +150,34 @@
      "PB2": 2367,
      "M": 1154
     }
+   },
+   {
+    "id": "yamagata",
+    "name": "B/Yamagata (last confirmed in 2020)",
+    "accessions": {
+     "NS": "MT556925.1",
+     "M": "MT556924.1",
+     "NA": "MT556923.1",
+     "NP": "MT556922.1",
+     "HA": "MT556921.1",
+     "PA": "MT556920.1",
+     "PB2": "MT556919.1",
+     "PB1": "MT556912.1"
+    },
+    "nextclade": {
+     "HA": "nextstrain/flu/yam/ha/JN993010"
+    },
+    "strain": "B/Connecticut/16/2020",
+    "lengths": {
+     "NS": 1063,
+     "M": 1155,
+     "NA": 1529,
+     "NP": 1816,
+     "HA": 1853,
+     "PA": 2275,
+     "PB2": 2367,
+     "PB1": 2340
+    }
    }
   ],
   "strategy": "variant-matched",
@@ -255,6 +283,54 @@
      "accession": "MN155749.1",
      "length": 1154,
      "title": "Influenza B virus (B/Washington/02/2019) segment 7 matrix protein 1 (M1) and BM2 protein (BM2) genes, complete cds"
+    },
+    {
+     "segment": "yamagata:NS",
+     "accession": "MT556925.1",
+     "length": 1063,
+     "title": "Influenza B virus (B/Connecticut/16/2020) segment 8 nuclear export protein (NEP) and nonstructural protein 1 (NS1) genes, complete cds"
+    },
+    {
+     "segment": "yamagata:M",
+     "accession": "MT556924.1",
+     "length": 1155,
+     "title": "Influenza B virus (B/Connecticut/16/2020) segment 7 matrix protein 1 (M1) and BM2 protein (BM2) genes, complete cds"
+    },
+    {
+     "segment": "yamagata:NA",
+     "accession": "MT556923.1",
+     "length": 1529,
+     "title": "Influenza B virus (B/Connecticut/16/2020) segment 6 NB protein (NB) and neuraminidase (NA) genes, complete cds"
+    },
+    {
+     "segment": "yamagata:NP",
+     "accession": "MT556922.1",
+     "length": 1816,
+     "title": "Influenza B virus (B/Connecticut/16/2020) segment 5 nucleoprotein (NP) gene, complete cds"
+    },
+    {
+     "segment": "yamagata:HA",
+     "accession": "MT556921.1",
+     "length": 1853,
+     "title": "Influenza B virus (B/Connecticut/16/2020) segment 4 hemagglutinin (HA) gene, complete cds"
+    },
+    {
+     "segment": "yamagata:PA",
+     "accession": "MT556920.1",
+     "length": 2275,
+     "title": "Influenza B virus (B/Connecticut/16/2020) segment 3 polymerase PA (PA) gene, complete cds"
+    },
+    {
+     "segment": "yamagata:PB2",
+     "accession": "MT556919.1",
+     "length": 2367,
+     "title": "Influenza B virus (B/Connecticut/16/2020) segment 2 polymerase PB2 (PB2) gene, complete cds"
+    },
+    {
+     "segment": "yamagata:PB1",
+     "accession": "MT556912.1",
+     "length": 2340,
+     "title": "Influenza B virus (B/Connecticut/16/2020) segment 1 polymerase PB1 (PB1) gene, complete cds"
     }
    ]
   }
@@ -431,6 +507,6 @@
  "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
  "caveats": [
   "The reference is a recent B/Victoria-lineage strain taken from GenBank complete sequences; a panel of several current viruses, with each segment tagged, maps divergent clades better.",
-  "The B/Yamagata lineage has not been confirmed in circulation since 2020; check current guidance before assuming it."
+  "The B/Yamagata lineage has not been confirmed in circulation since March 2020 (the Yamagata reference here is a 2020 strain, GenBank note 'type: Yamagata'); archived or old samples only."
  ]
 }

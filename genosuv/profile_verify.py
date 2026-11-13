@@ -15,6 +15,8 @@ import time
 import urllib.parse
 import urllib.request
 
+from . import ncbi
+
 EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
 NEXTCLADE_INDEX = "https://data.clades.nextstrain.org/v3/index.json"
 TOOL = "genosuv"
@@ -24,7 +26,7 @@ def _get(url: str, timeout: int = 60, retries: int = 3) -> bytes:
     last = None
     for i in range(retries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "genosuv-profile-check"})
+            req = urllib.request.Request(ncbi.sign(url), headers={"User-Agent": "genosuv-profile-check"})
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except Exception as e:  # noqa: BLE001
@@ -45,14 +47,14 @@ def esummary(accessions: list) -> dict:
             out[v["accessionversion"].split(".")[0]] = {"accession": v["accessionversion"], "length": int(v["slen"]), "title": v["title"],
                                                         "taxid": str(v.get("taxid", "")), "organism": v.get("organism", ""),
                                                         "created": str(v.get("createdate", ""))}
-        time.sleep(0.35)                                # NCBI asks for no more than about three requests a second
+        ncbi.pause()                                # NCBI asks for no more than about three requests a second
     return out
 
 
 def esearch(term: str, retmax: int = 80) -> list:
     q = {"db": "nuccore", "term": term, "retmax": str(retmax), "retmode": "json", "tool": TOOL}
     d = json.loads(_get(EUTILS + "esearch.fcgi?" + urllib.parse.urlencode(q)))
-    time.sleep(0.35)
+    ncbi.pause()
     return d.get("esearchresult", {}).get("idlist", [])
 
 
@@ -63,7 +65,7 @@ def esummary_ids(uids: list) -> list:
         q = {"db": "nuccore", "id": ",".join(uids[i:i + 40]), "retmode": "json", "tool": TOOL}
         d = json.loads(_get(EUTILS + "esummary.fcgi?" + urllib.parse.urlencode(q)))
         out += [d["result"][u] for u in d["result"].get("uids", [])]
-        time.sleep(0.35)
+        ncbi.pause()
     return out
 
 
@@ -104,7 +106,7 @@ def resolve_flu_strain(strain: str, expected: dict, low: float = 0.85, high: flo
 def efetch_genbank(accession: str) -> str:
     q = {"db": "nuccore", "id": accession, "rettype": "gb", "retmode": "text", "tool": TOOL}
     text = _get(EUTILS + "efetch.fcgi?" + urllib.parse.urlencode(q), timeout=120).decode("utf-8", "replace")
-    time.sleep(0.35)
+    ncbi.pause()
     return text
 
 
@@ -112,7 +114,7 @@ def efetch_fasta(accession: str) -> str:
     """The sequence of one nucleotide record (upper case, no line breaks)."""
     q = {"db": "nuccore", "id": accession, "rettype": "fasta", "retmode": "text", "tool": TOOL}
     text = _get(EUTILS + "efetch.fcgi?" + urllib.parse.urlencode(q), timeout=120).decode("utf-8", "replace")
-    time.sleep(0.35)
+    ncbi.pause()
     return "".join(l.strip() for l in text.splitlines() if not l.startswith(">")).upper()
 
 

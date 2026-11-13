@@ -28,7 +28,7 @@ IS_WIN = os.name == "nt"
 SECRET_RE = re.compile(
     r"(ghp_|gho_|github_pat_)[A-Za-z0-9_]+"
     r"|(?<=://)[^/@\s:]+:[^/@\s]+@"
-    r"|\b(api[_-]?key|access[_-]?token|authorization|password|passwd|secret|salt)\b\s*[:=]\s*\S+",
+    r"|(?<![A-Za-z])(api[_-]?key|access[_-]?token|authorization|password|passwd|secret|salt)\b\s*[:=]\s*\S+",   # also NCBI_API_KEY=...
     re.IGNORECASE)
 
 
