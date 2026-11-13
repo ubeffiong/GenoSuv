@@ -15,9 +15,8 @@ Two layers:
 ## Other pathogens
 
 The pipeline is Lassa virus first, and one engine serves other organisms through a **pathogen profile** (`genosuv/data/pathogens/`):
-choose it in the first step of the page, or pass `--pathogen sars-cov-2|ebola|mpox|measles|other` to Nextflow (any `genosuv` command
-also accepts `--pathogen`). A profile sets the segments, expected genome lengths, lineage scheme and QC thresholds, and hides the
-analyses that are specific to Lassa (assay check, GPC). For tiled-amplicon protocols give the scheme's primer BED (`--primer_bed`).
+choose it in the first step of the page, or pass `--pathogen <id>` (29 viruses, listed by `genosuv pathogens list`, plus `other`) to Nextflow (any `genosuv` command
+also accepts `--pathogen`). A profile sets the segments, expected genome lengths, lineage scheme and QC thresholds, the serotype/subtype variants, the surveillance target region (a sample covering only measles N450 is REGION_ONLY, not failed) and the gene of interest. Its values were checked against NCBI and the Nextclade index (`genosuv pathogens check <id>`). For tiled-amplicon protocols give the scheme's primer BED (`--primer_bed`).
 **Only Lassa has been run on real data.** The other profiles are starting points marked "profile only": validate each on a public
 dataset before relying on results. See Addendum 27 in `docs/research_plan.md`.
 

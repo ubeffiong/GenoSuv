@@ -815,3 +815,69 @@ Not done, stated plainly:
 - Nextclade dataset names are given from memory of current names and change; check `nextclade dataset list`.
 - Primer clipping is tested with `samtools ampliconclip` on a toy alignment, not on a real amplicon run, and a primer BED
   designed on a different reference than the panel's is skipped (recorded, not silent).
+
+## Addendum 28 - 29 pathogen profiles, verified; region-aware QC; the gene of interest for any pathogen (2026-11-13)
+
+**Profiles.** Addendum 27 gave the pipeline one profile per organism; five existed. There are now 29 viruses plus a generic one: Lassa; Ebola,
+Sudan and Bundibugyo viruses; Marburg; Crimean-Congo haemorrhagic fever; Rift Valley fever; yellow fever; dengue (serotypes 1 to 4); Zika;
+chikungunya; West Nile; mpox; measles; rubella; mumps; poliovirus; SARS-CoV-2; MERS-CoV; influenza A and B (eight segments); RSV (A and B);
+hepatitis B, C and E; HIV-1; rabies; Nipah; norovirus. Seventeen are marked as priority in Africa. Nothing is bacterial or parasitic: the
+pipeline maps reads to a reference genome and the profile concept assumes a small genome of one or a few segments.
+
+**What a profile holds now.** Besides segments, lengths, lineage scheme, QC thresholds, reference, Nextclade names, amplicon notes, status and
+caveats: category and regions; genome type and topology (HBV is circular); variants with their own accessions and datasets (dengue 1 to 4,
+poliovirus 1 to 3, mpox clades, RSV A or B, influenza subtypes); target regions (measles N450, rubella E1, mumps SH, poliovirus VP1, HIV-1 pol,
+dengue E, rabies N, norovirus junction, RSV G, yellow fever prM-E); reference strategy (one reference, a lineage panel, or variant-matched) and
+the minimum panel size; reliability flags (high diversity, recombination, reassortment, repeats); the gene of interest with its protein
+sequence; the annotation of every CDS and mature peptide; NCBI taxon and organism; ICD-10 and SORMAS disease where known; programmes; and a
+record of what NCBI returned when the profile was built.
+
+**Nothing is taken from memory that can be looked up.** `tools/pathogen_registry.py` holds only what cannot be looked up (which reference to
+start from, lineage patterns, protocols, caveats). `tools/build_pathogen_profiles.py` takes every accession, length, gene annotation, antigen
+protein and taxon from NCBI and refuses an accession NCBI does not return; every Nextclade dataset name is checked against the current index
+(`data.clades.nextstrain.org`); reference synonyms are recorded only after the two sequences are compared (MN908947.3 and NC_045512.2 are
+identical). `genosuv pathogens check <id>` repeats the check. Corrections this found: the real Lassa S and L RefSeq lengths are 3,402 and 7,279
+(the old defaults 3,400 and 7,200 are kept on purpose so Lassa results do not move; the NCBI lengths are recorded); a Marburg RefSeq version
+had moved; Zika and chikungunya have no mature-peptide annotation, so no envelope protein is stored for Zika; Ebola, Sudan and Bundibugyo have
+Nextclade datasets (the earlier note in Addendum 27 that Ebola had none was wrong); Lassa has none.
+
+**Region-only samples (measles N450 and the like).** A sample whose called bases lie in one window no larger than 1.35 times the largest target
+region, at least 90 percent called, and holding at least 80 percent of the smallest region, is `REGION_ONLY`, not FAIL. No coordinates are
+needed, so it works whatever reference the sample was mapped to. It is judged on its region for the lineage gate, written (with a margin) to
+`region_only.fasta`, and typed with the region's Nextclade dataset when one exists. Not done: region-level trees that put full genomes and
+region-only samples together.
+
+**Nextclade.** `--nextclade_auto` downloads the profile's datasets inside the run (the whole-genome one per segment, and the region one) and
+merges the calls: the whole-genome call wins, except for a region-only sample, which takes the region dataset's call.
+
+**The gene of interest for any pathogen** (`--run_antigen`, or your own `--ref_gpc`). This replaces the Lassa-only GPC step. Running it on real
+genomes exposed two defects that synthetic test genomes had hidden: the ORF search looked at the forward strand only, so **Lassa GPC (annotated
+on the complementary strand in the genome-sense RefSeq) was never found in a real sequence**; and a mature protein inside a polyprotein (the
+flavivirus envelope) came back as the whole polyprotein. Both are fixed: both strands are searched, and the matching window is cut out. Checked
+on real RefSeq genomes: Lassa GPC, SARS-CoV-2 spike, dengue E, measles H and rabies G are recovered exactly (identical to the stored protein).
+The assay check now takes its segments from the profile; the FHIR codes, SORMAS disease, DHIS2 labels and submission organism names follow the
+active pathogen (and refuse where the profile has no code, rather than guessing). Not generalised: the clinical metadata columns (Ct values,
+Nigerian state and LGA), the SNOMED organism code (only Lassa has one; others get a text description), and the selection tests, which need at
+least four samples with the gene.
+
+**Primer clipping on real data.** Three public clinical SARS-CoV-2 runs from Nigeria (SRA PRJNA916503: SRR22908532, SRR22908525, SRR22908535;
+MiSeq, November and December 2020), the ARTIC V3 primer BED (`nCoV-2019.primer.bed`, contig MN908947.3), the SARS-CoV-2 profile, the reference
+fetched with `genosuv fetch-panel`, Nextclade downloaded by the run. Result: two samples PASS (completeness 99.96 and 98.5 percent without
+clipping, 99.87 and 97.4 percent with it; both Nextclade clade 20B, QC mediocre and good), the spike gene was extracted from both (1,273 amino
+acids, 3 and 5 substitutions against Wuhan-Hu-1), and the third sample had 37 mapped reads (a negative or failed library) and was reported FAIL
+without stopping the run. Clipping soft-clipped 49,523 of 100,245 mapped reads in one sample against 19,176 without it. Caveats: the submitters
+did not state the scheme (ARTIC V3 is an assumption, supported but not proved by the jump in clipped read starts); there is no ground-truth
+consensus to compare with, so this shows the steps work and behave sensibly, not that clipping makes the consensus more accurate; and the
+public wastewater runs tried first (PRJEB48985) contained almost no SARS-CoV-2 and so said nothing. Two further defects were found by running
+real data and are fixed: the selection step failed the whole run when no sample had the gene, and a published BED names its contig by the GenBank
+accession while the panel holds the RefSeq one (now handled through the verified synonym).
+
+**Other results.** A synthetic measles-style dataset (four region-only and four whole-genome samples, the real measles H protein embedded) ran end
+to end under `--pathogen measles --nextclade_auto true --run_antigen true`: the four region-only samples were REGION_ONLY (543-base window,
+N450), the others PASS, both Nextclade datasets were downloaded and run, the merged table was written, and the H gene was extracted exactly from
+each whole-genome sample. (The Nextclade calls on those random genomes are meaningless; what was checked is that the steps run.)
+
+**Still not done.** Only Lassa has been run on real data as a whole pipeline. SARS-CoV-2 now has a real-data run (above); the other profiles have
+their reference data checked against NCBI but no run. Gene annotation of the nonstructural genes is stored but not used. Rotavirus and other
+multi-segment enteric viruses, bacteria and parasites are not covered. The influenza RefSeq genomes are 1934 and 1940 laboratory strains: a current
+panel must be supplied. HIV-1 reference-based consensus is unreliable by nature and is flagged as exploratory.
