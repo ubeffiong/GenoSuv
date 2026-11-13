@@ -115,7 +115,10 @@ class Pathogen {
 
     /** "ALIAS=REFSEQ,..." (accessions without versions) for the pathogen: names of the same sequence that primer schemes may use. */
     static String synonymList(Map params, projectDir) {
-        Map syn = (load(params, projectDir).reference?.synonyms ?: [:])
+        def raw = load(params, projectDir).reference?.synonyms
+        // JsonSlurper gives an empty {} as a lazy map that fails on any access: copy through entrySet only when it has entries
+        Map syn = [:]
+        if (raw instanceof Map) { try { raw.each { k, v -> syn[k] = v } } catch (Exception e) { syn = [:] } }
         syn.collect { k, v -> "${k.toString().replaceAll(/\.\d+$/, '')}=${v.toString().replaceAll(/\.\d+$/, '')}" }.join(',')
     }
 

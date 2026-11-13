@@ -41,6 +41,7 @@ SEARCH_NAMES = {"influenza-a": ["Influenza A virus"], "influenza-b": ["Influenza
                 "hbv": ["Hepatitis B virus"], "hev": ["Hepatitis E virus", "Paslahepevirus balayani"], "mers-cov": ["Middle East respiratory syndrome-related coronavirus"],
                 "rabies": ["Rabies virus", "Rabies lyssavirus"], "mpox": ["Monkeypox virus"], "ebola": ["Zaire ebolavirus"]}
 
+CANDIDATES = 24
 ATTRS = ("serotype", "genotype", "subtype", "clade", "lineage", "sub_species", "strain", "isolate", "host", "geo_loc_name", "collection_date", "sample_type")
 
 
@@ -54,8 +55,8 @@ def find_runs(prof, n: int) -> list:
     tax = prof.taxonomy.get("taxid")
     org = " OR ".join([f'"{n}"[Organism]' for n in names] + ([f"txid{tax}[Organism:exp]"] if tax and prof.id not in SEARCH_NAMES else []))
     L = max(s.get("expected_length") or 1 for s in prof.segments) * len(prof.segments)
-    q = {"db": "sra", "term": f'({org}) AND illumina[Platform] AND paired[Layout] AND (wgs[Strategy] OR amplicon[Strategy] OR "rna-seq"[Strategy] OR other[Strategy])',
-         "retmax": "300", "retmode": "json"}
+    q = {"db": "sra", "term": f'({org}) AND illumina[Platform] AND paired[Layout]',
+         "retmax": "600", "retmode": "json"}
     ids = json.loads(_fetch(pv.EUTILS + "esearch.fcgi?" + urllib.parse.urlencode(ncbi_params(q))))["esearchresult"]["idlist"]
     if not ids:
         return []
@@ -71,18 +72,18 @@ def find_runs(prof, n: int) -> list:
                 continue
             if r.get("LibraryLayout") != "PAIRED" or r.get("Platform") != "ILLUMINA":
                 continue
-            if not (20 * L <= bases <= 1500 * L):
+            if not (5 * L <= bases <= 3000 * L):
                 continue
             out.append({"run": r["Run"], "bases": bases, "spots": spots, "biosample": r.get("BioSample", ""), "sample": r.get("SampleName", ""),
                         "strategy": r.get("LibraryStrategy", ""), "organism": r.get("ScientificName", ""), "study": r.get("SRAStudy", "")})
     # prefer one run per study (different submitters), smallest first
-    seen, picked = set(), []
+    per_study, picked = {}, []
     for r in sorted(out, key=lambda r: r["bases"]):
-        if r["study"] in seen:
+        if per_study.get(r["study"], 0) >= 3:                   # a few per study, so one submitter's data cannot fill the list
             continue
-        seen.add(r["study"])
+        per_study[r["study"]] = per_study.get(r["study"], 0) + 1
         picked.append(r)
-    return picked[: n * 4]
+    return picked[:CANDIDATES]
 
 
 def ncbi_params(q: dict) -> dict:
@@ -133,25 +134,59 @@ def head_fastq(url: str, dest: Path, pairs: int) -> int:
     raise OSError(f"could not read {url}: {last}")
 
 
+def read_length(path: Path, n: int = 200) -> int:
+    """Median length of the first reads of a gzipped FASTQ (an index read mislabelled as R1 shows up as a length of 8)."""
+    L = []
+    with gzip.open(path, "rt") as f:
+        for i, line in enumerate(f):
+            if i % 4 == 1:
+                L.append(len(line.strip()))
+                if len(L) >= n:
+                    break
+    return sorted(L)[len(L) // 2] if L else 0
+
+
+def mapped_pairs(r1: Path, r2: Path, panel: Path) -> int:
+    """Read pairs in these files that map to the panel (minimap2 in the pipeline image): how much of the run is the organism."""
+    d = str(r1.parent)
+    cmd = ["docker", "run", "--rm", "--entrypoint", "", "-v", f"{d}:/r", "-v", f"{panel.parent}:/p", "genosuv:0.1.0", "bash", "-c",
+           f"minimap2 -ax sr -t 4 /p/{panel.name} /r/{r1.name} /r/{r2.name} 2>/dev/null | samtools view -c -F 0x904 -f 64 -"]
+    out = subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+    return int(out) if out.isdigit() else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("pathogen")
     ap.add_argument("--runs", type=int, default=2)
+    ap.add_argument("--candidates", type=int, default=24, help="how many runs to probe before giving up")
     ap.add_argument("--max-pairs", type=int, default=300000)
     ap.add_argument("--workdir", default=str(ROOT.parent / "genosuv_validation"))
     ap.add_argument("--variant", default="")
     ap.add_argument("--skip-run", action="store_true", help="only find and download the data")
     a = ap.parse_args()
+    global CANDIDATES
+    CANDIDATES = a.candidates
     prof = pathogens.load(a.pathogen)
     work = Path(a.workdir) / prof.id
     (work / "reads").mkdir(parents=True, exist_ok=True)
     print(f"[{prof.id}] looking for public Illumina runs ...", flush=True)
+    env_variant = ["--variant", a.variant or ("all" if (prof.variants and (prof.strategy != "single")) else "")]
+    py = [sys.executable, "-m", "genosuv", "--pathogen", prof.id]
+    if not prof["reference"].get("accessions") and not prof.variants:
+        print(f"[{prof.id}] the profile has no reference of its own: nothing to validate against")
+        return 2
+    subprocess.run(py + ["fetch-panel", "--outdir", str(work / "panel")] + ([env_variant[0], env_variant[1]] if env_variant[1] else []), check=True, cwd=str(ROOT))
+    panel = work / "panel" / "lasv_refs.fasta"
     cands = find_runs(prof, a.runs)
     if not cands:
         print(f"[{prof.id}] NO SUITABLE PUBLIC RUN FOUND")
         (work / "result.json").write_text(json.dumps({"pathogen": prof.id, "status": "no suitable public run found"}), encoding="utf-8")
         return 2
-    samples = []
+    glen = sum(x.get("expected_length") or 0 for x in prof.segments) or 10000
+    samples, rejected = [], []
+    probe = work / "probe"
+    probe.mkdir(exist_ok=True)
     for c in cands:
         if len(samples) >= a.runs:
             break
@@ -160,23 +195,33 @@ def main() -> int:
         r2 = next((u for u in urls if u.endswith("_2.fastq.gz")), None)
         if not (r1 and r2):
             continue
+        p1, p2 = probe / f"{c['run']}_R1.fastq.gz", probe / f"{c['run']}_R2.fastq.gz"
+        try:
+            n1, n2 = head_fastq(r1, p1, 20000), head_fastq(r2, p2, 20000)
+        except OSError:
+            continue
+        rl = read_length(p1)
+        if n1 != n2 or n1 < 2000 or rl < 50:
+            rejected.append(f"{c['run']}: {'reads of ' + str(rl) + ' bases (an index read?)' if rl < 50 else 'too few pairs'}")
+            continue
+        m = mapped_pairs(p1, p2, panel)
+        depth = m * (a.max_pairs / n1) * 2 * rl / glen                      # expected mean depth once max_pairs pairs are used
+        if depth < 20:
+            rejected.append(f"{c['run']}: only {m} of {n1} pairs map to the panel (about {depth:.0f}x expected)")
+            continue
         n1 = head_fastq(r1, work / "reads" / f"{c['run']}_R1.fastq.gz", a.max_pairs)
         n2 = head_fastq(r2, work / "reads" / f"{c['run']}_R2.fastq.gz", a.max_pairs)
-        if n1 != n2 or n1 < 2000:
-            for f in (work / "reads").glob(f"{c['run']}_*"):
-                f.unlink()
-            continue
-        c.update(pairs=n1, attrs=biosample_attrs(c["biosample"]))
+        c.update(pairs=n1, attrs=biosample_attrs(c["biosample"]), probe_mapped_fraction=round(m / n1, 4), read_length=rl)
         samples.append(c)
-        print(f"[{prof.id}] {c['run']} ({c['strategy']}, {c['bases'] / 1e6:.0f} Mbases in the run, {n1:,} pairs kept) {c['attrs']}", flush=True)
+        print(f"[{prof.id}] {c['run']} ({c['strategy']}, {n1:,} pairs of {rl} bases, {100 * m / 20000:.1f}% map to the panel) {c['attrs']}", flush=True)
+    for r in rejected[:6]:
+        print(f"[{prof.id}] skipped {r}", flush=True)
     if not samples:
-        print(f"[{prof.id}] no run could be downloaded as a clean pair")
+        print(f"[{prof.id}] NO CANDIDATE HAD ENOUGH OF THE ORGANISM ({len(rejected)} tried)")
+        (work / "result.json").write_text(json.dumps({"pathogen": prof.id, "status": f"no public run with enough of the organism among {len(rejected)} tried", "rejected": rejected[:10]}), encoding="utf-8")
         return 2
     if a.skip_run:
         return 0
-    env_variant = ["--variant", a.variant or ("all" if (prof.variants and (prof.strategy != "single")) else "")]
-    py = [sys.executable, "-m", "genosuv", "--pathogen", prof.id]
-    subprocess.run(py + ["fetch-panel", "--outdir", str(work / "panel")] + ([env_variant[0], env_variant[1]] if env_variant[1] else []), check=True, cwd=str(ROOT))
     subprocess.run(py + ["ingest", "--input", str(work / "reads"), "--outdir", str(work / "run"), "--refs", str(work / "panel" / "lasv_refs.fasta")], check=True, cwd=str(ROOT))
     w = wizard.win_to_wsl
     ds = bool(prof.nextclade_datasets(a.variant or None) or prof.region_datasets())
@@ -204,7 +249,7 @@ def main() -> int:
                 nc[x["seqName"].split("|")[0]] = (x["clade"], x["qc.overallStatus"])
         for s in samples:
             q = qc.get(s["run"], [])
-            rows.append({"run": s["run"], "pairs": s["pairs"], "submitter_says": s["attrs"],
+            rows.append({"run": s["run"], "pairs": s["pairs"], "read_length": s["read_length"], "probe_mapped": s["probe_mapped_fraction"], "submitter_says": s["attrs"],
                          "qc": [f"{x['segment']}:{x['status']}:{float(x['completeness']):.3f}" for x in q],
                          "screen": sorted({x["ref_group"] for x in lin.get(s["run"], []) if x["ref_group"]}), "nextclade": nc.get(s["run"])})
     except FileNotFoundError as e:

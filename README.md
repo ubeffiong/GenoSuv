@@ -12,6 +12,14 @@ Two layers:
 | `workflows/` Nextflow pipeline | BCL→FASTQ→fastp→host depletion→Kraken2→mapping/consensus→trees→all of the above | Nextflow, Docker/Singularity (`containers/Dockerfile`), Illumina BCL Convert |
 
 
+
+## NCBI access (optional)
+
+Reference downloads, profile checks and `tools/validate_real.py` ask NCBI questions. An NCBI API key raises the limit from about 3 to
+10 requests a second. Add it in the page under "Set up this computer" -> "NCBI access" (or set `NCBI_API_KEY`). It is stored in
+`~/.genosuv/ncbi.json` in your user profile, outside every working folder and repository, is never shown again or put in a run folder,
+and is only given to commands the app starts on this computer (the pipeline's containers do not receive it). `genosuv` works without one.
+
 ## Other pathogens
 
 The pipeline is Lassa virus first, and one engine serves other organisms through a **pathogen profile** (`genosuv/data/pathogens/`):
@@ -260,6 +268,40 @@ Resulting folders: `00_prepare … 13_exports`, plus `genosuv_report.html`.
 * Lineage screen in the toolkit is alignment-free and screening-grade; authoritative calls come from Nextclade/CLASV.
 * Public release metadata hashes IDs with a private salt, generalises dates to month and age to bands. Never commit `runs/` (git-ignored): it holds patient-level data.
 * Outcome analyses are descriptive: outcome is known for a non-random subset.
+
+## Workstreams
+
+The research plan (`docs/research_plan.md`) is organised as workstreams. Each is a pipeline step that writes a numbered folder under
+`<working folder>/<run>/results/`, and most have a command of their own (`python -m genosuv --help`). A step runs only when its inputs exist
+(for example forecasting and TreeTime need collection dates; the negatives audit needs PCR-negative samples).
+
+| Workstream | How it is built | Output folder / command |
+|---|---|---|
+| **0-1 Run QC, splitting reads** | SampleSheet repair and ID crosswalk; two ways to split reads (GenoSuv's own demultiplexer, or BCL Convert in Illumina BaseSpace) and a compare step | `00_prepare`, `01_fastq`; `prepare`, `demux`, `basespace`, `demux-compare` |
+| **2-3 Read QC, host removal** | fastp, host depletion, Kraken2 taxonomy, MultiQC | `02_qc`, `03_taxonomy` |
+| **4 Pathogen screen** | Kraken2 reports run through a pre-set detection rule | `03_taxonomy`; `pathogen` |
+| **A. Genomes and lineage** | Map reads, consensus, genome QC, lineage by Nextclade and a built-in nearest-reference screen, per-segment alignment and tree | `04_consensus`, `05_genome_qc`, `06_nextclade`, `07_phylo` |
+| **Clusters** | SNP distances and clusters | `08_clusters`; `cluster` |
+| **B. Assay mismatch** | Primer/probe mismatch per genome; Ct versus mismatch burden | `09_assays`, `17_assay_targets`; `assays`, `ct-mismatch` |
+| **C. Negatives** | Was the target missed in PCR-negatives; what else was detected | `14_negatives_audit`; `negatives-audit`, `codetect` |
+| **D. Time and place** | TreeTime dated tree, phylogeography, clock signal, forecast | `20_treetime`, `22_phylogeo`, `22_phylo_signal`, `19_forecast` |
+| **E. Antigen (GPC)** | Mutations, glycosites, selection (HyPhy), structure colouring | `10_gpc`, `21_gpc_selection`; `gpc`, `hyphy-summary` |
+| **F. Diversity and within-host** | Diversity, S-vs-L discordance, recombination screen, iSNV | `15_evolution`, `16_isnv`; `diversity`, `discordance`, `recomb`, `isnv` |
+| **G. Outcomes** | Variant versus outcome (Fisher and adjusted logistic) | `variant-outcome` |
+| **H. Reports and exports** | Summary table, surveillance tables, HTML report; SORMAS/DHIS2 line lists and a privacy-reduced public release; Auspice export | `11_summary`, `12_surveillance`, `13_exports`, `18_auspice` |
+| **D2. BEAST skygrid (alternative to TreeTime)** | BEAST 1.10 GMRF skygrid on each segment alignment; refuses when too few samples are dated; flags ESS below 200. Off by default (`--run_beast`) | `23_beast`; `beast-xml`, `beast-run`, `beast-summary` |
+| **D3. Transmission trees** | TransPhylo (from the TreeTime dated tree) or outbreaker2; hypothesis only (Lassa is mostly rodent spillover); timing settings are placeholders. Off by default (`--run_transmission`) | `24_transmission`; `transmission-prepare`, `transmission-run`, `transmission-summary` |
+| **A2. De novo assembly** | SPAdes (rnaviral mode) or MEGAHIT on samples the reference route handled badly; contigs placed on the panel; never added to the tree. Off by default (`--run_denovo`) | `25_denovo`; `denovo-select`, `denovo-annotate`, `denovo-run` |
+| **E2. Epitope and glycosylation prediction** | MHC class I binding of reference vs sample peptides (MHCflurry, or your own licensed NetMHCpan) and N-glycosylation sequon changes. Off by default (`--run_epitope`) | `26_epitopes`; `epitope-predict`, `glyco-scan` |
+| **I. Case-count models** | Rt, nowcasting, unusual-week signals and a SEIR scenario, ported from REACH and re-validated on simulated epidemics. Off by default (`--run_epi_models`) | `29_epi_models`; `epi-rt`, `epi-nowcast`, `epi-anomaly`, `epi-seir`, `epi-models` |
+| **H2. Quarto report** | Editable `report.qmd` (pure markdown) rendered to HTML and Word. Off by default (`--run_quarto`) | `27_quarto`; `qreport` |
+| **H3. ENA / Pathoplexus package** | One folder per repository from the anonymised public release only; never uploads. Lassa is not a Pathoplexus organism (checked 2026-11-13). Off by default (`--run_submission`) | `28_submission`; `submit-package` |
+
+Every optional step above is off until you switch it on in the setup window (workflow panel, "Optional modules" and "Results") or with its `--run_...` flag.
+Their tools are not in the main container image: **Set up this computer** lists each tool group as an optional item (a container image in Docker mode,
+a conda environment in conda mode; `containers/Dockerfile.extras`, `tools/setup_extras.sh`), and the pre-run check tells you when a switched-on step is missing its tools.
+The models are checked against simulated truth, not against real data; each writes its own caveats.
+
 
 ## Status / honesty
 * **The biology has not been validated on real data.** A pilot pipeline run used about 0.3% of the
