@@ -100,13 +100,19 @@ def _ref_index(refs: dict, k: int) -> dict:
         parts = rid.split("|")
         info[rid] = {"label": parts[1] if len(parts) > 1 else "?",
                      "segment": parts[2].upper() if len(parts) > 2 else detect_segment(rid, rs),
-                     "seq": rs}
+                     "seq": rs, "kmers": kmers(rs, k)}      # every k-mer of the whole reference, built once
     return info
 
 
 def _call_region(seq: str, segment: str, ref_info: dict, k: int, start: int, end: int,
                  min_called: int = 60) -> dict:
-    """Nearest reference for one slice of a genome, by k-mer containment."""
+    """Nearest reference for one slice of a genome, by k-mer containment.
+
+    The score is the share of the slice's k-mers found anywhere in the reference. It does not use
+    coordinates, so it needs no alignment and an insertion or deletion does not shift the window
+    off its counterpart; and because the denominator is the slice, a reference that is shorter
+    than the genome cannot score higher than the part of the slice it actually covers (the old
+    score divided by the smaller of the two sets, which over-credited short references)."""
     sub = seq[start:end]
     called = sum(1 for c in sub if c in "ACGT")
     if called < min_called:
@@ -120,10 +126,10 @@ def _call_region(seq: str, segment: str, ref_info: dict, k: int, start: int, end
     for rid, info in ref_info.items():
         if info["segment"] not in (segment, "?"):
             continue
-        rk = kmers(info["seq"][start:end], k) if len(info["seq"]) >= end else kmers(info["seq"], k)
+        rk = info.get("kmers") or kmers(info["seq"], k)
         if not rk:
             continue
-        scores.append((len(gk & rk) / min(len(gk), len(rk)), info["label"], rid))
+        scores.append((len(gk & rk) / len(gk), info["label"], rid))
     if not scores:
         return {"label": "", "containment": "", "margin": "", "called_bases": called,
                 "flag": "no_reference_for_this_region"}

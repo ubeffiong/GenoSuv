@@ -1,6 +1,13 @@
 // GenoSuv process definitions. All tools come from one container (containers/Dockerfile)
 // except BCL Convert, which is Illumina-licensed and supplied via params.bclconvert_container.
 
+// Quote a value for the shell. A top-level function: the strict Nextflow parser does not resolve a
+// closure assigned with `def q = { ... }` inside a script block ("`q` is not defined").
+def shellQuote(String v) {
+    return "'" + v.replace("'", "'" + "\\" + "''") + "'"
+}
+
+
 // Fails the run immediately when the container image is older than this workflow. Without it
 // the first stale-image symptom is "unrecognized arguments" inside GENOME_QC, minutes in, and
 // -resume cannot tell that the image changed.
@@ -136,12 +143,13 @@ process FASTP {
     path "${sid}.fastp.html"
     script:
     def pe = r2.name != 'NO_FILE' && r2.size() > 0          // single-end input arrives with no second file
+    def opts = ToolArgs.fastp(params, pe)               // every fastp setting on the page; defaults = the old fixed options
     pe ? """
     fastp -i ${r1} -I ${r2} -o ${sid}.clean_R1.fastq.gz -O ${sid}.clean_R2.fastq.gz \\
-        --detect_adapter_for_pe -q 20 -l 50 --cut_tail --thread ${task.cpus} \\
+        ${opts} --thread ${task.cpus} \\
         -j ${sid}.fastp.json -h ${sid}.fastp.html
     """ : """
-    fastp -i ${r1} -o ${sid}.clean_R1.fastq.gz -q 20 -l 50 --cut_tail --thread ${task.cpus} \\
+    fastp -i ${r1} -o ${sid}.clean_R1.fastq.gz ${opts} --thread ${task.cpus} \\
         -j ${sid}.fastp.json -h ${sid}.fastp.html
     : > ${sid}.clean_R2.fastq.gz                              # empty second file = single-end marker for the next steps
     """
@@ -158,19 +166,20 @@ process HOST_DEPLETE {
     path "${sid}.host.flagstat"
     script:
     def pe = r2.name != 'NO_FILE' && r2.size() > 0
+    def hx = ToolArgs.hostExtra(params)
     // samtools fastq needs name-grouped input: on a coordinate-sorted BAM the mates are not
     // adjacent, so R1/R2 come out of step and every downstream pair is wrong. Sort by name
     // (or collate) before writing FASTQ; the coordinate-sorted BAM is kept only for flagstat.
     pe ? """
     set -euo pipefail
-    minimap2 -ax sr -t ${task.cpus} ${host_ref} ${r1} ${r2} | samtools sort -@2 -o host.bam -
+    minimap2 -ax sr ${hx} -t ${task.cpus} ${host_ref} ${r1} ${r2} | samtools sort -@2 -o host.bam -
     samtools flagstat host.bam > ${sid}.host.flagstat
     samtools collate -@2 -u -O host.bam \\
       | samtools fastq -@2 -f 12 -F 0x900 -1 ${sid}.nohost_R1.fastq.gz -2 ${sid}.nohost_R2.fastq.gz \\
           -0 /dev/null -s /dev/null -n -
     """ : """
     set -euo pipefail
-    minimap2 -ax sr -t ${task.cpus} ${host_ref} ${r1} | samtools sort -@2 -o host.bam -
+    minimap2 -ax sr ${hx} -t ${task.cpus} ${host_ref} ${r1} | samtools sort -@2 -o host.bam -
     samtools flagstat host.bam > ${sid}.host.flagstat
     samtools fastq -@2 -f 4 -F 0x900 host.bam | gzip > ${sid}.nohost_R1.fastq.gz
     : > ${sid}.nohost_R2.fastq.gz
@@ -188,11 +197,12 @@ process KRAKEN2 {
     tuple val(sid), path("${sid}.kraken.report"), emit: report
     script:
     def pe = r2.name != 'NO_FILE' && r2.size() > 0
+    def ko = ToolArgs.kraken(params)
     pe ? """
-    kraken2 --db ${db} --paired --threads ${task.cpus} --report ${sid}.kraken.report \\
+    kraken2 --db ${db} --paired ${ko} --threads ${task.cpus} --report ${sid}.kraken.report \\
         --output /dev/null ${r1} ${r2}
     """ : """
-    kraken2 --db ${db} --threads ${task.cpus} --report ${sid}.kraken.report --output /dev/null ${r1}
+    kraken2 --db ${db} ${ko} --threads ${task.cpus} --report ${sid}.kraken.report --output /dev/null ${r1}
     """
 }
 
@@ -228,6 +238,15 @@ process MAP_CONSENSUS {
     path "${sid}.reference_choice.tsv", emit: ref_choice
     path "${sid}.no_consensus.txt", optional: true, emit: no_consensus
     script:
+    // Every value below is validated by ToolArgs (numbers inside their limits) before it reaches a shell or awk.
+    def mx  = ToolArgs.mapExtra(params)
+    def bq  = ToolArgs.baseQ(params)
+    def md  = ToolArgs.maxDepth(params)
+    def cq  = ToolArgs.callQual(params)
+    def caf = ToolArgs.callAf(params)
+    def ibq = ToolArgs.isnvBaseQ(params)
+    def smq = ToolArgs.screenMapq(params)
+    def mq  = ToolArgs.minMapq(params)
     def pe = r2.name != 'NO_FILE' && r2.size() > 0
     def reads = pe ? "${r1} ${r2}" : "${r1}"                  // single-end: map the one file
     """
@@ -244,10 +263,10 @@ process MAP_CONSENSUS {
     #    hundreds of near-identical references the best reference's reads often have MAPQ 0 because
     #    several references tie, and a MAPQ>=20 cut would discard exactly that evidence. The stricter
     #    min_mapq is applied later, against the single chosen reference.
-    minimap2 -ax sr -t ${task.cpus} ${refs} ${reads} | samtools sort -@2 -o screen.bam -
+    minimap2 -ax sr ${mx} -t ${task.cpus} ${refs} ${reads} | samtools sort -@2 -o screen.bam -
     samtools index screen.bam
     samtools view -c screen.bam -F 0x900 > ${sid}.screen_total_reads.txt
-    samtools view -F 0x904 -q ${params.screen_min_mapq} screen.bam \\
+    samtools view -F 0x904 -q ${smq} screen.bam \\
       | awk -F'\\t' '{c[\$3]++} END {for (k in c) print k"\\t"c[k]}' | sort -k2,2nr > ref_counts.txt
     : > ${sid}.consensus.fasta
     : > ${sid}.reference_choice.tsv
@@ -265,16 +284,16 @@ process MAP_CONSENSUS {
         printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "${sid}" "\$SEG" "\$BEST" "\$BESTN" "\${RU:-}" "\${RUN:-}" >> ${sid}.reference_choice.tsv
         samtools faidx ${refs} "\$BEST" > ref_\$SEG.fa
         samtools faidx ref_\$SEG.fa
-        minimap2 -ax sr -t ${task.cpus} ref_\$SEG.fa ${reads} | samtools sort -@2 -o \$SEG.bam -
+        minimap2 -ax sr ${mx} -t ${task.cpus} ref_\$SEG.fa ${reads} | samtools sort -@2 -o \$SEG.bam -
         samtools index \$SEG.bam
         # depth filters must match the mpileup that calls the variants, or the mask and the calls
         # disagree about which sites had evidence (-q 13 = mpileup's default min base quality)
-        samtools depth -a -J -q 13 -Q 0 -d 10000 \$SEG.bam \\
+        samtools depth -a -J -q ${bq} -Q 0 -d ${md} \$SEG.bam \\
           | awk -v d=${params.min_depth} '\$3<d {print \$1"\\t"\$2-1"\\t"\$2}' > mask_\$SEG.bed
-        bcftools mpileup -Ou -f ref_\$SEG.fa -d 10000 -a FORMAT/AD,FORMAT/DP \$SEG.bam \\
+        bcftools mpileup -Ou -f ref_\$SEG.fa -Q ${bq} -d ${md} -a FORMAT/AD,FORMAT/DP \$SEG.bam \\
           | bcftools call -mv --ploidy 1 -Oz -o \$SEG.vcf.gz
         bcftools index \$SEG.vcf.gz
-        bcftools filter -i 'QUAL>=30 && INFO/DP>=${params.min_depth} && FMT/AD[0:1]/FMT/DP[0]>=0.5' \\
+        bcftools filter -i 'QUAL>=${cq} && INFO/DP>=${params.min_depth} && FMT/AD[0:1]/FMT/DP[0]>=${caf}' \\
           -Oz -o \$SEG.flt.vcf.gz \$SEG.vcf.gz
         bcftools index \$SEG.flt.vcf.gz
         # Sites with variant evidence that failed the filters are NOT reference: they are unresolved.
@@ -289,7 +308,7 @@ process MAP_CONSENSUS {
         awk -F'\\t' 'FILENAME==ARGV[1] {p[\$1 FS \$3]=1; next} !((\$1 FS \$3) in p)' \\
             passed_\$SEG.bed called_\$SEG.bed > failed_\$SEG.bed
         cat mask_\$SEG.bed failed_\$SEG.bed | sort -k1,1 -k2,2n > maskall_\$SEG.bed
-        bcftools mpileup -Ou -f ref_\$SEG.fa -Q 20 -d 10000 -a FORMAT/AD,FORMAT/ADF,FORMAT/ADR \$SEG.bam \\
+        bcftools mpileup -Ou -f ref_\$SEG.fa -Q ${ibq} -d ${md} -a FORMAT/AD,FORMAT/ADF,FORMAT/ADR \$SEG.bam \\
           | bcftools call -mv -A --ploidy 1 -Ov -o \$SEG.isnv.vcf
         bcftools consensus -f ref_\$SEG.fa -m maskall_\$SEG.bed --mask-with N \$SEG.flt.vcf.gz \\
           | sed "1s/.*/>${sid}|\$SEG/" >> ${sid}.consensus.fasta
@@ -310,7 +329,7 @@ process MAP_CONSENSUS {
     SEGBAMS=""
     for SEG in S L; do
       if [ -f \$SEG.bam ]; then
-        samtools view -b -F 0x904 -q ${params.min_mapq} \$SEG.bam > \$SEG.mapped.bam
+        samtools view -b -F 0x904 -q ${mq} \$SEG.bam > \$SEG.mapped.bam
         SEGBAMS="\$SEGBAMS \$SEG.mapped.bam"
       fi
     done
@@ -333,7 +352,7 @@ process MAP_CONSENSUS {
       # No segment could be reconstructed. Emit an explicitly empty record so the sample stays
       # visible in QC (it scores 0% complete and FAILs) and record why.
       echo ">${sid}|S" > ${sid}.consensus.fasta
-      echo "${sid}\tno reference had primary-aligned reads (screen MAPQ >= ${params.screen_min_mapq})" > ${sid}.no_consensus.txt
+      echo "${sid}\tno reference had primary-aligned reads (screen MAPQ >= ${smq})" > ${sid}.no_consensus.txt
     fi
     """
 }
@@ -426,9 +445,9 @@ process ALIGN_TREE {
         ${Params.bool(params.include_refs_in_tree, false) ? '--include-refs' : '--no-include-refs'}
     for SEG in S L; do
       [ -s \$SEG.fasta ] || continue
-      mafft --auto --thread ${task.cpus} \$SEG.fasta > \$SEG.aln.fasta
+      mafft ${ToolArgs.mafft(params)} --thread ${task.cpus} \$SEG.fasta > \$SEG.aln.fasta
       IQ=\$(command -v iqtree2 || command -v iqtree3 || command -v iqtree)
-      \$IQ -s \$SEG.aln.fasta -m MFP -B 1000 --alrt 1000 -T ${task.cpus} --prefix \$SEG
+      \$IQ -s \$SEG.aln.fasta ${ToolArgs.iqtree(params)} -T ${task.cpus} --prefix \$SEG
     done
     """
 }
@@ -565,20 +584,20 @@ process EXPORT {
     publishDir "${params.outdir}/13_exports/restricted", mode: 'copy', pattern: 'integration/*'
     input:
     path table
+    path saltfile
     output:
     path '*.csv'
     path 'submission/*', optional: true
     path 'integration/*', optional: true
     script:
-    // The salt is quoted for the shell (a quote in it used to break the command). It still lands in this
-    // task's .command.sh and in Nextflow's reports: for a salt that must not appear there, run
-    // `genosuv export` yourself with GENOSUV_SALT set instead of passing --salt to the pipeline.
-    def q = { String v -> "'" + v.replace("'", "'\\''") + "'" }
-    def salt = params.salt ? "--salt ${q(params.salt.toString())}" : ''
+    // Prefer --salt_file: the file is staged into the task and only its name appears in .command.sh.
+    // A salt given as --salt is quoted for the shell but still lands in .command.sh and in Nextflow's reports.
+    def haveFile = saltfile.name != 'NO_FILE'
+    def salt = haveFile ? "--salt-file ${saltfile}" : (params.salt ? "--salt ${shellQuote(params.salt.toString())}" : '')
     // Repository and surveillance exports are produced only when the operator has stated that
     // the governance for them is in place. The default is to produce neither: a submission
     // table that appears without anyone having agreed to publish is an invitation to upload it.
-    def wantRelease = Params.bool(params.confirm_release, false) && params.salt
+    def wantRelease = Params.bool(params.confirm_release, false) && (haveFile || params.salt)
     def wantSormas = Params.bool(params.confirm_internal, false) && params.sormas_lab
     // each opt-in export is allowed to fail on its own (for example k-anonymity withholding every row)
     // without discarding the main export; the failure is written next to where the output would be
@@ -593,7 +612,7 @@ process EXPORT {
     def sormas = wantSormas
         ? "mkdir -p integration\n" +
           "    if ! genosuv integration-export ${table} --system sormas --outdir integration " +
-          "--lab ${q(params.sormas_lab.toString())} --confirm-internal > integration/sormas.log 2>&1; then\n" +
+          "--lab ${shellQuote(params.sormas_lab.toString())} --confirm-internal > integration/sormas.log 2>&1; then\n" +
           "      echo 'SORMAS export refused or failed; see sormas.log' > integration/sormas.FAILED.txt\n    fi"
         : "echo 'SORMAS export not produced: confirm_internal and sormas_lab were not given'"
     """

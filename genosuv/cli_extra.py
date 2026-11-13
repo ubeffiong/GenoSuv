@@ -353,7 +353,7 @@ def cmd_integration_export(a):
     out.mkdir(parents=True, exist_ok=True)
     sysname = a.system
     if sysname in ("genbank", "pathoplexus"):
-        a.salt = export.resolve_salt(a.salt)
+        a.salt = export.resolve_salt(a.salt, getattr(a, 'salt_file', None))
         if not a.salt:
             raise SystemExit("a salt is required: repository exports use the anonymised release "
                              "(set GENOSUV_SALT, or pass --salt)")
@@ -774,7 +774,7 @@ def cmd_submission_table(a):
     from . import export
     rows = _read(a.table)
     try:
-        out, issues = export.submission_table(rows, export.resolve_salt(a.salt), a.institution,
+        out, issues = export.submission_table(rows, export.resolve_salt(a.salt, getattr(a, 'salt_file', None)), a.institution,
                                                consent_confirmed=a.confirm_release, k=a.k)
     except ValueError as e:
         print("REFUSED:", e)
@@ -960,6 +960,7 @@ def register(sp):
                    choices=["genbank", "pathoplexus", "sormas", "dhis2-mapping", "dhis2"])
     s.add_argument("--outdir", required=True)
     s.add_argument("--salt", help="private salt (repository exports use the anonymised release)")
+    s.add_argument("--salt-file", dest="salt_file", help="file whose first line is the salt (preferred over --salt)")
     s.add_argument("--k", type=int, default=5, help="small-cell suppression threshold")
     s.add_argument("--confirm-release", dest="confirm_release", action="store_true",
                    help="you confirm consent/ethics and the data-sharing agreement cover public release")
@@ -1025,7 +1026,7 @@ def register(sp):
 
     s = add("submission-table", "ENA sample-metadata draft from the anonymised release (needs --confirm-release)",
             cmd_submission_table)
-    s.add_argument("table"); s.add_argument("--salt"); s.add_argument("--institution", required=True)
+    s.add_argument("table"); s.add_argument("--salt"); s.add_argument("--salt-file", dest="salt_file"); s.add_argument("--institution", required=True)
     s.add_argument("--confirm-release", dest="confirm_release", action="store_true",
                    help="you confirm consent/ethics and the data-sharing agreement cover public release")
     s.add_argument("--k", type=int, default=5); s.add_argument("--outdir", required=True)

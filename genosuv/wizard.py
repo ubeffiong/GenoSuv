@@ -14,7 +14,7 @@ import string
 import subprocess
 import sys
 import time
-from . import paths, proc, util
+from . import paths, proc, tool_params, util
 from pathlib import Path
 
 IS_WIN = os.name == "nt"
@@ -217,6 +217,66 @@ def genosuv_step(title: str, *args, progress: str | None = None) -> dict:
     return {"title": title, "argv": [sys.executable, "-m", "genosuv", *map(str, args)], "progress": progress}
 
 
+# Files of the desktop app that the pipeline container never runs: editing them must not force an image rebuild
+# (a rebuild also drops the Nextflow resume, so it would throw away finished work for no reason).
+_IMAGE_IRRELEVANT = {"wizard.html", "web.py", "wizard.py", "setupcheck.py", "pipeline_steps.py", "installer.py", "workspace.py",
+                     "envinfo.py", "gitops.py", "basespace.py", "bsapps.py", "bsdoctor.py", "sessionreport.py", "sessionlog.py",
+                     "wslconfig.py", "tool_params.py"}
+
+
+def source_stamp() -> str:
+    """A short fingerprint of everything baked into the container image: the GenoSuv package and the tool environment.
+
+    The image is rebuilt whenever this differs from the stamp stored in the image, so a code change can never run
+    against an image built from older code (the workflow's pre-flight check would refuse it minutes into the run)."""
+    import hashlib
+    h = hashlib.sha256()
+    files = sorted(p for p in (REPO / "genosuv").rglob("*")
+                   if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc" and p.name not in _IMAGE_IRRELEVANT)
+    files += [REPO / "pyproject.toml", REPO / "containers" / "environment.yml", REPO / "containers" / "Dockerfile"]
+    for p in files:
+        if p.is_file():
+            h.update(p.relative_to(REPO).as_posix().encode() + b"|" + p.read_bytes().replace(b"\r\n", b"\n") + b"|")
+    return h.hexdigest()[:16]
+
+
+def pipeline_image() -> str:
+    """The container image the workflow uses (the default `process.container` of nextflow.config)."""
+    try:
+        m = re.search(r"^\s*container\s*=\s*'([^']+)'", (REPO / "workflows" / "nextflow.config").read_text(encoding="utf-8"), re.M)
+        return m.group(1) if m else "genosuv:0.1.0"
+    except OSError:
+        return "genosuv:0.1.0"
+
+
+def image_guard(w, resume: bool) -> str:
+    """Bash that makes sure the container image matches this GenoSuv before Nextflow starts, building it when not.
+
+    Sets NF_RESUME: after a rebuild it is empty, because Nextflow cannot tell that the image changed and would
+    reuse results made by the old code."""
+    img, stamp = pipeline_image(), source_stamp()
+    q = shlex.quote
+    dockerfile, context = q(w(REPO / "containers" / "Dockerfile")), q(w(REPO))
+    lines = [
+        f'NF_RESUME="{"-resume" if resume else ""}"',
+        "if ! command -v docker >/dev/null 2>&1; then",
+        "  echo 'Docker is not available in this environment. Start Docker Desktop (with WSL integration on) or choose the conda mode in Settings.' >&2; exit 1",
+        "fi",
+        "if ! docker info >/dev/null 2>&1; then",
+        "  echo 'Docker is installed but not running. Start Docker Desktop, wait until it says it is running, then start again.' >&2; exit 1",
+        "fi",
+        "HAVE=$(docker image inspect --format '{{ index .Config.Labels \"org.genosuv.src\" }}' " + q(img) + " 2>/dev/null || true)",
+        'if [ "$HAVE" != ' + q(stamp) + " ]; then",
+        f'  echo "The container image {img} is missing or older than this GenoSuv: building it now (a few minutes; finished work is kept)."',
+        f"  if ! docker build -f {dockerfile} --build-arg GENOSUV_SRC={stamp} -t {q(img)} {context}; then",
+        "    echo 'Building the container image failed (see the lines above: usually no internet, no disk space, or Docker stopped).' >&2; exit 1",
+        "  fi",
+        '  NF_RESUME=""',
+        "fi",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def nextflow_script(cfg: dict, run: Path) -> str:
     """Bash script that runs the pipeline (via WSL on Windows)."""
     w = win_to_wsl if IS_WIN else str
@@ -242,16 +302,17 @@ def nextflow_script(cfg: dict, run: Path) -> str:
     if mode == "auto":
         from . import envinfo
         mode = envinfo.effective_mode()
-    parts = ["nextflow", "run", w(REPO / "workflows" / "main.nf"), "-profile", "local" if mode == "conda" else "docker", "-ansi-log", "false", *([] if cfg.get("fresh") else ["-resume"]),
+    parts = ["nextflow", "run", w(REPO / "workflows" / "main.nf"), "-profile", "local" if mode == "conda" else "docker", "-ansi-log", "false", "$NF_RESUME",
              "-w", workdir, "--outdir", w(run / "results"),
              "--run_id", re.sub(r"\W+", "_", run.name), *input_args, "--lasv_refs", w(refs)]
     parts += nf_args(cfg.get("_P") or validate_params(cfg.get("params"), cfg.get("_user_defaults")), w)
-    q = " ".join(p if p.startswith("$HOME") else shlex.quote(p) for p in parts)
+    q = " ".join(p if p.startswith(("$HOME", "$NF_RESUME")) else shlex.quote(p) for p in parts)
+    guard = image_guard(w, not cfg.get("fresh")) if mode != "conda" else f'NF_RESUME="{"" if cfg.get("fresh") else "-resume"}"\n'
     # Run from the run's own folder: Nextflow keeps its cache and session lock (.nextflow/) in the launch directory, so
     # two runs started from one shared directory fight over the same lock ("Unable to acquire lock on session").
     rd = shlex.quote(w(run))
     env = WSL_ENV + ('\nexport PATH="$HOME/.genosuv/envs/genosuv-tools/bin:$PATH"' if mode == "conda" else "")
-    return f"#!/usr/bin/env bash\nset -o pipefail\n{env}\nmkdir -p {rd} && cd {rd}\n{q}\n"
+    return f"#!/usr/bin/env bash\nset -o pipefail\n{env}\nmkdir -p {rd} && cd {rd}\n{guard}{q}\n"
 
 
 def wrap_bash(script_path: Path) -> list[str]:
@@ -355,6 +416,7 @@ PARAMS: list[dict] = [
     dict(id="nextclade_s", group="Optional input files", label="Nextclade dataset, S segment", kind="path", default="", target="nf", help=""),
     dict(id="nextclade_l", group="Optional input files", label="Nextclade dataset, L segment", kind="path", default="", target="nf", help=""),
 ]
+PARAMS.extend(tool_params.TOOL_PARAMS)        # the per-tool settings (fastp, Kraken2, bcftools, IQ-TREE ...)
 PARAM_BY_ID = {p["id"]: p for p in PARAMS}
 NO_SAVE = {"bs_confirm", "bs_replace_partial"}   # consent-type settings are asked every time, never remembered
 
@@ -395,6 +457,8 @@ def _coerce(p: dict, v):
     if k == "text":
         if not re.match(p.get("pattern", r"^[^\n\r]*$"), s):
             raise ValueError(f"{name}: unexpected characters")
+        if p.get("forbid") and re.search(p["forbid"], s):
+            raise ValueError(f"{name}: this option is set by the pipeline itself and cannot be repeated here")
         return s
     if k == "path":
         if s and not Path(s).exists():

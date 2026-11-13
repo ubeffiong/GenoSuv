@@ -118,7 +118,7 @@ PY
     for A in ${alignments}; do
       SEG=\$(basename \$A .aln.fasta)
       if [ -f \$SEG.treefile ]; then
-        if ! treetime --tree \$SEG.treefile --aln \$A --dates dates.csv --clock-filter 3 --confidence \\
+        if ! treetime --tree \$SEG.treefile --aln \$A --dates dates.csv ${ToolArgs.treetime(params)} \\
                --outdir treetime_\$SEG > treetime_\$SEG.log 2>&1; then
           mkdir -p treetime_\$SEG
           cp treetime_\$SEG.log treetime_\$SEG/FAILED.log
@@ -204,18 +204,18 @@ process GPC_SELECTION {
     path 'dnds.tsv', optional: true
     script:
     """
-    mafft --auto --thread ${task.cpus} gpc_proteins.faa > prot.aln.fasta
+    mafft ${ToolArgs.mafft(params)} --thread ${task.cpus} gpc_proteins.faa > prot.aln.fasta
     genosuv codon-align prot.aln.fasta gpc_cds.fasta --out codon.aln.fasta
     IQ=\$(command -v iqtree2 || command -v iqtree3 || command -v iqtree)
     \$IQ -s codon.aln.fasta -m GTR+G --prefix codon -T ${task.cpus}
-    for M in fel meme; do
-      if ! hyphy \$M --alignment codon.aln.fasta --tree codon.treefile --output selection_\$M.json \\
+    for M in ${ToolArgs.hyphyMethods(params)}; do
+      if ! hyphy \$M --alignment codon.aln.fasta --tree codon.treefile --pvalue ${ToolArgs.hyphyP(params)} --output selection_\$M.json \\
              > selection_\$M.log 2>&1; then
         echo "HyPhy \$M failed; see selection_\$M.log" >&2
         mv selection_\$M.log selection_\$M.FAILED.log
       fi
     done
-    genosuv hyphy-summary --outdir . --out selection_sites.tsv
+    genosuv hyphy-summary --outdir . --out selection_sites.tsv --p ${ToolArgs.hyphyP(params)}
     # Counting-based gene-wide dN/dS from the same codon alignment: it needs no tree or fit, so
     # it is reported even when HyPhy fails, and the two can be compared.
     genosuv dn-ds codon.aln.fasta --outdir . --name GPC

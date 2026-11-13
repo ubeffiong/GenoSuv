@@ -49,3 +49,32 @@ def test_installer_conda_item_is_optional_in_docker_mode(monkeypatch):
     monkeypatch.setattr(envinfo, "effective_mode", lambda info=None: "conda")
     st = {i["id"]: i for i in installer.status(env=[])}
     assert st["tools_env"]["group"] == "required" and st["docker"]["group"] == "optional"
+
+
+def test_the_launch_script_makes_sure_the_image_matches_before_nextflow_starts(tmp_path):
+    """A stale image used to fail the pre-flight check minutes into the run. The script now compares a source
+    fingerprint with the one stored in the image, rebuilds when they differ, and then does not resume."""
+    P = wizard.validate_params({}, None)
+    cfg = {"input_type": "fastq", "refs": "x.fa", "_P": P, "mode": "full"}
+    s = wizard.nextflow_script(cfg, tmp_path / "run")
+    assert s.index("docker build") < s.index("nextflow run")
+    assert wizard.source_stamp() in s and "org.genosuv.src" in s
+    assert 'NF_RESUME=""' in s and "$NF_RESUME" in s
+    assert "docker info" in s                                                    # a stopped Docker is named, not a mystery
+    assert "-resume" not in wizard.nextflow_script(dict(cfg, fresh=True), tmp_path / "run").replace("NF_RESUME", "")
+    assert wizard.pipeline_image() == "genosuv:0.1.0"
+
+
+def test_the_image_fingerprint_follows_pipeline_code_but_not_the_desktop_app(tmp_path, monkeypatch):
+    import shutil
+    (tmp_path / "genosuv").mkdir()
+    (tmp_path / "containers").mkdir()
+    (tmp_path / "genosuv" / "cli.py").write_text("a = 1\n")
+    (tmp_path / "genosuv" / "wizard.html").write_text("<p>1</p>")
+    (tmp_path / "pyproject.toml").write_text("[project]\n")
+    monkeypatch.setattr(wizard, "REPO", tmp_path)
+    base = wizard.source_stamp()
+    (tmp_path / "genosuv" / "wizard.html").write_text("<p>2</p>")
+    assert wizard.source_stamp() == base                                         # UI-only edit: no rebuild
+    (tmp_path / "genosuv" / "cli.py").write_text("a = 2\n")
+    assert wizard.source_stamp() != base                                         # pipeline code changed: rebuild

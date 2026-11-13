@@ -1,0 +1,168 @@
+/*
+ * Command-line options for each tool, built from the user's settings (params.*).
+ * Auto-loaded by Nextflow from <projectDir>/lib, like Params.groovy.
+ *
+ * The page validates every value before a run, but Nextflow is also started by hand, so the same rules are
+ * enforced here: numbers must be numbers inside their limits, closed lists must match, and free text may not
+ * contain shell characters or an option the pipeline already sets. Defaults reproduce what the pipeline
+ * did before these settings existed.
+ */
+class ToolArgs {
+
+    static final String SAFE = /^[A-Za-z0-9_ .,=:\/+-]{0,200}$/
+
+    // ---------------------------------------------------------------- readers
+    static int  num(value, int fallback, int lo, int hi, String name) {
+        if (value == null || value.toString().trim() == '') return fallback
+        int n
+        try { n = new BigDecimal(value.toString().trim()).intValueExact() }
+        catch (Exception e) { throw new IllegalArgumentException("${name}: '${value}' is not a whole number" as String) }
+        if (n < lo || n > hi) throw new IllegalArgumentException("${name}: ${n} is outside ${lo}..${hi}" as String)
+        n
+    }
+
+    static BigDecimal dec(value, BigDecimal fallback, BigDecimal lo, BigDecimal hi, String name) {
+        if (value == null || value.toString().trim() == '') return fallback
+        BigDecimal n
+        try { n = new BigDecimal(value.toString().trim()) }
+        catch (Exception e) { throw new IllegalArgumentException("${name}: '${value}' is not a number" as String) }
+        if (n < lo || n > hi) throw new IllegalArgumentException("${name}: ${n} is outside ${lo}..${hi}" as String)
+        n
+    }
+
+    static String pick(value, List choices, String fallback, String name) {
+        String s = value == null ? fallback : value.toString().trim()
+        if (s == '') s = fallback
+        if (!(s in choices)) throw new IllegalArgumentException("${name}: '${s}' is not one of ${choices.join(', ')}" as String)
+        s
+    }
+
+    /** Free-text options: only safe characters, and none of the options the pipeline sets itself. */
+    static String extra(value, String forbid, String name) {
+        String s = value == null ? '' : value.toString().trim()
+        if (s == '' || s == 'null') return ''
+        if (!(s ==~ SAFE)) throw new IllegalArgumentException("${name}: unexpected characters" as String)
+        if (forbid && (s =~ forbid).find())
+            throw new IllegalArgumentException("${name}: an option here is set by the pipeline itself" as String)
+        s
+    }
+
+    static String seq(value, String name) {
+        String s = value == null ? '' : value.toString().trim()
+        if (s != '' && !(s ==~ /^[ACGTNacgtn]{1,80}$/)) throw new IllegalArgumentException("${name}: letters A, C, G, T, N only" as String)
+        s
+    }
+
+    static final String FORBID_FASTP = /(^|\s)(-i|-I|-o|-O|-j|-h|-w|--in1|--in2|--out1|--out2|--json|--html|--thread|--report_title|--adapter_sequence|--adapter_sequence_r2)(\s|=|$)/
+    static final String FORBID_MM2   = /(^|\s)(-o|-t|-a|-x|-d|-I|--secondary|--split-prefix)(\s|=|$)/
+
+    // ---------------------------------------------------------------- fastp
+    static String fastp(Map p, boolean paired) {
+        def a = []
+        a << "-q ${num(p.fastp_qual, 20, 1, 40, 'fastp_qual')}"
+        a << "-u ${num(p.fastp_unqual_pct, 40, 0, 100, 'fastp_unqual_pct')}"
+        a << "-l ${num(p.fastp_min_len, 50, 15, 500, 'fastp_min_len')}"
+        a << "-n ${num(p.fastp_max_n, 5, 0, 50, 'fastp_max_n')}"
+        boolean tail = Params.bool(p.fastp_trim_tail, true)
+        boolean right = Params.bool(p.fastp_cut_right, false)
+        if (tail) a << '--cut_tail'
+        if (right) a << '--cut_right'
+        if (tail || right) {
+            a << "--cut_window_size ${num(p.fastp_cut_window, 4, 1, 50, 'fastp_cut_window')}"
+            a << "--cut_mean_quality ${num(p.fastp_cut_mean_q, 20, 1, 40, 'fastp_cut_mean_q')}"
+        }
+        int front = num(p.fastp_trim_front, 0, 0, 100, 'fastp_trim_front')
+        if (front > 0) a << "--trim_front1 ${front}" << (paired ? "--trim_front2 ${front}" : '')
+        int endn = num(p.fastp_trim_end, 0, 0, 100, 'fastp_trim_end')
+        if (endn > 0) a << "--trim_tail1 ${endn}" << (paired ? "--trim_tail2 ${endn}" : '')
+        switch (pick(p.fastp_adapters, ['auto-detect', 'none', 'custom'], 'auto-detect', 'fastp_adapters')) {
+            case 'none':   a << '--disable_adapter_trimming'; break
+            case 'custom':
+                String s1 = seq(p.fastp_adapter_seq, 'fastp_adapter_seq')
+                String s2 = seq(p.fastp_adapter_seq2, 'fastp_adapter_seq2')
+                if (s1 == '') throw new IllegalArgumentException('fastp_adapters is custom but no adapter sequence for read 1 was given')
+                a << "--adapter_sequence ${s1}"
+                if (paired && s2 != '') a << "--adapter_sequence_r2 ${s2}"
+                break
+            default:       if (paired) a << '--detect_adapter_for_pe'
+        }
+        switch (pick(p.fastp_poly_g, ['auto', 'on', 'off'], 'auto', 'fastp_poly_g')) {
+            case 'on':  a << '--trim_poly_g'; break
+            case 'off': a << '--disable_trim_poly_g'; break
+        }
+        if (Params.bool(p.fastp_poly_x, false)) a << '--trim_poly_x'
+        if (Params.bool(p.fastp_complexity, false))
+            a << "--low_complexity_filter --complexity_threshold ${num(p.fastp_complexity_thr, 30, 0, 100, 'fastp_complexity_thr')}"
+        if (Params.bool(p.fastp_dedup, false)) a << '--dedup'
+        if (paired && Params.bool(p.fastp_overlap_correct, false)) a << '--correction'
+        a << extra(p.fastp_extra, FORBID_FASTP, 'fastp_extra')
+        a.findAll { it }.join(' ')
+    }
+
+    // ---------------------------------------------------------------- minimap2 extras
+    static String hostExtra(Map p)    { extra(p.host_extra, FORBID_MM2, 'host_extra') }
+    static String mapExtra(Map p)     { extra(p.map_extra, FORBID_MM2, 'map_extra') }
+
+    // ---------------------------------------------------------------- Kraken2
+    static String kraken(Map p) {
+        def a = []
+        a << "--confidence ${dec(p.kraken_confidence, 0.0, 0.0, 1.0, 'kraken_confidence').toPlainString()}"
+        a << "--minimum-hit-groups ${num(p.kraken_min_hit_groups, 2, 1, 20, 'kraken_min_hit_groups')}"
+        int mbq = num(p.kraken_min_base_quality, 0, 0, 40, 'kraken_min_base_quality')
+        if (mbq > 0) a << "--minimum-base-quality ${mbq}"
+        if (Params.bool(p.kraken_memory_mapping, false)) a << '--memory-mapping'
+        a.join(' ')
+    }
+
+    // ---------------------------------------------------------------- calling (values go into awk/bcftools expressions)
+    static int    baseQ(Map p)    { num(p.min_base_q, 13, 0, 40, 'min_base_q') }
+    static int    maxDepth(Map p) { num(p.max_depth, 10000, 100, 1000000, 'max_depth') }
+    static int    callQual(Map p) { num(p.call_min_qual, 30, 0, 200, 'call_min_qual') }
+    static String callAf(Map p)   { dec(p.call_min_af, 0.5, 0.5, 1.0, 'call_min_af').toPlainString() }
+    static int    isnvBaseQ(Map p){ num(p.isnv_min_baseq, 20, 0, 40, 'isnv_min_baseq') }
+    static int    minMapq(Map p)  { num(p.min_mapq, 20, 0, 60, 'min_mapq') }
+    static int    screenMapq(Map p){ num(p.screen_min_mapq, 0, 0, 60, 'screen_min_mapq') }
+
+    // ---------------------------------------------------------------- MAFFT and IQ-TREE
+    static String mafft(Map p) {
+        switch (pick(p.mafft_mode, ['auto', 'accurate', 'fast'], 'auto', 'mafft_mode')) {
+            case 'accurate': return '--localpair --maxiterate 1000'
+            case 'fast':     return '--retree 1 --maxiterate 0'
+            default:         return '--auto'
+        }
+    }
+
+    static String iqtree(Map p) {
+        String model = p.iqtree_model == null || p.iqtree_model.toString().trim() == '' ? 'MFP' : p.iqtree_model.toString().trim()
+        if (!(model ==~ /^[A-Za-z0-9+*{},._-]{1,60}$/)) throw new IllegalArgumentException('iqtree_model: unexpected characters')
+        def a = ["-m ${model}"]
+        int b = num(p.iqtree_bootstrap, 1000, 0, 10000, 'iqtree_bootstrap')
+        if (b > 0 && b < 1000) throw new IllegalArgumentException('iqtree_bootstrap: IQ-TREE needs at least 1000 replicates (or 0 to skip)')
+        if (b > 0) a << "-B ${b}"
+        int r = num(p.iqtree_alrt, 1000, 0, 100000, 'iqtree_alrt')
+        if (r > 0) a << "--alrt ${r}"
+        int seed = num(p.iqtree_seed, 0, 0, 2147483647, 'iqtree_seed')
+        if (seed > 0) a << "--seed ${seed}"
+        a.join(' ')
+    }
+
+    // ---------------------------------------------------------------- TreeTime
+    static String treetime(Map p) {
+        def a = []
+        int cf = num(p.treetime_clock_filter, 3, 0, 10, 'treetime_clock_filter')
+        a << "--clock-filter ${cf}"
+        if (Params.bool(p.treetime_confidence, true)) a << '--confidence'
+        String rr = pick(p.treetime_reroot, ['default', 'least-squares', 'min_dev', 'oldest'], 'default', 'treetime_reroot')
+        if (rr != 'default') a << "--reroot ${rr}"
+        String cr = p.treetime_clock_rate == null ? '' : p.treetime_clock_rate.toString().trim()
+        if (cr != '') {
+            if (!(cr ==~ /^\d+(\.\d+)?(e-?\d+)?$/)) throw new IllegalArgumentException('treetime_clock_rate: not a number')
+            a << "--clock-rate ${cr}"
+        }
+        a.join(' ')
+    }
+
+    // ---------------------------------------------------------------- HyPhy
+    static String hyphyMethods(Map p) { pick(p.hyphy_methods, ['fel meme', 'fel', 'meme'], 'fel meme', 'hyphy_methods') }
+    static String hyphyP(Map p)       { dec(p.hyphy_pvalue, 0.1, 0.001, 0.5, 'hyphy_pvalue').toPlainString() }
+}

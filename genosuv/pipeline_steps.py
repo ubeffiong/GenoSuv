@@ -14,6 +14,8 @@ way to disable a step: turning a step off sets the same setting a command-line u
 """
 from __future__ import annotations
 
+from . import tool_params
+
 PHASES = [
     ("input", "Input & checks"),
     ("reads", "Reads"),
@@ -152,6 +154,10 @@ STEPS: list[dict] = [
 ]
 
 STEP_BY_ID = {s["id"]: s for s in STEPS}
+
+
+for _st in STEPS:                                # per-tool settings join the step that runs the tool
+    _st["params"] = list(_st["params"]) + [i for i in tool_params.BY_STEP.get(_st["id"], []) if i not in _st["params"]]
 
 
 def describe() -> dict:

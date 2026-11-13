@@ -648,8 +648,8 @@ or reproduction were fixed and are pinned by `tests/test_review_fixes.py`,
   sample from one person, a non-human host, at least 20 outcomes with 5 per class, at least 3 places)
   judged on the rows the analysis uses (sequenced cases, or PCR-negatives for the differential
   diagnosis). Five rows that all say "blood / human / one LGA" were READY for four analyses.
-  **The "six blocked analyses on the real 191-case metadata" in addendum 23 predates this and has not
-  been re-run (the metadata is patient-level and stays out of the repository).**
+  **The "six blocked analyses on the real 191-case metadata" in addendum 23 predates this; it was
+  re-run in addendum 25 (the correct figure is nine blocked, one partial, two ready).**
 - *Lineage calling*: one curated-panel rule (`genomes.panel_is_curated`; an empty or label-less panel is
   not curated); S/L group labels from different namespaces are no longer reported as reassortment; a
   GPC window with an ambiguous margin is no longer an actionable call.
@@ -714,3 +714,43 @@ What changed, and what it does not claim.
 
 Not verified: the page was driven in headless Edge only; the Nextflow changes of earlier addenda remain
 unexecuted; the retry behaviour was tested with injected failures, not a real sync client.
+
+Follow-up to addenda 23-24 (2026-11-13):
+
+- **Readiness re-run.** The current check, run on the real 191-case cleaned metadata (output kept outside the
+  repository; only these counts are recorded): 9 blocked, 1 partial (outcome association: outcome known for 57%,
+  Ct for 71%), 2 ready. Addendum 23's "six blocked" came from the weaker check and is superseded.
+- **Lineage regions.** `lineagecall._call_region` now scores the share of the region's k-mers found anywhere in a
+  reference (no coordinates, so no alignment is needed and an indel cannot shift a window off its counterpart). The
+  old score divided by the smaller k-mer set, which over-credited references shorter than the genome. Test added.
+  Still not a substitute for a real alignment where exact boundaries matter.
+- **Salt in the pipeline.** `--salt_file` (and `genosuv ... --salt-file`, or `GENOSUV_SALT_FILE`) reads the salt from
+  the first line of a file. In the pipeline the file is staged into the `EXPORT` task, so `.command.sh` and the
+  Nextflow reports show only its name. `--salt` still works and still leaves the salt visible. Linted, not run by
+  Nextflow.
+- **Export schemas** (SORMAS, Pathoplexus, DHIS2, GenBank field names) remain unverified against the current
+  published specifications; do not submit those files unchecked.
+- **Strict-syntax bug found by the first real launch.** Nextflow 26.10 refused the workflow with "`q` is not defined":
+  the shell-quoting helper was a closure assigned with `def q = { ... }` inside the `EXPORT` script block, and the
+  strict parser does not resolve it. It is now a top-level function (`shellQuote`). `nf_lint` could not catch this;
+  `nextflow run ... -preview` (which compiles and wires the workflow without running tasks) now passes with real
+  inputs and `--salt_file`. Run that check after any workflow edit.
+- **Stale container image.** The first real launch stopped at `PREFLIGHT_IMAGE` ("invalid choice: 'selftest'"): the
+  `genosuv:0.1.0` image was built before the code it must run. The pre-flight check was right; the app now prevents
+  the situation. The generated `run_pipeline.sh` first checks that Docker is installed and running, compares a
+  fingerprint of the pipeline code (`wizard.source_stamp`, stored in the image as label `org.genosuv.src`) with the
+  image's, and rebuilds the image when they differ. After a rebuild it starts Nextflow without `-resume`, because
+  Nextflow cannot tell the image changed. Edits to the desktop app alone do not change the fingerprint.
+- **Per-tool settings.** Every tool in the read-to-tree path now has settings the user can change (`genosuv/tool_params.py`,
+  50 settings): fastp (quality, length, N, trimming modes, adapters auto/none/custom, poly-G, complexity, duplicates,
+  overlap correction), minimap2 extras for host removal and mapping, Kraken2 (confidence, hit groups, base quality,
+  memory mapping), base and variant calling (base quality, depth cap, QUAL, allele share, mapping quality), MAFFT mode,
+  IQ-TREE (model, bootstrap, SH-aLRT, seed), TreeTime (clock filter, confidence, rooting, fixed rate), HyPhy (methods,
+  p-value) and the k-anonymity level. The page shows them per tool, with drop-downs for closed lists and suggestion lists
+  for numbers and text that still accept any value in range; each has its limits shown and a "changed" count. Defaults
+  equal the previous fixed options, so an untouched run is unchanged (a test keeps `nextflow.config`, the Groovy fallbacks
+  and the schema equal). Free text cannot contain shell characters or an option the pipeline owns (`-o`, `--thread`...), checked on
+  the page's server and again in `workflows/lib/ToolArgs.groovy`, which was executed under Nextflow for defaults,
+  custom values and rejected inputs. Cross-setting mistakes (custom adapter with no sequence, no branch support, a
+  minimum read length longer than the reads) are reported before the run. Not covered: tools whose behaviour is fixed by the
+  data rather than a choice (BCL Convert, MultiQC, Nextclade datasets) and the demultiplexer, which has its own settings.

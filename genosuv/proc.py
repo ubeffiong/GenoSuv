@@ -86,7 +86,7 @@ def popen(argv, cwd=None, stdout=subprocess.PIPE, detached: bool = False, extra_
     """Start a long-running child with the toolkit's standard settings."""
     return subprocess.Popen([str(a) for a in argv], cwd=str(cwd) if cwd else None, stdout=stdout,
                             stderr=subprocess.STDOUT if stdout == subprocess.PIPE else None,
-                            text=True, errors="replace", bufsize=1, env=env(extra_env),
+                            text=True, encoding="utf-8", errors="replace", bufsize=1, env=env(extra_env),
                             creationflags=(DETACHED if detached else NO_WINDOW) if IS_WIN else 0,
                             start_new_session=(not IS_WIN) and detached)
 

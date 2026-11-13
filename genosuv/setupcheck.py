@@ -463,6 +463,29 @@ def _refs(cfg: dict, mode: str, out: _Findings):
         out.warn("refs", "refs_short", f"{sum(1 for n in lens if n < 500)} reference(s) are shorter than 500 bases: they are probably fragments, not genomes.", field="refs")
 
 
+def _tool_settings(cfg: dict, P: dict, itype: str, mode: str, out: _Findings):
+    """Settings that are each valid alone but wrong together. Ranges and lists are already checked per setting."""
+    if itype == "fasta" or mode == "check":
+        return
+    if P.get("fastp_adapters") == "custom" and not str(P.get("fastp_adapter_seq") or "").strip():
+        out.err("qc", "adapter_missing", "Adapter trimming is set to 'custom' but no adapter sequence is given.",
+                "Paste the read 1 adapter, or set adapter trimming back to auto-detect.", field="fastp_adapter_seq")
+    elif P.get("fastp_adapters") != "custom" and (str(P.get("fastp_adapter_seq") or "").strip() or str(P.get("fastp_adapter_seq2") or "").strip()):
+        out.info("qc", "adapter_unused", "A custom adapter is entered but adapter trimming is not set to 'custom', so it is ignored.", field="fastp_adapters")
+    if not P.get("fastp_trim_tail") and not P.get("fastp_cut_right") and (int(P.get("fastp_cut_window") or 4) != 4 or int(P.get("fastp_cut_mean_q") or 20) != 20):
+        out.info("qc", "window_unused", "The sliding-window settings only apply when 3' trimming or sliding-window trimming is on.", field="fastp_cut_window")
+    if P.get("fastp_min_len") and int(P["fastp_min_len"]) > 150:
+        out.warn("qc", "min_len_high", f"Reads shorter than {P['fastp_min_len']} bases are discarded; most Illumina reads here are 75 to 150 bases, so most reads may be lost.",
+                 field="fastp_min_len")
+    if str(P.get("iqtree_bootstrap")) == "0" and str(P.get("iqtree_alrt")) == "0":
+        out.info("tree", "no_support", "Both branch-support measures are off: the tree will have no confidence values.", field="iqtree_bootstrap")
+    if float(P.get("call_min_af") or 0.5) >= 0.9:
+        out.warn("consensus", "af_strict", "Requiring 90% or more of the reads to agree leaves many positions as N when a sample is mixed or the depth is low.",
+                 field="call_min_af")
+    if P.get("treetime_clock_rate") and not P.get("run_treetime"):
+        out.info("treetime", "rate_unused", "A fixed clock rate is entered but the time-scaled tree is off.", field="treetime_clock_rate")
+
+
 def _optional(cfg: dict, P: dict, itype: str, mode: str, sample_ids: list, recs: list, out: _Findings):
     steps = {s["id"]: s for s in pipeline_steps.STEPS}
     for sid, st in steps.items():
@@ -756,6 +779,7 @@ def check(cfg: dict, runs_dir, *, user_defaults=None, running=(), env=None, deep
                 if not sum(1 for r in cw["rows"] if r.get("lab_id")):
                     out.warn("sheet", "no_id_match", "None of the sample names match the table's sample-id column: no sample will get its clinical data.", field="metadata")
     _guard("The reference panel", "refs", _refs, cfg, mode, out)
+    _guard("The tool settings", "run", _tool_settings, cfg, P, itype, mode, out)
     _guard("The optional modules", "run", _optional, cfg, P, itype, mode, sample_ids, recs, out)
     _guard("The run name", "run", _run_name, cfg, runs_dir, running, out)
     watch = [("The run folder", cfg.get("run_dir")), ("Your data", cfg.get("input_path")), ("The reference panel", cfg.get("refs")),

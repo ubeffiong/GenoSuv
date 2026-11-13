@@ -29,7 +29,7 @@ def helpMsg() {
       --lasv_refs      Multi-FASTA of references, ids 'accession|lineage|segment' (S/L)
       --outdir         Output directory (default: results)
     Optional: --host_ref  --kraken_db  --kraken_targets  --ntc_ids  --assays  --ref_gpc  --epitopes
-              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --run_treetime  --salt
+              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --run_treetime  --salt  --salt_file
     """.stripIndent()
 }
 
@@ -185,6 +185,7 @@ workflow {
     }
     SURVEILLANCE(SUMMARIZE.out.table)
     REPORT(SUMMARIZE.out.table)
-    EXPORT(SUMMARIZE.out.table)
+    ch_salt = params.salt_file ? Channel.value(file(params.salt_file, checkIfExists: true)) : Channel.value(file('NO_FILE'))
+    EXPORT(SUMMARIZE.out.table, ch_salt)
     if (!params.fasta_dir) { MULTIQC(FASTP.out.json.collect()) }
 }

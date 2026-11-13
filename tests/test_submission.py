@@ -66,3 +66,21 @@ def test_cli_refuses_without_the_flag_and_writes_with_it(tmp_path, capsys):
     text = (tmp_path / "o" / "ena_sample_metadata.csv").read_text(encoding="utf-8")
     assert text.splitlines()[0].startswith("sample_alias\ttax_id") and "ATBU/MOGID" not in text
     assert (tmp_path / "o" / "ena_submission_issues.tsv").exists()
+
+
+def test_the_salt_can_come_from_a_file_and_the_file_wins_over_the_environment(tmp_path, monkeypatch):
+    from genosuv import export
+    f = tmp_path / "salt.txt"
+    f.write_text("a-long-private-salt-value\nignored second line\n")
+    monkeypatch.setenv("GENOSUV_SALT", "environment-salt-value")
+    assert export.resolve_salt(None, str(f)) == "a-long-private-salt-value"
+    assert export.resolve_salt("explicit-value", str(f)) == "explicit-value"
+    assert export.resolve_salt(None) == "environment-salt-value"
+    monkeypatch.setenv("GENOSUV_SALT_FILE", str(f))
+    assert export.resolve_salt(None) == "a-long-private-salt-value"
+    (tmp_path / "empty.txt").write_text("\n")
+    import pytest
+    with pytest.raises(ValueError):
+        export.resolve_salt(None, str(tmp_path / "empty.txt"))
+    with pytest.raises(ValueError):
+        export.resolve_salt(None, str(tmp_path / "missing.txt"))

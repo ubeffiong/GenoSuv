@@ -135,3 +135,19 @@ def test_run_id_of_is_tolerant(tmp_path):
                                           '<Reads><Read Number="1" NumCycles="5" IsIndexedRead="N"/></Reads></Run></RunInfo>')
     assert samplesheet.run_id_of(tmp_path) == "R1"
     assert samplesheet.read_run_info(tmp_path / "RunInfo.xml")["run_number"] == "7"
+
+
+def test_a_short_reference_is_not_over_credited_in_region_calls():
+    """A reference covering a tenth of the window used to score about 1.0 (containment over the smaller set)."""
+    import random
+    from genosuv import lineagecall
+    rnd = random.Random(3)
+    full = "".join(rnd.choice("ACGT") for _ in range(700))
+    other = "".join(rnd.choice("ACGT") for _ in range(700))
+    refs = {"r1|full|S": full, "r2|short|S": full[:70], "r3|other|S": other}
+    info = lineagecall._ref_index(refs, 13)
+    got = lineagecall._call_region(full, "S", info, 13, 0, 600)
+    assert got["label"] == "full" and got["containment"] > 0.95
+    short_only = {k: v for k, v in info.items() if k.startswith("r2")}
+    low = lineagecall._call_region(full, "S", short_only, 13, 0, 600)
+    assert low["containment"] < 0.2

@@ -48,6 +48,17 @@ body{padding-bottom:calc(var(--cons,34px) + 16px)}
 #ch{display:flex;gap:8px;align-items:center;padding:4px 10px;background:#18222f;font-size:12px;flex:none}
 #ch button{background:transparent;border:1px solid #3a4a5e;color:#d8e1ee;padding:2px 9px;border-radius:5px;font-size:12px}
 #ch button.on{background:#2b4a73}
+/* The three views are a place you are, not an action you take, so they are tabs: no border,
+   no fill, an underline on the one you are looking at. The action buttons on the right keep
+   their button look, which is now the only thing that looks clickable-as-an-action. */
+#ch button.icon{padding:2px 6px;line-height:1}#ch button.danger:hover{border-color:var(--bad);color:var(--bad)}
+.resrow button.icon{padding:3px 7px;line-height:1}.resrow button.danger:hover{border-color:var(--bad);color:var(--bad)}
+#ch .tabs{display:inline-flex;gap:2px;margin-left:4px;align-self:stretch;flex:0 0 auto}
+#ch .tabs button{background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;
+  color:#9fb0c6;padding:3px 10px;font-size:12px;line-height:1.5;white-space:nowrap;flex:0 0 auto}
+#ch .tabs button:hover{color:#e6edf6;background:rgba(255,255,255,.04)}
+#ch .tabs button.on{background:transparent;color:#e6edf6;border-bottom-color:var(--accent);font-weight:600}
+#ch .tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 /* The job selector took a third of the header and pushed the buttons onto a second line.
    It needs to show enough to tell two runs apart, not the whole label. */
 #ch select{background:#0f1722;color:#d8e1ee;border:1px solid #3a4a5e;border-radius:5px;font-size:12px;max-width:180px;width:auto;text-overflow:ellipsis}
@@ -250,11 +261,58 @@ details.more{border:1px solid var(--line);border-radius:10px;margin-top:12px;bac
 .rp-doc th{position:sticky;top:0;background:var(--bg);z-index:1}.rp-doc tr:hover td{background:var(--accent-soft)}
 .rp-empty{padding:28px 20px;color:var(--mut);max-width:46ch}.rp-empty b{display:block;color:var(--fg);margin-bottom:4px}
 @media (max-width:720px){.rp-b{flex-direction:column}.rp-list{width:auto;max-height:34%;border-right:0;border-bottom:1px solid var(--line)}}
+
+/* runs & results */
+.rtool{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.rtool .find{position:relative;flex:1;min-width:200px;max-width:360px}.rtool .find .ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--mut)}
+.rtool .find input{padding-left:32px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:4px 12px;font-size:12.5px;color:var(--mut)}
+.chip b{color:var(--fg)}
+.rgrp{margin:18px 0 8px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);display:flex;align-items:center;gap:8px}
+.rgrp:after{content:"";flex:1;border-top:1px solid var(--line)}
+.rlist{display:grid;gap:10px}
+.rcard{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow)}
+.rcard.attn{border-color:var(--warn)}
+.rcard .st{width:12px;height:12px;border-radius:50%;background:var(--mut);box-shadow:0 0 0 4px var(--bg)}
+.rcard .st.ok{background:var(--ok)}.rcard .st.bad{background:var(--bad)}.rcard .st.warn{background:var(--warn)}.rcard .st.info{background:var(--accent)}
+.rcard .nm{font-weight:650;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rcard .sub{grid-column:2;font-size:12.5px;color:var(--mut);display:flex;gap:6px 12px;flex-wrap:wrap}
+.rcard .sub .e{color:var(--bad)}.rcard .sub .w{color:var(--warn)}.rcard .sub .g{color:var(--ok)}
+.rcard .acts{grid-column:3;grid-row:1/3;display:flex;gap:4px;align-items:center}
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:34px;height:34px;padding:0 9px;background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:13px;text-decoration:none}
+.ib:hover{background:var(--accent-soft);filter:none}.ib.pri{background:var(--accent);border-color:var(--accent);color:#fff}.ib.pri:hover{filter:brightness(1.08);background:var(--accent)}
+.ib.dng:hover{background:#b4231820;color:var(--bad);border-color:var(--bad)}.ib .ico{width:16px;height:16px}
+.rcard .resume{grid-column:2/4;display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.rempty{border:1px dashed var(--line);border-radius:var(--radius);padding:26px 20px;text-align:center;color:var(--mut)}.rempty b{display:block;color:var(--fg);margin-bottom:4px}
+details.wf{margin-top:20px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}details.wf>summary{cursor:pointer;padding:12px 16px;font-weight:650;list-style:none;display:flex;align-items:center;gap:10px}
+details.wf>summary::-webkit-details-marker{display:none}details.wf>summary .ico{width:16px;height:16px;transition:transform .15s}details.wf[open]>summary .ico{transform:rotate(180deg)}
+details.wf .wfb{padding:0 16px 14px}
+@media (max-width:640px){.rcard{grid-template-columns:auto minmax(0,1fr)}.rcard .acts{grid-column:1/3;grid-row:auto;justify-content:flex-end;flex-wrap:wrap}.rcard .sub{grid-column:2}}
+/* console toolbar icons */
+#ch .ib{height:26px;min-width:28px;padding:0 6px;border:1px solid #3a4a5e;color:#d8e1ee;background:transparent;border-radius:5px}#ch .ib:hover{background:#2b4a73}#ch .ib .ico{width:15px;height:15px}
+
+details.tool{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 10px}
+details.tool>summary{cursor:pointer;padding:10px 14px;font-weight:650;font-size:14px;list-style:none;display:flex;gap:8px;align-items:center}
+details.tool>summary::-webkit-details-marker{display:none}details.tool>summary:before{content:"";width:7px;height:7px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(-45deg);transition:transform .15s;margin-right:4px}
+details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 14px 6px}.chgn{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:10px;padding:1px 8px}
+.rng{color:var(--mut);white-space:nowrap}
 </style></head>
 <body>
 <a class="skiplink" href="#main">Skip to the content</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+ <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+ <symbol id="i-select" viewBox="0 0 24 24"><path d="M4 4l6 16 2.5-6.5L19 11z"/></symbol>
+ <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+ <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
+ <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+ <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+ <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+ <symbol id="i-files" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2H3zM3 11h18l-1.5 7a2 2 0 0 1-2 1.5H6.5a2 2 0 0 1-2-1.5z"/></symbol>
+ <symbol id="i-play2" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2-5M5 4v4h4"/></symbol>
  <symbol id="i-dna" viewBox="0 0 24 24"><path d="M7 3c0 6 10 6 10 12s-10 6-10 6M17 3c0 6-10 6-10 12s10 6 10 6M8.6 8h6.8M8.6 16h6.8"/></symbol>
+ <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-13.6-4.6L4 9M4 5v4h4M4 13a8 8 0 0 0 13.6 4.6L20 15M20 19v-4h-4"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></symbol>
  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></symbol>
@@ -274,6 +332,7 @@ details.more{border:1px solid var(--line);border-radius:10px;margin-top:12px;bac
  <span class="sp"></span>
  <button id="wd" title="Working folder: where run data is stored. Click to change."><svg class="ico"><use href="#i-folder"/></svg><span id="wdt">…</span></button>
  <button id="rp_open" title="View the reports for a run" aria-haspopup="dialog"><svg class="ico"><use href="#i-doc"/></svg><span>Reports</span><span class="cnt" id="rp_n"></span></button>
+ <button id="hreload" title="Reload the app from the server, ignoring anything the browser has cached" aria-label="Reload the app"><svg class="ico"><use href="#i-refresh"/></svg></button>
  <span id="ver"></span>
  <button id="popout" style="display:none" title="Open this page in its own window">App window</button>
 </header>
@@ -316,10 +375,20 @@ details.more{border:1px solid var(--line);border-radius:10px;margin-top:12px;bac
 
  <section class="view" id="v_runs" hidden>
   <div class="viewhd"><h2>Runs &amp; results</h2></div>
-  <div class="card" id="rescard" style="display:none;border-color:var(--warn)"><h3>Pick up where you left off</h3><p class="mut" style="margin-top:0">These runs stopped before they finished (an error, a cancel, or the PC/server restarted). Resume continues from the last saved point: finished tiles and finished pipeline tasks are not redone.</p><div id="resl"></div></div>
-  <div class="card"><h3>Your runs</h3><table id="runs"><tr><td class="mut">loading…</td></tr></table></div>
-  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Working folder <button class="sec" id="wdc" style="font-size:12px;padding:3px 10px;margin-left:6px">Change…</button></h3><span><button class="sec" id="trf">Refresh</button> <a id="trl" href="/files/.genosuv/folder_tree.txt" target="_blank" class="mut">tree snapshot</a></span></div>
-   <div class="mut" id="trroot" style="margin:4px 0 2px"></div><div class="mut" id="wsinfo" style="margin:0 0 8px"></div><div id="tree" style="max-height:420px;overflow:auto"></div></div>
+  <p class="mut" style="margin:-4px 0 14px">Every run in your working folder: what happened, what it found, and where its results are.</p>
+  <div class="rtool">
+   <div class="find"><svg class="ico"><use href="#i-search"/></svg><input type="text" id="rfind" placeholder="Find a run" aria-label="Find a run"></div>
+   <span class="chip" title="Runs and results are stored in this folder"><svg class="ico" style="width:14px;height:14px"><use href="#i-folder"/></svg><span id="rwd" style="max-width:36ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">…</span></span>
+   <button class="ib" id="wdc" type="button" title="Change the working folder" aria-label="Change the working folder">Change folder</button>
+   <span style="flex:1"></span>
+   <button class="ib" id="rref" type="button" title="Refresh the list" aria-label="Refresh the list"><svg class="ico"><use href="#i-refresh"/></svg></button>
+  </div>
+  <div id="rescard" style="display:none"><div class="rgrp">Needs attention</div><div class="mut" style="margin:-2px 0 8px;font-size:13px">These runs stopped before they finished (an error, a cancel, or a restart). Resume continues from the last saved point; finished work is not redone.</div><div class="rlist" id="resl"></div></div>
+  <div class="rgrp" id="rghd">Your runs</div>
+  <div class="rlist" id="runs"><div class="mut">loading…</div></div>
+  <details class="wf" id="wfd"><summary><svg class="ico"><use href="#i-down"/></svg>Browse the working folder<span style="flex:1"></span><span class="mut" style="font-weight:400;font-size:12.5px" id="trroot"></span></summary>
+   <div class="wfb"><div class="mut" id="wsinfo" style="margin:0 0 8px"></div><div style="display:flex;gap:8px;margin-bottom:8px"><button class="ib" id="trf" type="button" title="Refresh the folder tree" aria-label="Refresh the folder tree"><svg class="ico"><use href="#i-refresh"/></svg></button><a id="trl" href="/files/.genosuv/folder_tree.txt" target="_blank" class="ib" title="Open a text snapshot of the tree" aria-label="Open a text snapshot of the tree"><svg class="ico"><use href="#i-open"/></svg></a></div>
+   <div id="tree" style="max-height:420px;overflow:auto"></div></div></details>
  </section>
 
  <section class="view" id="v_setup" hidden>
@@ -379,9 +448,9 @@ details.more{border:1px solid var(--line);border-radius:10px;margin-top:12px;bac
 </aside>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="cons"><div id="grip"></div>
- <div id="ch"><b>Console</b><button id="tc" class="on" title="What the running job is printing right now">Live output</button><button id="ts" title="What happened in this session: runs started, finished, failed, and commands you typed">Session log</button><button id="tt" title="Run a command in the working folder">Terminal</button><select id="cj" title="Which run's output to show"></select>
+ <div id="ch"><span class="tabs" role="tablist" aria-label="Console views"><button id="tc" class="on" role="tab" aria-selected="true" title="What the running job is printing right now">Live output</button><button id="ts" role="tab" aria-selected="false" title="What happened in this session: runs started, finished, failed, and commands you typed">Session log</button><button id="tt" role="tab" aria-selected="false" title="Run a command in the working folder">Terminal</button></span><select id="cj" title="Which run's output to show"></select>
   <span id="cst" class="mut" style="color:#9fb0c6"></span><span class="sp"></span>
-  <button id="ccp" title="Copy everything shown here">Copy</button><button id="csel" title="Copy only the highlighted text">Copy selection</button><button id="cfold" title="Show this run's folder in the file manager">Open folder</button><button id="cx">Expand</button><button id="chide" title="Fold the console to its title bar">Hide</button></div>
+  <button class="ib" id="ccp" type="button" title="Copy everything shown here" aria-label="Copy everything shown here"><svg class="ico"><use href="#i-copy"/></svg></button><button class="ib" id="csel" type="button" title="Copy only the highlighted text" aria-label="Copy only the highlighted text"><svg class="ico"><use href="#i-select"/></svg></button><button class="ib" id="cfold" type="button" title="Show this run's folder in the file manager" aria-label="Show this run's folder in the file manager"><svg class="ico"><use href="#i-folder"/></svg></button><button class="ib" id="cx" type="button" title="Make the console taller" aria-label="Make the console taller"><svg class="ico"><use href="#i-expand"/></svg></button><button class="ib" id="chide" type="button" title="Hide the console" aria-label="Hide the console"><svg class="ico"><use href="#i-down"/></svg></button></div>
  <div id="cwrap"><div id="chint"></div><pre id="cb">No runs yet in this session.</pre>
   <div id="tin"><select id="tsh" title="Which shell the command runs in"></select><span class="pr" id="tpr"></span><input id="tcmd" type="text" spellcheck="false" autocomplete="off"
     placeholder="a command to run in the working folder, e.g.  genosuv readiness .\\prepare\\metadata.clean.tsv --outdir .\\checks" aria-label="Command to run in the working folder">
@@ -403,15 +472,15 @@ const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const gb=b=>b>=1e9?(b/1e9).toFixed(0)+' GB':(b/1e6).toFixed(0)+' MB';
 const S={view:'pipeline',step:'data',schema:null,saved:{},det:null,run:null,env:null,ei:null,job:null,jobj:null,timer:null,mon:null,live:null,showMon:false,
+  clock:null,clockOffset:null,pollFails:0,pollMsg:'',lastSig:'',lastAdvance:0,
   nameTouched:false,on:{},stash:{},cfg:{mode:'pilot',refs:'',samplesheet:'',metadata:'',run_dir:'',input_path:'',input_type:'auto',run_name:'',metadata_map:{},params:{}}};
 async function loadRuns(){
   try{const j=await api('/api/runs');$('#ver').textContent='v'+j.version;
    if((j.api_level||0)<NEED_API)showStale('This GenoSuv server is out of date',STALE_MSG+' Close this window and start GenoSuv again (genosuv serve).',false);
    else if(j.build&&j.build!==MY_BUILD)showStale('GenoSuv was updated','The server now runs a newer version than this page. Reload to use it.',false),$('#stale_b').style.display='',$('#stale_b').textContent='Reload',$('#stale_b').onclick=()=>location.reload();
-   $('#runs').innerHTML=j.runs.length?j.runs.map(r=>`<tr><td>${esc(r.name)}</td><td><a href="/files/${encodeURIComponent(r.name)}/">files</a> · <a href="#" class="rvl" data-rel="${esc(r.name)}">show in folder</a>${r.report?` · <a href="/files/${encodeURIComponent(r.name)}/${r.report}">report</a>`:''}</td></tr>`).join(''):'<tr><td class="mut">No runs yet.</td></tr>';
-   $('#runs').querySelectorAll('.rvl').forEach(a=>a.onclick=e=>{e.preventDefault();reveal(a.dataset.rel)});
-  }catch(e){$('#runs').innerHTML='<tr><td class="err">'+esc(e.message)+'</td></tr>'}
-  loadResumable();loadRunReports()}
+   RR.names=j.runs.map(r=>r.name);
+  }catch(e){$('#runs').innerHTML='<div class="err">'+esc(e.message)+'</div>'}
+  loadRunReports()}
 function toast(t){const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',2200)}
 async function copyText(text,label){
   try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(text);else throw 0}
@@ -420,13 +489,41 @@ async function copyText(text,label){
   toast(label||'Copied to clipboard')}
 async function reveal(rel){try{await post('/api/reveal',{rel:rel||''});toast('Opened in the file manager')}catch(e){toast(e.message)}}
 async function loadResumable(){
-  try{const j=await api('/api/resumable'),c=$('#rescard');c.style.display=j.runs.length?'block':'none';
+  try{const j=await api('/api/resumable'),c=$('#rescard');c.style.display=j.runs.length?'block':'none';RR.stopped=new Set(j.runs.map(r=>r.name));
    const why={failed:'stopped with an error',cancelled:'was cancelled',interrupted:'was interrupted (server or PC restarted)'};
-   $('#resl').innerHTML=j.runs.map(r=>`<div class="resrow"><div><b>${esc(r.name)}</b> <span class="mut">${esc(r.kind==='all'?(r.mode==='full'?'full run':'quick test'):r.kind)} · ${why[r.state]||r.state}${r.step?' during "'+esc(r.step)+'"':''}${r.when?' · '+new Date(r.when*1000).toLocaleString():''}</span></div>
-     <button data-res="${esc(r.name)}">Resume</button><button class="sec warn2" data-fresh="${esc(r.name)}" title="Ignore saved progress and start over">Start over</button></div>`).join('');
+   $('#resl').innerHTML=j.runs.map(r=>`<div class="rcard attn"><span class="st warn"></span><div class="nm">${esc(r.name)}</div>
+     <div class="sub"><span>${esc(r.kind==='all'?(r.mode==='full'?'Full run':'Quick test'):r.kind)}</span><span>${why[r.state]||esc(r.state)}${r.step?' during "'+esc(r.step)+'"':''}</span>${r.when?`<span>${new Date(r.when*1000).toLocaleString()}</span>`:''}</div>
+     <div class="acts"><button class="ib pri" data-res="${esc(r.name)}" type="button" title="Continue from the last saved point" aria-label="Resume ${esc(r.name)}"><svg class="ico"><use href="#i-play"/></svg>Resume</button>
+      <button class="ib" data-fresh="${esc(r.name)}" type="button" title="Ignore saved progress and start over" aria-label="Start ${esc(r.name)} over"><svg class="ico"><use href="#i-play2"/></svg>Start over</button>
+      <button class="ib dng" data-del="${esc(r.name)}" type="button" title="Delete this run folder and everything in it" aria-label="Delete ${esc(r.name)}"><svg class="ico"><use href="#i-trash"/></svg></button></div></div>`).join('');
    $('#resl').querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>resumeRun(b.dataset.res,false));
-   $('#resl').querySelectorAll('[data-fresh]').forEach(b=>b.onclick=()=>{if(confirm('Start over? Saved progress for this run (finished tiles and pipeline results) will be ignored.'))resumeRun(b.dataset.fresh,true)})
+   $('#resl').querySelectorAll('[data-fresh]').forEach(b=>b.onclick=()=>{if(confirm('Start over? Saved progress for this run (finished tiles and pipeline results) will be ignored.'))resumeRun(b.dataset.fresh,true)});
+   $('#resl').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteRun(b.dataset.del))
   }catch(e){}}
+
+/* Deleting a run removes results that may be the only copy of them, so the confirmation
+   names the run and says plainly that it cannot be undone. The server refuses a run that is
+   still going and records what it removed in the session log. */
+async function deleteRun(name){
+  if(!confirm(`Delete "${name}" and everything in it?\n\nThis removes the run folder from the working folder: its reads, results and reports. It cannot be undone.`))return;
+  try{const r=await post('/api/run/delete',{run:name,confirm:true});
+    toast(`Deleted ${r.deleted} (${r.files} file${r.files===1?'':'s'})`);
+    loadRuns();loadTree();if(typeof loadReports==='function')loadReports()}
+  catch(e){toast(e.message)}}
+
+/* A hard reload: the browser is told not to use its cached copy, and a one-off parameter
+   makes the request unmistakably new. The session key is carried over, because losing it
+   would land the user on "Forbidden" instead of the app. A run in progress is unaffected -
+   it belongs to the server, not to this page - but say so, because a reload mid-run looks
+   alarming. */
+$('#hreload').onclick=()=>{
+  if(S.job&&S.jobj&&S.jobj.state==='running'&&
+     !confirm('Reload the app?\n\nThe run keeps going on this computer; this only reloads the page.'))return;
+  try{localStorage.removeItem(DRAFT_KEY+'.scratch')}catch(e){}
+  const u=new URL(location.href);
+  u.searchParams.set('r',Date.now().toString(36));
+  location.replace(u.toString());
+};
 
 loadRuns();
 /* normal browser tab: offer an app-style popup (1/2 screen width, 3/4 height, centred; the user can maximise it) */
@@ -498,8 +595,10 @@ $('#trf').onclick=loadTree;loadTree();
 let cTab='live',cJob='',cOpen=true,cExpanded=false;
 /* the console is a fixed footer, 25% of the window tall (never under 140px) and open from the start; Hide folds it to its title bar */
 const consBase=()=>Math.max(140,Math.round(innerHeight*.25));
+function consIcons(open){const set=(id,ic,t)=>{const b=$(id);if(!b)return;b.innerHTML='<svg class="ico"><use href="#'+ic+'"/></svg>';b.title=t;b.setAttribute('aria-label',t)};
+  set('#cx',cExpanded?'i-shrink':'i-expand',cExpanded?'Make the console shorter':'Make the console taller');set('#chide',open?'i-down':'i-up',open?'Hide the console':'Show the console')}
 function setCons(h){document.documentElement.style.setProperty('--cons',h+'px')}
-function toggleCons(open,h){cOpen=open;setCons(open?(h||(cExpanded?Math.round(innerHeight*.6):consBase())):34);$('#cx').textContent=cExpanded?'Shrink':'Expand';const hb=$('#chide');if(hb)hb.textContent=open?'Hide':'Show'}
+function toggleCons(open,h){cOpen=open;setCons(open?(h||(cExpanded?Math.round(innerHeight*.6):consBase())):34);consIcons(open)}
 addEventListener('resize',()=>{if(cOpen&&!cExpanded&&!drag)setCons(consBase())});
 toggleCons(true);
 $('#ch').addEventListener('dblclick',e=>{if(e.target.id==='ch')toggleCons(!cOpen)});
@@ -515,8 +614,8 @@ const C_HINT={
   term:'Commands run in the working folder. Every command is recorded in the session log.'};
 function setTab(t){
   cTab=t;
-  for(const [id,name] of [['#tc','live'],['#ts','sess'],['#tt','term']])
-    $(id).classList.toggle('on',name===t);
+  for(const [id,name] of [['#tc','live'],['#ts','sess'],['#tt','term']]){
+    const on=name===t;$(id).classList.toggle('on',on);$(id).setAttribute('aria-selected',on?'true':'false');}
   $('#cj').style.display=(t==='live')?'':'none';
   $('#tin').style.display=(t==='term')?'flex':'none';
   $('#chint').textContent=C_HINT[t]||'';
@@ -663,16 +762,33 @@ $('#pr_none').onclick=()=>$('#pr_body').querySelectorAll('details.rsec').forEach
 $('#pr_refresh').onclick=refreshReport;
 $('#pr_copy').onclick=()=>RP.rep?copyText(summaryText(RP.rep),'Report summary copied'):0;
 panelInit('p_rep',()=>clearInterval(RP.timer));
+const RR={names:[],stopped:new Set(),runs:[]};
+const RSTATE={done:['ok','Finished'],running:['info','Running'],failed:['bad','Failed'],cancelled:['warn','Cancelled'],interrupted:['warn','Interrupted'],prepared:['info','Prepared'],'-':['','No results yet']};
+function drawRuns(){
+  const box=$('#runs'),q=($('#rfind').value||'').trim().toLowerCase();
+  const rows=RR.runs.filter(r=>!q||r.name.toLowerCase().includes(q)).slice().sort((x,y)=>(y.when||0)-(x.when||0)||x.name.localeCompare(y.name));
+  $('#rghd').textContent='Your runs'+(RR.runs.length?` (${q?rows.length+' of ':''}${RR.runs.length})`:'');
+  if(!RR.runs.length){box.innerHTML='<div class="rempty"><b>No runs yet</b>Set up a pipeline and press Start. Each run gets its own folder here, with its reports and results.</div>';return}
+  if(!rows.length){box.innerHTML='<div class="rempty"><b>No run matches “'+esc(q)+'”</b>Clear the search to see all runs.</div>';return}
+  box.innerHTML=rows.map(r=>{const [cls,lab]=RSTATE[r.state]||['',r.state],e=encodeURIComponent(r.name),n=esc(r.name);
+    const f=[r.problems?`<span class="e">${r.problems} problem${r.problems===1?'':'s'}</span>`:'',r.warnings?`<span class="w">${r.warnings} warning${r.warnings===1?'':'s'}</span>`:'',
+      r.verdict?`<span>comparison ${esc(r.verdict)}</span>`:'',!r.problems&&!r.warnings&&!r.verdict&&r.has_report?'<span class="g">no problems found</span>':''].join('');
+    return `<div class="rcard"><span class="st ${cls}" title="${esc(lab)}"></span><div class="nm" title="${n}">${n}</div>
+     <div class="sub"><span>${esc(r.state==='-'&&r.reports?'Results available':lab)}</span>${r.reports?`<span>${r.reports} report${r.reports===1?'':'s'}</span>`:''}${f}</div>
+     <div class="acts"><button class="ib pri" data-rep="${n}" type="button" title="View this run's reports" aria-label="View reports of ${n}"><svg class="ico"><use href="#i-doc"/></svg>Reports</button>
+      <a class="ib" href="/files/${e}/" target="_blank" rel="noopener" title="Browse the run's files in a new tab" aria-label="Browse files of ${n}"><svg class="ico"><use href="#i-files"/></svg></a>
+      <button class="ib" data-rel="${n}" type="button" title="Show the folder in your file manager" aria-label="Show ${n} in the file manager"><svg class="ico"><use href="#i-folder"/></svg></button>
+      <button class="ib dng" data-del="${n}" type="button" title="Delete this run" aria-label="Delete ${n}"><svg class="ico"><use href="#i-trash"/></svg></button></div></div>`}).join('');
+  box.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>openReports(b.dataset.rep));
+  box.querySelectorAll('[data-rel]').forEach(b=>b.onclick=()=>reveal(b.dataset.rel));
+  box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteRun(b.dataset.del))}
 async function loadRunReports(){
-  try{const j=await api('/api/reports');const t=$('#runs');
-   if(!j.runs.length){t.innerHTML='<tr><td class="mut">No runs yet.</td></tr>';return}
-   const st={done:'ok',running:'info',failed:'bad',cancelled:'warn',interrupted:'warn'};
-   t.innerHTML='<tr class="mut"><td>Run</td><td>Status</td><td>Findings</td><td></td></tr>'+j.runs.map(r=>`<tr><td><b>${esc(r.name)}</b></td>
-     <td><span class="dot ${st[r.state]||'skipped'}" style="display:inline-block;margin-right:6px"></span>${esc(r.state)}</td>
-     <td>${r.problems?`<span class="err">${r.problems} problem(s)</span> `:''}${r.warnings?`<span class="warn">${r.warnings} warning(s)</span> `:''}${r.verdict?`<span class="mut">comparison ${esc(r.verdict)}</span>`:''}${!r.problems&&!r.warnings&&!r.verdict&&r.has_report?'<span class="ok">clean</span>':''}</td>
-     <td style="white-space:nowrap"><button class="sec" style="padding:3px 10px" data-rep="${esc(r.name)}">Report</button> <a href="/files/${encodeURIComponent(r.name)}/">files</a> · <a href="#" class="rvl" data-rel="${esc(r.name)}">folder</a></td></tr>`).join('');
-   t.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>openReport(b.dataset.rep));t.querySelectorAll('.rvl').forEach(a=>a.onclick=e=>{e.preventDefault();reveal(a.dataset.rel)})
-  }catch(e){}}
+  try{const j=await api('/api/reports');RR.runs=j.runs||[]}catch(e){$('#runs').innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
+  await loadResumable();
+  RR.runs=RR.runs.filter(r=>!RR.stopped.has(r.name));              /* stopped runs are shown above, once */
+  try{const w=await api('/api/workspace');$('#rwd').textContent=w.path||'';$('#rwd').parentElement.title=w.path||''}catch(e){}
+  drawRuns();$('#runs_sum').textContent=(RR.runs.length+RR.stopped.size)?`${RR.runs.length+RR.stopped.size} run${RR.runs.length+RR.stopped.size===1?'':'s'}`:'Your runs and files'}
+$('#rfind').oninput=drawRuns;$('#rref').onclick=()=>{loadRuns();loadTree()};
 loadRunReports();
 
 
@@ -1097,17 +1213,25 @@ $('#sb_start').onclick=async()=>{if(S.jobj&&S.jobj.state==='running'){S.showMon=
 document.querySelectorAll('#modeseg [data-mode]').forEach(b=>b.onclick=()=>{S.cfg.mode=b.dataset.mode;fixMode();saveDraft();renderSteps();if(S.view==='pipeline'&&!S.showMon)renderMain()});
 
 /* ---------- fields generated from the settings schema ---------- */
+function subFields(ps){let last=null,h='';ps.forEach(p=>{if(p.sub&&p.sub!==last){h+=`<div class="grp">${esc(p.sub)}</div>`;last=p.sub}h+=fieldHtml(p)});return h}
+function presetList(p){return p.presets&&p.presets.length?`<datalist id="dl_${p.id}">${p.presets.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`:''}
+/* the range a number may take, shown under the box so the limits are known before a value is typed */
+function rangeNote(p){return (p.kind==='int'||p.kind==='float')&&p.min!=null&&p.max!=null&&p.max<1e9?` <span class="rng">(${p.min}–${p.max})</span>`:''}
 function fieldHtml(p){
   const v=effOf(p),chg=p.id in S.cfg.params&&String(S.cfg.params[p.id])!==String(baseOf(p)),id='f_'+p.id;let inp;
   const rst=`<button class="rst" type="button" data-r="${p.id}" title="Back to default (${esc(baseOf(p)===''?'blank':baseOf(p))})">↺ default</button>`;
   if(p.kind==='bool')return `<div class="fld tog${chg?' chg':''}" data-f="${p.id}"><div class="ctl"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="${id}" data-p="${p.id}" ${v?'checked':''}> <span>${esc(p.label)}</span></label>${rst}</div>${p.help?`<div class="h">${esc(p.help)}</div>`:''}</div>`;
   if(p.kind==='choice')inp=`<select id="${id}" data-p="${p.id}">${p.choices.map(c=>`<option ${String(v)===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
-  else if(p.kind==='int'||p.kind==='float')inp=`<input type="number" id="${id}" data-p="${p.id}" value="${esc(v)}" min="${p.min}" max="${p.max}" step="${p.kind==='int'?1:'any'}">`;
+  else if(p.kind==='int'||p.kind==='float')inp=`<input type="number" id="${id}" data-p="${p.id}" value="${esc(v)}" min="${p.min}" max="${p.max}" step="${p.kind==='int'?1:'any'}"${p.presets?` list="dl_${p.id}"`:''}>${presetList(p)}`;
   else if(p.kind==='path')inp=`<input type="text" id="${id}" data-p="${p.id}" value="${esc(v)}" placeholder="not set"><button class="sec" type="button" data-b="${p.id}">Browse…</button>`;
-  else inp=`<input type="text" id="${id}" data-p="${p.id}" value="${esc(v)}">`;
-  return `<div class="fld${chg?' chg':''}" data-f="${p.id}"><label for="${id}">${esc(p.label)}</label><div class="ctl">${inp}${rst}</div>${p.help?`<div class="h">${esc(p.help)}</div>`:''}</div>`}
+  else inp=`<input type="text" id="${id}" data-p="${p.id}" value="${esc(v)}"${p.presets?` list="dl_${p.id}"`:''} ${p.kind==='text'&&p.pattern?'spellcheck="false" autocomplete="off"':''}>${presetList(p)}`;
+  return `<div class="fld${chg?' chg':''}" data-f="${p.id}"><label for="${id}">${esc(p.label)}</label><div class="ctl">${inp}${rst}</div>${p.help||rangeNote(p)?`<div class="h">${esc(p.help||'')}${rangeNote(p)}</div>`:''}</div>`}
 function fieldsHtml(ids,{groups=true}={}){
   const ps=ids.map(pdef).filter(Boolean);if(!ps.length)return '';
+  if(groups&&ps.some(p=>p.tool)){                      /* per-tool settings: one collapsible block per program */
+    const order=[];ps.forEach(p=>{const g=p.tool||(p.kind==='path'?'Files':'Options');if(!order.includes(g))order.push(g)});
+    return order.map(g=>{const m=ps.filter(p=>(p.tool||(p.kind==='path'?'Files':'Options'))===g),n=m.filter(p=>p.id in S.cfg.params&&String(S.cfg.params[p.id])!==String(baseOf(p))).length;
+      return `<details class="tool"${(order.length===1||!m.some(p=>p.tool)||n)?' open':''}><summary>${esc(g)}${n?` <span class="chgn">${n} changed</span>`:''}</summary><div class="tb">${subFields(m)}</div></details>`}).join('')}
   const files=ps.filter(p=>p.kind==='path'),rest=ps.filter(p=>p.kind!=='path');
   /* files first, then the thresholds: the schema's own group names mix several steps */
   if(groups&&files.length&&rest.length)return `<div class="grp">Files</div>${files.map(fieldHtml).join('')}<div class="grp">Options</div>${rest.map(fieldHtml).join('')}`;
@@ -1115,7 +1239,9 @@ function fieldsHtml(ids,{groups=true}={}){
 function bindFields(root){
   root.querySelectorAll('[data-p]').forEach(el=>{const p=pdef(el.dataset.p);
     el.onchange=()=>{setParam(p.id,p.kind==='bool'?el.checked:el.value);const chg=p.id in S.cfg.params;el.closest('.fld').classList.toggle('chg',chg);
-      saveDraft();renderSteps();if(p.id==='demux_method')renderMain()}});
+      saveDraft();renderSteps();const d=el.closest('details.tool');if(d){const n=[...d.querySelectorAll('.fld.chg')].length,s=d.querySelector('summary');let b=s.querySelector('.chgn');
+        if(n){if(!b){b=document.createElement('span');b.className='chgn';s.appendChild(b)}b.textContent=n+' changed'}else if(b)b.remove()}
+      if(p.id==='demux_method')renderMain()}});
   root.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{delete S.cfg.params[b.dataset.r];saveDraft();renderSteps();renderMain()});
   root.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const id=b.dataset.b;pick('Choose a file or folder','file',eff(id)||S.cfg.run_dir||S.cfg.input_path||'',pp=>{setParam(id,pp);saveDraft();renderSteps();renderMain()})})}
 
@@ -1336,7 +1462,10 @@ async function startRun(){
 async function resumeRun(name,fresh){
   try{const j=await post('/api/start',{resume:name,fresh});S.runName=j.run;S.view='pipeline';monitor(j.id,{kind:'resume',title:'Resuming '+name})}catch(e){toast(e.message)}}
 function monitor(id,opts={}){S.job=id;S.jobj=null;S.mon=opts;S.showMon=true;S.live=null;S.view='pipeline';
-  clearInterval(S.timer);S.timer=setInterval(pollJob,1500);showView('pipeline');renderMonitor();pollJob();scrollTo({top:0})}
+  S.pollFails=0;S.pollMsg='';S.lastSig='';S.lastAdvance=Date.now();S.clockOffset=null;
+  clearInterval(S.timer);S.timer=setInterval(pollJob,1500);
+  clearInterval(S.clock);S.clock=setInterval(tickClock,1000);      /* the clock is independent of the poll */
+  showView('pipeline');renderMonitor();pollJob();scrollTo({top:0})}
 function liveStates(j){const m={};if(!S.mon||!['run','resume'].includes(S.mon.kind))return m;
   const t=(j.step||'').toLowerCase(),act=PIPE.steps.filter(s=>s.id!=='run'&&applicable(s)&&inMode(s)&&isOn(s));
   if(/sample ?sheet|metadata|check|stage/.test(t)){m.data='done';m.sheet='running'}
@@ -1348,8 +1477,53 @@ function finalStates(j){const m={};if(!S.mon||!['run','resume'].includes(S.mon.k
   const cur=liveStates(j);
   PIPE.steps.filter(s=>s.id!=='run'&&applicable(s)&&inMode(s)&&isOn(s)).forEach(s=>{const c=cur[s.id];
     if(j.state==='done')m[s.id]='done';else if(c==='running')m[s.id]='failed';else if(c==='done')m[s.id]='done'});return m}
-async function pollJob(){if(!S.job)return;let j;try{j=await api('/api/job/'+encodeURIComponent(S.job))}catch(e){return}
-  const prev=S.live;S.jobj=j;S.live=liveStates(j);
+/* The clock ticks here, not on the server's answer. It used to show whatever elapsed figure
+   the last successful poll carried, so one failed request froze it - and a server restart
+   (which forgets the job) froze it for ever, leaving "In progress" at the last percentage
+   anyone saw. Now: the page counts seconds itself from the job's start time, a poll that
+   fails says so, and a job the server no longer knows is resolved from its saved state. */
+function fmtDur(sec){
+  sec=Math.max(0,Math.round(sec||0));
+  const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s2=sec%60;
+  return h?`${h}h ${String(m).padStart(2,'0')}m ${String(s2).padStart(2,'0')}s`:(m?`${m}m ${String(s2).padStart(2,'0')}s`:`${s2}s`);
+}
+function jobElapsed(){
+  const j=S.jobj;if(!j)return 0;
+  if(j.finished&&j.started)return j.finished-j.started;             /* finished: fixed */
+  if(j.started&&S.clockOffset!==null)return (Date.now()/1000+S.clockOffset)-j.started;
+  return j.elapsed||0;                                              /* last resort */
+}
+function tickClock(){
+  const el=$('#mclock');if(!el)return;
+  const j=S.jobj;if(!j)return;
+  el.textContent=fmtDur(jobElapsed());
+  const st=$('#mstall');
+  if(st){
+    const quiet=S.lastAdvance?(Date.now()-S.lastAdvance)/1000:0;
+    st.textContent=(j.state==='running'&&quiet>120)?`· no new output for ${fmtDur(quiet)}`:'';
+  }
+}
+async function pollJob(){
+  if(!S.job)return;
+  let j;
+  try{
+    const qs=S.jobj&&S.jobj.run?('?run='+encodeURIComponent(S.jobj.run)):'';
+    j=await api('/api/job/'+encodeURIComponent(S.job)+qs);
+    S.pollFails=0;S.pollMsg='';
+  }catch(e){
+    S.pollFails=(S.pollFails||0)+1;
+    /* Say it rather than freezing silently. After a few failures stop asking and explain. */
+    S.pollMsg=S.pollFails<3?'not updating (reconnecting…)':
+      'lost contact with GenoSuv. The run may still be going: reopen this page, or look at the run folder.';
+    if(S.pollFails>=12){clearInterval(S.timer);S.timer=null}
+    if(S.showMon)renderMonitor();
+    return;
+  }
+  /* note when output or progress last moved, so a silent run can be told from a stuck one */
+  const sig=(j.log||'').length+'|'+((j.progress&&j.progress.done)||0)+'|'+(j.step||'');
+  if(sig!==S.lastSig){S.lastSig=sig;S.lastAdvance=Date.now()}
+  if(S.clockOffset===null&&j.now)S.clockOffset=j.now-Date.now()/1000;   /* their clock vs ours */
+  S.jobj=j;S.live=liveStates(j);
   if(j.state!=='running'){clearInterval(S.timer);S.timer=null;S.live=finalStates(j);const f=S.mon&&S.mon.onDone;if(f)try{f(j)}catch(e){}loadRuns();loadTree()}
   if(S.showMon)renderMonitor();renderSteps()}
 function renderMonitor(){
@@ -1358,8 +1532,10 @@ function renderMonitor(){
   if(!j){$('#stepbody').innerHTML='<div class="card mon"><span class="mut">Starting…</span></div>';return}
   const pct=j.progress&&j.progress.total?Math.round(100*j.progress.done/j.progress.total):null;
   const lg=$('#mlog'),atEnd=!lg||lg.scrollTop+lg.clientHeight>=lg.scrollHeight-30;
-  $('#stepbody').innerHTML=`<div class="card mon"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>${esc(j.label)}</b><span class="statebadge ${j.state}">${j.state}</span><span class="mut">${j.elapsed}s</span></div>
-   <div class="mut" style="margin-top:4px">Step ${j.step_no} of ${j.steps}: ${esc(j.step||'')}</div>
+  $('#stepbody').innerHTML=`<div class="card mon"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>${esc(j.label)}</b><span class="statebadge ${j.state}">${j.state}</span><span class="mut" id="mclock">${esc(fmtDur(jobElapsed()))}</span><span class="mut" id="mstall"></span></div>
+   ${S.pollMsg?`<div class="mut" style="color:var(--warn)">${esc(S.pollMsg)}</div>`:''}
+   ${j.from_saved_state?`<div class="mut" style="color:var(--warn)">${esc(j.note||'')}</div>`:''}
+   <div class="mut" style="margin-top:4px">${j.steps?`Step ${j.step_no} of ${j.steps}: `:''}${esc(j.step||'')}</div>
    ${pct!==null?`<div class="bar"><i style="width:${pct}%"></i></div><div class="mut">${pct}%${j.progress.stage?' · '+esc(j.progress.stage)+(j.progress.note?' '+esc(j.progress.note):''):' of clusters processed'}</div>`:`<div class="bar"><i style="width:${j.state==='done'?100:8}%"></i></div>`}
    <pre id="mlog">${esc(j.log)}</pre>
    <div class="acts">${run?'<button class="sec warn2" id="mcancel" type="button">Cancel</button>':''}
@@ -1367,9 +1543,11 @@ function renderMonitor(){
    ${!run&&j.state==='done'&&opts.kind==='check'?'<button id="mnext" type="button">Continue: set up the run</button>':''}
    ${!run?'<button class="sec" id="mback" type="button">Back to settings</button>':''}</div></div>`;
   const l2=$('#mlog');if(l2&&atEnd)l2.scrollTop=l2.scrollHeight;
+  tickClock();
   const c=$('#mcancel');if(c)c.onclick=()=>post('/api/cancel/'+encodeURIComponent(S.job),{});
   const r=$('#mrep');if(r)r.onclick=()=>openReports(j.run);const v=$('#mrev');if(v)v.onclick=()=>reveal(j.run);
-  const b=$('#mback');if(b)b.onclick=()=>{S.showMon=false;S.live=null;S.job=null;S.jobj=null;renderMain()};
+  const b=$('#mback');if(b)b.onclick=()=>{S.showMon=false;S.live=null;S.job=null;S.jobj=null;
+    clearInterval(S.clock);S.clock=null;clearInterval(S.timer);S.timer=null;renderMain()};
   const nx=$('#mnext');if(nx)nx.onclick=()=>{S.showMon=false;S.live=null;S.job=null;S.jobj=null;S.cfg.mode=dataKind()&&dataKind()!=='bcl'?'full':'pilot';saveDraft();gotoStep(dataKind()==='bcl'?'demux':'refs')}}
 
 /* ---------- remember the draft between visits (never the cloud-upload consent) ---------- */

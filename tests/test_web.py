@@ -1,3 +1,4 @@
+import json
 import urllib.parse
 import threading, time, urllib.request, urllib.error
 from http.server import ThreadingHTTPServer
@@ -354,3 +355,135 @@ def test_console_header_shows_an_animator_not_a_running_commentary():
     assert "prefers-reduced-motion" in page, "an animation needs a reduced-motion fallback"
     # the information is not lost, only moved
     assert "aria-label" in page and "'Running: '+step" in page
+
+
+def test_a_forgotten_job_is_answered_from_the_runs_saved_state(tmp_path):
+    """Restarting the server empties the in-memory job table. Answering 404 and nothing else
+    left the page showing "In progress", frozen at whatever percentage it last saw - which is
+    exactly what happened to a run that had in fact failed two hours earlier."""
+    import json as _json
+    runs = tmp_path / "runs" / "r1_20260101-000000"
+    runs.mkdir(parents=True)
+    (runs / "run_state.json").write_text(_json.dumps(
+        {"state": "failed", "step": "Split reads by sample", "started": 1000.0, "finished": 2000.0}),
+        encoding="utf-8")
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path))
+    srv.no_token = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        # without the run it belonged to there is nothing to look up
+        try:
+            urllib.request.urlopen(base + "/api/job/gone")
+            assert False
+        except urllib.error.HTTPError as e:
+            assert e.code == 404 and "restarted" in json.loads(e.read())["hint"]
+        # with it, the truth is reported instead of a frozen "running"
+        r = json.loads(urllib.request.urlopen(
+            base + "/api/job/gone?run=r1_20260101-000000").read())
+        assert r["state"] == "failed" and r["from_saved_state"] is True
+        assert r["elapsed"] == 1000 and "Resume" in r["note"]
+    finally:
+        srv.shutdown()
+
+
+def test_the_job_endpoint_sends_the_clock_the_page_needs():
+    """The page counts seconds itself; an elapsed figure that only moves when a poll succeeds
+    freezes the moment one fails."""
+    from pathlib import Path
+    src = (Path(web.__file__)).read_text(encoding="utf-8")
+    assert '"started": j["started"]' in src and '"now": time.time()' in src
+    page = (Path(web.__file__).parent / "data" / "wizard.html").read_text(encoding="utf-8")
+    assert "function tickClock" in page and "S.clock=setInterval(tickClock,1000)" in page
+    assert "fmtDur" in page, "elapsed should read as 1h 02m 05s, not 3725s"
+    assert "not updating (reconnecting" in page, "a failed poll must say so, not freeze silently"
+
+
+def test_console_views_are_tabs_not_buttons():
+    from pathlib import Path
+    page = (Path(web.__file__).parent / "data" / "wizard.html").read_text(encoding="utf-8")
+    assert 'class="tabs" role="tablist"' in page
+    assert "#ch .tabs button.on{background:transparent" in page, "a selected tab must not look like a pressed button"
+    assert 'aria-selected' in page
+
+
+def test_deleting_a_run_needs_confirmation_and_refuses_a_running_one(tmp_path):
+    """Deleting a run folder removes results that may be the only copy, so it is deliberate:
+    named, confirmed, refused while the run is going, and recorded."""
+    runs = tmp_path / "runs"
+    (runs / "r1_20260101-000000").mkdir(parents=True)
+    (runs / "r1_20260101-000000" / "report.html").write_text("x", encoding="utf-8")
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path))
+    srv.no_token = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+    def post(body):
+        req = urllib.request.Request(base + "/api/run/delete", data=json.dumps(body).encode(),
+                                     method="POST", headers={"Content-Type": "application/json"})
+        try:
+            return 200, json.loads(urllib.request.urlopen(req).read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+    try:
+        code, r = post({"run": "r1_20260101-000000"})            # no confirmation
+        assert code >= 400 and "cannot be undone" in r["error"]
+        code, r = post({"run": "../outside", "confirm": True})   # outside the working folder
+        assert code >= 400
+        assert (runs / "r1_20260101-000000").exists()            # nothing removed yet
+        web.JOBS["j"] = {"state": "running", "run": "r1_20260101-000000", "label": "x",
+                         "started": 0, "log": "", "step": "", "step_no": 0, "steps": [],
+                         "progress_file": None}
+        try:
+            code, r = post({"run": "r1_20260101-000000", "confirm": True})
+            assert code >= 400 and "cancel it" in r["error"]
+        finally:
+            web.JOBS.pop("j", None)
+        code, r = post({"run": "r1_20260101-000000", "confirm": True})
+        assert code == 200 and r["deleted"] == "r1_20260101-000000" and r["files"] == 1
+        assert not (runs / "r1_20260101-000000").exists()
+    finally:
+        srv.shutdown()
+
+
+def test_the_console_bar_does_not_spend_space_on_the_word_console():
+    from pathlib import Path
+    page = (Path(web.__file__).parent / "data" / "wizard.html").read_text(encoding="utf-8")
+    assert '<div id="ch"><b>Console</b>' not in page
+    assert 'id="i-trash"' in page and 'data-del=' in page, "a run should be discardable from the list"
+
+
+def test_the_page_is_re_read_when_it_changes_on_disk(tmp_path, monkeypatch):
+    """The Reload button promises to ignore caches, but the stalest cache was the server's own
+    copy, read once at startup: the only way to see an updated page was to restart it."""
+    src = tmp_path / "wizard.html"
+    src.write_text("<html>one __BUILD__</html>", encoding="utf-8")
+    monkeypatch.setattr(web, "PAGE_SRC", src)
+    web._build_page()
+    first = web.current_page()
+    assert b"one" in first
+    import time as _t
+    _t.sleep(0.01)
+    src.write_text("<html>two __BUILD__</html>", encoding="utf-8")
+    second = web.current_page()
+    assert b"two" in second and b"one" not in second
+    assert b"__BUILD__" not in second, "the build id should be stamped in"
+
+
+def test_the_app_shell_is_not_cached_by_the_browser(tmp_path):
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path))
+    srv.no_token = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        r = urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/")
+        assert "no-store" in (r.headers.get("Cache-Control") or "")
+    finally:
+        srv.shutdown()
+
+
+def test_a_hard_reload_button_exists_and_keeps_the_session_key():
+    from pathlib import Path
+    page = (Path(web.__file__).parent / "data" / "wizard.html").read_text(encoding="utf-8")
+    assert 'id="hreload"' in page and 'id="i-refresh"' in page
+    # it must not drop the token: that would land the user on "Forbidden" rather than the app
+    assert "new URL(location.href)" in page and "searchParams.set('r'" in page

@@ -436,7 +436,7 @@ def cmd_export(a):
     out = Path(a.outdir)
     out.mkdir(parents=True, exist_ok=True)
     export.write_csv(export.surveillance_linelist(rows), out / "surveillance_linelist.csv")
-    salt = export.resolve_salt(a.salt)
+    salt = export.resolve_salt(a.salt, getattr(a, 'salt_file', None))
     if salt:
         try:
             export.check_release_params(salt, 5)
@@ -539,6 +539,7 @@ def main(argv=None):
     s = sp.add_parser("export", help="SORMAS/DHIS2 line list + privacy-minimised public metadata")
     s.add_argument("table"); s.add_argument("--outdir", required=True)
     s.add_argument("--salt", help="private salt for ID hashing; omit to skip public release file")
+    s.add_argument("--salt-file", dest="salt_file", help="file whose first line is the salt (keeps it out of the process list and shell history)")
     s.add_argument("--geo", choices=["state", "lga"], default="state"); s.set_defaults(f=cmd_export)
 
     s = sp.add_parser("demo", help="write a synthetic dataset (for tests / dry runs)")

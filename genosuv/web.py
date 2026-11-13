@@ -11,6 +11,7 @@ import secrets
 import os
 import mimetypes
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -132,6 +133,10 @@ def _env():
     env = dict(os.environ)
     pkg = str(Path(__file__).resolve().parent.parent)
     env["PYTHONPATH"] = pkg + os.pathsep + env.get("PYTHONPATH", "")
+    # Everything a job prints is read as UTF-8. Python children on Windows would otherwise write the console code page,
+    # and tools such as micromamba and Nextflow print UTF-8 box-drawing characters that showed up as "â”€â”€".
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
     return env
 
 
@@ -223,7 +228,7 @@ def run_job(job_id: str, steps: list[dict], cwd: Path):
         job.setdefault("steps_done", []).append(rec)
         try:
             proc = subprocess.Popen([str(x) for x in st["argv"]], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                    text=True, errors="replace", env=_env(),
+                                    text=True, encoding="utf-8", errors="replace", env=_env(),
                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                                     # own session/process group on POSIX: Cancel signals the group, and
                                     # without this the job shares the SERVER's group and Cancel would
@@ -289,8 +294,42 @@ def job_json(job_id: str, runs: Path) -> dict | None:
     refs = run / "refs" / "lasv_refs.fasta"
     return {"label": j["label"], "state": j["state"], "log": j["log"][-30000:], "run": j["run"], "step": j["step"],
             "step_no": j["step_no"], "steps": len(j["steps"]), "progress": prog,
+            # `started` lets the page tick the clock itself: an elapsed figure that only moves
+            # when a poll succeeds freezes the moment one fails.
+            "started": j["started"], "finished": j.get("finished"), "now": time.time(),
             "elapsed": int((j["finished"] if j.get("finished") else time.time()) - j["started"]), "report": rep,
             "refs": str(refs) if refs.exists() else ""}
+
+
+PAGE_SRC = Path(__file__).parent / "data" / "wizard.html"
+_PAGE_MTIME = 0.0
+
+
+def _build_page():
+    """Read the page and stamp its build id into it."""
+    global PAGE, BUILD, _PAGE_MTIME
+    import hashlib
+    raw = PAGE_SRC.read_bytes()
+    BUILD = hashlib.sha1(raw + str(API_LEVEL).encode() + __version__.encode()).hexdigest()[:10]
+    PAGE = raw.replace(b"__BUILD__", BUILD.encode()).replace(b"__API__", str(API_LEVEL).encode())
+    try:
+        _PAGE_MTIME = PAGE_SRC.stat().st_mtime
+    except OSError:
+        _PAGE_MTIME = 0.0
+
+
+def current_page() -> bytes:
+    """The page, re-read when the file on disk has changed.
+
+    Without this, the server holds the copy it read at startup: the Reload button says it
+    ignores caches, but the stalest cache was the server's own, and the only way to see an
+    updated page was to stop and start the server."""
+    try:
+        if PAGE_SRC.stat().st_mtime != _PAGE_MTIME:
+            _build_page()
+    except OSError:
+        pass
+    return PAGE
 
 
 def _activate():
@@ -356,10 +395,7 @@ def make_handler(root: Path, workdir: str | None = None, use_config: bool = Fals
     """root: legacy base (default working folder = <root>/runs). workdir/use_config: explicit or saved user choice."""
     global WS, PAGE, BUILD
     root = Path(root).resolve()
-    import hashlib
-    raw = (Path(__file__).parent / "data" / "wizard.html").read_bytes()
-    BUILD = hashlib.sha1(raw + str(API_LEVEL).encode() + __version__.encode()).hexdigest()[:10]
-    PAGE = raw.replace(b"__BUILD__", BUILD.encode()).replace(b"__API__", str(API_LEVEL).encode())
+    _build_page()
     WS = workspace.resolve_start(root, workdir, use_config)
     if not WS.available() and (WS.source == "default" or (WS.source in ("cli", "env") and workspace.check(str(WS.path), probe_wsl=False)["ok"])):
         WS.path.mkdir(parents=True, exist_ok=True)           # the default, or a folder the user explicitly named and that is creatable
@@ -377,13 +413,16 @@ def make_handler(root: Path, workdir: str | None = None, use_config: bool = Fals
 
         # ---------------------------------------------------------- helpers
         def send(self, code: int, body: bytes, ctype="text/html; charset=utf-8", cookie: bool = False,
-                 csp: str | None = None):
+                 csp: str | None = None, no_store: bool = False):
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy", csp or "frame-ancestors 'none'")
             self.send_header("Referrer-Policy", "no-referrer")
+            if no_store:
+                # the app shell changes with the program: never let a browser keep an old one
+                self.send_header("Cache-Control", "no-store, must-revalidate")
             if cookie and not getattr(self.server, "no_token", False):
                 # So the page's own fetches carry the token without it sitting in every URL.
                 self.send_header("Set-Cookie",
@@ -449,7 +488,7 @@ def make_handler(root: Path, workdir: str | None = None, use_config: bool = Fals
                                            "<code>genosuv serve</code> (or from the GenoSuv window): this "
                                            "address needs the session key that was printed with it.</section>"))
             if path == "/":
-                return self.send(200, PAGE, cookie=True)
+                return self.send(200, current_page(), cookie=True, no_store=True)
             if path == "/classic":
                 return self.send(200, page("GenoSuv", self.home()), cookie=True)
             if path.startswith("/api/"):
@@ -672,7 +711,8 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                     sm = (sessionreport._json(d / "session_report.json") or {}).get("summary") or {}
                     out.append({"name": d.name, "state": st.get("state") or ("prepared" if (d / "prepare").exists() else "-"),
                                 "problems": sm.get("problems"), "warnings": sm.get("warnings"), "verdict": sm.get("verdict"),
-                                "has_report": (d / "session_report.html").exists()})
+                                "has_report": (d / "session_report.html").exists(), "reports": len(run_reports(d)),
+                                "when": int(max((x.stat().st_mtime for x in (d / "run_state.json", d / "results") if x.exists()), default=d.stat().st_mtime))})
                 return self.jsend(200, {"runs": out})
             if path == "/api/setup":
                 st = installer.status()
@@ -711,8 +751,27 @@ only: this server has no login and run folders hold patient-level data.</p>"""
             if path == "/api/disk":
                 return self.jsend(200, {"free": wizard.free_bytes(self.runs)})
             if path.startswith("/api/job/"):
-                j = job_json(path[9:], self.runs)
-                return self.jsend(200 if j else 404, j or {"error": "unknown job"})
+                jid = path[9:]
+                j = job_json(jid, self.runs)
+                if j:
+                    return self.jsend(200, j)
+                # The job is not in memory: the server was restarted while it ran (or since it
+                # finished). Answering 404 and nothing else left the page showing "In progress"
+                # for ever, frozen at whatever percentage it last saw. The run's own saved
+                # state is the answer.
+                run = (q.get("run") or [""])[0]
+                st = wizard.read_state(self.runs / run) if run else None
+                if st:
+                    return self.jsend(200, {"label": st.get("kind") or "run", "state": st.get("state") or "interrupted",
+                                            "log": "", "run": run, "step": st.get("step", ""), "step_no": 0,
+                                            "steps": 0, "progress": None, "started": st.get("started"),
+                                            "finished": st.get("finished"), "now": time.time(),
+                                            "elapsed": int((st.get("finished") or time.time()) - (st.get("started") or time.time())),
+                                            "report": "", "refs": "", "from_saved_state": True,
+                                            "note": "this run is no longer being watched by the server "
+                                                    "(it was restarted). Its saved state is shown; press Resume "
+                                                    "to continue from the last finished step."})
+                return self.jsend(404, {"error": "unknown job", "hint": "the server was restarted since this job ran"})
             self.jsend(404, {"error": "unknown endpoint"})
 
         def saved_cfg(self, body: dict, run: Path) -> dict:
@@ -968,6 +1027,35 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                     return self.jsend(200, {**res, **TERM.state()})
                 except terminal.TerminalError as e:
                     return self.jsend(400, {"error": str(e)})
+            if path == "/api/run/delete":
+                # Deleting a run folder destroys results that may be the only copy, so this is
+                # deliberate: the caller names the run and confirms, a run that is still going
+                # is refused, and what was removed is written to the session log.
+                name = str(body.get("run") or "").strip()
+                if not name or name != wizard.run_name({"run_name": name}):
+                    raise ValueError("name a run to delete")
+                target = self.runs / name
+                if not paths.inside(target, self.runs) or not target.is_dir():
+                    raise ValueError("no such run in the working folder")
+                if not body.get("confirm"):
+                    raise ValueError("deleting a run cannot be undone: confirm it first")
+                with LOCK:
+                    busy = [v for v in JOBS.values() if v["state"] == "running" and v["run"] == name]
+                if busy:
+                    raise ValueError(f"'{name}' is running: cancel it before deleting it")
+                size = 0
+                files = 0
+                for f in target.rglob("*"):
+                    if f.is_file():
+                        files += 1
+                        try:
+                            size += f.stat().st_size
+                        except OSError:
+                            pass
+                shutil.rmtree(target, ignore_errors=False)
+                if SLOG:
+                    SLOG.event("run_deleted", run=name, files=files, bytes=size)
+                return self.jsend(200, {"deleted": name, "files": files, "bytes": size})
             if path == "/api/start":
                 resume_dir = None
                 if body.get("resume"):                  # re-run a failed/interrupted run with its saved settings

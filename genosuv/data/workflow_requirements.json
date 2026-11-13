@@ -44,8 +44,7 @@
  ],
  "export": [
   "--geo",
-  "--outdir",
-  "--salt"
+  "--outdir"
  ],
  "forecast": [
   "--outdir"
@@ -56,7 +55,8 @@
  ],
  "hyphy-summary": [
   "--out",
-  "--outdir"
+  "--outdir",
+  "--p"
  ],
  "integration-export": [
   "--confirm-internal",

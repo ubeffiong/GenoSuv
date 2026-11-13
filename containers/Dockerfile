@@ -36,6 +36,11 @@ ENV GENOSUV_REV=${GENOSUV_REV}
 RUN micromamba list -n base > /opt/genosuv/VERSIONS.txt \
     && echo "genosuv_rev=${GENOSUV_REV}" >> /opt/genosuv/VERSIONS.txt
 
+# A fingerprint of the GenoSuv source baked into the image. The app compares it with the source it is about to run
+# and rebuilds the image when they differ (a stale image fails the pre-flight check minutes into a run).
+ARG GENOSUV_SRC=unknown
+LABEL org.genosuv.src="${GENOSUV_SRC}"
+
 LABEL org.opencontainers.image.title="GenoSuv" \
       org.opencontainers.image.description="Genomic-surveillance pipeline for Lassa virus sequencing runs" \
       org.opencontainers.image.source="https://github.com/ubeffiong/GenoSuv" \

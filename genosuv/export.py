@@ -24,12 +24,26 @@ MIN_K = 3
 RELEASE_GROUP_COLUMNS = ("state", "lga", "region", "lineage", "ref_group", "genome_status", "sex", "age_band")
 
 
-def resolve_salt(arg: str | None = None) -> str:
-    """The salt from the command line, else the GENOSUV_SALT environment variable. Prefer the
-    variable: a salt on the command line sits in shell history, the process list and, for a
-    Nextflow task, the task's .command.sh."""
+def resolve_salt(arg: str | None = None, salt_file: str | None = None) -> str:
+    """The salt from the command line, else a file (--salt-file or GENOSUV_SALT_FILE), else GENOSUV_SALT.
+
+    A salt on the command line sits in shell history, the process list and, for a Nextflow task, the
+    task's .command.sh. A file keeps it out of all three: only the path is visible. The first line of
+    the file is the salt."""
     import os
-    return (arg or os.environ.get("GENOSUV_SALT") or "").strip()
+    if arg:
+        return arg.strip()
+    path = salt_file or os.environ.get("GENOSUV_SALT_FILE")
+    if path:
+        try:
+            with open(path, encoding="utf-8") as fh:
+                got = fh.readline().strip()
+        except OSError as e:
+            raise ValueError(f"cannot read the salt file {path}: {e}") from e
+        if not got:
+            raise ValueError(f"the salt file {path} is empty (its first line is the salt)")
+        return got
+    return (os.environ.get("GENOSUV_SALT") or "").strip()
 
 
 def check_release_params(salt: str, k: int) -> None:
