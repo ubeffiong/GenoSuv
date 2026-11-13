@@ -47,7 +47,17 @@ body{padding-bottom:calc(var(--cons,34px) + 16px)}
 #cons{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0f1722;color:#d8e1ee;border-top:2px solid var(--brand);display:flex;flex-direction:column;height:var(--cons,34px)}
 #ch{display:flex;gap:8px;align-items:center;padding:4px 10px;background:#18222f;font-size:12px;flex:none}
 #ch button{background:transparent;border:1px solid #3a4a5e;color:#d8e1ee;padding:2px 9px;border-radius:5px;font-size:12px}
-#ch button.on{background:#2b4a73}#ch select{background:#0f1722;color:#d8e1ee;border:1px solid #3a4a5e;border-radius:5px;font-size:12px;max-width:34%}
+#ch button.on{background:#2b4a73}
+/* The job selector took a third of the header and pushed the buttons onto a second line.
+   It needs to show enough to tell two runs apart, not the whole label. */
+#ch select{background:#0f1722;color:#d8e1ee;border:1px solid #3a4a5e;border-radius:5px;font-size:12px;max-width:180px;width:auto;text-overflow:ellipsis}
+#cwrap{flex:1;display:flex;flex-direction:column;min-height:0}
+#chint{padding:4px 12px;color:#8aa0bb;font-size:11px;border-bottom:1px solid #22303f}
+#tin{display:none;align-items:center;gap:6px;padding:6px 12px;border-top:1px solid #22303f;background:#0f1722}
+#tin select{background:#0f1722;color:#d8e1ee;border:1px solid #3a4a5e;border-radius:5px;font-size:11px;max-width:120px}
+#tin .pr{color:#7fd1a4;font:12px/1 ui-monospace,Consolas,monospace;white-space:nowrap}
+#tin input{flex:1;background:#0b1320;color:#e6edf6;border:1px solid #3a4a5e;border-radius:5px;padding:5px 8px;font:12px/1.3 ui-monospace,Consolas,monospace}
+#tin input:disabled{opacity:.5}
 #cb{flex:1;overflow:auto;margin:0;padding:6px 12px;font:12px/1.4 ui-monospace,Consolas,monospace;white-space:pre-wrap}
 #grip{height:5px;cursor:ns-resize;background:#2b4a73;flex:none}.sp{flex:1}
 .tn{padding:2px 0;font-size:13px;white-space:nowrap}.tn .tg{cursor:pointer;display:inline-block;width:16px;color:var(--mut)}.tn .sz{color:var(--mut);font-size:11px;margin-left:6px}
@@ -369,10 +379,13 @@ details.more{border:1px solid var(--line);border-radius:10px;margin-top:12px;bac
 </aside>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="cons"><div id="grip"></div>
- <div id="ch"><b>Console</b><button id="tc" class="on">Live output</button><button id="ts">Session log</button><select id="cj"></select>
+ <div id="ch"><b>Console</b><button id="tc" class="on" title="What the running job is printing right now">Live output</button><button id="ts" title="What happened in this session: runs started, finished, failed, and commands you typed">Session log</button><button id="tt" title="Run a command in the working folder">Terminal</button><select id="cj" title="Which run's output to show"></select>
   <span id="cst" class="mut" style="color:#9fb0c6"></span><span class="sp"></span>
   <button id="ccp" title="Copy everything shown here">Copy</button><button id="csel" title="Copy only the highlighted text">Copy selection</button><button id="cfold" title="Show this run's folder in the file manager">Open folder</button><button id="cx">Expand</button><button id="chide" title="Fold the console to its title bar">Hide</button></div>
- <pre id="cb">No runs yet in this session.</pre></div>
+ <div id="cwrap"><div id="chint"></div><pre id="cb">No runs yet in this session.</pre>
+  <div id="tin"><select id="tsh" title="Which shell the command runs in"></select><span class="pr" id="tpr"></span><input id="tcmd" type="text" spellcheck="false" autocomplete="off"
+    placeholder="a command to run in the working folder, e.g.  genosuv readiness .\\prepare\\metadata.clean.tsv --outdir .\\checks" aria-label="Command to run in the working folder">
+   <button id="trun" title="Run (Enter)">Run</button></div></div></div>
 <script>
 const $=s=>document.querySelector(s);
 const MY_BUILD=document.querySelector('meta[name=genosuv-build]').content,NEED_API=parseInt(document.querySelector('meta[name=genosuv-api]').content)||0;
@@ -483,8 +496,8 @@ $('#trf').onclick=loadTree;loadTree();
 
 /* ---------- footer console ---------- */
 let cTab='live',cJob='',cOpen=true,cExpanded=false;
-/* the console is a fixed footer, 20% of the window tall (never under 120px) and open from the start; Hide folds it to its title bar */
-const consBase=()=>Math.max(120,Math.round(innerHeight*.2));
+/* the console is a fixed footer, 25% of the window tall (never under 140px) and open from the start; Hide folds it to its title bar */
+const consBase=()=>Math.max(140,Math.round(innerHeight*.25));
 function setCons(h){document.documentElement.style.setProperty('--cons',h+'px')}
 function toggleCons(open,h){cOpen=open;setCons(open?(h||(cExpanded?Math.round(innerHeight*.6):consBase())):34);$('#cx').textContent=cExpanded?'Shrink':'Expand';const hb=$('#chide');if(hb)hb.textContent=open?'Hide':'Show'}
 addEventListener('resize',()=>{if(cOpen&&!cExpanded&&!drag)setCons(consBase())});
@@ -492,14 +505,88 @@ toggleCons(true);
 $('#ch').addEventListener('dblclick',e=>{if(e.target.id==='ch')toggleCons(!cOpen)});
 $('#chide').onclick=()=>toggleCons(!cOpen);
 $('#cx').onclick=()=>{if(!cOpen){toggleCons(true);return}cExpanded=!cExpanded;toggleCons(true)};
-$('#tc').onclick=()=>{cTab='live';$('#tc').classList.add('on');$('#ts').classList.remove('on');$('#cj').style.display='';pollCons();toggleCons(true)};
-$('#ts').onclick=()=>{cTab='sess';$('#ts').classList.add('on');$('#tc').classList.remove('on');$('#cj').style.display='none';pollCons();toggleCons(true)};
+/* Three views, three different questions:
+     live     - what is the running job printing RIGHT NOW (raw tool output)
+     session  - what happened in this session, one timestamped line per event
+     terminal - a shell in the working folder; its commands appear in the session log too   */
+const C_HINT={
+  live:'Raw output of the selected run, as it is produced. Nothing is written here until a run starts.',
+  sess:'What happened in this session: runs started, finished, failed, and commands typed in the terminal.',
+  term:'Commands run in the working folder. Every command is recorded in the session log.'};
+function setTab(t){
+  cTab=t;
+  for(const [id,name] of [['#tc','live'],['#ts','sess'],['#tt','term']])
+    $(id).classList.toggle('on',name===t);
+  $('#cj').style.display=(t==='live')?'':'none';
+  $('#tin').style.display=(t==='term')?'flex':'none';
+  $('#chint').textContent=C_HINT[t]||'';
+  if(t==='term'){termState();setTimeout(()=>$('#tcmd').focus(),30)}else{pollCons()}
+  toggleCons(true);
+}
+$('#tc').onclick=()=>setTab('live');
+$('#ts').onclick=()=>setTab('sess');
+$('#tt').onclick=()=>setTab('term');
 $('#cj').onchange=()=>{cJob=$('#cj').value;pollCons()};
 $('#ccp').onclick=()=>copyText($('#cb').textContent,'Console output copied');
 $('#csel').onclick=()=>{const t=String(getSelection());t?copyText(t,'Selection copied'):toast('Highlight some text in the console first')};
 $('#cfold').onclick=()=>{const r=window._cRun;r?reveal(r):toast('No run selected yet')};
 let drag=null;$('#grip').onmousedown=e=>{drag=true;e.preventDefault()};
 addEventListener('mousemove',e=>{if(drag){cOpen=true;setCons(Math.max(34,Math.min(innerHeight*.85,innerHeight-e.clientY)))}});addEventListener('mouseup',()=>drag=null);
+/* One readable sentence per event. The raw kind=value dump was the same information the
+   live tab shows, so the two tabs looked interchangeable; this one answers "what happened",
+   the other "what is it printing". */
+function sessLine(e){
+  const {t,session,kind,...r}=e;
+  const time=(t||'').slice(11)||t||'';
+  const d=k=>r[k]!==undefined?String(r[k]):'';
+  let msg;
+  switch(kind){
+    case 'server_start': msg=`GenoSuv started · working folder ${d('root')}`;break;
+    case 'server_stop':  msg='GenoSuv stopped';break;
+    case 'job_start':    msg=`started ${d('label')} in ${d('run')}`+(r.steps?` · ${d('steps')}`:'');break;
+    case 'job_end':      msg=`${d('state')==='done'?'finished':d('state')} ${d('job').split('-').slice(1).join('-')||d('job')}`+(r.seconds?` after ${d('seconds')}s`:'');break;
+    case 'job_cancel':   msg='cancelled by you';break;
+    case 'job_interrupted': msg=`interrupted: ${d('run')} was still running when GenoSuv last stopped`+(r.step?` (at "${d('step')}")`:'');break;
+    case 'workspace':    msg=`working folder set to ${d('path')||d('root')}`;break;
+    case 'terminal':     msg=`$ ${d('command')}`+(d('exit')!=='0'?`   (exit ${d('exit')})`:'')+(r.seconds?` · ${d('seconds')}s`:'');break;
+    default:             msg=kind+' '+Object.entries(r).map(([k,v])=>k+'='+v).join(' ');
+  }
+  return `${time}  ${msg}`;
+}
+
+/* ---- terminal ---- */
+let termBuf='',termHist=[],termAt=-1;
+async function termState(){
+  try{
+    const st=await api('/api/terminal');
+    const sel=$('#tsh');
+    sel.innerHTML=(st.shells||[]).map(x=>`<option value="${esc(x.id)}" title="${esc(x.what)}">${esc(x.label)}</option>`).join('');
+    if(st.shell)sel.value=st.shell;
+    $('#tpr').textContent=st.prompt||'';
+    $('#tcmd').disabled=!st.enabled;$('#trun').disabled=!st.enabled;
+    termHist=st.history||[];termAt=termHist.length;
+    if(!st.enabled)termBuf=termBuf||('Terminal unavailable: '+(st.note||''));
+    $('#cb').textContent=termBuf||`${st.shell||'shell'} in ${st.root||''}\nCommands run here are recorded in the session log.`;
+  }catch(e){$('#cb').textContent='Terminal unavailable: '+e.message}
+}
+async function termRun(){
+  const inp=$('#tcmd'),cmd=inp.value.trim();
+  if(!cmd)return;
+  const prompt=$('#tpr').textContent;
+  termBuf+=(termBuf?'\n':'')+prompt+' '+cmd+'\n';
+  $('#cb').textContent=termBuf;$('#cb').scrollTop=$('#cb').scrollHeight;
+  inp.value='';inp.disabled=true;$('#trun').disabled=true;
+  try{
+    const r=await post('/api/terminal/run',{command:cmd});
+    termBuf+=(r.output||'').replace(/\s+$/,'')+(r.output&&r.output.trim()?'\n':'');
+    if(r.exit!==0)termBuf+=`[exit ${r.exit}]\n`;
+    if(r.prompt)$('#tpr').textContent=r.prompt;
+  }catch(e){termBuf+=''+e.message+'\n'}
+  termHist.push(cmd);termAt=termHist.length;
+  $('#cb').textContent=termBuf;$('#cb').scrollTop=$('#cb').scrollHeight;
+  inp.disabled=false;$('#trun').disabled=false;inp.focus();
+}
+
 /* The console header shows WHETHER something is running, not a running commentary: the step
    name changed every few seconds and made the bar twitch. It stays in the tooltip. */
 function setConsState(j,text){
@@ -521,14 +608,27 @@ async function pollCons(){
      window._cRun=j.run||'';window._cState=j.state||'';setConsState(j);
      b.textContent=j.text||'No runs yet in this session. Start one from the setup window; its live output appears here.';
      if(j.state==='running'&&!cOpen&&!window._autoOpened){window._autoOpened=true;toggleCons(true)}}
-   else{const j=await api('/api/sessions?limit=300');setConsState(null,'session '+j.session);
-     b.textContent=j.events.map(e=>{const {t,session,kind,...r}=e;return `${t}  ${kind.padEnd(10)} ${Object.entries(r).map(([k,v])=>k+'='+v).join(' ')}`}).join('\n')||'No events yet.'}
+   else if(cTab==='sess'){const j=await api('/api/sessions?limit=300');setConsState(null,'session '+j.session);
+     b.textContent=j.events.map(sessLine).join('\n')||'Nothing has happened in this session yet.'}
    if(atEnd)b.scrollTop=b.scrollHeight}catch(e){}}
 /* Poll only when this tab is visible and something is actually running: a hidden tab used
    to ask the server for the console every 2 s for as long as the window stayed open. */
 let cIdle=0;
+$('#trun').onclick=termRun;
+$('#tsh').onchange=async()=>{
+  try{const st=await post('/api/terminal/cd',{shell:$('#tsh').value});
+      $('#tpr').textContent=st.prompt||'';
+      termBuf+=(termBuf?'\n':'')+`[switched to ${st.shell_label}]\n`;
+      $('#cb').textContent=termBuf;$('#tcmd').focus()}
+  catch(e){toast(e.message)}
+};
+$('#tcmd').addEventListener('keydown',ev=>{
+  if(ev.key==='Enter'){ev.preventDefault();termRun()}
+  else if(ev.key==='ArrowUp'&&termHist.length){ev.preventDefault();termAt=Math.max(0,termAt-1);$('#tcmd').value=termHist[termAt]||''}
+  else if(ev.key==='ArrowDown'&&termHist.length){ev.preventDefault();termAt=Math.min(termHist.length,termAt+1);$('#tcmd').value=termHist[termAt]||''}
+});
 function consTick(){
-  if(document.hidden){return}
+  if(document.hidden||cTab==='term'){return}   /* the terminal owns the pane while it is open */
   const live=(window._cState==='running');
   cIdle=live?0:cIdle+1;
   if(live||cIdle%5===0)pollCons();

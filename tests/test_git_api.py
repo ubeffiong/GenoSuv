@@ -45,8 +45,10 @@ def test_git_workflow_through_the_api(tmp_path, monkeypatch):
     empty.write_text("")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))          # no global identity: the test must not depend on this PC's git settings
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    repo = tmp_path / "proj"
-    repo.mkdir()
+    # git now operates INSIDE the working folder (runs/): a run session folder is what a user
+    # puts under version control, and an arbitrary directory is refused.
+    repo = tmp_path / "runs" / "proj"
+    repo.mkdir(parents=True)
     (repo / "a.py").write_text("x = 1\n")
     bare = tmp_path / "remote.git"
     subprocess.run(["git", "init", "--bare", "-b", "main", str(bare)], check=True, capture_output=True)
@@ -99,8 +101,8 @@ def test_blocked_commit_reports_files_and_override_needs_the_sentence(tmp_path, 
     empty.write_text("")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    repo = tmp_path / "p"
-    repo.mkdir()
+    repo = tmp_path / "runs" / "p"
+    repo.mkdir(parents=True)
     srv, base = _start(tmp_path)
     try:
         R = str(repo)
@@ -127,5 +129,39 @@ def test_setup_endpoints(tmp_path):
         assert code == 200 and r["id"] is None and all(x["reason"] == "already installed" for x in r["skipped"])   # nothing to do, no job
         assert call(base, "/api/setup/install", {"ids": ["rm -rf /"]})[0] == 400
         assert call(base, "/api/workspace")[0] == 200
+    finally:
+        srv.shutdown()
+
+
+def test_git_is_confined_to_the_working_folder(tmp_path):
+    """The Git panel used to default to the GenoSuv source checkout, so Initialise acted on the
+    program's own code instead of the user's run. Anything outside the working folder is now
+    refused: opening an arbitrary directory as a repository means reading a .git/config
+    somebody else may have written."""
+    outside = tmp_path / "somewhere_else"
+    outside.mkdir()
+    srv, base = _start(tmp_path)
+    try:
+        code, j = call(base, "/api/git/status?repo=" + urllib.parse.quote(str(outside)))
+        assert code >= 400 and "working folder" in j.get("error", "")
+    finally:
+        srv.shutdown()
+
+
+def test_git_defaults_to_the_newest_run_session(tmp_path):
+    """With no repo given, the panel acts on the run the user most recently produced."""
+    runs = tmp_path / "runs"
+    older = runs / "r1_20260101-000000"
+    newer = runs / "r1_20260202-000000"
+    for d in (older, newer):
+        d.mkdir(parents=True)
+        (d / "run_state.json").write_text("{}", encoding="utf-8")
+    import os
+    os.utime(older, (1, 1))
+    srv, base = _start(tmp_path)
+    try:
+        code, j = call(base, "/api/git/status")
+        assert code == 200
+        assert j["repo"].endswith(newer.name), j["repo"]
     finally:
         srv.shutdown()

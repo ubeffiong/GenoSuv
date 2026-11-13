@@ -184,3 +184,44 @@ def test_plan_for_each_demux_method(tmp_path):
     # BaseSpace tick-box and CLI are reported by the environment check as optional
     env = {c["id"]: c for c in wizard.env_check()}
     assert env["basespace"]["optional"] is True
+
+
+# ---------------------------------------------------------------- run sessions
+def test_each_run_gets_its_own_session_folder(tmp_path):
+    """Reusing runs/<name> meant a second run of the same name wrote into the first one's
+    results: report, sample table and consensus genomes replaced in place, with no way to
+    compare the two sessions or even tell them apart."""
+    cfg = {"kind": "all", "run_name": "261031"}
+    a = wizard.session_dir(tmp_path, cfg)
+    b = wizard.session_dir(tmp_path, cfg)
+    assert a != b and a.is_dir() and b.is_dir()
+    assert a.name.startswith("261031_") and b.name.startswith("261031_")
+    assert wizard.session_base(a.name) == wizard.session_base(b.name) == "261031"
+
+
+def test_resuming_continues_in_the_folder_it_started_in(tmp_path):
+    cfg = {"kind": "all", "run_name": "261031"}
+    first = wizard.session_dir(tmp_path, cfg)
+    again = wizard.session_dir(tmp_path, cfg, resume=first)
+    assert again == first
+
+
+def test_resuming_a_folder_that_is_gone_is_an_error_not_a_new_run(tmp_path):
+    with pytest.raises(ValueError, match="no run folder to resume"):
+        wizard.session_dir(tmp_path, {"kind": "all", "run_name": "x"}, resume=tmp_path / "vanished")
+
+
+def test_maintenance_tasks_do_not_create_a_folder_per_attempt(tmp_path):
+    """Installing Nextflow or building the image produces no results, so it keeps one folder
+    instead of littering the working folder with timestamps."""
+    cfg = {"kind": "build_image", "run_name": "build"}
+    assert wizard.session_dir(tmp_path, cfg) == wizard.session_dir(tmp_path, cfg)
+
+
+def test_build_plan_writes_into_the_session_folder_it_is_given(tmp_path):
+    sess = tmp_path / "mysession"
+    run, _ = wizard.build_plan({"kind": "prepare", "run_name": "ignored",
+                                "samplesheet": str(Path(__file__).parent / "data" / "SampleSheet.csv"),
+                                "metadata": str(Path(__file__).parent / "data" / "metadata.xlsx")},
+                               tmp_path, run=sess)
+    assert run == sess and sess.is_dir()

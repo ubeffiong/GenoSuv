@@ -142,20 +142,24 @@ def test_report_through_the_job_engine_and_api(tmp_path):
             if call("/api/job/" + urllib.parse.quote(j["id"]))[1]["state"] != "running":
                 break
             time.sleep(0.5)
-        run = tmp_path.resolve() / "runs" / "api1"
+        # a run writes into its own session folder; the API says which one it made
+        run = tmp_path.resolve() / "runs" / j["run"]
+        assert j["run"].startswith("api1_")
         for _ in range(20):                                           # the report is written right after the job finishes
             if (run / "session_report.html").exists():
                 break
             time.sleep(0.25)
         assert (run / "session_report.html").exists()
-        code, rep = call("/api/report?run=api1")
+        sess = j["run"]
+        code, rep = call("/api/report?run=" + urllib.parse.quote(sess))
         tl = next(s for s in rep["sections"] if s["id"] == "timeline")
         assert code == 200 and rep["state"] == "done" and "Check SampleSheet" in json.dumps(tl)           # step timing was recorded
         code, lst = call("/api/reports")
-        assert [r["name"] for r in lst["runs"]] == ["api1"] and lst["runs"][0]["has_report"] and lst["runs"][0]["state"] == "done"
+        assert [r["name"] for r in lst["runs"]] == [sess] and lst["runs"][0]["has_report"] and lst["runs"][0]["state"] == "done"
         assert call("/api/report?run=nope")[0] == 404
-        # the standalone page is served from the run folder
-        assert b"Run report: api1" in urllib.request.urlopen(base + "/files/api1/session_report.html").read()
+        # the standalone page is served from the session folder
+        page = urllib.request.urlopen(base + "/files/" + urllib.parse.quote(sess) + "/session_report.html").read()
+        assert b"Run report: " + sess.encode() in page
     finally:
         srv.shutdown()
 

@@ -21,8 +21,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from . import __version__, basespace, bsapps, bsdoctor, gitops, installer, sessionlog, sessionreport, wizard, workspace
-from . import proc as proc_mod
+from . import (__version__, basespace, bsapps, bsdoctor, gitops, installer, sessionlog, sessionreport,
+               terminal, wizard, workspace)
+from . import paths, proc as proc_mod
 
 MAX_UPLOAD = 200 * 1024 * 1024
 MAX_API_BODY = 4 * 1024 * 1024        # an API call is a small JSON document, never an upload
@@ -78,6 +79,8 @@ def run_reports(run: Path) -> list[dict]:
 NAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 JOBS: dict[str, dict] = {}
 SLOG = None   # SessionLog of the active working folder (None while it is unavailable)
+TERM = None   # PowerShell terminal rooted in the working folder (None while unavailable)
+ALLOW_TERMINAL = True   # set False when the server listens on a non-loopback address
 WS = None     # workspace.Workspace: the active working folder
 API_LEVEL = 14   # bump whenever an endpoint the page depends on is added; the page refuses to pretend an older server works
 PAGE = b""      # wizard.html, read ONCE per server process so the page and the API code always come from the same version
@@ -291,12 +294,14 @@ def job_json(job_id: str, runs: Path) -> dict | None:
 
 
 def _activate():
-    """(Re)initialise per-workspace state: session log, interrupted-run marking, tree snapshot. Safe when the folder is unavailable."""
-    global SLOG
+    """(Re)initialise per-workspace state: session log, terminal, interrupted-run marking, tree snapshot.
+    Safe when the folder is unavailable."""
+    global SLOG, TERM
     if not WS.available():
-        SLOG = None
+        SLOG = TERM = None
         return
     SLOG = sessionlog.SessionLog(WS.path)
+    TERM = terminal.Terminal(WS.path, log=SLOG, allow=ALLOW_TERMINAL)
     SLOG.event("server_start", version=__version__, root=str(WS.path))
     for d in sorted(p for p in WS.path.iterdir() if p.is_dir() and not p.name.startswith(".")):
         st = wizard.read_state(d)
@@ -624,6 +629,12 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 if not target.is_dir():
                     return self.jsend(404, {"error": "not a folder"})
                 return self.jsend(200, {"path": rel, "root": str(self.runs), **sessionlog.children(target)})
+            if path == "/api/terminal":
+                if TERM is None:
+                    return self.jsend(200, {"enabled": False, "shell": "", "shells": [], "cwd": "",
+                                            "prompt": "", "history": [],
+                                            "note": "no working folder is available"})
+                return self.jsend(200, TERM.state())
             if path == "/api/sessions":
                 return self.jsend(200, {"events": SLOG.tail(int((q.get("limit") or ["300"])[0])), "session": SLOG.session,
                                         "file": str(SLOG.txt)})
@@ -713,11 +724,34 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 pass
             return cfg
 
+        def latest_session(self) -> Path | None:
+            """The most recent run session folder in the working folder, if there is one."""
+            try:
+                sessions = [p for p in self.runs.iterdir()
+                            if p.is_dir() and not p.name.startswith(".") and (p / wizard.STATE_FILE).exists()]
+            except OSError:
+                return None
+            return max(sessions, key=lambda p: p.stat().st_mtime, default=None)
+
         def git_repo(self, src) -> Path:
-            """The folder git operates on: the request's `repo`, else the one the user chose last, else the project folder."""
+            """The folder git operates on.
+
+            It is a run session folder inside the working folder - that is what a user wants
+            under version control: the settings, reports and tables of one run. It used to
+            default to the GenoSuv source checkout, so pressing Initialise in the Git panel
+            acted on the program's own code rather than on their data.
+
+            Anything outside the working folder is refused: opening an arbitrary directory as a
+            repository means reading a .git/config somebody else may have written."""
             raw = (src.get("repo") or [""])[0] if isinstance(src.get("repo"), list) else (src.get("repo") or "")
-            raw = raw or workspace.load_config().get("git_repo") or str(installer.REPO)
-            return gitops.valid_repo(raw)
+            if not raw:
+                saved = workspace.load_config().get("git_repo") or ""
+                if saved and WS.available() and paths.inside(saved, WS.path) and Path(saved).is_dir():
+                    raw = saved
+            if not raw:
+                latest = self.latest_session()
+                raw = str(latest) if latest else str(WS.path)
+            return gitops.valid_repo(raw, allowed_roots=[WS.path] if WS.available() else None)
 
         def bs_client(self):
             exe = basespace.find_bs("")
@@ -919,11 +953,29 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                     env = None
                 f = setupcheck.check(body, self.runs, user_defaults=self.user_defaults(), running=running, env=env)
                 return self.jsend(200, {"findings": f, **setupcheck.summarise(f)})
+            if path in ("/api/terminal/run", "/api/terminal/cd"):
+                if TERM is None:
+                    raise ValueError("no working folder is available, so there is nowhere to run a command")
+                try:
+                    if path.endswith("/cd"):
+                        if body.get("shell"):
+                            TERM.use_shell(str(body["shell"]))
+                        if body.get("path") is not None:
+                            TERM.set_cwd(str(body.get("path") or ""))
+                        return self.jsend(200, TERM.state())
+                    res = TERM.run(str(body.get("command") or ""),
+                                   timeout=float(body.get("timeout") or terminal.DEFAULT_TIMEOUT))
+                    return self.jsend(200, {**res, **TERM.state()})
+                except terminal.TerminalError as e:
+                    return self.jsend(400, {"error": str(e)})
             if path == "/api/start":
+                resume_dir = None
                 if body.get("resume"):                  # re-run a failed/interrupted run with its saved settings
-                    st = wizard.read_state(self.runs / wizard.run_name({"run_name": body["resume"]}))
+                    resume_dir = self.runs / wizard.run_name({"run_name": body["resume"]})
+                    st = wizard.read_state(resume_dir)
                     if not st or not st.get("cfg"):
                         raise ValueError("no saved settings for that run")
+                    # Resuming continues in the folder the run started in; it is not a new session.
                     body = dict(st["cfg"], fresh=bool(body.get("fresh")))
                 nm = wizard.run_name(body)
                 if any(v["state"] == "running" and v["run"] == nm for v in JOBS.values()):   # before any file is touched
@@ -944,10 +996,14 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                     findings = setupcheck.check(chk, self.runs, user_defaults=self.user_defaults(), running=running, env=env)
                     if any(f["level"] == "error" for f in findings):
                         raise setupcheck.SetupError(findings)
-                run, steps = wizard.build_plan(body, self.runs)
+                # Every analysis run gets its own session folder, so a second run of the same
+                # name cannot overwrite the first one's results.
+                run = wizard.session_dir(self.runs, body, resume=resume_dir)
+                run, steps = wizard.build_plan(body, self.runs, run=run)
                 jid = start_job(f"{body.get('kind')} {run.name}", steps, run, root,
                                 cfg=self.saved_cfg(body, run))
-                return self.jsend(200, {"id": jid, "run": run.name})
+                return self.jsend(200, {"id": jid, "run": run.name, "session": run.name,
+                                        "resumed": bool(resume_dir)})
             if path.startswith("/api/cancel/"):
                 with LOCK:                      # JOBS is written by the job threads
                     j = JOBS.get(path[12:])
@@ -1010,11 +1066,17 @@ only: this server has no login and run folders hold patient-level data.</p>"""
             self.jsend(404, {"error": "unknown endpoint"})
 
         def do_POST(self):
+            # An API client gets JSON, a browser form gets a page: a caller that asked for JSON
+            # and received an HTML error cannot report what went wrong.
+            api_call = self.path.startswith("/api/")
             if not self.host_ok():
-                return self.send(403, page("Forbidden", "<section>Unexpected Host header.</section>"))
+                return (self.jsend(403, {"error": "unexpected Host header"}) if api_call else
+                        self.send(403, page("Forbidden", "<section>Unexpected Host header.</section>")))
             if not self.token_ok():
-                return self.send(403, page("Forbidden", "<section>This request did not come from the "
-                                                        "GenoSuv page open on this computer.</section>"))
+                msg = ("this request did not come from the GenoSuv page open on this computer "
+                       "(missing or wrong session key)")
+                return (self.jsend(403, {"error": msg}) if api_call else
+                        self.send(403, page("Forbidden", f"<section>{html.escape(msg)}</section>")))
             if self.path.startswith("/api/"):
                 if not self.token_ok():
                     return self.jsend(403, {"error": "this request did not come from the GenoSuv page "
@@ -1114,6 +1176,12 @@ def serve(host: str = "127.0.0.1", port: int = 8765, root: str | Path = ".", win
                     f"({last_err})")
             time.sleep(0.5)
     srv.allow_remote = host not in ("127.0.0.1", "localhost", "::1")
+    # A terminal runs commands on this computer. "Anyone who can reach the port" must never
+    # also mean "anyone can run code here", so it exists only on a loopback-only server.
+    global ALLOW_TERMINAL
+    ALLOW_TERMINAL = not srv.allow_remote
+    if TERM is not None:
+        TERM.allow = ALLOW_TERMINAL
     url = f"http://{host}:{port}/?t={SESSION_TOKEN}"
     print(f"GenoSuv UI on {url}  (working folder: {WS.path}"
           + ("" if WS.available() else "  [NOT AVAILABLE]") + "); Ctrl+C to stop")

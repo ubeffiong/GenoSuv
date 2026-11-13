@@ -532,11 +532,52 @@ def _plan_files(cfg: dict, run: Path, kind: str, itype: str) -> list[dict]:
     return steps
 
 
-def build_plan(cfg: dict, runs_dir: Path) -> tuple[Path, list[dict]]:
-    """cfg: kind (prepare|demux|all|setup_nextflow|build_image|fetch_refs), run_dir, samplesheet, metadata, run_name, mode, refs."""
+SESSION_KINDS = ("prepare", "demux", "all")       # the kinds that analyse data and produce results
+
+
+def session_dir(runs_dir: Path, cfg: dict, resume: Path | None = None) -> Path:
+    """The folder one run session writes into.
+
+    A session gets its OWN folder. Reusing `runs/<name>` meant a second run of the same name
+    wrote into the first one's results: the report, the sample table and the consensus genomes
+    were replaced in place, and the earlier session's outputs could no longer be compared with
+    the later one - or even identified as different. Maintenance tasks (installing Nextflow,
+    building the image, signing in) keep a single named folder: they produce no results.
+
+    Resuming is not a new session: it continues in the folder it started in."""
+    if resume is not None:
+        resume = Path(resume)
+        if not resume.is_dir():
+            raise ValueError(f"there is no run folder to resume at {resume}")
+        return resume
+    base = run_name(cfg)
+    if cfg.get("kind") not in SESSION_KINDS:
+        d = runs_dir / base
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    d = runs_dir / f"{base}_{stamp}"
+    n = 2
+    while d.exists():                                   # two starts within the same second
+        d = runs_dir / f"{base}_{stamp}-{n}"
+        n += 1
+    d.mkdir(parents=True, exist_ok=False)
+    return d
+
+
+def session_base(folder_name: str) -> str:
+    """'261031_20261113-143755' -> '261031'. The run a session belongs to."""
+    return re.sub(r"_\d{8}-\d{6}(-\d+)?$", "", folder_name or "")
+
+
+def build_plan(cfg: dict, runs_dir: Path, run: Path | None = None) -> tuple[Path, list[dict]]:
+    """cfg: kind (prepare|demux|all|setup_nextflow|build_image|fetch_refs), run_dir, samplesheet, metadata, run_name, mode, refs.
+
+    `run` is the session folder to write into; without it the plan uses runs_dir/<run_name>,
+    which is what the tests and any direct caller expect."""
     kind = cfg["kind"]
     name = run_name(cfg)
-    run = runs_dir / name
+    run = Path(run) if run is not None else runs_dir / name
     run.mkdir(parents=True, exist_ok=True)
     steps: list[dict] = []
     if kind == "setup_nextflow":

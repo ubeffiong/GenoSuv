@@ -109,7 +109,9 @@ def test_detect_and_metadata_endpoints_and_a_check_only_job(stuff):
             if call("/api/job/" + urllib.parse.quote(j["id"]))[1]["state"] != "running":
                 break
             time.sleep(0.5)
-        run = stuff.resolve() / "runs" / "chk"
+        # every run session gets its own folder: the API says which one it made
+        run = stuff.resolve() / "runs" / j["run"]
+        assert j["run"].startswith("chk_") and not j["resumed"]
         job = call("/api/job/" + urllib.parse.quote(j["id"]))[1]
         assert job["state"] == "done", job["log"][-500:]
         assert (run / "prepare" / "crosswalk.tsv").exists() and not (run / "reads").exists()                 # check-only copies nothing
