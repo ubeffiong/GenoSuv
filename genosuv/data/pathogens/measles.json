@@ -1,0 +1,30 @@
+{
+  "id": "measles",
+  "name": "Measles virus",
+  "short": "MeV",
+  "family": "Paramyxoviridae (Morbillivirus)",
+  "genome": "One RNA genome, about 15.9 kb",
+  "segments": [
+    {"id": "G", "name": "Genome", "expected_length": 15894, "min_length": 14500, "max_length": 16500, "genes": ["N", "H"]}
+  ],
+  "primary_segment": "G",
+  "lineage": {
+    "name": "WHO genotype (for example B3, D8, H1)",
+    "pattern": "^(?:genotype[\\s_-]*)?[A-H]\\d{0,2}$",
+    "note": "Genotypes come from a 450-base region of the nucleoprotein gene (N450). Named strains and distinct genetic lineages within a genotype are not recognised here."
+  },
+  "genome_qc": {"pass": 0.90, "partial": 0.70, "lineage_min_completeness": 0.70},
+  "reference": {
+    "organism_query": "Measles morbillivirus[Organism]",
+    "accessions": {"G": "NC_001498.1"},
+    "note": "RefSeq genome (Edmonston). The expected length is approximate."
+  },
+  "nextclade": {"datasets": {"G": "nextstrain/measles/genome/WHO-2012"}, "note": "Download with `nextclade dataset get --name <name> --output-dir <folder>`. Dataset names change: check `nextclade dataset list`, and prefer the N450 dataset for N450-only data."},
+  "amplicon": {"typical": false, "note": "Whole-genome amplicon schemes exist, but many laboratories sequence only the N450 region."},
+  "modules": [],
+  "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+  "caveats": [
+    "Measles genotyping uses N450 only, and many laboratories sequence only that region. This pipeline scores whole-genome completeness, so N450-only samples will be reported as FAIL or PARTIAL even when they are enough to genotype.",
+    "For N450-only data use the Nextclade N450 dataset directly and treat the completeness figure as not applicable."
+  ]
+}

@@ -661,8 +661,16 @@ def build_plan(cfg: dict, runs_dir: Path, run: Path | None = None) -> tuple[Path
         return run, [{"title": "Sign in to BaseSpace (a browser window opens)", "argv": [*exe, "auth"], "progress": None}]
     if kind == "fetch_refs":
         refs = run / "refs"
-        return run, [{"title": "Download LASV references from NCBI and build the panel",
-                      "argv": [sys.executable, str(REPO / "tools" / "fetch_lasv_panel.py"), "--outdir", str(refs)], "progress": None}]
+        from . import pathogens
+        pid = str(cfg.get("pathogen") or pathogens.DEFAULT)
+        prof = pathogens.load(pid)                     # an unknown name is refused here, with the list of valid ones
+        if prof.id == pathogens.DEFAULT:
+            return run, [{"title": "Download LASV references from NCBI and build the panel",
+                          "argv": [sys.executable, str(REPO / "tools" / "fetch_lasv_panel.py"), "--outdir", str(refs)], "progress": None}]
+        if not prof["reference"].get("accessions"):
+            raise ValueError(f"{prof.name} has no reference accession in its profile: provide your own reference panel (accession|label|{prof.primary})")
+        return run, [{"title": f"Download the {prof.name} reference from NCBI",
+                      "argv": [sys.executable, "-m", "genosuv", "--pathogen", prof.id, "fetch-panel", "--outdir", str(refs)], "progress": None}]
 
     P = validate_params(cfg.get("params"), cfg.get("_user_defaults"))
     cfg = dict(cfg, _P=P)

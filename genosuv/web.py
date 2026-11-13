@@ -83,7 +83,7 @@ SLOG = None   # SessionLog of the active working folder (None while it is unavai
 TERM = None   # PowerShell terminal rooted in the working folder (None while unavailable)
 ALLOW_TERMINAL = True   # set False when the server listens on a non-loopback address
 WS = None     # workspace.Workspace: the active working folder
-API_LEVEL = 14   # bump whenever an endpoint the page depends on is added; the page refuses to pretend an older server works
+API_LEVEL = 15   # bump whenever an endpoint the page depends on is added; the page refuses to pretend an older server works
 PAGE = b""      # wizard.html, read ONCE per server process so the page and the API code always come from the same version
 BUILD = ""
 SERVER_ARGV: list[str] = []
@@ -743,9 +743,9 @@ only: this server has no login and run folders hold patient-level data.</p>"""
             if path == "/api/workspace/check":
                 return self.jsend(200, workspace.check((q.get("path") or [""])[0]))
             if path == "/api/params":
-                from . import pipeline_steps
+                from . import pathogens, pipeline_steps
                 return self.jsend(200, {"params": wizard.PARAMS, "saved": self.user_defaults(),
-                                        **pipeline_steps.describe()})
+                                        "pathogens": pathogens.describe(), **pipeline_steps.describe()})
             if path == "/api/resumable":
                 return self.jsend(200, {"runs": wizard.resumable(self.runs)})
             if path == "/api/disk":

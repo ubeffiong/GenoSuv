@@ -306,6 +306,16 @@ details.tool>summary{cursor:pointer;padding:10px 14px;font-weight:650;font-size:
 details.tool>summary::-webkit-details-marker{display:none}details.tool>summary:before{content:"";width:7px;height:7px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(-45deg);transition:transform .15s;margin-right:4px}
 details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 14px 6px}.chgn{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:10px;padding:1px 8px}
 .rng{color:var(--mut);white-space:nowrap}
+
+/* pathogen step */
+.pth{display:grid;gap:14px}.pth .pick{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pth .pick select{max-width:340px}
+.pthcard{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--card)}.pthcard h3{margin:0 0 2px;font-size:17px}
+.pthcard .fam{color:var(--mut);font-size:13px;margin-bottom:10px}.pthcard .row{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;font-size:13.5px;margin:6px 0}
+.pthcard .row b{color:var(--mut);font-weight:600}.pthcard ul{margin:4px 0 0;padding-left:18px}.pthcard li{margin:2px 0;font-size:13.5px}
+.badge2{display:inline-block;border-radius:10px;padding:1px 9px;font-size:11.5px;font-weight:700;margin-left:8px;vertical-align:middle}
+.badge2.val{background:#17803d22;color:var(--ok)}.badge2.unv{background:#97590022;color:var(--warn)}
+.seg-t{border-collapse:collapse;font-size:13px;margin:4px 0}.seg-t td,.seg-t th{border-bottom:1px solid var(--line);padding:3px 12px 3px 0;text-align:left}
+@media (max-width:640px){.pthcard .row{grid-template-columns:1fr}}
 </style></head>
 <body>
 <a class="skiplink" href="#main">Skip to the content</a>
@@ -1166,7 +1176,11 @@ function setParam(id,val){const p=pdef(id);if(String(val)===String(baseOf(p)))de
 const fileName=p=>String(p||'').split(/[\\/]/).filter(Boolean).pop()||'';
 function dataKind(){const t=S.cfg.input_type;if(t&&t!=='auto')return t;const k=S.det&&S.det.kind;return(k==='bcl'||k==='fastq'||k==='fasta')?k:null}
 const modeName=()=>(MODES.find(m=>m[0]===S.cfg.mode)||[0,'this mode'])[1];
-const applicable=st=>st.applies.includes(dataKind()||'bcl');
+const curPath=()=>{try{return String(eff('pathogen')||'lassa')}catch(e){return 'lassa'}};
+const profile=()=>(S.pathogens||[]).find(p=>p.id===curPath())||{id:'lassa',name:'Lassa virus',segment_ids:['S','L'],segments:[],caveats:[]};
+const pathOk=st=>!st.pathogens||st.pathogens.includes(curPath());
+const applicable=st=>st.applies.includes(dataKind()||'bcl')&&pathOk(st);
+const naWhy=st=>pathOk(st)?('Not used for '+(KIND_LABEL[dataKind()]||'this data')):('Not available for '+profile().name);
 const inMode=st=>st.modes.includes(S.cfg.mode);
 const gateIds=st=>st.gate?[st.gate.param,...(st.gate.also||[])]:[];
 const pathSet=st=>gateIds(st).some(id=>String(eff(id)||'').trim()!=='');
@@ -1203,13 +1217,13 @@ function stepState(st,iss){
   if((iss||issues()).some(i=>i.step===st.id))return 'attn';
   if(warnCount(st.id))return 'warn';
   /* green = you set it up; blue ring = nothing to choose here, the defaults apply */
-  if(st.id==='data')return 'ok';
+  if(st.id==='data'||st.id==='pathogen')return 'ok';
   if(st.id==='sheet')return (dataKind()==='bcl'||S.cfg.metadata)?'ok':'ready';
   if(st.id==='refs')return S.cfg.refs?'ok':'ready';
   if(st.optional)return 'ok';
   return 'ready'}
 function subtitle(st,state,iss){
-  if(state==='na')return 'Not used for '+(KIND_LABEL[dataKind()]||'this data');
+  if(state==='na')return naWhy(st);
   if(state==='skip')return 'Not part of “'+modeName()+'”';
   if(state==='off')return 'Off · optional';
   if(state==='warn')return warnCount(st.id)+' warning'+(warnCount(st.id)===1?'':'s')+' · see details'
@@ -1219,6 +1233,7 @@ function subtitle(st,state,iss){
    case 'data':if(!S.det)return 'Not chosen';return dataKind()==='bcl'?(KIND_LABEL.bcl+(S.run&&S.run.lanes?' · '+S.run.lanes.length+' lanes':'')):(KIND_LABEL[dataKind()]||'')+' · '+(S.det.n_samples??0)+' samples';
    case 'sheet':return dataKind()==='bcl'?'Sheet and metadata set':(S.cfg.metadata?'Sample table set':'Optional table not set');
    case 'demux':return METHODS[String(eff('demux_method'))]||'';
+   case 'pathogen':return profile().name;
    case 'refs':return fileName(S.cfg.refs);
    case 'run':return S.cfg.run_name||'Name the run';
   }
@@ -1342,23 +1357,24 @@ function renderStep(){
   const st=stepById(S.step)||PIPE.steps[0];S.step=st.id;
   const idx=PIPE.steps.indexOf(st),k=dataKind(),app=applicable(st),inm=inMode(st),on=isOn(st);
   let chips=`<span class="chip ${st.optional?'opt':''}">${st.optional?'Optional':'Required'}</span>`;
-  if(!app)chips+=`<span class="chip na">Not used for ${esc(KIND_LABEL[k]||'this data')}</span>`;
+  if(!app)chips+=`<span class="chip na">${esc(naWhy(st))}</span>`;
   else if(!inm)chips+=`<span class="chip na">Not part of “${esc(modeName())}”</span>`;
   else if(st.optional)chips+=`<span class="chip ${on?'on':'offc'}">${on?'On':'Off'}</span>`;
   let head=`<div class="sh"><div class="crumb"><span>${esc(phaseTitle(st.phase))}</span><span>·</span><span>Step ${idx+1} of ${PIPE.steps.length}</span></div><h2>${esc(st.title)} ${chips}</h2><p class="lead">${esc(st.short)}</p></div>`;
   if(st.optional&&app&&inm)head+=`<div class="enable"><div><b>${on?'This step will run':'This step is switched off'}</b><span class="mut">${on?'Switch it off to skip it; your settings are kept.':'Switch it on to set it up. Nothing runs until you start the pipeline.'}</span></div><label class="sw big"><input type="checkbox" role="switch" id="bigsw" aria-label="Run: ${esc(st.title)}" ${on?'checked':''}><i></i></label></div>`;
   $('#stephead').innerHTML=head;
   let note='';
-  if(!app)note=callout(`<b>This step is not used for ${esc(KIND_LABEL[k]||'this data')}.</b>The pipeline skips it automatically.`);
+  if(!app)note=callout(pathOk(st)?`<b>This step is not used for ${esc(KIND_LABEL[k]||'this data')}.</b>The pipeline skips it automatically.`:`<b>This step is not available for ${esc(profile().name)}.</b>It is specific to another pathogen, so the pipeline skips it.`);
   else if(!inm)note=callout(`<b>This step is not part of “${esc(modeName())}”.</b>Change the run mode in the left panel to include it.`);
   const editable=app&&inm&&(!st.optional||on);
   let left='<div class="fnd" id="stepfind">'+findingsHtml(st.id)+'</div>';
-  if(st.widget==='data')left+=wDataHtml();
+  if(st.widget==='pathogen')left+=wPathogenHtml();
+  else if(st.widget==='data')left+=wDataHtml();
   else if(st.widget==='sheet')left+=wSheetHtml();
   else if(st.widget==='demux')left+=wDemuxHtml();
   else if(st.widget==='refs')left+=wRefsHtml();
   else if(st.widget==='review')left+=wReviewHtml();
-  const skip=st.widget==='demux'?['demux_method','mismatches','i2','lanes','pilot_tiles','workers','compare_deep','pipeline_fastq','bs_confirm','bs_experiment_name','bs_cli','bs_use_run_sheet','bs_replace_partial','bs_download','bs_subset_n','bs_tiles','bs_poll_seconds']:[];
+  const skip=st.widget==='pathogen'?['pathogen']:st.widget==='demux'?['demux_method','mismatches','i2','lanes','pilot_tiles','workers','compare_deep','pipeline_fastq','bs_confirm','bs_experiment_name','bs_cli','bs_use_run_sheet','bs_replace_partial','bs_download','bs_subset_n','bs_tiles','bs_poll_seconds']:[];
   const ids=st.params.filter(p=>!skip.includes(p));
   if(ids.length)left+=(st.widget&&st.widget!=='review'?'<div class="grp">Settings</div>':'')+fieldsHtml(ids);
   if(!left)left=`<p class="mut" style="margin:0">${st.optional?'':'Nothing to set here: this step has no settings. '}It runs automatically with the settings of the steps around it.</p>`;
@@ -1369,7 +1385,7 @@ function renderStep(){
   $('#stepbody').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>gotoStep(b.dataset.go));
   const bs=$('#bigsw');if(bs)bs.onchange=()=>{setOn(st,bs.checked);saveDraft();renderMain()};
   bindFields($('#stepbody'));
-  if(st.widget==='data')bindData();else if(st.widget==='sheet')bindSheet();else if(st.widget==='demux')bindDemux();else if(st.widget==='refs')bindRefs();else if(st.widget==='review')bindReview()}
+  if(st.widget==='pathogen')bindPathogen();else if(st.widget==='data')bindData();else if(st.widget==='sheet')bindSheet();else if(st.widget==='demux')bindDemux();else if(st.widget==='refs')bindRefs();else if(st.widget==='review')bindReview()}
 
 /* ---------- Data ---------- */
 function wDataHtml(){const t=S.cfg.input_type||'auto';
@@ -1461,13 +1477,39 @@ function bindDemux(){
   if(!S.env)loadEnv().then(()=>{if(S.step==='demux'&&!S.showMon)renderMain()})}
 
 /* ---------- Reference panel ---------- */
-function wRefsHtml(){return `<div class="fld" data-f="refs"><label for="rf">LASV reference panel (FASTA)</label><div class="ctl"><input type="text" id="rf" value="${esc(S.cfg.refs)}" placeholder="not chosen yet"><button class="sec" id="brf" type="button">Browse…</button><button class="sec" id="dlr" type="button">Download from NCBI</button></div>
-   <div class="h">A multi-FASTA whose ids look like accession|lineage|segment. The NCBI download builds a diverse, data-driven panel (needs internet; a few minutes). Its groups are not curated lineage names.</div></div>`}
+function wRefsHtml(){return `<div class="fld" data-f="refs"><label for="rf">${esc(profile().name)} reference panel (FASTA)</label><div class="ctl"><input type="text" id="rf" value="${esc(S.cfg.refs)}" placeholder="not chosen yet"><button class="sec" id="brf" type="button">Browse…</button><button class="sec" id="dlr" type="button">Download from NCBI</button></div>
+   <div class="h">A multi-FASTA whose ids look like accession|label|${esc(profile().segment_ids.join(' or '))} (the last part names the segment${profile().segment_ids.length===1?'; this pathogen has one, '+esc(profile().segment_ids[0]):''}). The NCBI download builds a diverse, data-driven panel (needs internet; a few minutes). Its groups are not curated lineage names.</div></div>`}
 function bindRefs(){
   const r=$('#rf');r.onchange=()=>{S.cfg.refs=r.value.trim();saveDraft();renderSteps()};
   $('#brf').onclick=()=>pick('Choose the reference FASTA','file',S.cfg.refs||S.cfg.run_dir||S.cfg.input_path||'',p=>{S.cfg.refs=p;saveDraft();renderMain()});
-  $('#dlr').onclick=async()=>{try{const j=await post('/api/start',{kind:'fetch_refs',run_name:S.cfg.run_name||'run'});
+  $('#dlr').onclick=async()=>{try{const j=await post('/api/start',{kind:'fetch_refs',run_name:S.cfg.run_name||'run',pathogen:curPath()});
     monitor(j.id,{kind:'refs',title:'Downloading the reference panel',onDone:jj=>{if(jj.state==='done'&&jj.refs){S.cfg.refs=jj.refs;saveDraft()}}})}catch(e){toast(e.message)}}}
+
+
+/* ---------- Pathogen: choose the organism; everything after follows from it ---------- */
+function wPathogenHtml(){
+  const ps=S.pathogens||[],p=profile(),v=!/^profile only|^a generic/i.test(p.status||'');
+  const opts=ps.map(x=>`<option value="${esc(x.id)}" ${x.id===p.id?'selected':''}>${esc(x.name)}</option>`).join('');
+  const segs=(p.segments||[]).map(s=>`<tr><td><b>${esc(s.id)}</b></td><td>${esc(s.name)}</td><td>${s.expected_length?'about '+Number(s.expected_length).toLocaleString()+' bases':'taken from your sequences'}</td></tr>`).join('');
+  const refs=Object.entries((p.reference||{}).accessions||{}).map(([k,a])=>`${esc(k)}: ${esc(a)}`).join(' · ');
+  const nc=Object.entries(((p.nextclade||{}).datasets)||{}).map(([k,a])=>`${esc(a)}`).join(', ');
+  return `<div class="pth"><div class="fld" data-f="pathogen"><label for="pthsel">Pathogen</label><div class="pick"><select id="pthsel" aria-label="Pathogen">${opts}</select>
+   <button class="sec" type="button" id="pthrst" ${p.id==='lassa'?'disabled':''}>Back to Lassa virus</button></div>
+   <div class="h">Choose the organism you sequenced. The segments, expected lengths, lineage scheme and which optional analyses apply all follow from this choice.</div></div>
+   <div class="pthcard"><h3>${esc(p.name)}<span class="badge2 ${v?'val':'unv'}">${v?'run on real data here':'profile only: validate first'}</span></h3><div class="fam">${esc(p.family||'')}</div>
+    <div class="row"><b>Genome</b><span>${esc(p.genome||'')}</span></div>
+    <div class="row"><b>Segments</b><span><table class="seg-t"><tbody>${segs}</tbody></table></span></div>
+    <div class="row"><b>Lineage scheme</b><span>${esc((p.lineage||{}).name||'none')}<br><span class="mut">${esc((p.lineage||{}).note||'')}</span></span></div>
+    <div class="row"><b>Reference to start from</b><span>${refs||'<span class="mut">none: provide your own panel</span>'}<br><span class="mut">${esc((p.reference||{}).note||'')}</span></span></div>
+    <div class="row"><b>Nextclade dataset</b><span>${nc||'<span class="mut">none assumed</span>'}<br><span class="mut">${esc((p.nextclade||{}).note||'')}</span></span></div>
+    <div class="row"><b>Library type</b><span>${(p.amplicon||{}).typical?'Often tiled amplicons':'Capture or metagenomic reads are typical'}<br><span class="mut">${esc((p.amplicon||{}).note||'')}</span></span></div>
+    <div class="row"><b>Status</b><span>${esc(p.status||'')}</span></div>
+    ${(p.caveats||[]).length?`<div class="row"><b>Know before you rely on it</b><span><ul>${p.caveats.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></span></div>`:''}
+   </div></div>`}
+function bindPathogen(){
+  const sel=$('#pthsel');if(!sel)return;
+  const set=v=>{setParam('pathogen',v);saveDraft();renderSteps();renderMain();queueValidate(50)};
+  sel.onchange=()=>set(sel.value);const r=$('#pthrst');if(r)r.onclick=()=>set('lassa')}
 
 /* ---------- Review & run ---------- */
 async function loadEnv(){try{S.env=(await api('/api/env')).checks}catch(e){S.env=null}try{S.ei=await api('/api/envinfo')}catch(e){S.ei=null}}
@@ -1617,7 +1659,7 @@ function loadDraft(){try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'nu
 
 /* ---------- start-up ---------- */
 async function initPipeline(){
-  try{const j=await api('/api/params');S.schema=j.params;S.saved=j.saved||{};PIPE.phases=j.phases||[];PIPE.steps=j.steps||[]}
+  try{const j=await api('/api/params');S.schema=j.params;S.saved=j.saved||{};PIPE.phases=j.phases||[];PIPE.steps=j.steps||[];S.pathogens=(j.pathogens&&j.pathogens.pathogens)||[]}
   catch(e){$('#steps').innerHTML='<li class="mut" style="padding:8px">'+esc(e.message)+'</li>';return}
   PIPE.steps.forEach(s=>{if(s.optional&&!(s.id in S.on))S.on[s.id]=undefined});S.on=Object.fromEntries(Object.entries(S.on).filter(([k,v])=>v!==undefined));
   loadDraft();

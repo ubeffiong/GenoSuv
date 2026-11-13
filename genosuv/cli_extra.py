@@ -171,6 +171,28 @@ def cmd_fetch_refs(a):
     write_fasta(refs.fetch_genbank(acc, a.email), a.out)
 
 
+def cmd_fetch_panel(a):
+    """Write the pathogen profile's own reference genome(s) as a panel: ids accession|reference|segment.
+
+    It is a starting point, not a lineage panel: its label is 'reference', which is never a lineage designation."""
+    from . import pathogens
+    prof = pathogens.active()
+    acc = prof["reference"].get("accessions") or {}
+    if not acc:
+        raise SystemExit(f"the {prof.name} profile lists no reference accession: provide your own panel")
+    got = refs.fetch_genbank(list(acc.values()), a.email)
+    out = _out(a)
+    panel = {}
+    for seg, ac in acc.items():
+        key = next((k for k in got if k == ac or k.split(".")[0] == ac.split(".")[0]), None)
+        if key is None:
+            raise SystemExit(f"NCBI did not return {ac}")
+        panel[f"{ac}|reference|{seg}"] = got[key]
+    write_fasta(panel, out / "lasv_refs.fasta")          # the file name the workflow and page have always used
+    _w([{"id": k, "length": len(v)} for k, v in panel.items()], out / "panel_report.tsv")
+    print(f"wrote {len(panel)} reference(s) for {prof.name}: {', '.join(panel)}")
+
+
 def cmd_auspice(a):
     doc = auspice.build(read_fasta(a.alignment), _read(a.table), a.title)
     auspice.write(a.out, doc)
@@ -871,6 +893,9 @@ def register(sp):
 
     s = add("fetch-refs", "download accessions from NCBI (network)", cmd_fetch_refs)
     s.add_argument("accessions"); s.add_argument("--email"); s.add_argument("--out", required=True)
+
+    s = add("fetch-panel", "download the pathogen profile's reference genome(s) from NCBI as a starting reference panel", cmd_fetch_panel)
+    s.add_argument("--outdir", required=True); s.add_argument("--email", help="contact address NCBI asks for (optional)")
 
     s = add("auspice", "Auspice v2 JSON from an alignment + sample table", cmd_auspice)
     s.add_argument("alignment"); s.add_argument("table"); s.add_argument("--title", default="GenoSuv"); s.add_argument("--out", required=True)

@@ -1,0 +1,32 @@
+{
+  "id": "lassa",
+  "name": "Lassa virus",
+  "short": "LASV",
+  "family": "Arenaviridae (Mammarenavirus)",
+  "genome": "Two RNA segments: S (about 3.4 kb) and L (about 7.2 kb)",
+  "segments": [
+    {"id": "S", "name": "S segment", "expected_length": 3400, "min_length": 2500, "max_length": 3700, "genes": ["GPC", "NP"]},
+    {"id": "L", "name": "L segment", "expected_length": 7200, "min_length": 6000, "max_length": 7600, "genes": ["L", "Z"]}
+  ],
+  "length_split": 5000,
+  "primary_segment": "S",
+  "lineage": {
+    "name": "Lassa lineage (I to VII)",
+    "pattern": "^(?:LINEAGE[\\s_-]*)?(VII|VI|IV|V|III|II|I)$",
+    "note": "A reference panel is treated as lineage-labelled only when every reference carries a designation I to VII. Authoritative calls come from Nextclade or CLASV, not from the k-mer screen."
+  },
+  "genome_qc": {"pass": 0.90, "partial": 0.70, "lineage_min_completeness": 0.70},
+  "reference": {
+    "organism_query": "Lassa mammarenavirus[Organism]",
+    "accessions": {"S": "NC_004296.1", "L": "NC_004297.1"},
+    "note": "Josiah strain RefSeq (lineage IV). Reference ids in a panel are accession|lineage|segment."
+  },
+  "nextclade": {"datasets": {}, "note": "No maintained Nextclade dataset is assumed for Lassa virus; provide your own folder for each segment."},
+  "amplicon": {"typical": false, "note": "Reads from hybrid-capture or metagenomic libraries are the usual input here; set a primer BED only for a tiled-amplicon protocol."},
+  "modules": ["assays", "gpc"],
+  "status": "Run on real data in this project (a pilot sequencing run). Other analyses are checked on synthetic and public data only.",
+  "caveats": [
+    "S and L segments are analysed separately; a sample with one segment is reported as MISSING_<segment>, not as complete.",
+    "Lassa virus is highly diverse: references more than a few lineages away map poorly, and a k-mer nearest-reference label is not a lineage call."
+  ]
+}

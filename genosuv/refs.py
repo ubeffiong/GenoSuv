@@ -35,8 +35,10 @@ def build(seqs: dict, ann: dict, min_frac_complete=0.9, max_n_frac=0.05, dedupe=
         if not a or not a.get("lineage"):
             report.append({"accession": acc, "status": "dropped", "reason": "no_lineage_annotation"})
             continue
-        seg = (a.get("segment") or ("L" if len(s) > 5000 else "S")).upper()
-        lo, hi = LENGTH_BOUNDS.get(seg, (0, 10 ** 9))
+        from . import pathogens
+        prof = pathogens.active()
+        seg = (a.get("segment") or prof.detect_segment(acc, s)).upper()
+        lo, hi = (LENGTH_BOUNDS if prof.id == "lassa" else prof.length_bounds()).get(seg, (0, 10 ** 9))
         if not (lo <= len(s) <= hi):
             report.append({"accession": acc, "status": "dropped", "reason": f"length_{len(s)}_outside_{seg}_bounds"})
             continue

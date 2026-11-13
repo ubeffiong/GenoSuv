@@ -47,12 +47,12 @@ def test_every_step_explains_itself():
             assert s[k], f"{s['id']}: {k} is empty"
         assert s["applies"] and s["modes"]
         assert set(s["applies"]) <= {"bcl", "fastq", "fasta"} and set(s["modes"]) <= {"check", "pilot", "full"}
-        assert s["widget"] in (None, "data", "sheet", "demux", "refs", "review")
+        assert s["widget"] in (None, "pathogen", "data", "sheet", "demux", "refs", "review")
 
 
 def test_the_check_only_mode_runs_only_the_checks():
     in_check = [s["id"] for s in pipeline_steps.STEPS if "check" in s["modes"]]
-    assert in_check == ["data", "sheet", "run"]
+    assert in_check == ["pathogen", "data", "sheet", "run"]
 
 
 def test_fasta_input_skips_everything_that_needs_reads():

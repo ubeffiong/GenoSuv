@@ -14,6 +14,8 @@ unchanged. `workflows/nextflow.config` holds the same defaults for command-line 
 """
 from __future__ import annotations
 
+from . import pathogens
+
 # characters allowed in a free-text option list: no shell metacharacters, no quotes, no backslash
 SAFE_ARGS = r"^[A-Za-z0-9_ .,=:/+-]{0,200}$"
 SAFE_SEQ = r"^[ACGTNacgtn]{0,80}$"
@@ -36,6 +38,9 @@ TREETIME = "TreeTime (time-scaled tree)"
 HYPHY = "HyPhy (selection on the GPC)"
 REPORT = "Reports and public release"
 PHYLOGEO = "Phylogeography (places on the tree)"
+PATHOGEN = "Pathogen"
+NEXTCLADE = "Nextclade (lineage calling)"
+PRIMERS = "Amplicon primers"
 
 
 def _p(id, tool, label, kind, default, help, **kw):
@@ -45,6 +50,14 @@ def _p(id, tool, label, kind, default, help, **kw):
 
 
 TOOL_PARAMS: list[dict] = [
+    # ---------------------------------------------------------------- pathogen
+    _p("pathogen", PATHOGEN, "Pathogen", "choice", pathogens.DEFAULT, "Sets the segments, expected genome lengths, lineage scheme and which organism-specific "
+       "analyses apply. Lassa is the only pathogen run on real data here; the others are profiles to validate before relying on them.",
+       choices=pathogens.ids()),
+    _p("primer_bed", PRIMERS, "Primer scheme (BED)", "path", "", "For tiled-amplicon protocols: primer coordinates against the scheme's reference. "
+       "Bases from the primers are clipped before calling, so they cannot hide or create variants. Leave blank for capture or metagenomic libraries."),
+    _p("nextclade_dataset", NEXTCLADE, "Nextclade dataset (single-segment pathogens)", "path", "", "A dataset folder from `nextclade dataset get`. "
+       "For a two-segment pathogen use the S and L dataset settings instead."),
     # ---------------------------------------------------------------- fastp
     _p("fastp_qual", FASTP, "Minimum base quality (Phred)", "int", 20, "A base below this is 'unqualified'. 20 = 1 error in 100; 30 = 1 in 1000. "
        "Higher is stricter and keeps fewer reads.", min=1, max=40, presets=[15, 20, 25, 30]),
@@ -174,14 +187,16 @@ for _title, _ids in _SUBS.items():
 
 # which step each tool group appears on (pipeline_steps.STEPS lists the ids)
 BY_STEP = {
+    "pathogen": ["pathogen"],
     "qc": [p["id"] for p in TOOL_PARAMS if p["tool"] == FASTP],
     "host": ["host_extra"],
     "screen": [p["id"] for p in TOOL_PARAMS if p["tool"] == KRAKEN],
-    "consensus": [p["id"] for p in TOOL_PARAMS if p["tool"] in (MAPPING, CALLING)],
+    "consensus": [p["id"] for p in TOOL_PARAMS if p["tool"] in (MAPPING, CALLING, PRIMERS)],
     "isnv": ["isnv_min_baseq"],
     "tree": [p["id"] for p in TOOL_PARAMS if p["tool"] in (MAFFT, IQTREE, CLUST)],
     "treetime": [p["id"] for p in TOOL_PARAMS if p["tool"] == TREETIME],
     "phylogeo": [p["id"] for p in TOOL_PARAMS if p["tool"] == PHYLOGEO],
     "gpc": [p["id"] for p in TOOL_PARAMS if p["tool"] == HYPHY],
     "outputs": ["k_anonymity"],
+    "nextclade": ["nextclade_dataset"],
 }

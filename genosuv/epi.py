@@ -230,8 +230,9 @@ def ct_vs_genome(rows: list) -> list:
     out = []
     for col in ("ct_gpc", "ct_l"):
         x = [_f(r.get(col)) for r in rows if r.get("result") == "POSITIVE"]
-        y = [_f(r.get("completeness_S")) for r in rows if r.get("result") == "POSITIVE"]
+        key = "completeness_primary" if any("completeness_primary" in r for r in rows) else "completeness_S"
+        y = [_f(r.get(key)) for r in rows if r.get("result") == "POSITIVE"]
         sp = stats.spearman(x, y)
-        out.append({"ct": col, "vs": "completeness_S", **{k: (round(v, 4) if isinstance(v, float) else v)
+        out.append({"ct": col, "vs": key, **{k: (round(v, 4) if isinstance(v, float) else v)
                                                        for k, v in sp.items()}})
     return out

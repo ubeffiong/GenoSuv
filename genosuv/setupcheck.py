@@ -459,30 +459,107 @@ def _fasta(path, step, field, label, out: _Findings, nucleotide=True):
     return ids, lens
 
 
-def _refs(cfg: dict, mode: str, out: _Findings):
+def _profile(P: dict):
+    """The pathogen profile chosen in the settings (Lassa if none or unknown: the settings check reports an unknown one)."""
+    from . import pathogens
+    try:
+        return pathogens.load(str((P or {}).get("pathogen") or pathogens.DEFAULT))
+    except pathogens.ProfileError:
+        return pathogens.load(pathogens.DEFAULT)
+
+
+def _refs(cfg: dict, mode: str, P: dict, out: _Findings):
+    prof = _profile(P or {})
     refs = (cfg.get("refs") or "").strip()
     if mode == "check":
         return
     if not refs:
-        out.err("refs", "no_refs", "Choose or download a reference panel (the LASV references the reads are mapped to).", field="refs")
+        out.err("refs", "no_refs", f"Choose or download a reference panel (the {prof.get('short') if prof.id != 'other' else ''} references the reads are mapped to).".replace("  ", " "), field="refs")
         return
     got = _fasta(refs, "refs", "refs", "The reference panel", out)
     if not got:
         return
     ids, lens = got
+    seg_ids = prof.segment_ids
     segs = [(i.split("|") + ["", "", ""])[2].upper() for i in ids]
-    n_s, n_l = segs.count("S"), segs.count("L")
+    counts = {sg: segs.count(sg.upper()) for sg in seg_ids}
     n3 = sum(1 for i in ids if len(i.split("|")) >= 3)
+    names = " and ".join(seg_ids)
+    example = f"AB123456|II|{seg_ids[0]}"
     if n3 < len(ids) * 0.5:
-        out.err("refs", "refs_ids", "Most reference ids are not in the form accession|lineage|segment, so the pipeline cannot tell the S and L segments apart.",
-                "Rename the headers (for example AB123456|II|S), or download the panel from NCBI.", field="refs")
-    elif not n_s or not n_l:
-        out.err("refs", "refs_segment", f"The panel has {'no S' if not n_s else 'no L'} segment references: that segment cannot be reconstructed.",
-                "Add references for the missing segment.", field="refs")
-    elif min(n_s, n_l) < 3:
-        out.warn("refs", "refs_few", f"Only {min(n_s, n_l)} reference(s) for one segment: reads from divergent lineages may map poorly.", field="refs")
+        out.err("refs", "refs_ids", f"Most reference ids are not in the form accession|label|segment, so the pipeline cannot tell the {names} segment{'s' if len(seg_ids) > 1 else ''} "
+                                    f"{'apart' if len(seg_ids) > 1 else 'from anything else'}.",
+                f"Rename the headers (for example {example}), or download the panel from NCBI.", field="refs")
+    elif any(not n for n in counts.values()):
+        missing = [sg for sg, n in counts.items() if not n]
+        out.err("refs", "refs_segment", f"The panel has no {' or '.join(missing)} segment reference{'s' if len(missing) > 1 else ''}: that segment cannot be reconstructed.",
+                f"Add references for {' and '.join(missing)}, labelled in the third part of the id.", field="refs")
+    elif min(counts.values()) < 3:
+        out.warn("refs", "refs_few", f"Only {min(counts.values())} reference(s) for one segment: reads from divergent lineages may map poorly.", field="refs")
     if lens and min(lens) < 500:
         out.warn("refs", "refs_short", f"{sum(1 for n in lens if n < 500)} reference(s) are shorter than 500 bases: they are probably fragments, not genomes.", field="refs")
+    # references of the wrong organism: far from every segment's expected size (a ratio test, so a short test panel
+    # or a slightly different strain is not refused, while a 30 kb genome offered for a 7 kb segment is)
+    exp = prof.expected_lengths()
+    real = [n for n in lens if n >= 1000]            # fragments are reported separately (refs_short)
+    if exp and real:
+        far = sum(1 for n in real if min(max(n / e, e / n) for e in exp.values()) > 2.5)
+        if far >= len(real) * 0.5:
+            out.err("refs", "refs_wrong_pathogen",
+                    f"Most references ({far} of {len(real)}) are far from the genome size of {prof.name} "
+                    f"({', '.join(f'{sg} about {e:,}' for sg, e in exp.items())} bases): this looks like a panel for another organism.",
+                    "Choose the right pathogen in the first step, or the right reference file.", field="refs")
+
+
+def _pathogen_notes(cfg: dict, P: dict, itype: str, mode: str, out: _Findings):
+    """What a user should be told about the organism before they start."""
+    prof = _profile(P)
+    if mode == "check":
+        return
+    if not re.match(r"(?i)^run on real data", prof.status):
+        out.info("pathogen", "pathogen_unvalidated", f"{prof.name}: " + prof.status, "Run it on a small public dataset and check the genomes, lineages and tree before relying on results.")
+    if itype != "fasta" and (prof.get("amplicon") or {}).get("typical") and not str(P.get("primer_bed") or "").strip():
+        out.info("consensus", "amplicon_no_primers", f"{prof.name} is often sequenced with tiled amplicons, but no primer scheme is set. "
+                 "If your reads are amplicons, primer-derived bases can hide real variants.", "Set the primer BED in the mapping step, or ignore this for capture or metagenomic libraries.", field="primer_bed")
+
+
+def _primer_bed(cfg: dict, P: dict, itype: str, mode: str, out: _Findings):
+    path = str(P.get("primer_bed") or "").strip()
+    if not path or itype == "fasta" or mode == "check":
+        return
+    p = Path(path)
+    if not p.is_file():
+        out.err("consensus", "primer_bed_missing", f"The primer BED file was not found: {_short(path)}", field="primer_bed")
+        return
+    contigs, bad, n = set(), 0, 0
+    with open(p, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if not line.strip() or line.startswith(("#", "track", "browser")):
+                continue
+            f = line.rstrip("\n").split("\t")
+            n += 1
+            try:
+                if len(f) < 3 or int(f[1]) >= int(f[2]) or int(f[1]) < 0:
+                    raise ValueError
+                contigs.add(f[0])
+            except ValueError:
+                bad += 1
+    if not n:
+        out.err("consensus", "primer_bed_empty", "The primer BED file has no primers.", field="primer_bed")
+    elif bad:
+        out.err("consensus", "primer_bed_rows", f"{bad} of {n} primer rows are not valid BED lines (tab-separated contig, start, end with start before end).", field="primer_bed")
+    refs = str(cfg.get("refs") or "").strip()
+    if refs and contigs and Path(refs).is_file():
+        try:
+            got = _fasta(refs, "refs", "refs", "The reference panel", _Findings())
+            if got:
+                acc = {i.split("|")[0].split(".")[0] for i in got[0]}
+                if not any(c.split(".")[0] in acc or c in got[0] for c in contigs):
+                    out.warn("consensus", "primer_bed_contig", "None of the primer BED's contig names match a reference accession in the panel "
+                             f"(BED: {', '.join(sorted(contigs)[:3])}), so no primers would be clipped.",
+                             "Use the reference the scheme was designed on, with the same accession as the BED.", field="primer_bed")
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def _tool_settings(cfg: dict, P: dict, itype: str, mode: str, out: _Findings):
@@ -802,7 +879,9 @@ def check(cfg: dict, runs_dir, *, user_defaults=None, running=(), env=None, deep
                 cw = crosswalk.build(sample_ids, recs)
                 if not sum(1 for r in cw["rows"] if r.get("lab_id")):
                     out.warn("sheet", "no_id_match", "None of the sample names match the table's sample-id column: no sample will get its clinical data.", field="metadata")
-    _guard("The reference panel", "refs", _refs, cfg, mode, out)
+    _guard("The reference panel", "refs", _refs, cfg, mode, P, out)
+    _guard("The pathogen", "pathogen", _pathogen_notes, cfg, P, itype, mode, out)
+    _guard("The primer scheme", "consensus", _primer_bed, cfg, P, itype, mode, out)
     _guard("The tool settings", "run", _tool_settings, cfg, P, itype, mode, out)
     _guard("The optional modules", "run", _optional, cfg, P, itype, mode, sample_ids, recs, out)
     _guard("The run name", "run", _run_name, cfg, runs_dir, running, out)

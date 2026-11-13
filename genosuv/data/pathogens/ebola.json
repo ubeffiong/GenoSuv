@@ -1,0 +1,30 @@
+{
+  "id": "ebola",
+  "name": "Ebola virus (Zaire ebolavirus)",
+  "short": "EBOV",
+  "family": "Filoviridae (Orthoebolavirus)",
+  "genome": "One RNA genome, about 19 kb",
+  "segments": [
+    {"id": "G", "name": "Genome", "expected_length": 18959, "min_length": 17500, "max_length": 19500, "genes": ["GP", "NP", "L"]}
+  ],
+  "primary_segment": "G",
+  "lineage": {
+    "name": "No formal lineage scheme",
+    "pattern": null,
+    "note": "There is no curated lineage naming used here, so reference-panel labels are reported as groups and never as lineages."
+  },
+  "genome_qc": {"pass": 0.90, "partial": 0.70, "lineage_min_completeness": 0.70},
+  "reference": {
+    "organism_query": "Zaire ebolavirus[Organism]",
+    "accessions": {"G": "NC_002549.1"},
+    "note": "Mayinga RefSeq. Other ebolavirus species (Sudan, Bundibugyo, Taï Forest) differ far more than lineages within Zaire: use a reference of the right species."
+  },
+  "nextclade": {"datasets": {}, "note": "No maintained Nextclade dataset is assumed for Ebola virus."},
+  "amplicon": {"typical": true, "note": "Both tiled-amplicon and metagenomic protocols are used. Give a primer BED only for an amplicon protocol."},
+  "modules": [],
+  "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+  "caveats": [
+    "Low-titre samples give low-completeness genomes; completeness is scored against the whole genome.",
+    "Choose the reference of the species you expect: a Zaire reference maps poorly to other ebolavirus species."
+  ]
+}

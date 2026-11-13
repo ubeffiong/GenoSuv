@@ -221,6 +221,24 @@ process PATHOGEN_CALL {
     """
 }
 
+// Amplicon protocols: bases that come from the primers are not the sample's. They are soft-clipped (so mapping, depth and
+// calling all ignore them) before anything is counted. The primer BED names its contig by the scheme's reference accession;
+// it applies only when the reference chosen for the sample carries that accession (a panel for amplicon data normally holds
+// just the scheme's reference). Whatever happens is written to <sample>.primer_trim.tsv: a skipped trim is never silent.
+def primerClip(String sid, primers) {
+    return """
+        BEST_ACC=\$(echo "\$BEST" | cut -d'|' -f1)
+        awk -F'\\t' -v a="\$BEST_ACC" -v b="\$BEST" 'BEGIN{OFS="\\t"} {c=\$1; sub(/\\.[0-9]+\$/,"",c); x=a; sub(/\\.[0-9]+\$/,"",x); if (\$1==a || \$1==b || c==x) {\$1=b; print}}' ${primers} > primers_\$SEG.bed
+        if [ -s primers_\$SEG.bed ]; then
+          samtools ampliconclip --soft-clip --both-ends -b primers_\$SEG.bed -o \$SEG.clip.bam \$SEG.bam
+          samtools sort -@2 -o \$SEG.bam \$SEG.clip.bam
+          rm -f \$SEG.clip.bam
+          printf '%s\\t%s\\tclipped\\t%s primers\\n' "${sid}" "\$SEG" "\$(wc -l < primers_\$SEG.bed)" >> ${sid}.primer_trim.tsv
+        else
+          printf '%s\\t%s\\tNOT clipped\\tno primer in the scheme is on the chosen reference %s\\n' "${sid}" "\$SEG" "\$BEST_ACC" >> ${sid}.primer_trim.tsv
+        fi"""
+}
+
 // Best-reference-per-segment mapping, then consensus with low-depth masking (N < min_depth).
 process MAP_CONSENSUS {
     tag "$sid"
@@ -229,6 +247,7 @@ process MAP_CONSENSUS {
     input:
     tuple val(sid), path(r1), path(r2)
     path refs
+    path primers          // amplicon primer BED, or NO_FILE
     output:
     tuple val(sid), path("${sid}.consensus.fasta"), emit: consensus
     tuple val(sid), path("${sid}.flagstat"), path("${sid}.mosdepth.summary.txt"), path("${sid}.thresholds.bed.gz"), emit: stats
@@ -237,8 +256,10 @@ process MAP_CONSENSUS {
     tuple val(sid), path("${sid}.isnv.vcf"), emit: isnv_vcf
     path "${sid}.reference_choice.tsv", emit: ref_choice
     path "${sid}.no_consensus.txt", optional: true, emit: no_consensus
+    path "${sid}.primer_trim.tsv", optional: true, emit: primer_trim
     script:
     // Every value below is validated by ToolArgs (numbers inside their limits) before it reaches a shell or awk.
+    def segs = Pathogen.segmentWords(params, workflow.projectDir)  // the pathogen's segments: S L for Lassa, G for a single-segment virus
     def mx  = ToolArgs.mapExtra(params)
     def bq  = ToolArgs.baseQ(params)
     def md  = ToolArgs.maxDepth(params)
@@ -247,12 +268,14 @@ process MAP_CONSENSUS {
     def ibq = ToolArgs.isnvBaseQ(params)
     def smq = ToolArgs.screenMapq(params)
     def mq  = ToolArgs.minMapq(params)
+    def haveBed = primers.name != 'NO_FILE'
     def pe = r2.name != 'NO_FILE' && r2.size() > 0
     def reads = pe ? "${r1} ${r2}" : "${r1}"                  // single-end: map the one file
     """
     set -euo pipefail
     # A zero-byte R2 is a broken input, not single-end data: say so instead of silently halving the run.
-    if [ "${r2.name}" != 'NO_FILE' ] && [ ! -s "${r2}" ]; then
+    # (a sample with no reads at all has an empty R1 as well: that is handled below, not an error)
+    if [ "${r2.name}" != 'NO_FILE' ] && [ ! -s "${r2}" ] && [ -s "${r1}" ]; then
         echo "ERROR: ${sid}: R2 (${r2}) exists but is empty - refusing to treat this as single-end" >&2
         exit 2
     fi
@@ -263,7 +286,15 @@ process MAP_CONSENSUS {
     #    hundreds of near-identical references the best reference's reads often have MAPQ 0 because
     #    several references tie, and a MAPQ>=20 cut would discard exactly that evidence. The stricter
     #    min_mapq is applied later, against the single chosen reference.
-    minimap2 -ax sr ${mx} -t ${task.cpus} ${refs} ${reads} | samtools sort -@2 -o screen.bam -
+    if [ -s "${r1}" ]; then
+        minimap2 -ax sr ${mx} -t ${task.cpus} ${refs} ${reads} | samtools sort -@2 -o screen.bam -
+    else
+        # A sample with no reads at all (a short pilot run, a failed library): minimap2 writes no header for empty input, so
+        # make an empty alignment with the panel's header. The sample then reads "no reference mapped" instead of ending the run.
+        echo "NOTE: ${sid} has no reads after QC; reporting it as having no genome" >&2
+        samtools faidx ${refs}
+        { printf '@HD\\tVN:1.6\\tSO:coordinate\\n'; awk '{print "@SQ\\tSN:"\$1"\\tLN:"\$2}' ${refs}.fai; } | samtools view -b -o screen.bam -
+    fi
     samtools index screen.bam
     samtools view -c screen.bam -F 0x900 > ${sid}.screen_total_reads.txt
     samtools view -F 0x904 -q ${smq} screen.bam \\
@@ -271,7 +302,7 @@ process MAP_CONSENSUS {
     : > ${sid}.consensus.fasta
     : > ${sid}.reference_choice.tsv
     printf 'sample\\tsegment\\treference\\tuniquely_mapped_reads\\trunner_up\\trunner_up_reads\\n' >> ${sid}.reference_choice.tsv
-    for SEG in S L; do
+    for SEG in ${segs}; do
         awk -F'\\t' -v s=\$SEG '{n=split(\$1,a,"|"); if (n>=3 && toupper(a[3])==s) print}' ref_counts.txt > seg_\$SEG.txt
         BEST=\$(awk -F'\\t' 'NR==1 && \$2>0 {print \$1}' seg_\$SEG.txt)
         BESTN=\$(awk -F'\\t' 'NR==1 && \$2>0 {print \$2}' seg_\$SEG.txt)
@@ -285,6 +316,7 @@ process MAP_CONSENSUS {
         samtools faidx ${refs} "\$BEST" > ref_\$SEG.fa
         samtools faidx ref_\$SEG.fa
         minimap2 -ax sr ${mx} -t ${task.cpus} ref_\$SEG.fa ${reads} | samtools sort -@2 -o \$SEG.bam -
+        ${haveBed ? primerClip(sid, primers) : ''}
         samtools index \$SEG.bam
         # depth filters must match the mpileup that calls the variants, or the mask and the calls
         # disagree about which sites had evidence (-q 13 = mpileup's default min base quality)
@@ -327,7 +359,7 @@ process MAP_CONSENSUS {
     # as they are would count every read twice (each contains the full read set), doubling
     # total_reads in the mapping statistics.
     SEGBAMS=""
-    for SEG in S L; do
+    for SEG in ${segs}; do
       if [ -f \$SEG.bam ]; then
         samtools view -b -F 0x904 -q ${mq} \$SEG.bam > \$SEG.mapped.bam
         SEGBAMS="\$SEGBAMS \$SEG.mapped.bam"
@@ -405,21 +437,15 @@ process NEXTCLADE {
     path 'nextclade_*.tsv', emit: tsv
     path 'nextclade_calls.tsv', emit: calls
     script:
+    // One run per segment that has a dataset: the first dataset belongs to the pathogen's first segment (S for Lassa), the
+    // second to its second. A single-segment pathogen uses the first only.
+    def segs = Pathogen.segments(params, workflow.projectDir)
+    def runs = Pathogen.nextcladeScript(segs, [ds_s.name, ds_l.name], [ds_s, ds_l])
     """
     set -euo pipefail
     cat ${fastas} > all.fasta
     genosuv split-segments all.fasta --outdir .
-    if [ "${ds_s.name}" != "NO_FILE" ] && [ -s S.fasta ]; then
-        nextclade run --input-dataset ${ds_s} --output-tsv nextclade_S.tsv S.fasta
-    fi
-    if [ "${ds_l.name}" != "NO_FILE" ] && [ -s L.fasta ]; then
-        nextclade run --input-dataset ${ds_l} --output-tsv nextclade_L.tsv L.fasta
-    fi
-    # One table for SUMMARIZE; the S-segment call wins when both datasets ran.
-    if [ -s nextclade_S.tsv ]; then cp nextclade_S.tsv nextclade_calls.tsv
-    elif [ -s nextclade_L.tsv ]; then cp nextclade_L.tsv nextclade_calls.tsv
-    else printf 'seqName\\tclade\\n' > nextclade_calls.tsv
-    fi
+    ${runs}
     """
 }
 
@@ -438,12 +464,13 @@ process ALIGN_TREE {
     // A tree is built only when enough of THIS RUN's genomes passed QC. References may be added
     // as context; they can never stand in for the samples (that produced a plausible-looking
     // phylogeny containing none of the run's samples).
+        def segs = Pathogen.segmentWords(params, workflow.projectDir)  // the pathogen's segments: S L for Lassa, G for a single-segment virus
     """
     set -euo pipefail
     genosuv tree-input --genomes ${passed} --refs ${refs} --outdir . \\
         --min-samples ${params.tree_min_samples} --max-refs ${params.tree_max_refs} \\
         ${Params.bool(params.include_refs_in_tree, false) ? '--include-refs' : '--no-include-refs'}
-    for SEG in S L; do
+    for SEG in ${segs}; do
       [ -s \$SEG.fasta ] || continue
       mafft ${ToolArgs.mafft(params)} --thread ${task.cpus} \$SEG.fasta > \$SEG.aln.fasta
       IQ=\$(command -v iqtree2 || command -v iqtree3 || command -v iqtree)

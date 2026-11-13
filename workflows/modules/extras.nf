@@ -112,7 +112,7 @@ with open('dates.csv', 'w') as fh:
     fh.write('name,date\\n')
     for r in rows:
         if r.get('sample_id') and r.get('collection_date'):
-            for seg in ('S', 'L'):
+            for seg in [${Pathogen.segmentPyList(params, workflow.projectDir)}]:
                 fh.write(r['sample_id'] + '|' + seg + ',' + r['collection_date'] + '\\n')
 PY
     for A in ${alignments}; do
@@ -128,7 +128,7 @@ PY
     done
     # Read TreeTime's own output into a table and cross-check it against the tool-free
     # root-to-tip regression. Without this the process wrote a directory nothing opened.
-    for SEG in S L; do
+    for SEG in ${Pathogen.segmentWords(params, workflow.projectDir)}; do
       if [ -d treetime_\$SEG ]; then
         CLK=""
         for C in clock_\$SEG/clock_signal.json clock_signal_\$SEG.json clock_signal.json; do

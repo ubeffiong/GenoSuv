@@ -7,6 +7,12 @@ import hashlib
 from . import epi
 
 
+def _segment_ids() -> list:
+    """The active pathogen's segment ids (S and L for Lassa), for the per-segment columns."""
+    from . import pathogens
+    return pathogens.active().segment_ids
+
+
 def _pseudo(lab_id: str, salt: str) -> str:
     """Salted pseudonym. 16 hex chars (64 bits): a 40-bit tag is brute-forceable against a
     guessed ID list once the salt leaks, and the alias is only a label, so length is free."""
@@ -111,8 +117,7 @@ def public_release(rows: list, salt: str, geo: str = "state", k: int = 5,
                "age_band": epi.age_band(r.get("age")), "sex": r.get("sex", ""),
                "lineage": r.get("lineage", ""), "lineage_source": r.get("lineage_source", ""),
                "nearest_reference_group": r.get("ref_group", ""),
-               "segment_S_completeness": r.get("completeness_S", ""),
-               "segment_L_completeness": r.get("completeness_L", "")}
+               **{f"segment_{s_}_completeness": r.get(f"completeness_{s_}", "") for s_ in _segment_ids()}}
         if geo == "lga":
             rec["lga"] = r.get("lga", "")
         out.append(rec)
@@ -183,7 +188,7 @@ def submission_table(rows: list, salt: str, institution: str, consent_confirmed:
 def surveillance_linelist(rows: list) -> list:
     """Genomic results keyed by lab ID for joining into SORMAS/DHIS2/NCDC line list."""
     cols = ("lab_id", "result", "lineage", "lineage_source", "ref_group", "lineage_screen_flag",
-            "genome_status", "completeness_S", "completeness_L", "segments_missing",
+            "genome_status", *[f"completeness_{s_}" for s_ in _segment_ids()], "segments_missing",
             "cluster", "assay_risk", "nextclade_clade", "nextclade_qc", "sequencing_run")
     return [{c: r.get(c, "") for c in cols} for r in rows]
 

@@ -220,18 +220,25 @@ SEG_TOKEN = re.compile(r"(?:^|[|_\-.\s/])(S|L)(?:$|[|_\-.\s/])")
 
 def classify_segment(header: str, seq: str, refs: dict | None = None) -> str:
     """'S' | 'L' | '?'. Header token, then length, then (if a reference panel is given) the best-matching reference's segment."""
-    m = SEG_TOKEN.search(header)
-    if m:
-        return m.group(1)
-    n = len(seq)
-    if 2800 <= n <= 4300:
-        return "S"
-    if 6200 <= n <= 8300:
-        return "L"
+    from . import pathogens
+    prof = pathogens.active()
+    if prof.id == "lassa":                         # the original rules, unchanged
+        m = SEG_TOKEN.search(header)
+        if m:
+            return m.group(1)
+        n = len(seq)
+        if 2800 <= n <= 4300:
+            return "S"
+        if 6200 <= n <= 8300:
+            return "L"
+    else:
+        got = prof.classify_segment(header, seq)
+        if got != "?":
+            return got
     if refs and seq:
         try:
             row = genomes.lineage_screen({"x": seq}, refs)[0]
-            if row.get("segment") in ("S", "L"):
+            if row.get("segment") in prof.segment_ids:
                 return row["segment"]
         except Exception:  # noqa: BLE001
             pass

@@ -8,7 +8,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from . import (__version__, assays, crosswalk, epi, export, genomes, gpc, mapstats, metadata, pathogen, report,
+from . import (__version__, assays, crosswalk, epi, export, genomes, gpc, mapstats, metadata, pathogen, pathogens, report,
                samplesheet, stats)
 from .seqio import read_fasta, write_fasta
 
@@ -133,7 +133,7 @@ def cmd_split_segments(a):
     g = _load_all_fasta(a.fasta)
     out = _out(a)
     n = {}
-    for seg in ("S", "L"):
+    for seg in pathogens.active().segment_ids:
         d = {k: v for k, v in g.items() if genomes.detect_segment(k, v) == seg}
         n[seg] = len(d)
         if d:
@@ -151,7 +151,7 @@ def cmd_tree_input(a):
     refs = read_fasta(a.refs) if a.refs else {}
     out = _out(a)
     status = []
-    for seg in ("S", "L"):
+    for seg in pathogens.active().segment_ids:
         samples = {k: v for k, v in g.items()
                    if genomes.detect_segment(k, v) == seg and not genomes.is_reference_id(k)}
         if len(samples) < a.min_samples:
@@ -284,7 +284,7 @@ def cmd_summarize(a):
         cq[sid][seg] = r
     lin = {}
     for r in _read(a.lineage):
-        if r["segment"] == "S" or r["genome"].split("|")[0] not in lin:
+        if r["segment"] == pathogens.active().primary or r["genome"].split("|")[0] not in lin:
             lin[r["genome"].split("|")[0]] = r
     risk = defaultdict(list)
     for r in _read(a.assay_summary):
@@ -301,15 +301,18 @@ def cmd_summarize(a):
                "id_match_review_required": cwr.get("review_required", ""),
                "is_primary_library": cwr.get("is_primary_library", ""), **{k: v for k, v in m.items()
                                                                                         if k not in ("sn", "key")}}
-        for seg in ("S", "L"):
+        seg_ids = pathogens.active().segment_ids
+        for seg in seg_ids:
             c = cq.get(sid, {}).get(seg)
             row[f"completeness_{seg}"] = c["completeness"] if c else ""
-        sts = [cq.get(sid, {}).get(s, {}).get("status") for s in ("S", "L")]
+        pc = cq.get(sid, {}).get(pathogens.active().primary)
+        row["completeness_primary"] = pc["completeness"] if pc else ""
+        sts = [cq.get(sid, {}).get(s, {}).get("status") for s in seg_ids]
         row["genome_status"] = ("PASS" if "PASS" in sts else "PARTIAL" if "PARTIAL" in sts
                                 else "FAIL" if "FAIL" in sts else "NO_GENOME")
-        have = [s for s in ("S", "L") if s in cq.get(sid, {})]
+        have = [s for s in seg_ids if s in cq.get(sid, {})]
         row["segments_present"] = ",".join(have)
-        row["segments_missing"] = ",".join(s for s in ("S", "L") if s not in have)
+        row["segments_missing"] = ",".join(s for s in seg_ids if s not in have)
         l = lin.get(sid, {})
         # ref_group = nearest-reference panel label (may be a clustering artefact).
         # lineage = a curated lineage designation only; Nextclade/CLASV override the screen.
@@ -405,7 +408,7 @@ def cmd_report(a):
                 "curated dataset for a lineage call."))
     sec.append((title, note + report.bar_svg(sorted(lin.items(), key=lambda t: -t[1]),
                                              title=f"PCR-positive samples by {key}")))
-    pts = [(_num(r.get("ct_gpc")), _num(r.get("completeness_S")),
+    pts = [(_num(r.get("ct_gpc")), _num(r.get("completeness_primary", r.get("completeness_S"))),
             "#2a6fdb" if r.get("genome_status") == "PASS" else "#e07b00") for r in pos]
     sec.append(("Viral load vs sequencing success",
                 report.scatter_svg(pts, "GPC Ct", "S-segment completeness", title="Ct vs completeness")
@@ -424,8 +427,8 @@ def cmd_report(a):
     sec.append(("Diagnostic risk (in-silico assay mismatch)",
                 report.table(epi.counts([r for r in seq if r.get("assay_risk")], "assay_risk"))))
     sec.append(("Per-sample table", report.table(seq, ["sample_id", "lab_id", "result", "state", "lga", "ct_gpc",
-                                                      "genome_status", "completeness_S", "completeness_L", "segments_missing",
-                                                      "lineage", "lineage_source", "ref_group",
+                                                      "genome_status", *[f"completeness_{s_}" for s_ in pathogens.active().segment_ids],
+                                                      "segments_missing", "lineage", "lineage_source", "ref_group",
                                                       "cluster", "assay_risk"], limit=500)))
     Path(a.out).write_text(report.page(a.title, sec, {"run": a.run_id}), encoding="utf-8")
     print(f"wrote {a.out}")
@@ -456,8 +459,37 @@ def cmd_demo(a):
     print(f"demo dataset written to {a.outdir}")
 
 
+def _take_pathogen(argv: list) -> tuple:
+    """Remove `--pathogen X` (anywhere on the line) and return (the rest, X or None).
+
+    Every command accepts it after its own name, which is where the workflow puts it, so it is read here rather than
+    declared on each of the sub-commands."""
+    rest, chosen, i = [], None, 0
+    while i < len(argv):
+        t = argv[i]
+        if t == "--pathogen" and i + 1 < len(argv):
+            chosen = argv[i + 1]
+            i += 2
+            continue
+        if t.startswith("--pathogen="):
+            chosen = t.split("=", 1)[1]
+            i += 1
+            continue
+        rest.append(t)
+        i += 1
+    return rest, chosen
+
+
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="genosuv", description="GenoSuv genomic-surveillance toolkit")
+    argv, chosen_pathogen = _take_pathogen(list(sys.argv[1:] if argv is None else argv))
+    try:
+        pathogens.set_active(chosen_pathogen)
+    except pathogens.ProfileError as e:
+        print(f"genosuv: {e}", file=sys.stderr)
+        return 2
+    p = argparse.ArgumentParser(prog="genosuv", description="GenoSuv genomic-surveillance toolkit",
+                                epilog="Every command also accepts --pathogen <id> (" + ", ".join(pathogens.ids()) + "; default lassa), "
+                                       "or the GENOSUV_PATHOGEN environment variable: it sets the segments, expected lengths and lineage scheme.")
     p.add_argument("--version", action="version", version=__version__)
     sp = p.add_subparsers(dest="cmd", required=True)
 

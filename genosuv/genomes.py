@@ -4,26 +4,24 @@ from __future__ import annotations
 import re
 from itertools import combinations
 
+from . import pathogens
 from .seqio import kmers
 
-# approximate full-length LASV segment sizes (nt); overridable
+# Lassa defaults, kept for code that imports them. The values used are those of the active pathogen profile
+# (genosuv.pathogens), which is Lassa unless another is chosen.
 EXPECTED_LEN = {"S": 3400, "L": 7200}
 PASS_FRAC, PARTIAL_FRAC = 0.90, 0.70
 
 
 def detect_segment(gid: str, seq: str) -> str:
-    if "|" in gid:
-        tag = gid.split("|")[-1].upper()
-        if tag in ("S", "L"):
-            return tag
-    m = re.search(r"[_\-.](S|L)$", gid)
-    if m:
-        return m.group(1)
-    return "L" if len(seq) > 5000 else "S"
+    """The segment a genome belongs to, from its id or length, according to the active pathogen profile."""
+    return pathogens.active().detect_segment(gid, seq)
 
 
 def consensus_qc(genomes: dict, expected: dict | None = None) -> list:
-    expected = expected or EXPECTED_LEN
+    prof = pathogens.active()
+    expected = expected or prof.expected_lengths()
+    pass_f, partial_f = prof.pass_frac, prof.partial_frac
     rows = []
     for gid, seq in genomes.items():
         seg = detect_segment(gid, seq)
@@ -33,12 +31,14 @@ def consensus_qc(genomes: dict, expected: dict | None = None) -> list:
         nn = sum(1 for c in seq if c in "N-")
         exp = expected.get(seg, n) or n
         comp = min(called / exp, 1.0)          # a longer-than-reference assembly is not >100% complete
-        status = "PASS" if comp >= PASS_FRAC else "PARTIAL" if comp >= PARTIAL_FRAC else "FAIL"
+        status = "PASS" if comp >= pass_f else "PARTIAL" if comp >= partial_f else "FAIL"
         rows.append({"genome": gid, "segment": seg, "length": n, "called_bases": called, "n_bases": nn,
                      "ambiguous_bases": amb, "completeness": round(comp, 4), "expected_length": exp,
                      "status": status,
-                     "note": "completeness is called_bases/expected_segment_length; expected lengths are "
-                             "approximate defaults, override with --expected-length"})
+                     "note": ("completeness is called_bases/expected_segment_length; expected lengths are "
+                              "approximate defaults, override with --expected-length") if expected.get(seg) else
+                             "no expected length is known for this pathogen profile: completeness is the called share of "
+                             "the sequence supplied, not of a full genome"})
     return rows
 
 
@@ -53,20 +53,35 @@ def segment_presence(qc_rows: list) -> list:
         by.setdefault(sid, {})[str(r.get("segment", "")).upper()] = r
     out = []
     for sid, segs in sorted(by.items()):
-        present = [s for s in ("S", "L") if s in segs]
-        missing = [s for s in ("S", "L") if s not in segs]
+        ids_ = pathogens.active().segment_ids
+        present = [s for s in ids_ if s in segs]
+        missing = [s for s in ids_ if s not in segs]
+        whole = "BOTH_SEGMENTS" if len(ids_) == 2 else "ALL_SEGMENTS"
         out.append({"sample_id": sid, "segments_present": ",".join(present) or "none",
                     "segments_missing": ",".join(missing),
-                    "status": "BOTH_SEGMENTS" if not missing else f"MISSING_{'_'.join(missing)}"})
+                    "status": whole if not missing else f"MISSING_{'_'.join(missing)}"})
     return out
 
 
-# A curated LASV lineage designation looks like a roman numeral I-VII (optionally "lineage II").
+# A curated LASV lineage designation looks like a roman numeral I-VII (optionally "lineage II"). Other organisms
+# have their own scheme in their profile (or none, in which case nothing counts as curated).
 CURATED_LINEAGE = re.compile(r"^(?:LINEAGE[\s_-]*)?(VII|VI|IV|V|III|II|I)$", re.IGNORECASE)
 
 
 def is_curated_lineage(label: str) -> bool:
-    return bool(CURATED_LINEAGE.match((label or "").strip()))
+    return pathogens.active().is_curated_lineage(label)
+
+
+def row_completeness(row: dict) -> float:
+    """The best per-segment completeness in a sample-table row (0 when none), whatever the pathogen's segments are."""
+    best = 0.0
+    for k, v in row.items():
+        if k.startswith("completeness_") and k != "completeness_primary":
+            try:
+                best = max(best, float(v))
+            except (TypeError, ValueError):
+                pass
+    return best
 
 
 def panel_is_curated(refs: dict) -> bool:

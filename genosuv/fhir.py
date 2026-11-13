@@ -155,7 +155,8 @@ def bundle(rows: list, patient_ids: dict | None = None, sequences: dict | None =
                                        {"dataAbsentReason": {"text": "no curated lineage call"},
                                         "note": [{"text": "nearest-reference group "
                                                           f"{r['ref_group']} is NOT a lineage assignment"}]}))
-        for seg in ("S", "L"):
+        from . import pathogens
+        for seg in pathogens.active().segment_ids:
             comp = r.get(f"completeness_{seg}")
             if comp in ("", None):
                 continue

@@ -11,6 +11,16 @@ Two layers:
 | `genosuv/` Python toolkit (standard library + NumPy) | run preparation, ID crosswalk, metadata QC, consensus QC, nearest-reference screen, primer/probe mismatch, SNP clusters, GPC analysis, pathogen-call rules, surveillance stats, HTML report, exports | Python ≥ 3.10, NumPy |
 | `workflows/` Nextflow pipeline | BCL→FASTQ→fastp→host depletion→Kraken2→mapping/consensus→trees→all of the above | Nextflow, Docker/Singularity (`containers/Dockerfile`), Illumina BCL Convert |
 
+
+## Other pathogens
+
+The pipeline is Lassa virus first, and one engine serves other organisms through a **pathogen profile** (`genosuv/data/pathogens/`):
+choose it in the first step of the page, or pass `--pathogen sars-cov-2|ebola|mpox|measles|other` to Nextflow (any `genosuv` command
+also accepts `--pathogen`). A profile sets the segments, expected genome lengths, lineage scheme and QC thresholds, and hides the
+analyses that are specific to Lassa (assay check, GPC). For tiled-amplicon protocols give the scheme's primer BED (`--primer_bed`).
+**Only Lassa has been run on real data.** The other profiles are starting points marked "profile only": validate each on a public
+dataset before relying on results. See Addendum 27 in `docs/research_plan.md`.
+
 ## Quick start (toolkit)
 ```bash
 pip install -e .[test]

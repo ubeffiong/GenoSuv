@@ -1,0 +1,31 @@
+{
+  "id": "mpox",
+  "name": "Mpox virus",
+  "short": "MPXV",
+  "family": "Poxviridae (Orthopoxvirus)",
+  "genome": "One double-stranded DNA genome, about 197 kb, with repeated sequence at both ends",
+  "segments": [
+    {"id": "G", "name": "Genome", "expected_length": 197000, "min_length": 185000, "max_length": 210000, "genes": ["F13L", "A29L", "B6R"]}
+  ],
+  "primary_segment": "G",
+  "lineage": {
+    "name": "Clade (I, Ia, Ib, II, IIa, IIb) and lineage (for example B.1, A.2)",
+    "pattern": "^(?:(?:clade[\\s_-]*)?(?:Ia|Ib|IIa|IIb|I|II)|[A-Z]{1,2}(?:\\.\\d+)+)$",
+    "note": "Clade and lineage names change with the outbreak. Use the Nextclade mpox dataset for calls; the k-mer screen only shows the nearest reference."
+  },
+  "genome_qc": {"pass": 0.90, "partial": 0.70, "lineage_min_completeness": 0.70},
+  "reference": {
+    "organism_query": "Monkeypox virus[Organism]",
+    "accessions": {"G": "NC_063383.1"},
+    "note": "RefSeq genome (clade IIb). Clade I differs enough that a clade-matched reference is better. The expected length is approximate."
+  },
+  "nextclade": {"datasets": {"G": "nextstrain/mpox/all-clades"}, "note": "Download with `nextclade dataset get --name <name> --output-dir <folder>`. Dataset names change: check `nextclade dataset list`."},
+  "amplicon": {"typical": true, "note": "Tiled-amplicon schemes exist and are common for mpox; give the scheme's primer BED when used."},
+  "modules": [],
+  "status": "Profile only: not run on real data in this project. Validate on a public dataset before relying on results.",
+  "caveats": [
+    "A large DNA genome with repeats at both ends: short-read assemblies often have gaps there, so completeness runs lower than for RNA viruses.",
+    "Human-to-human lineages carry many APOBEC3-type mutations, which affects clustering and dating; interpret SNP distances with that in mind.",
+    "Mapping and calling take more time and memory than for the small RNA viruses."
+  ]
+}

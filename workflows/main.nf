@@ -29,7 +29,7 @@ def helpMsg() {
       --lasv_refs      Multi-FASTA of references, ids 'accession|lineage|segment' (S/L)
       --outdir         Output directory (default: results)
     Optional: --host_ref  --kraken_db  --kraken_targets  --ntc_ids  --assays  --ref_gpc  --epitopes
-              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --run_treetime  --run_phylogeo  --salt  --salt_file
+              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --pathogen  --run_treetime  --run_phylogeo  --salt  --salt_file
     """.stripIndent()
 }
 
@@ -38,7 +38,9 @@ workflow {
     // Booleans arrive as strings from the command line; fail loudly on '--flag maybe'
     // rather than silently treating it as true.
     Params.validateBooleans(params, ['help', 'strict_validation', 'include_refs_in_tree', 'run_treetime', 'run_phylogeo'])
-    if (!params.lasv_refs) error "missing --lasv_refs"
+    def prof = Pathogen.load(params, workflow.projectDir)      // fails at once, with the valid names, for an unknown --pathogen
+    log.info "Pathogen profile: ${prof.name} (segments: ${Pathogen.segmentWords(params, workflow.projectDir)})"
+    if (!(params.refs ?: params.lasv_refs)) error "missing --refs (or --lasv_refs): the reference panel"
     if (!params.prepared_dir) {
         ['samplesheet', 'metadata'].each { if (!params[it]) error "missing --${it} (or give --prepared_dir from `genosuv ingest`)" }
     }
@@ -47,7 +49,7 @@ workflow {
     // Before anything expensive: is the image as new as this workflow?
     if (!Params.bool(params.skip_image_check, false)) { PREFLIGHT_IMAGE() }
 
-    ch_refs = Channel.value(file(params.lasv_refs, checkIfExists: true))
+    ch_refs = Channel.value(file(params.refs ?: params.lasv_refs, checkIfExists: true))
 
     // metadata + sample-ID crosswalk: from the sample sheet/workbook (BCL runs), or already prepared by `genosuv ingest` (FASTQ/FASTA input)
     if (params.prepared_dir) {
@@ -126,15 +128,17 @@ workflow {
         }
     }
 
-    MAP_CONSENSUS(ch_clean, ch_refs)
+    ch_primers = params.primer_bed ? Channel.value(file(params.primer_bed, checkIfExists: true)) : Channel.value(file('NO_FILE'))
+    MAP_CONSENSUS(ch_clean, ch_refs, ch_primers)
     SAMPLE_STATS(MAP_CONSENSUS.out.stats)
     ch_fa = MAP_CONSENSUS.out.consensus.map { it[1] }.collect()
     ch_mapstats = SAMPLE_STATS.out.table.collect()
     }   // end of the reads-based branch
 
     GENOME_QC(ch_fa, ch_refs)
-    if (params.nextclade_s || params.nextclade_l) {
-        NEXTCLADE(ch_fa, params.nextclade_s ? file(params.nextclade_s) : file('NO_FILE'),
+    def ncS = params.nextclade_s ?: params.nextclade_dataset
+    if (ncS || params.nextclade_l) {
+        NEXTCLADE(ch_fa, ncS ? file(ncS) : file('NO_FILE'),
                   params.nextclade_l ? file(params.nextclade_l) : file('NO_FILE'))
         ch_nextclade = NEXTCLADE.out.calls
     } else {
@@ -143,13 +147,18 @@ workflow {
     ALIGN_TREE(GENOME_QC.out.passed, ch_refs)
     CLUSTERS(ALIGN_TREE.out.alignments, ch_metadata)
 
-    if (params.assays) {
+    if (params.assays && !Pathogen.hasModule(params, workflow.projectDir, 'assays')) {
+        log.warn "--assays is set but the assay analysis is not available for ${prof.name}: skipped"
+    }
+    if (params.assays && Pathogen.hasModule(params, workflow.projectDir, 'assays')) {
         ASSAYS(ch_fa, file(params.assays, checkIfExists: true))
         ch_assay = ASSAYS.out.summary
     } else {
         ch_assay = Channel.value(file('NO_FILE'))
     }
-    if (params.ref_gpc) {
+    def gpcOn = params.ref_gpc && Pathogen.hasModule(params, workflow.projectDir, 'gpc')
+    if (params.ref_gpc && !gpcOn) { log.warn "--ref_gpc is set but the GPC analysis is Lassa-specific and is skipped for ${prof.name}" }
+    if (gpcOn) {
         GPC(ch_fa, file(params.ref_gpc, checkIfExists: true), params.epitopes ? file(params.epitopes) : file('NO_FILE'))
     }
 
@@ -182,7 +191,7 @@ workflow {
     if (Params.bool(params.run_phylogeo)) {
         PHYLOGEO(ALIGN_TREE.out.trees, SUMMARIZE.out.table)
     }
-    if (params.ref_gpc) {
+    if (gpcOn) {
         GPC_SELECTION(GPC.out.files)
         GPC_STRUCTURE(GPC.out.files, params.epitopes ? file(params.epitopes) : file('NO_FILE'))
     }

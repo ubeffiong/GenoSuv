@@ -777,3 +777,41 @@ Within GenoSuv's scope, one module was adopted:
 - Not ported: the amplicon and QC-gate modules (this pipeline maps capture-library reads to a reference; no primer scheme), the
   case-count models (Rt, nowcasting, anomaly detection, spatial statistics, compartmental models) and the 774-LGA name list,
   pending a decision that those belong in a genomic toolkit.
+
+## Addendum 27 - pathogen profiles: one pipeline for more than Lassa virus (2026-11-13)
+
+Question: can the pipeline serve other pathogens, or does each need its own? Answer implemented: one engine, one JSON
+profile per organism (`genosuv/data/pathogens/`), chosen in the first step of the page (`--pathogen`, default `lassa`).
+Separate pipelines per organism would have meant maintaining six copies of the same mapping, calling, QC, tree and
+export logic; the differences are data (segments, lengths, lineage scheme, thresholds), not code.
+
+What moved into the profile: the segment list (Lassa S and L; `G` for one-segment viruses), expected lengths and bounds,
+the lineage-designation pattern (so a clustering label is never shown as a lineage, per organism), the PASS/PARTIAL cut-offs,
+reference accession and NCBI query, Nextclade dataset names, whether amplicon protocols are typical, which organism-specific
+modules apply (the Lassa assay and GPC analyses are Lassa-only and are hidden and skipped otherwise), a status line and
+caveats. The workflow reads the same files (`workflows/lib/Pathogen.groovy`), loops over the profile's segments instead of
+`S L` (six places), passes the choice to every task as `GENOSUV_PATHOGEN`, and refuses an unknown name at once with the
+valid ones. The Python tools take `--pathogen` after any command (or the environment variable).
+
+Added with it: primer clipping for tiled-amplicon protocols (`--primer_bed`: `samtools ampliconclip`, soft clips, with a
+per-sample record of what was clipped or why not; applies only when the chosen reference carries the scheme's accession),
+`--nextclade_dataset` for single-segment pathogens, `--refs` as the neutral name of `--lasv_refs`, `genosuv fetch-panel` (the
+profile's reference genome as a starting panel), a sample-table column `completeness_primary`, pre-run checks (a panel of the
+wrong organism, segment tags, primer BED validity), and a Pathogen step in the page with a profile card.
+
+Verified: Lassa is byte-for-byte as before where it can be checked (segment detection compared with the old function over
+a grid, lineage rule, lengths, thresholds, the previous test suites). A synthetic single-segment genome (29.9 kb, two
+planted clades, 8 samples, paired reads) ran through the whole Docker pipeline under `--pathogen sars-cov-2`: segment `G`
+throughout, completeness 99.7 to 99.8%, a tree whose planted split is present, and the sample table, report and exports
+written. The Lassa pilot data was run again with no pathogen setting as a regression.
+
+Not done, stated plainly:
+- Only Lassa has run on real data. The SARS-CoV-2, Ebola, mpox and measles profiles carry published reference accessions and
+  approximate lengths, and each is marked "profile only". None has been validated against known results.
+- Measles genotyping uses a 450-base region that many laboratories sequence alone; whole-genome completeness will call such
+  samples FAIL or PARTIAL. A region-aware completeness is not built.
+- Organism-specific analyses (selection, structure, assays, vaccine match, clinical metadata and the FHIR, DHIS2 and SORMAS
+  exports) remain Lassa and Nigeria specific. Gene annotations per organism would be needed to generalise selection.
+- Nextclade dataset names are given from memory of current names and change; check `nextclade dataset list`.
+- Primer clipping is tested with `samtools ampliconclip` on a toy alignment, not on a real amplicon run, and a primer BED
+  designed on a different reference than the panel's is skipped (recorded, not silent).

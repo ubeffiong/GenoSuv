@@ -53,6 +53,12 @@ def _text(p: Path, n: int = 20000) -> str:
         return ""
 
 
+def _comp(r: dict) -> float:
+    """Best per-segment completeness of a sample row, for any pathogen's segments."""
+    from . import genomes
+    return genomes.row_completeness(r)
+
+
 def _num(x, default=0.0) -> float:
     try:
         return float(str(x).replace(",", ""))
@@ -369,11 +375,11 @@ def _pipeline(run: Path, issues: list) -> dict:
     c_res = Counter(r.get("result", "") or "unknown" for r in rows)
     c_gs = Counter(r.get("genome_status", "") or "-" for r in rows)
     c_lin = Counter(r.get("lineage", "") or "-" for r in rows if r.get("genome_status") in ("PASS", "PARTIAL"))
-    comp = [max(_num(r.get("completeness_S")), _num(r.get("completeness_L"))) for r in rows if r.get("result") == "POSITIVE"]
+    comp = [_comp(r) for r in rows if r.get("result") == "POSITIVE"]
     comp.sort()
     med = comp[len(comp) // 2] if comp else None
     pos = [r for r in rows if r.get("result") == "POSITIVE"]
-    ok90 = sum(1 for r in pos if max(_num(r.get("completeness_S")), _num(r.get("completeness_L"))) >= 0.9)
+    ok90 = sum(1 for r in pos if _comp(r) >= 0.9)
     tiles = [{"label": "Samples in table", "value": len(rows)}, {"label": "PCR-positive", "value": c_res.get("POSITIVE", 0)},
              {"label": "PCR-negative", "value": c_res.get("NEGATIVE", 0)}, {"label": "Genomes passing QC", "value": c_gs.get("PASS", 0), "level": "ok" if c_gs.get("PASS") else "warn"},
              {"label": "Positives >= 90% complete", "value": f"{ok90} of {len(pos)}" if pos else "-"}, {"label": "Median completeness (positives)", "value": f"{100 * med:.1f}%" if med is not None else "-"}]

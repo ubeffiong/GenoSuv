@@ -31,6 +31,12 @@ EVERY_MODE = ["check", "pilot", "full"]
 RUNS = ["pilot", "full"]
 
 STEPS: list[dict] = [
+    dict(id="pathogen", phase="input", title="Pathogen", optional=False, applies=ALL, modes=EVERY_MODE, widget="pathogen", params=[],
+         short="Which organism?",
+         does="Chooses the pathogen profile: the segments, expected genome lengths, lineage scheme and which organism-specific analyses apply. "
+              "Everything after this step follows from it. Lassa is the default and the only profile run on real data in this project.",
+         needs=["Nothing: pick the organism you sequenced"],
+         makes=["The settings every later step uses, and notes on what to check for this organism"]),
     dict(id="data", phase="input", title="Data", optional=False, applies=ALL, modes=EVERY_MODE, widget="data", params=[],
          short="Choose what to analyse",
          does="Choose the sequencing run folder, a folder of FASTQ reads, or FASTA genomes. GenoSuv recognises which it is, "
@@ -124,14 +130,14 @@ STEPS: list[dict] = [
               "come from the model, not your data. The result is checked against the clock-signal test.",
          needs=["Collection dates for most samples", "Temporal signal in the data"],
          makes=["20_treetime: dated tree, rate and root date with an interval"]),
-    dict(id="assays", phase="modules", title="Diagnostic assay check", optional=True, applies=ALL, modes=RUNS, widget=None,
+    dict(id="assays", phase="modules", title="Diagnostic assay check", optional=True, applies=ALL, modes=RUNS, widget=None, pathogens=["lassa"],
          params=["assays", "offtarget"], gate=dict(param="assays", kind="path"),
          short="Primer/probe mismatches",
          does="Scores primer and probe mismatches against each genome (3' mismatches weigh most) and compares them with Ct values. "
               "A mismatch is a hypothesis about a false negative, not proof.",
          needs=["A table of verified primer/probe sequences", "Optional: non-target genomes to check specificity"],
          makes=["09_assays: mismatch summary per genome and assay"]),
-    dict(id="gpc", phase="modules", title="GPC, selection & structure", optional=True, applies=ALL, modes=RUNS, widget=None,
+    dict(id="gpc", phase="modules", title="GPC, selection & structure", optional=True, applies=ALL, modes=RUNS, widget=None, pathogens=["lassa"],
          params=["ref_gpc", "epitopes", "pdb_offset", "pdb_chain", "pdb_model"], gate=dict(param="ref_gpc", kind="path"),
          short="Mutations, glycosylation, selection",
          does="Extracts the glycoprotein precursor, lists substitutions against a reference protein, tracks N-glycosylation sites, "
@@ -139,7 +145,7 @@ STEPS: list[dict] = [
          needs=["A reference GPC protein", "Optional: curated epitope table"],
          makes=["10_gpc: mutations, glycosylation, selection tables and structure scripts"]),
     dict(id="nextclade", phase="modules", title="Nextclade lineage calls", optional=True, applies=ALL, modes=RUNS, widget=None,
-         params=["nextclade_s", "nextclade_l"], gate=dict(param="nextclade_s", kind="path", also=["nextclade_l"]),
+         params=["nextclade_s", "nextclade_l"], gate=dict(param="nextclade_s", kind="path", also=["nextclade_l", "nextclade_dataset"]),
          short="Authoritative clade assignment",
          does="Runs Nextclade with datasets you supply and uses its calls in the sample table. This is what turns nearest-reference "
               "groups into real lineage assignments.",
@@ -164,6 +170,7 @@ STEP_BY_ID = {s["id"]: s for s in STEPS}
 
 
 for _st in STEPS:                                # per-tool settings join the step that runs the tool
+    _st.setdefault("pathogens", None)             # None = the step applies to every pathogen
     _st["params"] = list(_st["params"]) + [i for i in tool_params.BY_STEP.get(_st["id"], []) if i not in _st["params"]]
 
 
