@@ -37,7 +37,7 @@ def register(kind: str, builder, js_file: str):
 
 # modules that may add a pack. Each either calls dashboard.register(kind, builder, js_file) when imported, or defines a module-level
 #   PACK = {"kind": "assays", "build": build(R, **opts) -> pack dict, "js": "pack_assays.js"}
-OPTIONAL_PACK_MODULES = ("genosuv.dashboard.coverage", "genosuv.dashboard.negatives", "genosuv.dashboard_assays", "genosuv.dashboard.assays", "genosuv.dashboard.evolution", "genosuv.dashboard.outcomes")
+OPTIONAL_PACK_MODULES = ("genosuv.dashboard.coverage", "genosuv.dashboard.negatives", "genosuv.dashboard_assays", "genosuv.dashboard.assays", "genosuv.dashboard.evolution", "genosuv.dashboard.outcomes", "genosuv.dashboard.phylodynamics")
 
 
 def _discover():

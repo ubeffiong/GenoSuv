@@ -174,3 +174,68 @@ def test_network_operations_carry_the_hostile_config_guards(tmp_path):
     for op in ('"push"', '"pull"', '"fetch"', '"clone"'):
         line = next(l for l in src.splitlines() if op in l and "return" in l)
         assert "SAFE_NET" in line, f"{op} command is missing the guards: {line.strip()}"
+
+
+# ---------------------------------------------------------------- history view, commit tab, file list (adopted from PlasBench's window)
+def _two_commits(repo):
+    (repo / "a.py").write_text("print(1)\n")
+    G.init(repo, "main")
+    ident(repo)
+    G.stage(repo, ["a.py"])
+    G.commit(repo, "first")
+    (repo / "a.py").write_text("print(1)\nprint(2)\n")
+    (repo / "b.txt").write_text("b\n")
+    G.stage(repo, ["a.py", "b.txt"])
+    G.commit(repo, "second change")
+
+
+def test_the_log_marks_the_head_local_commits_and_labels(repo):
+    _two_commits(repo)
+    rows = G.log(repo, 10)
+    assert [r["subject"] for r in rows] == ["second change", "first"]
+    assert rows[0]["head"] and not rows[1]["head"] and rows[0]["parents"] == [rows[1]["hash"]] and not rows[0]["merge"]
+    assert any("main" in x for x in rows[0]["refs"]) and rows[0]["has_remote"] is False and rows[0]["pushed"] is False
+    assert rows[0]["email"] == "test@example.org" and len(rows[0]["short"]) >= 7
+    assert len(G.log(repo, 1)) == 1 and len(G.log(repo, 0)) == 1            # at least one, never an error
+
+
+def test_a_commit_tab_has_message_files_and_a_patch(repo):
+    _two_commits(repo)
+    rev = G.log(repo, 1)[0]["hash"]
+    d = G.commit_detail(repo, rev[:10])
+    assert d["subject"] == "second change" and d["hash"] == rev and len(d["parents"]) == 1
+    assert {(f["status"], f["path"]) for f in d["files"]} == {("M", "a.py"), ("A", "b.txt")}
+    assert "+print(2)" in d["patch"] and "+b" in d["patch"]
+    for bad in ("", "xyz", "../../etc", "HEAD; ls", "a" * 41):
+        with pytest.raises(ValueError, match="not a commit id"):
+            G.commit_detail(repo, bad)
+    with pytest.raises(ValueError, match="no such commit"):
+        G.commit_detail(repo, "deadbeef")
+
+
+def test_a_commit_patch_never_shows_a_token(repo):
+    (repo / "n.txt").write_text("hello\n")
+    G.init(repo, "main")
+    ident(repo)
+    G.stage(repo, ["n.txt"])
+    G.commit(repo, "one")
+    (repo / "n.txt").write_text("hello\nurl = https://user:ghp_" + "a" * 36 + "@github.com/x\n")
+    G.stage(repo, ["n.txt"])
+    git(repo, "-c", "user.name=T", "-c", "user.email=t@e.org", "commit", "-m", "two")      # bypass the scan on purpose
+    d = G.commit_detail(repo, G.log(repo, 1)[0]["hash"])
+    assert "ghp_" not in d["patch"]
+
+
+def test_the_file_list_and_file_state(repo):
+    _two_commits(repo)
+    assert G.files(repo)["files"] == [".gitignore", "a.py", "b.txt"] or set(G.files(repo)["files"]) >= {"a.py", "b.txt"}
+    assert G.files(repo, limit=1)["truncated"] is True
+    assert G.file_state(repo, "a.py")["changed"] is False
+    (repo / "a.py").write_text("changed\n")
+    assert G.file_state(repo, "a.py") == {"changed": True, "untracked": False, "staged": False, "unstaged": True}
+    (repo / "new.txt").write_text("x\n")
+    assert G.file_state(repo, "new.txt")["untracked"] is True
+    G.stage(repo, ["a.py"])
+    assert G.file_state(repo, "a.py")["staged"] is True
+    with pytest.raises(ValueError, match="outside"):
+        G.file_state(repo, "../x")

@@ -755,15 +755,16 @@ def main(argv=None):
     s.add_argument("--host", default="127.0.0.1"); s.add_argument("--port", type=int, default=8765)
     s.add_argument("--root", default=".", help="folder whose runs/ subfolder holds run data")
     s.add_argument("--no-window", action="store_true", help="do not open the app-style window (use your own browser)")
+    s.add_argument("--new-instance", action="store_true", help="start another window even if GenoSuv is already running (normally a second start brings the first back)")
     s.add_argument("--workdir", help="working folder for run data (any disk/drive); default: the one saved in ~/.genosuv, else <root>/runs")
-    s.set_defaults(f=lambda a: __import__("genosuv.web", fromlist=["serve"]).serve(a.host, a.port, a.root, not a.no_window, a.workdir))
+    s.set_defaults(f=lambda a: __import__("genosuv.web", fromlist=["serve"]).serve(a.host, a.port, a.root, not a.no_window, a.workdir, a.new_instance))
 
     from . import cli_extra
     cli_extra.register(sp)
     from . import bsapps
     bsapps.register(sp)
     import importlib
-    for _m in ("cli_phylodyn", "cli_denovo", "cli_publish", "cli_epi", "cli_dashboard", "cli_study", "cli_davt"):        # optional-module commands, one file each
+    for _m in ("cli_phylodyn", "cli_denovo", "cli_publish", "cli_epi", "cli_dashboard", "cli_study", "cli_davt", "cli_app"):        # optional-module commands, one file each
         try:
             importlib.import_module(f"{__package__}.{_m}").register(sp)
         except ModuleNotFoundError as _e:

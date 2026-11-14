@@ -282,12 +282,63 @@ def info(repo: str | Path) -> dict:
 
 
 def log(repo, n: int = 30) -> list[dict]:
-    p = run(repo, "log", f"-{int(n)}", "--format=%H%x09%h%x09%s%x09%an%x09%ar", check=False)
+    """Recent commits, newest first, with what the history view colours and shows on hover (after PlasBench's version):
+    head (the commit you are on), pushed (on a remote) or local only, merge commits, and branch/tag labels."""
+    fmt = "%H%x09%h%x09%s%x09%an%x09%ae%x09%ar%x09%aI%x09%P%x09%D"
+    p = run(repo, "log", f"-{max(1, min(int(n), 500))}", f"--format={fmt}", check=False)
+    local = set(run(repo, "rev-list", "HEAD", "--not", "--remotes", check=False).stdout.split())
+    has_remote = bool(run(repo, "remote", check=False).stdout.strip())
+    head = run(repo, "rev-parse", "HEAD", check=False).stdout.strip()
     rows = []
     for line in p.stdout.splitlines():
-        h, s, subj, a, w = (line.split("\t") + ["", "", "", ""])[:5]
-        rows.append({"hash": h, "short": s, "subject": subj, "author": a, "when": w})
+        h, s, subj, a, mail, w, iso, parents, refs = (line.split("\t") + [""] * 9)[:9]
+        par = parents.split()
+        rows.append({"hash": h, "short": s, "subject": subj, "author": a, "email": mail, "when": w, "date": iso,
+                     "parents": par, "merge": len(par) > 1, "head": h == head,
+                     "refs": [r.strip() for r in refs.split(",") if r.strip()],
+                     "pushed": has_remote and h not in local, "has_remote": has_remote})
     return rows
+
+
+def file_state(repo, path: str) -> dict:
+    """One file's state, cheaply (for a diff tab): {changed, staged, unstaged, untracked}."""
+    rel = _inside(repo, path)
+    out = run(repo, "status", "--porcelain=v1", "--untracked-files=all", "--", rel, check=False).stdout
+    line = next((l for l in out.splitlines() if l.strip()), "")
+    if not line:
+        return {"changed": False, "staged": False, "unstaged": False, "untracked": False}
+    x, y = line[0], line[1]
+    return {"changed": True, "untracked": x == "?", "staged": x not in (" ", "?"), "unstaged": (y != " " and x != "?") or x == "?"}
+
+
+def commit_detail(repo, rev: str, limit: int = 400_000) -> dict:
+    """One commit for its own tab: who, when, message, parents, labels, the files it changed and its patch (redacted)."""
+    r = (rev or "").strip()
+    if not re.match(r"^[0-9a-fA-F]{4,40}$", r):
+        raise ValueError("not a commit id")
+    meta = run(repo, "show", "-s", "--format=%H%x00%h%x00%an%x00%ae%x00%aI%x00%ar%x00%P%x00%D%x00%s%x00%b", r, check=False)
+    if meta.returncode != 0:
+        raise ValueError("no such commit")
+    f = (meta.stdout.split("\0") + [""] * 10)[:10]
+    names = run(repo, "show", "--no-color", "--format=", "--name-status", "-M", r, check=False).stdout
+    files_ = []
+    for line in names.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 2:
+            files_.append({"status": parts[0][:1], "path": parts[-1], "from": parts[1] if len(parts) > 2 else ""})
+    patch_text = run(repo, "show", "--no-color", "--no-ext-diff", "--format=", "--patch", "-M", r, check=False).stdout
+    local = set(run(repo, "rev-list", "HEAD", "--not", "--remotes", check=False).stdout.split())
+    return {"hash": f[0], "short": f[1], "author": f[2], "email": f[3], "date": f[4], "when": f[5],
+            "parents": f[6].split(), "refs": [x.strip() for x in f[7].split(",") if x.strip()], "subject": f[8],
+            "body": f[9].strip(), "files": files_, "pushed": f[0] not in local,
+            "patch": redact(patch_text[:limit] + ("\n... (truncated)" if len(patch_text) > limit else ""))}
+
+
+def files(repo, limit: int = 5000) -> dict:
+    """The files git tracks in this repository (read-only `git ls-files`), at most `limit` of them."""
+    p = run(repo, "ls-files", "-z", check=False)
+    names = [n for n in p.stdout.split("\0") if n]
+    return {"files": names[:limit], "total": len(names), "truncated": len(names) > limit}
 
 
 def branches(repo) -> list[dict]:

@@ -508,6 +508,8 @@ def make_handler(root: Path, workdir: str | None = None, use_config: bool = Fals
                                            "<section>Open GenoSuv from the link printed by "
                                            "<code>genosuv serve</code> (or from the GenoSuv window): this "
                                            "address needs the session key that was printed with it.</section>"))
+            if path == "/healthz":                      # public and empty: lets a second start find this window (see running_instance)
+                return self.send(200, b"ok", "text/plain; charset=utf-8")
             if path == "/":
                 return self.send(200, current_page(), cookie=True, no_store=True)
             if path == "/classic":
@@ -768,6 +770,18 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                     return self.jsend(200, {"diff": gitops.diff(repo, (q.get("path") or [""])[0], (q.get("staged") or ["0"])[0] == "1")})
                 if what == "show":
                     return self.jsend(200, {"text": gitops.show(repo, (q.get("rev") or [""])[0])})
+                if what == "commit":                    # one commit for its own tab: message, labels, files changed, patch
+                    try:
+                        return self.jsend(200, gitops.commit_detail(repo, (q.get("rev") or [""])[0]))
+                    except ValueError as e:
+                        return self.jsend(400, {"error": str(e)})
+                if what == "files":                     # what git tracks here (read-only ls-files)
+                    return self.jsend(200, gitops.files(repo))
+                if what == "filestate":                 # one file's state, for a diff tab
+                    try:
+                        return self.jsend(200, gitops.file_state(repo, (q.get("path") or [""])[0]))
+                    except ValueError as e:
+                        return self.jsend(400, {"error": str(e)})
                 if what == "scan":
                     return self.jsend(200, {"findings": gitops.scan_staged(repo)})
                 return self.jsend(404, {"error": "unknown endpoint"})
@@ -1288,28 +1302,85 @@ only: this server has no login and run folders hold patient-level data.</p>"""
     return H
 
 
-def serve(host: str = "127.0.0.1", port: int = 8765, root: str | Path = ".", window: bool = True, workdir: str | None = None):
+def _instance_file() -> Path:
+    return workspace.home_dir() / "server.json"
+
+
+def running_instance(root: str | Path = "."):
+    """The URL of a GenoSuv window already serving this folder, or None. The record holds this session's key, so it is private (0600)."""
+    try:
+        info = json.loads(_instance_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if Path(info.get("root", "")).resolve() != Path(root).resolve():
+        return None
+    try:
+        import urllib.request
+        with urllib.request.urlopen(f"http://127.0.0.1:{int(info['port'])}/healthz", timeout=2) as r:
+            if r.status == 200:
+                return info["url"]
+    except (OSError, ValueError, KeyError):
+        return None
+    return None
+
+
+def startup_checks() -> list:
+    """What this computer has, as plain lines for the console and the session log. Never raises: a failed check is a line, not a crash."""
+    lines = []
+    try:
+        from . import envinfo, installer
+        info = envinfo.detect(fast=True)
+        rec = envinfo.recommend(info)
+        lines.append(f"computer: {info.get('os_label') or info.get('os') or sys.platform}; Python {sys.version.split()[0]}")
+        for k in ("docker", "wsl", "git", "nextflow"):
+            v = info.get(k)
+            if isinstance(v, dict):
+                lines.append(f"{k}: {'found' if v.get('ok') or v.get('installed') or v.get('available') else 'not found'}")
+        if rec and rec.get("summary"):
+            lines.append("advice: " + str(rec["summary"])[:160])
+    except Exception as e:  # noqa: BLE001
+        lines.append(f"computer check could not run ({type(e).__name__})")
+    try:
+        lines.append(f"working folder: {WS.path}" + ("" if WS.available() else "  [NOT AVAILABLE: reconnect the drive or choose another folder]"))
+    except Exception:  # noqa: BLE001
+        pass
+    from . import ncbi
+    lines.append("NCBI key: " + ("set" if ncbi.status().get("set") else "not set (NCBI is asked more slowly)"))
+    return lines
+
+
+def serve(host: str = "127.0.0.1", port: int = 8765, root: str | Path = ".", window: bool = True, workdir: str | None = None,
+          new_instance: bool = False):
     global SERVER_ARGV
     SERVER_ARGV = ["serve", "--host", host, "--port", str(port), "--root", str(root)] + (["--workdir", workdir] if workdir else [])
+    from . import appwindow
+    # One window per folder: a second start (a second click on the desktop icon) brings the first back instead of fighting for the port.
+    existing = None if (new_instance or os.environ.get("GENOSUV_RESTART_TOKEN")) else running_instance(root)
+    if existing:
+        print(f"GenoSuv is already running: {existing}", flush=True)
+        if window:
+            print("opened:", appwindow.open_app_window(existing, workspace.home_dir() / "app_profile"), flush=True)
+        return 0
     handler = make_handler(Path(root), workdir, use_config=True)
     srv = None
+    restarting = bool(os.environ.get("GENOSUV_RESTART_TOKEN"))
     last_err = None
-    for attempt in range(20):                  # after a restart the old process may hold the port for a moment
+    # After a restart the old process may hold the port for a moment: wait for it. Otherwise (another program, or a second GenoSuv that
+    # was asked for the same port) take the next free port instead of stopping.
+    for candidate in ([port] * 20 if restarting else range(port, port + 20)):
         try:
-            srv = ExclusiveHTTPServer((host, port), handler)
+            srv = ExclusiveHTTPServer((host, candidate), handler)
+            port = candidate
             break
         except OSError as e:
             last_err = e
-            if attempt == 19:
-                raise SystemExit(
-                    f"port {port} is already in use: another GenoSuv server (or another program) is "
-                    f"listening on {host}:{port}.\n"
-                    "  * if a GenoSuv window is already open, use that one;\n"
-                    "  * to take over, stop the other server first (Ctrl+C in its window, or end the "
-                    "python process holding the port);\n"
-                    f"  * or start this one elsewhere:  genosuv serve --port {port + 1}\n"
-                    f"({last_err})")
-            time.sleep(0.5)
+            if restarting:
+                time.sleep(0.5)
+    if srv is None:
+        raise SystemExit(f"no free port between {port} and {port + 19} on {host}: {last_err}\n"
+                         "  * if a GenoSuv window is already open, use that one (a second start brings it back);\n"
+                         f"  * or start this one elsewhere:  genosuv serve --port {port + 100}")
+    SERVER_ARGV[SERVER_ARGV.index("--port") + 1] = str(port)        # a restart comes back on the port actually taken
     srv.allow_remote = host not in ("127.0.0.1", "localhost", "::1")
     # A terminal runs commands on this computer. "Anyone who can reach the port" must never
     # also mean "anyone can run code here", so it exists only on a loopback-only server.
@@ -1322,6 +1393,19 @@ def serve(host: str = "127.0.0.1", port: int = 8765, root: str | Path = ".", win
           + ("" if WS.available() else "  [NOT AVAILABLE]") + "); Ctrl+C to stop")
     print("The key in that link is this session's access key: it changes every time the server starts, "
           "and anyone who has it can read this computer's run data.")
+    checks = startup_checks()
+    for line in checks:
+        print("  check:", line)
+    if SLOG:
+        SLOG.event("startup_checks", lines=checks, port=port)
+    if not srv.allow_remote:                                     # the record lets a second start find this window; it holds the key, so it is private
+        try:
+            rec = _instance_file()
+            rec.parent.mkdir(parents=True, exist_ok=True)
+            rec.write_text(json.dumps({"url": url, "port": port, "pid": os.getpid(), "root": str(Path(root).resolve())}), encoding="utf-8")
+            os.chmod(rec, 0o600)
+        except OSError:
+            pass
     if host not in ("127.0.0.1", "localhost", "::1"):
         print("WARNING: this server is listening on a non-loopback address. Access is limited to holders "
               "of the session key printed above, but the connection is unencrypted and the key travels in "
@@ -1334,6 +1418,12 @@ def serve(host: str = "127.0.0.1", port: int = 8765, root: str | Path = ".", win
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        try:
+            if json.loads(_instance_file().read_text(encoding="utf-8")).get("pid") == os.getpid():
+                _instance_file().unlink()
+        except (OSError, ValueError):
+            pass
     if SLOG:
         SLOG.event("server_stop")
     return 0

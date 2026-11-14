@@ -165,3 +165,27 @@ def test_git_defaults_to_the_newest_run_session(tmp_path):
         assert j["repo"].endswith(newer.name), j["repo"]
     finally:
         srv.shutdown()
+
+
+def test_the_commit_files_and_state_endpoints(tmp_path):
+    srv, base = _start(tmp_path)
+    try:
+        repo = tmp_path / "runs" / "r"                       # git works inside the working folder only
+        repo.mkdir(parents=True)
+        (repo / "a.txt").write_text("a\n")
+        gitops.init(repo, "main")
+        gitops.set_identity(repo, "T", "t@example.org", "local")
+        gitops.stage(repo, ["a.txt"])
+        gitops.commit(repo, "one")
+        q = "repo=" + urllib.parse.quote(str(repo))
+        code, log = call(base, f"/api/git/log?{q}&n=5")
+        assert code == 200 and log["log"][0]["head"] is True
+        code, c = call(base, f"/api/git/commit?{q}&rev={log['log'][0]['hash']}")
+        assert code == 200 and c["subject"] == "one" and c["files"][0]["path"] == "a.txt"
+        assert call(base, f"/api/git/commit?{q}&rev=nope")[0] == 400
+        code, f = call(base, f"/api/git/files?{q}")
+        assert code == 200 and f["files"] == [".gitignore", "a.txt"] or "a.txt" in f["files"]
+        assert call(base, f"/api/git/filestate?{q}&path=a.txt")[1]["changed"] is False
+        assert call(base, f"/api/git/filestate?{q}&path=../x")[0] == 400
+    finally:
+        srv.shutdown()
