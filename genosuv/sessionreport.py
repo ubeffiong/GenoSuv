@@ -88,6 +88,59 @@ def when(ts) -> str:
     return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts)) if ts else "-"
 
 
+
+_RUN = Path(".")      # the run being reported on (set by build()), for helpers that are not passed it
+
+
+def _is_pilot(run: Path) -> bool:
+    return ((_json(run / "run_state.json") or {}).get("cfg") or {}).get("mode") == "pilot"
+
+
+def _note_for_pilot(run: Path, level: str, text: str) -> tuple:
+    """A quick test reads only the first tiles, so 'no reads for sample X' or 'no genome passed' is what it is expected to show."""
+    if _is_pilot(run) and level in ("warn", "bad"):
+        return "info", "Expected for a quick test (it reads only the first tiles of the run): " + text[0].lower() + text[1:]
+    return level, text
+
+
+_SHEET_CODE = re.compile(r"^\[(?:ERROR|WARN|INFO)\]\s*([A-Z_]+):")
+
+
+def _repaired_sheet_codes(run: Path, codes: set) -> set:
+    """Sheet problems the pipeline already fixed: the codes that no longer occur when the repaired sheet (the one that runs)
+    is checked against the same RunInfo.xml."""
+    fixed = run / "prepare" / "SampleSheet.fixed.csv"
+    cfg = (_json(run / "run_state.json") or {}).get("cfg") or {}
+    ri = Path(cfg.get("run_dir") or "") / "RunInfo.xml"
+    if not (codes and fixed.exists() and ri.is_file()):
+        return set()
+    try:
+        from . import samplesheet
+        left = {i.code for i in samplesheet.validate(samplesheet.SampleSheet.read(fixed), samplesheet.read_run_info(ri))}
+    except Exception:
+        return set()
+    return codes - left
+
+
+def explain_failure(msg: str) -> str:
+    """Plain-language cause and fix for the failures people actually hit, appended to the raw message."""
+    rules = [
+        (r"invalid choice: 'selftest'|invalid choice: '[a-z-]+' \(choose from",
+         "The container image is older than this version of GenoSuv. Rebuild it (Set up this computer, then Build the GenoSuv container image) and run again."),
+        (r"`q` is not defined|Script compilation failed",
+         "The workflow code had a programming error (fixed in later versions). Update GenoSuv and run again; nothing from your data was affected."),
+        (r"Transaction starting",
+         "Building the container image stopped part-way, usually because the computer ran out of memory while unpacking. Close other programs, "
+         "check the WSL memory limit in Set up this computer, and press Build again: it resumes from the cached steps."),
+        (r"unable to allocate|MemoryError|Cannot allocate memory|Killed",
+         "The computer ran out of memory. Lower the number of workers or CPUs in Settings, close other programs, and resume the run."),
+    ]
+    for rx, text in rules:
+        if re.search(rx, msg or "", re.I):
+            return text
+    return ""
+
+
 def _sec(id_, title, level, summary, blocks):
     return {"id": id_, "title": title, "level": level, "summary": summary, "blocks": blocks}
 
@@ -176,9 +229,17 @@ def _timeline(run: Path, st: dict, slog_dir: Path | None, issues: list) -> dict:
             blocks.append({"type": "table", "columns": ["Step", "Started", "Duration", "Result"], "rows": rows})
         if state in ("failed", "interrupted", "cancelled"):
             msg = _failure_tail(slog_dir, h.get("job"))
-            issues.append({"level": "bad" if state == "failed" else "warn", "text": f"Attempt {n} {state}" + (f" during '{h.get('step')}'" if h.get("step") else "") + (": " + msg if msg else "")})
+            why = explain_failure(msg)
+            later_ok = any(x.get("state") == "done" for x in hist[n:])
+            level = "info" if later_ok else ("bad" if state == "failed" else "warn")
+            issues.append({"level": level, "text": f"Attempt {n} {state}" + (f" during '{h.get('step')}'" if h.get("step") else "")
+                           + (" (resolved: a later attempt completed)" if later_ok else "") + (": " + why if why else (": " + msg if msg else ""))})
+            if later_ok:
+                lv[-1] = "info"
             if msg:
                 blocks.append({"type": "text", "text": msg, "mono": True})
+            if why:
+                blocks.append({"type": "text", "text": why})
     return _sec("timeline", "Timeline", _worst(lv), f"{len(hist)} attempt(s); last: {hist[-1].get('state')}", blocks)
 
 
@@ -200,8 +261,14 @@ def _inputs(run: Path, issues: list) -> dict:
     iss = [l.strip() for l in _text(prep / "samplesheet_issues.txt").splitlines() if l.strip()]
     if iss:
         items = []
+        codes = {m.group(1) for m in (_SHEET_CODE.match(l) for l in iss) if m}
+        fixed_codes = _repaired_sheet_codes(run, codes)
         for l in iss:
             level = "bad" if l.upper().startswith("ERROR") else "warn" if l.upper().startswith("WARN") else "info"
+            m = _SHEET_CODE.match(l)
+            if m and m.group(1) in fixed_codes:
+                items.append({"level": "info", "text": "Repaired automatically (prepare/SampleSheet.fixed.csv is the sheet that runs): " + l})
+                continue
             items.append({"level": level, "text": l})
             if level in ("bad", "warn"):
                 issues.append({"level": "warn", "text": "Sample sheet: " + l[:200]})
@@ -270,7 +337,8 @@ def _side_metrics(side: dict, name: str, summ: dict | None, issues: list) -> lis
     if pu is not None and pu > 10:
         issues.append({"level": "bad" if pu > 25 else "warn", "text": f"{name}: {pu:.1f}% of passing-filter reads could not be assigned to a sample (see unknown barcodes below)."})
     if zero:
-        issues.append({"level": "warn", "text": f"{name}: {len(zero)} sample(s) received no reads" + (": " + ", ".join(zero[:8]) + ("…" if len(zero) > 8 else "") if len(zero) <= 40 else "") + "."})
+        lvl, txt = _note_for_pilot(_RUN, "warn", f"{name}: {len(zero)} sample(s) received no reads" + (": " + ", ".join(zero[:8]) + ("…" if len(zero) > 8 else "") if len(zero) <= 40 else "") + ".")
+        issues.append({"level": lvl, "text": txt})
     if low:
         issues.append({"level": "info", "text": f"{name}: {len(low)} sample(s) have fewer than 1,000 reads."})
     if side.get("unknown"):
@@ -394,16 +462,18 @@ def _pipeline(run: Path, issues: list) -> dict:
                        "rows": [[k, v] for k, v in c_grp.most_common(12)],
                        "note": "data-driven panel groups; do not report these as LASV lineages"})
     if pos and ok90 < 0.5 * len(pos):
-        issues.append({"level": "warn", "text": f"Only {ok90} of {len(pos)} PCR-positive samples reached 90% genome completeness: the run may be too shallow (a quick test uses a fraction of the reads)."})
-    links = [p.name for p in (res / "genosuv_report.html", res / "multiqc_report.html", res / "02_qc" / "multiqc_report.html") if p.exists()]
+        lvl, txt = _note_for_pilot(run, "warn", f"Only {ok90} of {len(pos)} PCR-positive samples reached 90% genome completeness: the run may be too shallow (a quick test uses a fraction of the reads).")
+        issues.append({"level": lvl, "text": txt})
+    links = [p.name for p in (res / "genosuv_report.html", res / "dashboard.html", res / "multiqc_report.html", res / "02_qc" / "multiqc_report.html") if p.exists()]
     if links:
         blocks.append({"type": "text", "text": "Full pipeline report: " + ", ".join(links)})
     # The section level reflects the results, not the mere existence of a table.
     lv = "ok"
     if not c_gs.get("PASS"):
-        lv = "warn"
-        issues.append({"level": "warn", "text": "No genome passed QC in this run: downstream phylogenetics, "
-                                                "clusters and diversity have no sample data to work with."})
+        lv = "info" if _is_pilot(run) else "warn"
+        lvl, txt = _note_for_pilot(run, "warn", "No genome passed QC in this run: downstream phylogenetics, "
+                                                "clusters and diversity have no sample data to work with.")
+        issues.append({"level": lvl, "text": txt})
     elif pos and ok90 < 0.5 * len(pos):
         lv = "warn"
     status = next((p for p in (res / "07_phylo" / "tree_input_status.tsv",) if p.exists()), None)
@@ -440,7 +510,9 @@ def _files(run: Path) -> dict:
 
 # ---------------------------------------------------------------- assembly and output
 def build(run_dir: str | Path, jobs_dir: Path | None = None) -> dict:
+    global _RUN
     run = Path(run_dir)
+    _RUN = run
     st = _json(run / "run_state.json") or {}
     issues: list = []
     sections = [_timeline(run, st, jobs_dir, issues), _inputs(run, issues), _demux_local(run, issues), _demux_illumina(run, issues),

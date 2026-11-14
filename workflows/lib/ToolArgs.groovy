@@ -174,4 +174,46 @@ class ToolArgs {
     // ---------------------------------------------------------------- HyPhy
     static String hyphyMethods(Map p) { pick(p.hyphy_methods, ['fel meme', 'fel', 'meme'], 'fel meme', 'hyphy_methods') }
     static String hyphyP(Map p)       { dec(p.hyphy_pvalue, 0.1, 0.001, 0.5, 'hyphy_pvalue').toPlainString() }
+
+    // ---------------------------------------------------------------- de novo assembly (assembly.nf: DENOVO)
+    static String denovo(Map p) {
+        String when = pick(p.denovo_when, ['divergent', 'all', 'never'], 'divergent', 'denovo_when')
+        String asm  = pick(p.denovo_assembler, ['spades', 'megahit'], 'spades', 'denovo_assembler')
+        BigDecimal mc  = dec(p.denovo_min_completeness, 0.9, 0.1, 1.0, 'denovo_min_completeness')
+        BigDecimal mm  = dec(p.denovo_min_mapped, 0.2, 0.0, 1.0, 'denovo_min_mapped')
+        int ml = num(p.denovo_min_contig, 500, 100, 5000, 'denovo_min_contig')
+        BigDecimal cov = dec(p.denovo_min_cover, 0.5, 0.1, 1.0, 'denovo_min_cover')
+        "--when ${when} --assembler ${asm} --min-completeness ${mc.toPlainString()} --min-mapped ${mm.toPlainString()} --min-contig ${ml} --min-cover ${cov.toPlainString()}"
+    }
+
+    // ---------------------------------------------------------------- epitope and glycosylation (assembly.nf: EPITOPE)
+    static final String HLA_LIST = /^(HLA-)?[ABC]\*?\d{2}:?\d{2,3}(\s*,\s*(HLA-)?[ABC]\*?\d{2}:?\d{2,3})*$/
+    static final String PEPTIDE_LENGTHS = /^\d{1,2}(-\d{1,2})?(,\d{1,2}(-\d{1,2})?)*$/
+
+    /** A program path: only characters that cannot end a quoted shell word; blank = not used. */
+    static String toolPath(value, String name) {
+        String s = value == null ? '' : value.toString().trim()
+        if (s != '' && !(s ==~ /^[A-Za-z0-9_.\/:~+-]{1,200}$/)) throw new IllegalArgumentException("${name}: unexpected characters in the path" as String)
+        s
+    }
+
+    static String epitope(Map p) {
+        String backend = pick(p.epitope_backend, ['auto', 'mhcflurry', 'netmhcpan'], 'auto', 'epitope_backend')
+        String al = p.epitope_alleles == null ? '' : p.epitope_alleles.toString().trim()
+        if (al != '' && !(al ==~ HLA_LIST)) throw new IllegalArgumentException('epitope_alleles: write alleles like HLA-A*02:01 separated by commas' as String)
+        String len = (p.epitope_lengths == null || p.epitope_lengths.toString().trim() == '') ? '8-11' : p.epitope_lengths.toString().trim()
+        if (!(len ==~ PEPTIDE_LENGTHS)) throw new IllegalArgumentException('epitope_lengths: a number or range between 8 and 15' as String)
+        int aff = num(p.epitope_aff_nm, 500, 50, 50000, 'epitope_aff_nm')
+        BigDecimal rk = dec(p.epitope_rank_pct, 2.0, 0.1, 20.0, 'epitope_rank_pct')
+        String np = toolPath(p.epitope_netmhcpan, 'epitope_netmhcpan')
+        def a = ["--backend ${backend}", "--lengths ${len}", "--aff-nm ${aff}", "--rank-pct ${rk.toPlainString()}"]
+        if (al != '') a << "--alleles '${al.replaceAll(/\s+/, '')}'"
+        if (np != '') a << "--netmhcpan '${np}'"
+        a.join(' ')
+    }
+
+    static String glyco(Map p) {
+        String np = toolPath(p.epitope_netnglyc, 'epitope_netnglyc')
+        np == '' ? '' : "--netnglyc '${np}'"
+    }
 }

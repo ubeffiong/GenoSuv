@@ -1,0 +1,28 @@
+# One image per optional tool group (not one huge image: the main image build is already memory-limited).
+#   docker build -f containers/Dockerfile.extras --build-arg GROUP=phylodyn --build-arg ENVFILE=phylodyn.yml -t genosuv-phylodyn:0.1.0 .
+#   groups: phylodyn (BEAST, R, TransPhylo, outbreaker2) | denovo (SPAdes, MEGAHIT) | epitope (MHCflurry) | quarto (Quarto)
+# Each image holds its tools plus python/numpy and GenoSuv itself, because the processes call `genosuv ...`.
+# Set up this computer builds these for you (Set-up window, optional items).
+ARG BASE_IMAGE=mambaorg/micromamba:1.5.8-jammy
+FROM ${BASE_IMAGE}
+ARG GROUP
+ARG ENVFILE
+USER root
+WORKDIR /opt/genosuv
+
+COPY containers/env /tmp/env
+RUN MAMBA_EXTRACT_THREADS=1 MAMBA_DOWNLOAD_THREADS=2 micromamba install -y -n base -f /tmp/env/${ENVFILE} \
+ && MAMBA_EXTRACT_THREADS=1 micromamba install -y -n base -c conda-forge "python>=3.10" numpy \
+ && micromamba clean -a -y
+ENV PATH=/opt/conda/bin:$PATH
+RUN apt-get update && apt-get install -y --no-install-recommends procps && rm -rf /var/lib/apt/lists/*
+
+COPY pyproject.toml README.md /opt/genosuv/
+COPY genosuv /opt/genosuv/genosuv
+RUN pip install --no-deps --no-cache-dir -e /opt/genosuv && genosuv --version
+# outbreaker2 is CRAN-only; MHCflurry needs its 181 MB model set once
+# (exec form: the base image's default shell wrapper cannot run an `if`)
+RUN ["bash", "-c", "if [ \"$GROUP\" = phylodyn ]; then sed -i s/\r$// /tmp/env/install_outbreaker2.sh; bash /tmp/env/install_outbreaker2.sh /opt/conda; fi"]
+RUN ["bash", "-c", "if [ \"$GROUP\" = epitope ]; then MHCFLURRY_DOWNLOADS_DIR=/opt/mhcflurry mhcflurry-downloads fetch models_class1_pan --release 2.3.0; fi"]
+ENV MHCFLURRY_DOWNLOADS_DIR=/opt/mhcflurry
+ENTRYPOINT []

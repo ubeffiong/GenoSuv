@@ -1,0 +1,32 @@
+# Tools for the optional phylodynamic steps: BEAST_SKYGRID and TRANSMISSION (TransPhylo, outbreaker2).
+# Pinned on purpose (see containers/environment.yml for the reason).
+#
+# beagle-lib is pinned to 4.0.1 deliberately: bioconda's 4.2.0 was built with AVX-512 instructions and crashes BEAST with SIGILL on CPUs
+# without them (verified 2026-11-13 on an Intel 13th-gen laptop under WSL2: `vpbroadcastq` EVEX instruction in beagleLoadPlugins).
+# BEAST 1.10's pure-Java fallback cannot replace it ("getSiteLogLikelihoods not implemented"), so there is no way around BEAGLE.
+#
+# outbreaker2 is not on conda-forge or bioconda: it is installed from CRAN into this environment by containers/env/install_outbreaker2.sh
+# (needs the compilers below). Tested 2026-11-13: BEAST 1.10.4 + beagle-lib 4.0.1 + OpenJDK 17.0.18; R 4.5.3, ape 5.8.1, TransPhylo 1.4.5,
+# outbreaker2 1.1.4 (CRAN, built in this environment). The tools were tested in two separate environments (BEAST; R); this combined file was
+# only solved with `micromamba create --dry-run` (220 packages), not built.
+name: genosuv-phylodyn
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  # BEAST 1.10.4 and its likelihood library (BEAST X 10.5.0 is also on bioconda; the XML here was only run with 1.10.4)
+  - beast=1.10.4
+  - beagle-lib=4.0.1
+  - openjdk=17.0.18
+  # R and the transmission-tree packages
+  - r-base=4.5.3
+  - r-ape=5.8_1
+  - r-transphylo=1.4.5
+  - r-coda=0.19_4.1
+  - r-rcpp=1.1.2
+  - r-devtools=2.5.2
+  # compilers: needed to build outbreaker2 from CRAN
+  - gxx_linux-64=16.2.0
+  - gfortran_linux-64=16.2.0
+  - make=4.4.1

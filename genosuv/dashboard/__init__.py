@@ -1,0 +1,115 @@
+"""Analytical dashboards: one self-contained HTML file built from a results folder.
+
+    from genosuv import dashboard
+    page = dashboard.build("run/results", kind="lineage")        # the JSON the page draws (dict)
+    dashboard.write("run/results", "run/results/dashboard.html")   # HTML + the restricted id map beside it
+
+A dashboard is made of *packs* (registered in PACKS): each pack is a set of tabs of panels computed from the results folder. See docs/dashboard_framework.md
+for how to add a pack and a panel, the privacy rules and the JSON contract. The page needs no network and no external file.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from .. import __version__
+from . import common
+from .common import Results
+
+DATA = Path(__file__).resolve().parent.parent / "data" / "dashboard"
+BANNER = "Exploratory: every panel is computed from this run's own files and is not validated on real data unless a validation record says so. A panel without its inputs says what it needs."
+
+
+def _lineage(R, **o):
+    from . import lineage
+    return lineage.build(R, **o)
+
+
+# kind -> builder. A second pack registers itself here: PACKS["assays"] = build_assays
+PACKS = {"lineage": _lineage}
+JS_FILES = {"lineage": "pack_lineage.js"}          # kind -> the pack's JS file in genosuv/data/dashboard/ (concatenated after core.js)
+
+
+def register(kind: str, builder, js_file: str):
+    PACKS[kind] = builder
+    JS_FILES[kind] = js_file
+
+
+# modules that may add a pack. Each either calls dashboard.register(kind, builder, js_file) when imported, or defines a module-level
+#   PACK = {"kind": "assays", "build": build(R, **opts) -> pack dict, "js": "pack_assays.js"}
+OPTIONAL_PACK_MODULES = ("genosuv.dashboard.coverage", "genosuv.dashboard.negatives", "genosuv.dashboard_assays", "genosuv.dashboard.assays", "genosuv.dashboard.evolution", "genosuv.dashboard.outcomes")
+
+
+def _discover():
+    import importlib
+    for name in OPTIONAL_PACK_MODULES:
+        try:
+            m = importlib.import_module(name)
+        except ModuleNotFoundError as e:
+            if e.name and name.startswith(e.name) or e.name == name:
+                continue
+            raise
+        pk = getattr(m, "PACK", None)
+        if isinstance(pk, dict) and pk.get("kind") and pk["kind"] not in PACKS:
+            register(pk["kind"], pk["build"], pk.get("js") or f"pack_{pk['kind']}.js")
+
+
+def kinds() -> list:
+    _discover()
+    return list(PACKS)
+
+
+def _selected(kind: str) -> list:
+    ks = kinds()
+    if kind == "all":
+        return ks
+    want = [k.strip() for k in str(kind).split(",") if k.strip()]
+    bad = [k for k in want if k not in PACKS]
+    if bad:
+        raise ValueError(f"unknown dashboard kind '{bad[0]}' (available: {', '.join(ks)}, all)")
+    return want
+
+
+def build(results_dir, kind: str = "lineage", run_dir=None, generated: str | None = None, **opts) -> dict:
+    """The page payload: {schema, meta, packs: [pack...]}. `opts`: k, geo_level, show_ids (override params_used.json)."""
+    R = Results(results_dir, run_dir, show_ids=opts.pop("show_ids", None), k=opts.pop("k", None), geo_level=opts.pop("geo_level", None))
+    packs = [PACKS[k](R, **opts) for k in _selected(kind)]
+    prof = R.profile
+    meta = {
+        "run": str(R.params.get("run_id") or R.run.name),
+        "pathogen": {"id": prof.id, "name": prof.name, "segments": [{"id": s["id"], "name": s["name"]} for s in prof.segments]},
+        "generated": generated or common.now_text(), "version": __version__, "n_samples": len(R.table), "k": R.k, "geo_level": R.geo_level,
+        "show_ids": R.show_ids, "params_hash": R.params_hash(), "versions": R.versions(), "banner": BANNER,
+        "min_depth": int(common.num(R.params.get("min_depth")) or 10),
+    }
+    return {"schema": common.SCHEMA, "meta": meta, "packs": packs, "_labels": R.labels}
+
+
+def _page(payload: dict, kinds_: list) -> str:
+    tpl = (DATA / "template.html").read_text(encoding="utf-8")
+    css = (DATA / "style.css").read_text(encoding="utf-8")
+    js = (DATA / "core.js").read_text(encoding="utf-8")
+    for k in kinds_:
+        f = DATA / JS_FILES.get(k, f"pack_{k}.js")
+        if f.is_file():
+            js += "\n" + f.read_text(encoding="utf-8")
+    data = {k: v for k, v in payload.items() if not k.startswith("_")}
+    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False, default=str).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    return tpl.replace("/*__CSS__*/", css).replace("/*__JS__*/", js).replace("/*__DATA__*/", blob)
+
+
+def write(results_dir, out=None, kind: str = "lineage", run_dir=None, generated: str | None = None, **opts) -> dict:
+    """Write dashboard.html and (next to it) the RESTRICTED dashboard_id_map.tsv. Returns a small summary."""
+    out = Path(out) if out else Path(results_dir) / "dashboard.html"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    payload = build(results_dir, kind=kind, run_dir=run_dir, generated=generated, **opts)
+    ks = [p["id"] for p in payload["packs"]]
+    out.write_text(_page(payload, ks), encoding="utf-8")
+    labels = payload["_labels"]
+    idmap = out.with_name("dashboard_id_map.tsv")
+    labels.write_id_map(idmap)
+    status: dict = {}
+    for p in payload["packs"]:
+        for pn in p["panels"].values():
+            status[pn["status"]] = status.get(pn["status"], 0) + 1
+    return {"html": str(out), "id_map": str(idmap), "packs": ks, "panels": status, "bytes": out.stat().st_size}

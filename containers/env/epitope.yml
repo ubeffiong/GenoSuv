@@ -1,0 +1,24 @@
+# MHC class I binding prediction for the optional `epitope` step (workflows/modules/assembly.nf: EPITOPE) - open-source MHCflurry.
+# NetMHCpan and NetNGlyc (DTU Health Tech) are licensed programs and are NOT installed by GenoSuv: set their paths in the settings.
+#
+# Versions are those solved and run on 2026-11-13 (WSL2 Ubuntu 24.04, linux-64): tests/test_epitope.py (incl. the real-MHCflurry test) and a
+# Nextflow run of the EPITOPE process passed with exactly these.
+#   micromamba create -p ~/.genosuv/envs/genosuv-epitope -f containers/env/epitope.yml
+#   mhcflurry-downloads fetch models_class1_pan     # 181 MB, once; to ~/.local/share/mhcflurry
+#   pip install -e <repo>
+# Size warning: pip's default torch wheel for Linux bundles CUDA libraries (the verified environment is about 6 GB). A CPU-only torch wheel
+# (pip install torch --index-url https://download.pytorch.org/whl/cpu) is much smaller; it was NOT the variant tested here.
+name: genosuv-epitope
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11.18
+  - pip=26.2.2
+  - numpy=2.4.6
+  - pip:
+      - mhcflurry==2.3.28
+      - mhcgnomes==3.70.3
+      - torch==2.15.0
+      - pandas==3.1.1
+      - scikit-learn==1.9.1

@@ -1,0 +1,19 @@
+# De novo assembly tools for the optional `denovo` step (workflows/modules/assembly.nf: DENOVO).
+# Kept apart from containers/environment.yml: SPAdes pulls a large dependency set and the main image build is memory-limited.
+#
+# Versions are the ones solved and run on 2026-11-13 (WSL2 Ubuntu 24.04, linux-64, micromamba): the genosuv tests
+# tests/test_denovo.py::test_real_assemblers_recover_a_divergent_sample passed with exactly these.
+#   micromamba create -p ~/.genosuv/envs/genosuv-denovo -f containers/env/denovo.yml
+#   pip install -e <repo>            # genosuv itself (the DENOVO process calls `genosuv denovo-run`)
+name: genosuv-denovo
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - python=3.11.18
+  - numpy=2.4.6
+  - spades=4.3.0          # rnaviralSPAdes (--rnaviral) is part of SPAdes 4.x
+  - megahit=1.2.9
+  - minimap2=2.31
+  - samtools=1.25

@@ -1,0 +1,1072 @@
+"""Pack 'lineage': genomic characterisation and lineage (workstream A) - what was sequenced, how complete it is, which lineage or group each genome
+falls in, how diverse and how structured in time and place the set is.
+
+Every panel is computed from the results folder; a panel whose inputs are missing says what it needs (see common.not_assessed). Operational
+thresholds (depth, completeness tiers) come from params_used.json and the pathogen profile and are captioned as operational defaults.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import re
+from collections import Counter, defaultdict
+
+import numpy as np
+
+from .. import distances, genomes, phylo
+from ..seqio import read_fasta
+from . import common as C
+from .common import (insufficient, kpi, mask, not_assessed, num, ok, pool_small, table_of)
+
+TITLE = "Genomic characterisation and lineage"
+RULES = [
+    ("Segment separation", "Segments are never collapsed into one 'genome completeness' number: recovery differs by segment and carries different phylogenetic signal."),
+    ("Lineage or group", "A designation is called a lineage only when the pathogen profile says the labels are curated (or Nextclade/CLASV made the call). Otherwise it is the nearest reference group in the panel, a clustering label that must not be reported as a lineage."),
+    ("Screens, not tests", "Reassortment, recombination and divergence flags are screens. They point at genomes to inspect with independent trees and read-level checks."),
+    ("Operational thresholds", "Depth, completeness tiers and divergence cut-offs are operational defaults of this pipeline, not validated limits. State the values used in anything you report."),
+    ("Small numbers are hidden", "Any place, period or lineage group with fewer than k genomes is pooled and not shown separately; a total is never shown next to a hidden cell it would reveal."),
+    ("Describes the sequences", "Time and place patterns describe the genomes that were sequenced. Places and weeks that sequence more are over-represented; this is not incidence, and not the route of spread."),
+]
+EXPLORATORY = "Exploratory: computed from this run's own files; not validated on real data unless a validation record says so."
+MAX_TREE_TIPS = 700
+
+
+class _S:
+    """Shared, lazily computed inputs for the panels of this pack."""
+
+    def __init__(self, R):
+        self.R = R
+        self.rows = R.table
+        self.k = R.k
+        self.lin_field, self.curated = R.lineage_field()
+        self.cat_name = "Lineage" if self.curated else "Nearest-reference group (not a lineage)"
+        self.by_sample = {r["sample_id"]: r for r in self.rows}
+        self.min_depth = int(num(R.params.get("min_depth")) or 10)
+        self._aln, self._trees, self._screen = {}, {}, None
+        cnt = Counter(self.cat(r) for r in self.rows if self.cat(r) != "Unassigned")
+        self.cats = [c for c, _ in cnt.most_common(7)]
+        self.has_other_cats = len(cnt) > 7
+
+    def cat(self, r) -> str:
+        v = str(r.get(self.lin_field, "") or "").strip()
+        return "Unassigned" if C.blank(v) else v
+
+    def state(self, r) -> str:
+        v = str(r.get("state", "") or "").strip()
+        return "Unknown" if C.blank(v) else v
+
+    def aln(self, seg):
+        if seg not in self._aln:
+            p = self.R.path(f"07_phylo/{seg}.aln.fasta")
+            self._aln[seg] = read_fasta(str(p)) if p.is_file() and p.stat().st_size else {}
+        return self._aln[seg]
+
+    def tree(self, seg):
+        if seg not in self._trees:
+            t = None
+            p = self.R.path(f"07_phylo/{seg}.treefile")
+            if p.is_file() and p.stat().st_size:
+                try:
+                    t = phylo.parse_newick(p.read_text(encoding="utf-8"))
+                except ValueError:
+                    t = None
+            self._trees[seg] = t
+        return self._trees[seg]
+
+    def screen(self):
+        if self._screen is None:
+            self._screen = self.R.tsv("05_genome_qc/lineage_screen.tsv")
+        return self._screen
+
+    def seg_comp(self, r, seg):
+        return num(r.get(f"completeness_{seg}"))
+
+    def sample_of(self, tip: str) -> str:
+        return (tip or "").split("|")[0]
+
+
+def _safe(fn, pid, title):
+    """A panel that fails to compute is reported as not assessed with the reason; it never takes the dashboard down."""
+    def run(S):
+        try:
+            return fn(S)
+        except Exception as e:                                                  # noqa: BLE001 - degrade, say why
+            return not_assessed(pid, title, f"this panel could not be computed from the files found ({type(e).__name__}: {str(e)[:120]})")
+    return run
+
+
+# ================================================================= tab 1: lineage and diversity
+def p_lineage_by_place(S):
+    pid, title = "lineage_by_place", f"{S.cat_name} by state"
+    cap = f"Share of genomes in each {'lineage' if S.curated else 'reference group'}, by state. Click a row to open its detail."
+    if not any(S.state(r) != "Unknown" for r in S.rows):
+        return not_assessed(pid, title, "needs a state for each sample in the sample-information table (metadata column 'state')", "metadata", cap)
+    by: dict = defaultdict(Counter)
+    for r in S.rows:
+        c = S.cat(r)
+        if c != "Unassigned":
+            by[S.state(r)][c] += 1
+    if not by:
+        return not_assessed(pid, title, "no genome has a lineage or group call yet (the genome QC step must call at least one genome)", "step: genome QC", cap)
+    rows, hid = C.compose(by, S.k, "Other states")
+    if not rows:
+        return insufficient(pid, title, sum(sum(v.values()) for v in by.values()), S.k, f"every state has fewer than k={S.k} genomes", cap)
+    cats = [c for c in S.cats if any(c in r["parts"] for r in rows)] + (["Other"] if any("Other" in r["parts"] for r in rows) else [])
+    tab = table_of(["State", "Genomes"] + cats, [[r["group"], r["total"]] + [r["parts"].get(c, 0) for c in cats] for r in rows])
+    return ok(pid, title, cap, type="stackpct", rows=rows, cats=cats, hidden=hid, drill=(S.R.geo_level == "lga"), table=tab,
+              note=f"States with fewer than {S.k} genomes are pooled; categories below {S.k} inside a state are pooled as 'Other'.")
+
+
+def p_tile_map(S):
+    pid, title = "tile_map", "Geographic distribution"
+    cap = "One tile per state, grouped by Nigerian geopolitical zone; colour = the most common category. Tiles are not to scale and are not a map outline."
+    by: dict = defaultdict(Counter)
+    for r in S.rows:
+        c = S.cat(r)
+        by[S.state(r)][c if c != "Unassigned" else "Unassigned"] += 1
+    if not by or set(by) == {"Unknown"}:
+        return not_assessed(pid, title, "needs a state for each sample in the sample-information table", "metadata", cap)
+    rows, hid = C.compose(by, S.k, "Other states")
+    shown = {r["group"]: r for r in rows if not r["pooled"]}
+    pooled_names = {s for s in by if s not in shown and s != "Unknown"}
+    known = {C.canon_state(s): s for s in by if C.canon_state(s)}
+    nigerian = len(known) > 0
+
+    def tile(name, raw=None):
+        raw = raw or name
+        if raw in shown:
+            r = shown[raw]
+            top = max(r["parts"].items(), key=lambda t: t[1])
+            dom = top[0] if top[1] / r["total"] >= 0.5 else "mixed"
+            return {"name": name, "abbr": C.abbr(name), "state": "data", "n": r["total"], "dom": dom, "parts": r["parts"]}
+        if raw in pooled_names:
+            return {"name": name, "abbr": C.abbr(name), "state": "pooled"}
+        return {"name": name, "abbr": C.abbr(name), "state": "none"}
+
+    zones = []
+    if nigerian:
+        for z, names in C.ZONES.items():
+            zones.append({"zone": z, "tiles": [tile(n, known.get(n)) for n in names]})
+        other = [s for s in by if not C.canon_state(s) and s != "Unknown"]
+        if other or "Unknown" in by:
+            zones.append({"zone": "Not matched to a state", "tiles": [tile(s) for s in sorted(other)] + ([tile("Unknown")] if "Unknown" in by else [])})
+    else:
+        names = sorted(by, key=lambda s: -sum(by[s].values()))
+        zones.append({"zone": "Places", "tiles": [tile(s) for s in names]})
+    flat = [t for z in zones for t in z["tiles"] if t["state"] != "none"]
+    tab = table_of(["Place", "Zone", "Genomes", "Most common"], [[t["name"], z["zone"], t.get("n", "<k" if t["state"] == "pooled" else ""), t.get("dom", "")]
+                                                               for z in zones for t in z["tiles"] if t["state"] != "none"])
+    return ok(pid, title, cap, type="tiles", zones=zones, cats=S.cats, table=tab, note=f"Grey tiles hold fewer than {S.k} genomes or were pooled with one that does; their counts are not shown.")
+
+
+def p_lineage_drill(S):
+    pid, title = "lineage_drill", "Detail below the state"
+    cap = "Composition by local government area (LGA) for the selected state."
+    if S.R.geo_level != "lga":
+        return not_assessed(pid, title, "LGA detail is off by default because small areas can identify people; it is shown only when 'Geographic detail in outputs' is set to LGA", "setting: geo_level = lga", cap)
+    out: dict = {}
+    for st in sorted({S.state(r) for r in S.rows}):
+        by: dict = defaultdict(Counter)
+        for r in S.rows:
+            if S.state(r) == st and S.cat(r) != "Unassigned":
+                lg = str(r.get("lga", "") or "").strip()
+                by["Unknown" if C.blank(lg) else lg][S.cat(r)] += 1
+        rows, _ = C.compose(by, S.k, "Other LGAs")
+        if rows and sum(r["total"] for r in rows) >= S.k:
+            out[st] = rows
+    if not out:
+        return insufficient(pid, title, 0, S.k, f"no state has at least {S.k} genomes with an LGA", cap)
+    cats = S.cats + (["Other"] if S.has_other_cats else [])
+    return ok(pid, title, cap, type="drill", states=out, cats=cats,
+              table=table_of(["State", "LGA", "Genomes"] + cats, [[st, r["group"], r["total"]] + [r["parts"].get(c, 0) for c in cats] for st, rs in out.items() for r in rs]))
+
+
+def p_temporal(S):
+    pid, title = "temporal", f"Over time: {S.cat_name.lower()}"
+    cap = "Proportions of each category per sampling period. Shows what was sequenced, which follows sampling effort; not incidence."
+    mons = [(C.month_of(r.get("collection_date", "")), S.cat(r)) for r in S.rows]
+    dated = [(m, c) for m, c in mons if m and c != "Unassigned"]
+    if not dated:
+        return not_assessed(pid, title, "needs collection dates for the samples (metadata column 'collection_date')", "metadata", cap)
+    span = C.span_months([m for m, _ in dated])
+    gran = "month" if span <= 14 else "quarter"
+    by: dict = defaultdict(Counter)
+    for m, c in dated:
+        by[C.period_of(m, gran)][c] += 1
+    periods = sorted(by)
+    kept, pooled, hidden = pool_small({p: sum(by[p].values()) for p in periods}, S.k)
+    shown = [p for p in periods if p in kept]
+    if len(shown) < 3:
+        return insufficient(pid, title, len(shown), 3, f"only {len(shown)} sampling period(s) hold at least {S.k} genomes", cap)
+    rows = []
+    for p in periods:
+        if p in kept:
+            r = C._row(p, by[p], S.k, "Other")
+            rows.append({"label": p, "total": r["total"], "parts": r["parts"]})
+        else:
+            rows.append({"label": p, "hidden": True})
+    cats = [c for c in S.cats if any(c in (r.get("parts") or {}) for r in rows)] + (["Other"] if any("Other" in (r.get("parts") or {}) for r in rows) else [])
+    undated = len(S.rows) - len(dated)
+    return ok(pid, title, cap, type="stackperiod", periods=rows, cats=cats, gran=gran,
+              note=f"{gran.capitalize()}ly periods. Periods with fewer than {S.k} genomes are shown as gaps." + (f" {undated} sample(s) without a date or call are not in this chart." if undated else ""),
+              table=table_of(["Period", "Genomes"] + cats, [[r["label"], r.get("total", "<k")] + [(r.get("parts") or {}).get(c, "") for c in cats] for r in rows]))
+
+
+def p_diversity(S):
+    pid, title = "diversity", "Diversity metrics"
+    cap = "Nucleotide diversity (pi per site) and Tajima's D of the study genomes, per segment."
+    segs = []
+    for seg in S.R.segments:
+        rows = S.R.tsv(f"15_evolution/diversity_{seg}/diversity_groups.tsv")
+        if not rows:
+            continue
+        allr = next((r for r in rows if r.get("group") == "ALL"), None)
+        groups = [{"group": r["group"], "n": int(num(r.get("n")) or 0), "pi": num(r.get("pi_per_site_complete_sites") or r.get("pi_per_site")), "tajima_d": num(r.get("tajima_d"))}
+                  for r in rows if r.get("group") != "ALL" and (num(r.get("n")) or 0) >= S.k]
+        segs.append({"seg": seg, "n": int(num(allr.get("n")) or 0) if allr else None, "pi": num((allr or {}).get("pi_per_site_complete_sites")),
+                     "tajima_d": num((allr or {}).get("tajima_d")), "segregating": num((allr or {}).get("segregating_sites_complete")), "groups": groups})
+    if not segs:
+        return not_assessed(pid, title, "needs the 'Evolution & diversity' step, which needs an alignment of at least 4 genomes that passed QC", "step: tree and evolution", cap)
+    tab = table_of(["Segment", "Group", "n", "pi per site", "Tajima's D"], [[s["seg"], "ALL", s["n"], s["pi"], s["tajima_d"]] for s in segs] +
+                   [[s["seg"], g["group"], g["n"], g["pi"], g["tajima_d"]] for s in segs for g in s["groups"]])
+    return ok(pid, title, cap, type="cards_div", segments=segs, table=tab,
+              note="Tajima's D assumes a randomly mating population of constant size; with clustered outbreak sampling it mostly reflects the sampling. Groups with fewer than k genomes are not listed.")
+
+
+def _tree_payload(S, seg, place_pool):
+    t = S.tree(seg)
+    if not t:
+        return None
+    root, nodes = t
+    tips = [n for n in nodes if not n.children]
+    if len(tips) > MAX_TREE_TIPS:
+        return {"too_many": len(tips)}
+    arr = []
+    for n in nodes:
+        sid = S.sample_of(n.name) if not n.children else ""
+        isref = bool(not n.children and (sid not in S.by_sample or genomes.is_reference_id(n.name)))
+        r = S.by_sample.get(sid) if not isref else None
+        sup = None
+        if n.children and n.name:
+            m = re.match(r"\s*([\d.]+)", n.name)
+            sup = float(m.group(1)) if m else None
+        arr.append([n.parent.idx if n.parent is not None else -1, round(n.length, 7), sup,
+                    (S.R.labels(sid) if r else (n.name.split("|")[0] if isref else None)) if not n.children else None,
+                    (S.cat(r) if r else None) if not n.children else None,
+                    (place_pool.get(S.state(r), "Other") if r else None) if not n.children else None, 1 if isref else 0])
+    return {"nodes": arr, "n_tips": len(tips)}
+
+
+def _place_pool(S):
+    cnt = Counter(S.state(r) for r in S.rows)
+    kept, pooled, hidden = pool_small(dict(cnt), S.k)
+    return {p: (p if p in kept else "Other") for p in cnt}
+
+
+def p_tree(S, shared):
+    pid, title = "tree", "Phylogenetic placement"
+    cap = "Maximum-likelihood tree per segment (IQ-TREE). Study genomes coloured; references grey. Branch lengths are substitutions per site."
+    pool = _place_pool(S)
+    trees = {}
+    for seg in S.R.segments:
+        tp = _tree_payload(S, seg, pool)
+        if tp:
+            trees[seg] = tp
+    shared["trees"] = {k: v for k, v in trees.items() if "nodes" in v}
+    if not trees:
+        return not_assessed(pid, title, "needs a tree: the tree step builds one per segment when at least 4 genomes passed QC (see 07_phylo/tree_input_status.tsv)", "step: tree and evolution", cap)
+    if all("too_many" in v for v in trees.values()):
+        return insufficient(pid, title, max(v["too_many"] for v in trees.values()), MAX_TREE_TIPS, f"too many tips to draw legibly (limit {MAX_TREE_TIPS}); open the .treefile in a tree viewer", cap)
+    rows = []
+    for seg, v in trees.items():
+        for nd in v.get("nodes", []):
+            if nd[3] is not None:
+                rows.append([seg, nd[3], nd[4] or "", nd[5] or "", "reference" if nd[6] else "study"])
+    return ok(pid, title, cap, type="tree", segments=[s for s in trees if "nodes" in trees[s]], cats=S.cats, cat_name=S.cat_name,
+              table=table_of(["Segment", "Tip", S.cat_name, "State", "Kind"], rows),
+              note="Support values, where IQ-TREE wrote them, are on the internal nodes (hover). A tree of near-identical genomes has branches too short to resolve.")
+
+
+def _screen_classes(S):
+    out = []
+    for r in S.screen():
+        toks = [t for t in str(r.get("flag", "")).split(";") if t]
+        out.append((r, toks))
+    return out
+
+
+def p_novelty(S):
+    pid, title = "novelty", "Assignment confidence and novelty"
+    cap = "How firmly each genome is placed on the reference panel (k-mer screen), and, when Nextclade was run, what its QC says."
+    sc = S.screen()
+    if not sc:
+        return not_assessed(pid, title, "needs the genome QC step's lineage screen (05_genome_qc/lineage_screen.tsv)", "step: genome QC", cap)
+    cnt: dict = defaultdict(lambda: Counter())
+    for r, toks in _screen_classes(S):
+        key = "ok" if toks in ([], ["ok"]) else None
+        for t in ([key] if key else toks):
+            cls = t.split(":")[0]
+            cnt[cls][r.get("segment", "?")] += 1
+    labels = {"ok": "Confidently placed", "divergent": "Divergent from every reference", "ambiguous_group": "Ambiguous between two groups", "not_called": "Not called (too incomplete)",
+              "no_reference": "No reference for this segment", "uncurated_panel_labels": "Panel labels are not lineages"}
+    segs = S.R.segments
+    rows = [{"cls": c, "label": labels.get(c, c), "counts": {s: cnt[c][s] for s in segs}} for c in sorted(cnt, key=lambda c: (c != "ok", c))]
+    nc = [S.by_sample[s].get("nextclade_qc", "") for s in S.by_sample]
+    dual = any(not C.blank(x) for x in nc)
+    ncq = Counter(x for x in nc if not C.blank(x))
+    note = ("Nextclade was run: its QC status is listed below, next to the k-mer screen. They are two views, not one verdict." if dual else
+            "Nextclade did not run for this run (needs a Nextclade dataset: settings nextclade_s / nextclade_l or nextclade_auto), so only the k-mer screen is shown. Divergence is therefore not cross-checked.")
+    return ok(pid, title, cap, type="novelty", rows=rows, segments=segs, nextclade=dict(ncq) if dual else None, note=note,
+              table=table_of(["Class"] + segs, [[r["label"]] + [r["counts"][s] for s in segs] for r in rows]))
+
+
+def p_candidates(S):
+    pid, title = "candidates", "Divergent candidates"
+    cap = "Genomes the screen could not place confidently. Candidates for a closer look; not a claim that a new lineage exists."
+    sc = S.screen()
+    if not sc:
+        return not_assessed(pid, title, "needs the genome QC step's lineage screen (05_genome_qc/lineage_screen.tsv)", "step: genome QC", cap)
+    rows = []
+    for r, toks in _screen_classes(S):
+        cls = [t.split(":")[0] for t in toks]
+        sid = S.sample_of(r.get("genome", ""))
+        ncq = S.by_sample.get(sid, {}).get("nextclade_qc", "")
+        if "divergent" in cls or "ambiguous_group" in cls or str(ncq).lower() in ("bad", "mediocre"):
+            rows.append([S.R.labels(sid), r.get("segment", ""), num(r.get("containment")), num(r.get("margin")), ";".join(cls), "" if C.blank(ncq) else ncq])
+    rows.sort(key=lambda x: (x[2] if x[2] is not None else 9, x[0]))
+    return ok(pid, title, cap, type="table", empty_text="No genome was flagged as divergent or ambiguous.",
+              table=table_of(["Genome", "Segment", "k-mer containment", "Margin to runner-up", "Flag", "Nextclade QC"], rows[:60]),
+              note=("Showing the first 60 of %d." % len(rows) if len(rows) > 60 else "Containment is the share of the genome's k-mers found in its nearest reference; low containment with a small margin is what 'divergent' means here."))
+
+
+def p_rarefaction(S):
+    pid, title = "rarefaction", "Sampling effort: lineages and haplotypes recovered"
+    cap = "Distinct categories and distinct sequences as genomes are added in random order (median and 5th to 95th percentile of 200 random orders). A plateau means effort found most of what is there."
+    cats = [(S.cat(r)) for r in S.rows if S.cat(r) != "Unassigned"]
+    if len(cats) < 10:
+        return insufficient(pid, title, len(cats), 10, "needs at least 10 genomes with a call", cap)
+    ids = [r["sample_id"] for r in S.rows if S.cat(r) != "Unassigned"]
+    seg = S.R.segments[0]
+    aln = S.aln(seg)
+    hap = {}
+    for k_, v in aln.items():
+        sid = S.sample_of(k_)
+        if sid in S.by_sample:
+            hap[sid] = v
+    rng = np.random.default_rng(1)
+    catv = [S.cat(S.by_sample[i]) for i in ids]
+    haplo = [hap.get(i) for i in ids]
+    steps = sorted({int(round(x)) for x in np.linspace(1, len(ids), 50)})
+    perms = 200
+    lin = np.zeros((perms, len(steps)))
+    hp = np.zeros((perms, len(steps))) if sum(h is not None for h in haplo) >= 10 else None
+    for p in range(perms):
+        order = rng.permutation(len(ids))
+        seen, seenh, j = set(), set(), 0
+        for pos, idx in enumerate(order, 1):
+            seen.add(catv[idx])
+            if hp is not None and haplo[idx] is not None:
+                seenh.add(haplo[idx])
+            while j < len(steps) and steps[j] == pos:
+                lin[p, j] = len(seen)
+                if hp is not None:
+                    hp[p, j] = len(seenh)
+                j += 1
+    q = lambda a: [[round(float(v), 2) for v in np.percentile(a, pc, axis=0)] for pc in (5, 50, 95)]
+    lo, md, hi = q(lin)
+    out = {"x": steps, "lin": {"lo": lo, "mid": md, "hi": hi}}
+    if hp is not None:
+        l2, m2, h2 = q(hp)
+        out["hap"] = {"lo": l2, "mid": m2, "hi": h2, "segment": seg}
+    tab = table_of(["Genomes", "Categories (median)", "Categories 5th", "Categories 95th"] + (["Haplotypes (median)"] if hp is not None else []),
+                   [[s, md[i], lo[i], hi[i]] + ([m2[i]] if hp is not None else []) for i, s in enumerate(steps)])
+    return ok(pid, title, cap, type="rarefaction", data=out, cat_name=S.cat_name, table=tab,
+              note="A haplotype here is a distinct aligned sequence (including its gaps and Ns), so it counts sequencing gaps as differences; it is a rough count." if hp is not None else "")
+
+
+def p_pairdist(S):
+    pid, title = "pairdist", "Pairwise genetic distance"
+    cap = "Distribution of pairwise p-distances between the study genomes, per segment. A long right tail is a set of divergent genomes."
+    out, stats = {}, {}
+    for seg in S.R.segments:
+        aln = {k_: v for k_, v in S.aln(seg).items() if S.sample_of(k_) in S.by_sample and not genomes.is_reference_id(k_)}
+        if len(aln) < 5:
+            continue
+        ids = sorted(aln)
+        if len(ids) > 500:
+            rng = np.random.default_rng(1)
+            ids = sorted(rng.choice(ids, 500, replace=False).tolist())
+        _, D, _ = distances.pdist(aln, ids)
+        v = D[np.triu_indices(len(ids), 1)]
+        v = v[np.isfinite(v)]
+        if len(v) < 10:
+            continue
+        hi = float(np.percentile(v, 99.9)) or float(v.max()) or 1.0
+        counts, edges = np.histogram(np.clip(v, 0, hi), bins=40, range=(0, hi))
+        out[seg] = {"edges": [round(float(e), 6) for e in edges], "counts": counts.tolist()}
+        stats[seg] = {"n_genomes": len(ids), "pairs": int(len(v)), "median": round(float(np.median(v)), 5), "p95": round(float(np.percentile(v, 95)), 5), "max": round(float(v.max()), 5)}
+    if not out:
+        return not_assessed(pid, title, "needs an alignment of at least 5 study genomes (07_phylo/<segment>.aln.fasta)", "step: tree and evolution", cap)
+    rows = [[seg, round((out[seg]["edges"][i] + out[seg]["edges"][i + 1]) / 2, 5), c] for seg in out for i, c in enumerate(out[seg]["counts"])]
+    return ok(pid, title, cap, type="hist", data=out, stats=stats, table=table_of(["Segment", "Distance (bin centre)", "Pairs"], rows),
+              note="p-distance counts differing sites among sites compared; gaps and Ns are not compared. At most 500 genomes per segment (a fixed random sample) are used.")
+
+
+# ================================================================= tab 2: molecular evolution
+def p_tangle(S, shared):
+    pid, title = "tanglegram", "Segment trees side by side (reassortment screen)"
+    cap = "The same genomes on each segment's tree, joined by a line. Red lines are genomes the S-versus-L neighbour screen flagged. A screen, not a test."
+    segs = S.R.segments
+    if len(segs) < 2:
+        return not_assessed(pid, title, "this pathogen has one segment, so there is nothing to compare", "pathogen profile", cap)
+    tr = shared.get("trees", {})
+    if not all(s in tr for s in segs[:2]):
+        return not_assessed(pid, title, "needs a tree for both segments (each needs at least 4 genomes that passed QC)", "step: tree and evolution", cap)
+    rs = S.R.tsv("15_evolution/reassortment/reassortment_screen.tsv")
+    flagged = sorted({S.R.labels(r["sample"]) for r in rs if str(r.get("flag", "")).lower() not in ("concordant", "")})
+    td = S.R.read_json("15_evolution/reassortment/tree_discordance.json") or {}
+    return ok(pid, title, cap, type="tangle", segments=segs[:2], flagged=flagged, screened=len(rs), rf=td.get("normalised_rf"), table=table_of(
+        ["Genome", "Flag"], [[S.R.labels(r["sample"]), r.get("flag", "")] for r in rs if str(r.get("flag", "")).lower() not in ("concordant", "")]),
+        note=(td.get("note") or "") + (" Normalised Robinson-Foulds distance between the two trees: %s." % td["normalised_rf"] if td.get("normalised_rf") is not None else "") +
+        " Differences between the trees also arise from sampling noise and short branches.")
+
+
+def _gpc(S):
+    muts = S.R.tsv("10_gpc/gpc_mutations.tsv")
+    return muts
+
+
+def _groups_ge_k(S, muts_samples):
+    cnt = Counter(S.cat(S.by_sample[s]) for s in muts_samples if s in S.by_sample and S.cat(S.by_sample[s]) != "Unassigned")
+    return [c for c, n in cnt.most_common() if n >= S.k], cnt
+
+
+def p_gpc_sites(S):
+    pid, title = "gpc_sites", "Gene of interest: substitution frequency by group"
+    cap = "Share of genomes in each group carrying a substitution at the most variable positions of the gene of interest (reference numbering)."
+    muts = _gpc(S)
+    summ = S.R.tsv("10_gpc/gpc_summary.tsv")
+    if not summ:
+        return not_assessed(pid, title, "needs the gene-of-interest step (a reference protein: setting ref_gpc, or 'Gene of interest' for pathogens whose profile has one)", "step: gene of interest", cap)
+    samples = [r["sample"] for r in summ]
+    groups, cnt = _groups_ge_k(S, samples)
+    if not groups:
+        return insufficient(pid, title, max(cnt.values()) if cnt else 0, S.k, f"no group has at least {S.k} genomes with a gene sequence", cap)
+    by_pos: dict = defaultdict(lambda: Counter())
+    ref = {}
+    for m in muts:
+        s = S.by_sample.get(m["sample"])
+        if not s:
+            continue
+        g = S.cat(s)
+        if g in groups:
+            by_pos[int(m["pos"])][g] += 1
+            ref[int(m["pos"])] = m.get("ref", "")
+    if not by_pos:
+        return ok(pid, title, cap, type="heat", rows=[], cols=groups, empty_text="No substitutions against the reference were found.", table=table_of(["Position"], []))
+    tot = {p: sum(c.values()) for p, c in by_pos.items()}
+    top = sorted(tot, key=lambda p: -tot[p])[:30]
+    top.sort()
+    gsize = {g: cnt[g] for g in groups}
+    rows = [{"label": f"{ref.get(p, '')}{p}", "vals": [round(by_pos[p][g] / gsize[g], 3) for g in groups]} for p in top]
+    return ok(pid, title, cap, type="heat", rows=rows, cols=groups, domain=[0, 1], unit="fraction of genomes", table=table_of(["Position"] + groups, [[r["label"]] + r["vals"] for r in rows]),
+              note=f"Groups with fewer than {S.k} genomes are left out. Positions are from the reference protein, not a numbering from the literature.")
+
+
+def _epitope_state(S):
+    muts = _gpc(S)
+    has_table = bool(str(S.R.params.get("epitopes") or "").strip()) or any(not C.blank(m.get("epitope")) for m in muts)
+    return muts, has_table
+
+
+def p_epitope_sites(S):
+    pid, title = "epitope_sites", "Substitutions inside curated epitope sites"
+    cap = "Share of genomes in each group with at least one substitution inside each curated epitope (positions from your epitope table)."
+    muts, has = _epitope_state(S)
+    if not S.R.tsv("10_gpc/gpc_summary.tsv") or not has:
+        return not_assessed(pid, title, "needs the gene-of-interest step and a curated epitope table (setting epitopes); none is bundled because unverified epitope positions would mislead", "setting: epitopes", cap)
+    samples = [r["sample"] for r in S.R.tsv("10_gpc/gpc_summary.tsv")]
+    groups, cnt = _groups_ge_k(S, samples)
+    if not groups:
+        return insufficient(pid, title, max(cnt.values()) if cnt else 0, S.k, f"no group has at least {S.k} genomes", cap)
+    hit: dict = defaultdict(lambda: defaultdict(set))
+    for m in muts:
+        for e in [x for x in str(m.get("epitope", "")).replace(",", ";").split(";") if x.strip()]:
+            s = S.by_sample.get(m["sample"])
+            if s and S.cat(s) in groups:
+                hit[e.strip()][S.cat(s)].add(m["sample"])
+    eps = sorted(hit)
+    rows = [{"label": e, "vals": [round(len(hit[e][g]) / cnt[g], 3) for g in groups]} for e in eps]
+    return ok(pid, title, cap, type="heat", rows=rows, cols=groups, domain=[0, 1], unit="fraction of genomes", empty_text="No substitution fell inside a curated epitope.",
+              table=table_of(["Epitope"] + groups, [[r["label"]] + r["vals"] for r in rows]),
+              note="A substitution inside an epitope is a lead for laboratory testing. It does not show escape, and an empty epitope table would make this panel empty for the wrong reason, which is why it is not drawn without one.")
+
+
+def p_epitope_burden(S):
+    pid, title = "epitope_burden", "Epitope burden per group"
+    cap = "Mean number of substitutions inside curated epitope sites per genome, by group."
+    muts, has = _epitope_state(S)
+    summ = S.R.tsv("10_gpc/gpc_summary.tsv")
+    if not summ or not has:
+        return not_assessed(pid, title, "needs the gene-of-interest step and a curated epitope table (setting epitopes)", "setting: epitopes", cap)
+    groups, cnt = _groups_ge_k(S, [r["sample"] for r in summ])
+    if not groups:
+        return insufficient(pid, title, max(cnt.values()) if cnt else 0, S.k, f"no group has at least {S.k} genomes", cap)
+    per: dict = defaultdict(Counter)
+    for m in muts:
+        if not C.blank(m.get("epitope")):
+            per[m["sample"]]["n"] += 1
+    vals: dict = defaultdict(list)
+    for r in summ:
+        s = S.by_sample.get(r["sample"])
+        if s and S.cat(s) in groups:
+            vals[S.cat(s)].append(per[r["sample"]]["n"])
+    rows = []
+    for g in groups:
+        mean, se = C.sd_se(vals[g])
+        rows.append({"label": g, "n": len(vals[g]), "mean": round(mean, 3), "se": None if se is None else round(se, 3)})
+    return ok(pid, title, cap, type="bars", rows=rows, unit="substitutions per genome", table=table_of(["Group", "Genomes", "Mean", "SE"], [[r["label"], r["n"], r["mean"], r["se"]] for r in rows]),
+              note="More substitutions at epitope sites is a reason to look, not a measure of immune escape.")
+
+
+def p_dnds(S):
+    pid, title = "dnds", "dN/dS by region"
+    cap = "Ratio of non-synonymous to synonymous change per region of the gene of interest. Below 1: purifying selection; above 1: diversifying."
+    rows = S.R.tsv("21_gpc_selection/dnds.tsv")
+    if not rows:
+        return not_assessed(pid, title, "needs the selection step for the gene of interest (it needs at least 2 study sequences and runs after the gene-of-interest step)", "step: gene of interest", cap)
+    out = []
+    for r in rows:
+        v = num(r.get("dn_ds"))
+        out.append({"label": r.get("region", ""), "value": v, "note": r.get("note", ""), "pairs": num(r.get("pairs_used"))})
+    if not any(o["value"] is not None for o in out):
+        return insufficient(pid, title, 0, 1, "dN/dS could not be computed for any region: " + (out[0]["note"] if out else ""), cap)
+    sites = S.R.tsv("21_gpc_selection/selection_summary.tsv")
+    return ok(pid, title, cap, type="bars", rows=[{"label": o["label"], "mean": o["value"], "se": None, "n": o["pairs"]} for o in out if o["value"] is not None],
+              ref=1.0, unit="dN/dS", table=table_of(["Region", "dN/dS", "Pairs", "Note"], [[o["label"], o["value"], o["pairs"], o["note"]] for o in out]),
+              note="A ratio of means over pairs of closely related sequences: with few differences it is unstable. " + ("Site-level selection (HyPhy) is in 21_gpc_selection/." if sites else ""))
+
+
+def p_concord_matrix(S):
+    pid, title = "segment_concordance", "Segment concordance matrix"
+    cap = "Call on the first segment (rows) against the call on the second segment (columns). Off-diagonal cells are reassortment candidates; diagonal is concordant."
+    segs = S.R.segments
+    if len(segs) < 2:
+        return not_assessed(pid, title, "this pathogen has one segment", "pathogen profile", cap)
+    call = defaultdict(dict)
+    for r in S.screen():
+        v = (r.get("lineage") if S.curated else r.get("ref_group")) or ""
+        if not C.blank(v):
+            call[S.sample_of(r.get("genome", ""))][r.get("segment", "")] = v
+    pairs = [(c[segs[0]], c[segs[1]]) for c in call.values() if segs[0] in c and segs[1] in c]
+    if len(pairs) < max(10, S.k):
+        return insufficient(pid, title, len(pairs), max(10, S.k), f"needs genomes called on both {segs[0]} and {segs[1]}", cap)
+    cnt = Counter(pairs)
+    rcats = [c for c, _ in Counter(a for a, _ in pairs).most_common()]
+    ccats = [c for c, _ in Counter(b for _, b in pairs).most_common()]
+    cells = [[mask(cnt[(a, b)], S.k) if cnt[(a, b)] else 0 for b in ccats] for a in rcats]
+    conc = sum(n for (a, b), n in cnt.items() if a == b)
+    return ok(pid, title, cap, type="matrix", rows=rcats, cols=ccats, cells=cells, row_title=f"{segs[0]} call", col_title=f"{segs[1]} call", diag=[[a == b for b in ccats] for a in rcats],
+              concordant=f"{100 * conc / len(pairs):.1f}% of {len(pairs)} genomes", table=table_of([f"{segs[0]} \\ {segs[1]}"] + ccats, [[a] + cells[i] for i, a in enumerate(rcats)]),
+              note=f"Cells with fewer than {S.k} genomes show '<{S.k}'. Totals per row and column are not shown, so a hidden cell cannot be recovered by subtraction.")
+
+
+# ================================================================= tab 3: quality and operations
+def _weak_seg(S):
+    best, bv = None, 2.0
+    for seg in S.R.segments:
+        v = [x for x in (S.seg_comp(r, seg) for r in S.rows) if x is not None]
+        if v and float(np.median(v)) < bv:
+            best, bv = seg, float(np.median(v))
+    return best
+
+
+def p_completeness(S):
+    pid, title = "completeness", f"Per-sample genome completeness (depth at least {S.min_depth}x)"
+    cap = "Completeness of each segment (share of the expected length called). Sorted with the least complete first. Rows are anonymous labels."
+    segs = S.R.segments
+    rows = [r for r in S.rows if any(S.seg_comp(r, s) is not None for s in segs)]
+    if not rows:
+        return not_assessed(pid, title, "needs the genome QC step (completeness per segment in the sample table)", "step: genome QC", cap)
+    weak = _weak_seg(S)
+    rows.sort(key=lambda r: (S.seg_comp(r, weak) if S.seg_comp(r, weak) is not None else -1, S.R.labels(r["sample_id"])))
+    cols = ["Genome"] + [f"{s} completeness" for s in segs] + ["Status", "Reads", "Mapped %"]
+    body = []
+    for r in rows[:400]:
+        tr, mr = num(r.get("total_reads")), num(r.get("mapped_reads"))
+        body.append([S.R.labels(r["sample_id"])] + [None if S.seg_comp(r, s) is None else round(100 * S.seg_comp(r, s), 1) for s in segs] + [r.get("genome_status", ""),
+                     None if tr is None else int(tr), None if not tr or mr is None else round(100 * mr / tr, 1)])
+    return ok(pid, title, cap, type="table", bars=list(range(1, 1 + len(segs))), bar_max=100, table=table_of(cols, body),
+              note=(f"Showing the {len(body)} least complete of {len(rows)}. " if len(rows) > 400 else "") + f"The depth threshold ({S.min_depth}x) is an operational default of this pipeline, not a validated limit.")
+
+
+def _ct_for(S, seg, segs):
+    col = {"S": "ct_gpc", "L": "ct_l"}.get(seg) if len(segs) > 1 else None
+    cols = [col] if col else ["ct_gpc", "ct_l"]
+    for c in cols:
+        if any(num(r.get(c)) is not None for r in S.rows):
+            return c
+    return None
+
+
+def _spearman(x, y):
+    if len(x) < 5:
+        return None
+    rx, ry = (np.argsort(np.argsort(np.asarray(v))) for v in (x, y))
+    return float(np.corrcoef(rx, ry)[0, 1]) if np.std(rx) and np.std(ry) else None
+
+
+def p_ct(S):
+    pid, title = "ct_scatter", "Completeness against diagnostic Ct"
+    cap = "Each dot is one genome: Ct value (a higher Ct means less virus) against the share of the segment called."
+    segs = S.R.segments
+    out, tab = {}, []
+    for seg in segs:
+        c = _ct_for(S, seg, segs)
+        if not c:
+            continue
+        pts = [(num(r.get(c)), S.seg_comp(r, seg), r.get("genome_status", "")) for r in S.rows]
+        pts = [p for p in pts if p[0] is not None and p[1] is not None]
+        if len(pts) >= 8:
+            out[seg] = {"ct_col": c, "points": [[round(a, 2), round(b, 4), s] for a, b, s in pts], "rho": _spearman([p[0] for p in pts], [p[1] for p in pts]), "n": len(pts)}
+            tab += [[seg, c, a, round(b, 4), s] for a, b, s in pts]
+    if not out:
+        return not_assessed(pid, title, "needs Ct values (columns ct_gpc / ct_l in the sample-information table) for at least 8 genomes", "metadata", cap)
+    return ok(pid, title, cap, type="scatter", segments=out, table=table_of(["Segment", "Ct column", "Ct", "Completeness", "Status"], tab),
+              note="Spearman rho is a rank correlation over these genomes. Ct is assay-specific and not comparable across assays or laboratories.")
+
+
+def p_clock(S):
+    pid, title = "temporal_signal", "Temporal signal: root-to-tip regression"
+    cap = "Does genetic distance from the root grow with sampling date? This decides whether a dated (time-scaled) analysis is justified at all."
+    out = {}
+    for seg in S.R.segments:
+        js = S.R.read_json(f"22_phylo_signal/clock_{seg}/clock_signal.json")
+        tips = S.R.tsv(f"22_phylo_signal/clock_{seg}/clock_tips.tsv")
+        if not js:
+            continue
+        pts = [[round(num(t["date"]) * 12) / 12, round(num(t["root_to_tip"]), 6)] for t in tips if num(t.get("date")) is not None and num(t.get("root_to_tip")) is not None]
+        out[seg] = {"points": pts, "verdict": js.get("verdict", ""), "r": js.get("r"), "r2": js.get("r2"), "p": js.get("p_randomisation"), "rate": js.get("rate_subs_per_site_per_year"),
+                    "span_years": js.get("date_span_years"), "n": js.get("n_tips"), "caveat": js.get("caveats", "")}
+    if not out:
+        return not_assessed(pid, title, "needs a tree with collection dates for at least 10 genomes (the 'Evolution & diversity' step writes this to 22_phylo_signal)", "step: tree and evolution", cap)
+    def plain(o):
+        v = o["verdict"]
+        if v == "TEMPORAL_SIGNAL":
+            return "Temporal signal found in this tree: a dated analysis may be worth trying. The rate is a rough guide, not an estimate."
+        return "No dated analysis is justified by this tree (%s). Treat any dated estimate from these data as the model's prior, not as a finding." % (v.replace("_", " ").lower() or "no verdict")
+    for o in out.values():
+        o["plain"] = plain(o)
+    rows = [[seg, o["verdict"], o["n"], o["r"], o["r2"], o["p"], o["rate"], o["span_years"]] for seg, o in out.items()]
+    return ok(pid, title, cap, type="clock", segments=out, table=table_of(["Segment", "Verdict", "Tips", "r", "R2", "Randomisation p", "Rate (subs/site/yr)", "Date span (yr)"], rows),
+              note="Dates are shown to the month. Tips share ancestry, so R2 describes the pattern; only the randomisation p-value tests it.")
+
+
+def p_method(S):
+    pid, title = "method_perf", "What predicts a complete genome"
+    weak = _weak_seg(S)
+    cap = f"Mean {weak or ''} completeness (with one standard error) by batch, Ct band and sample characteristic. For laboratory optimisation."
+    if not weak:
+        return not_assessed(pid, title, "needs the genome QC step", "step: genome QC", cap)
+    rows = [r for r in S.rows if S.seg_comp(r, weak) is not None]
+    if len(rows) < 10:
+        return insufficient(pid, title, len(rows), 10, "needs at least 10 genomes with a completeness value", cap)
+    ctc = _ct_for(S, weak, S.R.segments)
+
+    def ctb(r):
+        v = num(r.get(ctc)) if ctc else None
+        return None if v is None else ("Ct 25 or lower" if v <= 25 else "Ct 25 to 30" if v <= 30 else "Ct above 30")
+    fields = [("Batch (sequencing run)", lambda r: r.get("sequencing_run", "")), ("Ct band", ctb), ("PCR result", lambda r: r.get("result", "")), ("Sex", lambda r: r.get("sex", ""))]
+    charts, tab = [], []
+    for name, fn in fields:
+        g: dict = defaultdict(list)
+        for r in rows:
+            v = fn(r)
+            if v is not None and not C.blank(v):
+                g[str(v)].append(S.seg_comp(r, weak))
+        if len(g) < 2:
+            continue
+        kept, pooled, hidden = pool_small({k_: len(v) for k_, v in g.items()}, S.k)
+        out = []
+        for lab in sorted(kept, key=lambda x: -kept[x]):
+            m, se = C.sd_se(g[lab])
+            out.append({"label": lab, "n": kept[lab], "mean": round(100 * m, 2), "se": None if se is None else round(100 * se, 2)})
+        if pooled:
+            vals = [x for h in hidden for x in g[h]]
+            m, se = C.sd_se(vals)
+            out.append({"label": "Other", "n": pooled, "mean": round(100 * m, 2), "se": None if se is None else round(100 * se, 2)})
+        if len(out) >= 2:
+            charts.append({"title": name, "rows": out})
+            tab += [[name, o["label"], o["n"], o["mean"], o["se"]] for o in out]
+    if not charts:
+        return not_assessed(pid, title, "needs at least one grouping column (sequencing_run, Ct values, result or sex) with two or more groups of at least k genomes", "metadata", cap)
+    return ok(pid, title, cap, type="barsgrid", charts=charts, unit=f"{weak} completeness, %", table=table_of(["Factor", "Group", "n", "Mean %", "SE %"], tab),
+              note=f"Groups with fewer than {S.k} genomes are pooled as 'Other'. Differences between groups are not adjusted for each other (Ct and batch overlap).")
+
+
+def p_depth(S):
+    pid, title = "depth_profile", "Where along the genome positions are called"
+    cap = f"Share of positions called (read depth at least {S.min_depth}x; lower-depth positions are N) in 50 bins along each segment: median and middle half of genomes."
+    path = S.R.path("05_genome_qc/all_consensus.fasta")
+    if not path.is_file() or path.stat().st_size == 0:
+        return not_assessed(pid, title, "needs the consensus genomes (05_genome_qc/all_consensus.fasta)", "step: consensus", cap)
+    seqs = read_fasta(str(path))
+    out = {}
+    for seg in S.R.segments:
+        rows = []
+        for k_, v in seqs.items():
+            if not k_.endswith("|" + seg) or S.sample_of(k_) not in S.by_sample or len(v) < 100:
+                continue
+            a = np.frombuffer(v.upper().encode(), dtype=np.uint8)
+            called = np.isin(a, np.frombuffer(b"ACGT", dtype=np.uint8)).astype(float)
+            edges = np.linspace(0, len(a), 51).astype(int)
+            rows.append([called[edges[i]:edges[i + 1]].mean() if edges[i + 1] > edges[i] else np.nan for i in range(50)])
+        if len(rows) >= 3:
+            m = np.array(rows)
+            out[seg] = {"n": len(rows), "lo": [round(float(x), 3) for x in np.nanpercentile(m, 25, axis=0)], "mid": [round(float(x), 3) for x in np.nanpercentile(m, 50, axis=0)],
+                        "hi": [round(float(x), 3) for x in np.nanpercentile(m, 75, axis=0)]}
+    if not out:
+        return insufficient(pid, title, 0, 3, "needs at least 3 consensus genomes for a segment", cap)
+    tab = table_of(["Segment", "Bin", "25th", "Median", "75th"], [[s, i + 1, o["lo"][i], o["mid"][i], o["hi"][i]] for s, o in out.items() for i in range(50)])
+    return ok(pid, title, cap, type="profile", segments=out, table=tab,
+              note="Computed from the consensus: a position is 'called' when it is A, C, G or T. It shows where dropout happens; it is not a read-depth plot (the depth files are not part of the published results).")
+
+
+# ================================================================= tab 4: place and time
+def p_growth(S):
+    pid, title = "growth", "Category growth rates"
+    cap = "Change in each category's share over time as the slope of a logistic regression (log-odds per year) with a 95% interval."
+    mins = max(10, S.k)
+    pts = [(C.month_of(r.get("collection_date", "")), S.cat(r)) for r in S.rows]
+    pts = [(m, c) for m, c in pts if m and c != "Unassigned"]
+    if len(pts) < 2 * mins:
+        return insufficient(pid, title, len(pts), 2 * mins, "needs dated genomes with a call", cap)
+    span = C.span_months([m for m, _ in pts])
+    gran = "month" if span <= 14 else "quarter"
+    per: dict = defaultdict(Counter)
+    for m, c in pts:
+        per[C.period_of(m, gran)][c] += 1
+    periods = sorted(per)
+    if len(periods) < 4:
+        return insufficient(pid, title, len(periods), 4, "needs genomes from at least 4 sampling periods", cap)
+    xs = [C.decimal_year(p + "-01" if gran == "month" else f"{p[:4]}-{(int(p[-1]) - 1) * 3 + 2:02d}") for p in periods]
+    tot = np.array([sum(per[p].values()) for p in periods], float)
+    rows, tab = [], []
+    cnt = Counter(c for _, c in pts)
+    for c, n in cnt.most_common(8):
+        if n < mins or len(pts) - n < mins:
+            continue
+        kk = np.array([per[p][c] for p in periods], float)
+        if (kk > 0).sum() < 3 and ((tot - kk) > 0).sum() < 3:
+            continue
+        f = C.logistic(xs, kk, tot)
+        if f:
+            rows.append({"label": c, "n": n, "slope": round(f["slope"], 3), "lo": round(f["lo"], 3), "hi": round(f["hi"], 3)})
+            tab.append([c, n, round(f["slope"], 3), round(f["lo"], 3), round(f["hi"], 3)])
+    if not rows:
+        return insufficient(pid, title, len(cnt), 1, f"no category has at least {mins} genomes, a spread over at least 3 periods and at least {mins} genomes outside it", cap)
+    return ok(pid, title, cap, type="forest", rows=rows, unit="log-odds per year", table=table_of(["Category", "Genomes", "Slope", "Lower", "Upper"], tab),
+              note=f"Exploratory: a logistic fit of one category against all others over {gran}ly periods, needing at least {mins} genomes on each side. It measures change in what was sequenced, which follows sampling; "
+                   "intervals ignore clustering of near-identical genomes and are too narrow when outbreaks drive the counts. Positive = share rising.")
+
+
+def _read_case_counts(S):
+    import pathlib
+    p = str(S.R.params.get("case_counts") or "").strip()
+    if not p:
+        return None
+    path = pathlib.Path(p)
+    if not path.is_file():
+        for base in (S.R.run, S.R.res):
+            if (base / p).is_file():
+                path = base / p
+    if not path.is_file():
+        return None
+    txt = path.read_text(encoding="utf-8-sig", errors="replace")
+    d = "\t" if txt.count("\t") > txt.count(",") else ","
+    return list(csv.DictReader(io.StringIO(txt), delimiter=d))
+
+
+def p_cases(S):
+    pid, title = "cases_vs_seq", "Sampling coverage against reported cases"
+    cap = "Genomes sequenced per period (bars) against reported cases (line), and the share of cases that were sequenced."
+    cc = _read_case_counts(S)
+    if cc is None:
+        return not_assessed(pid, title, "needs a case-count file (CSV or TSV with columns date and cases): setting case_counts. The sample table is not a count of cases", "setting: case_counts", cap)
+    cases: Counter = Counter()
+    for r in cc:
+        m = C.month_of(r.get("date", ""))
+        v = num(r.get("cases"))
+        if m and v is not None:
+            cases[m] += v
+    seq = Counter(C.month_of(r.get("collection_date", "")) for r in S.rows)
+    seq.pop(None, None)
+    if not cases or not seq:
+        return insufficient(pid, title, len(cases), 3, "the case file or the sample dates have no usable months", cap)
+    span = C.span_months(list(cases) + list(seq))
+    gran = "month" if span <= 14 else "quarter"
+    pc: Counter = Counter()
+    ps: Counter = Counter()
+    for m, v in cases.items():
+        pc[C.period_of(m, gran)] += v
+    for m, v in seq.items():
+        ps[C.period_of(m, gran)] += v
+    periods = sorted(set(pc) | set(ps))
+    kept, pooled, hidden = pool_small({p: int(ps.get(p, 0)) for p in periods if ps.get(p)}, S.k)
+    rows = [{"label": p, "seq": (ps[p] if p in kept else None), "cases": pc.get(p), "frac": (round(ps[p] / pc[p], 3) if p in kept and pc.get(p) else None)} for p in periods]
+    return ok(pid, title, cap, type="casesseq", rows=rows, gran=gran, table=table_of(["Period", "Genomes", "Cases", "Share sequenced"],
+              [[r["label"], r["seq"] if r["seq"] is not None else "<k", r["cases"], r["frac"]] for r in rows]),
+              note=f"Periods with fewer than {S.k} genomes show no bar. A low share sequenced means the genomes may not represent the cases.")
+
+
+def p_migration(S):
+    pid, title = "migration", "Movement between places on the tree (expected changes)"
+    cap = "Expected number of place changes along the tree between each pair of states, from a discrete-trait reconstruction. Diagonal omitted."
+    best = None
+    for seg in S.R.segments:
+        tr = S.R.tsv(f"22_phylogeo/{seg}_phylogeo_transitions.tsv")
+        if tr:
+            best = (seg, tr)
+            break
+    if not best:
+        return not_assessed(pid, title, "needs the phylogeography step (setting run_phylogeo) and a tree with at least 4 genomes", "setting: run_phylogeo", cap)
+    seg, tr = best
+    summ = (S.R.tsv(f"22_phylogeo/{seg}_phylogeo_summary.tsv") or [{}])[0]
+    tips = {}
+    for part in str(summ.get("tips_per_state", "")).split(";"):
+        if "=" in part:
+            a, b = part.rsplit("=", 1)
+            tips[a] = int(num(b) or 0)
+    places = sorted({r["from"] for r in tr} | {r["to"] for r in tr})
+    keep = [p for p in places if tips.get(p, S.k) >= S.k]
+    if len(keep) < 2:
+        return insufficient(pid, title, len(keep), 2, f"fewer than two places have at least {S.k} sequences", cap)
+    idx = {p: i for i, p in enumerate(keep)}
+    M = [[None] * len(keep) for _ in keep]
+    for r in tr:
+        if r["from"] in idx and r["to"] in idx and r["from"] != r["to"]:
+            M[idx[r["from"]]][idx[r["to"]]] = round(num(r.get("expected_changes")) or 0, 2)
+    st = (S.R.tsv(f"22_phylogeo/{seg}_phylogeo_status.tsv") or [{}])[0]
+    return ok(pid, title, cap, type="matrix", rows=keep, cols=keep, cells=M, row_title="From", col_title="To", numeric=True, segment=seg,
+              interpretation=summ.get("interpretation", ""), caveat=st.get("caveat", ""), table=table_of(["From \\ To"] + keep, [[p] + [v if v is not None else "" for v in M[i]] for i, p in enumerate(keep)]),
+              note=f"From the {seg} tree. States with fewer than {S.k} sequences are left out. This describes the sampled sequences; an over-sampled state is favoured as the source, and direction is not the route of spread.")
+
+
+def p_mantel(S):
+    pid, title = "mantel", "Do genetically close genomes come from the same place?"
+    cap = "Mean genetic distance between genomes from the same state against from different states, with the Mantel test of distance against place."
+    out = {}
+    for seg in S.R.segments:
+        js = S.R.read_json(f"22_phylo_signal/mantel_{seg}.json")
+        if not js:
+            continue
+        aln = {k_: v for k_, v in S.aln(seg).items() if S.sample_of(k_) in S.by_sample and not genomes.is_reference_id(k_)}
+        within = between = None
+        if len(aln) >= 5:
+            ids = sorted(aln)[:500]
+            _, D, _ = distances.pdist(aln, ids)
+            pl = [S.state(S.by_sample[S.sample_of(i)]) for i in ids]
+            same = np.array([[a == b and a != "Unknown" for b in pl] for a in pl])
+            diff = np.array([[a != b and "Unknown" not in (a, b) for b in pl] for a in pl])
+            iu = np.triu_indices(len(ids), 1)
+            ok_ = np.isfinite(D)
+            w, b_ = D[iu][same[iu] & ok_[iu]], D[iu][diff[iu] & ok_[iu]]
+            within = round(float(w.mean()), 5) if len(w) else None
+            between = round(float(b_.mean()), 5) if len(b_) else None
+        out[seg] = {"r": js.get("r"), "p_one": js.get("p_one_sided"), "p_two": js.get("p_two_sided"), "n": js.get("n"), "pairs": js.get("pairs"), "method": js.get("method"),
+                    "kind": js.get("distance_kind"), "within": within, "between": between, "caveat": js.get("caveat", "")}
+    if not out:
+        return not_assessed(pid, title, "needs the 'Evolution & diversity' step with places in the metadata (it writes 22_phylo_signal/mantel_<segment>.json)", "step: tree and evolution", cap)
+    return ok(pid, title, cap, type="mantel", segments=out, table=table_of(["Segment", "r", "p (one-sided)", "Genomes", "Mean distance, same place", "Mean distance, different place"],
+              [[s, o["r"], o["p_one"], o["n"], o["within"], o["between"]] for s, o in out.items()]), note="Association, not a process: clusters of near-identical genomes and sampling that follows cases can create or hide it.")
+
+
+# ================================================================= tab 5: metadata and QC
+def p_metadata(S):
+    pid, title = "metadata_completeness", "Metadata completeness"
+    cap = "Share of sequenced records with each field filled in. Fields below 80% are flagged."
+    fields = [("age", "Age"), ("sex", "Sex"), ("state", "State"), ("lga", "LGA"), ("onset_date", "Onset date"), ("collection_date", "Collection date"), ("ct_gpc", "Ct (GPC)"), ("ct_l", "Ct (L)"),
+              ("outcome", "Outcome"), ("result", "PCR result"), ("sequencing_date", "Sequencing date")]
+    n = len(S.rows)
+    if not n:
+        return not_assessed(pid, title, "needs the sample table (step: summary)", "step: summary", cap)
+    rows = []
+    for col, lab in fields:
+        if col not in S.rows[0]:
+            continue
+        filled = sum(1 for r in S.rows if not C.blank(r.get(col)))
+        rows.append({"label": lab, "value": round(100 * filled / n, 1), "n": filled})
+    return ok(pid, title, cap, type="barspct", rows=rows, threshold=80, table=table_of(["Field", "Filled %", "Records"], [[r["label"], r["value"], r["n"]] for r in rows]),
+              note=f"Out of {n} records. Counted as missing: blank, NA, unknown.")
+
+
+def p_tiers(S):
+    pid, title = "quality_tiers", "Quality tier distribution"
+    prof = S.R.profile
+    pf, pa = float(getattr(prof, "pass_frac", 0.9) or 0.9), float(getattr(prof, "partial_frac", 0.7) or 0.7)
+    cap = f"Genomes grouped by completeness per segment: tier 1 at least {pf:.0%}, tier 2 at least {pa:.0%}, tier 3 some sequence, tier 4 none. Operational cut-offs from the pathogen profile, not validated limits."
+    segs = S.R.segments
+    if not any(S.seg_comp(r, s) is not None for r in S.rows for s in segs):
+        return not_assessed(pid, title, "needs the genome QC step", "step: genome QC", cap)
+    labels = ["Tier 1", "Tier 2", "Tier 3", "Tier 4"]
+    out = {s: Counter() for s in segs}
+    for r in S.rows:
+        for s in segs:
+            v = S.seg_comp(r, s)
+            v = 0.0 if v is None else v
+            out[s]["Tier 1" if v >= pf else "Tier 2" if v >= pa else "Tier 3" if v > 0 else "Tier 4"] += 1
+    return ok(pid, title, cap, type="tiers", labels=labels, segments=segs, counts={s: [out[s][t] for t in labels] for s in segs},
+              table=table_of(["Segment"] + labels, [[s] + [out[s][t] for t in labels] for s in segs]), note="Tier 1 supports confident placement on a tree; tier 4 does not.")
+
+
+def p_cross_tool(S):
+    pid, title = "cross_tool", "Cross-tool lineage concordance"
+    cap = "Agreement between Nextclade's clade and the k-mer screen's call, genome by genome."
+    both = [(r.get("nextclade_clade", ""), S.cat(r)) for r in S.rows if not C.blank(r.get("nextclade_clade"))]
+    if not both:
+        return not_assessed(pid, title, "needs Nextclade calls: a Nextclade dataset for the pathogen (settings nextclade_s / nextclade_l, or nextclade_auto)", "setting: nextclade_auto", cap)
+    if len(both) < max(10, S.k):
+        return insufficient(pid, title, len(both), max(10, S.k), "needs genomes with both a Nextclade and a screen call", cap)
+    cnt = Counter(both)
+    a_cats = [c for c, _ in Counter(a for a, _ in both).most_common(10)]
+    b_cats = [c for c, _ in Counter(b for _, b in both).most_common(10)]
+    agree = sum(n for (a, b), n in cnt.items() if str(a).strip().upper() == str(b).strip().upper())
+    cells = [[mask(cnt[(a, b)], S.k) if cnt[(a, b)] else 0 for b in b_cats] for a in a_cats]
+    return ok(pid, title, cap, type="matrix", rows=a_cats, cols=b_cats, cells=cells, row_title="Nextclade clade", col_title="k-mer screen call", diag=[[str(a).strip().upper() == str(b).strip().upper() for b in b_cats] for a in a_cats],
+              concordant=f"{100 * agree / len(both):.1f}% of {len(both)} genomes (exact label match)", table=table_of(["Nextclade \\ screen"] + b_cats, [[a] + cells[i] for i, a in enumerate(a_cats)]),
+              note="Labels from two tools use different naming, so a mismatch can be a naming difference. Discordant calls need review by a person.")
+
+
+def p_qc_fail(S):
+    pid, title = "qc_fail", "Why genomes did not reach the completeness cut-off"
+    cap = "Each genome that fell short is counted once under its first limiting reason: no usable reads, reads that did not map, low depth, or sequence recovered but incomplete."
+    prof = S.R.profile
+    pf = float(getattr(prof, "pass_frac", 0.9) or 0.9)
+    segs = S.R.segments
+    fails = []
+    for r in S.rows:
+        known = [c for c in (S.seg_comp(r, s) for s in segs) if c is not None]
+        if not known or min(known) < pf:
+            fails.append(r)
+    if not any(S.seg_comp(r, s) is not None for r in S.rows for s in segs):
+        return not_assessed(pid, title, "needs the genome QC step", "step: genome QC", cap)
+    if not fails:
+        return ok(pid, title, cap, type="barspct", rows=[], empty_text="Every genome reached the cut-off.", table=table_of(["Reason", "Genomes"], []))
+    cnt: Counter = Counter()
+    for r in fails:
+        tr, mr = num(r.get("total_reads")), num(r.get("mapped_reads"))
+        depth = num(r.get("mean_depth_total_region"))
+        if tr is not None and tr < 1000:
+            cnt["Fewer than 1,000 reads"] += 1
+        elif tr and mr is not None and mr / tr < 0.01:
+            cnt["Almost no reads mapped (under 1%)"] += 1
+        elif depth is not None and depth < S.min_depth:
+            cnt[f"Mean depth below {S.min_depth}x"] += 1
+        elif tr and mr is not None and mr / tr < 0.2:
+            cnt["Few reads mapped (under 20%)"] += 1
+        else:
+            cnt["Reads mapped but sequence is incomplete"] += 1
+    rows = [{"label": k_, "value": v, "n": v} for k_, v in cnt.most_common()]
+    return ok(pid, title, cap, type="barsn", rows=rows, table=table_of(["Reason", "Genomes"], [[r["label"], r["value"]] for r in rows]),
+              note=f"{len(fails)} of {len(S.rows)} genomes fell short on at least one segment. Reasons are read from read counts and depth in the sample table; the limits (1,000 reads, 1%, 20%, {S.min_depth}x) are operational defaults.")
+
+
+# ================================================================= optional-module cards
+def _module(S, pid, title, folder, setting, tables, texts, cap, step):
+    d = S.R.path(folder)
+    if not d.is_dir() or not any(d.iterdir()):
+        return not_assessed(pid, title, f"the optional step '{step}' was not run for this run", f"setting: {setting}", cap)
+    files = []
+    for pat in tables:
+        for p in sorted(d.glob(pat))[:3]:
+            rows = S.R.tsv(f"{folder}/{p.name}")
+            if rows:
+                cols = list(rows[0])[:9]
+                files.append({"name": p.name, "columns": cols, "rows": [[r.get(c, "") for c in cols] for r in rows[:15]], "n_rows": len(rows)})
+    cav = []
+    for pat in texts:
+        for p in sorted(d.glob(pat))[:3]:
+            t = p.read_text(encoding="utf-8", errors="replace").strip()
+            if t:
+                cav.append({"name": p.name, "text": t[:2500]})
+    if not files and not cav:
+        return not_assessed(pid, title, f"the step '{step}' wrote no result tables (see {folder}/)", f"setting: {setting}", cap)
+    return ok(pid, title, cap, type="module", files=files, caveats=cav, table=table_of(["File", "Rows"], [[f["name"], f["n_rows"]] for f in files]))
+
+
+def p_mod_beast(S):
+    return _module(S, "mod_beast", "BEAST skygrid (alternative to TreeTime)", "23_beast", "run_beast", ["*summary*.tsv", "*status*.tsv", "*skygrid*.tsv"], ["*caveat*.txt", "*CAVEAT*.txt", "*README*"],
+                   "Dated tree and population-size history. Read the status first: the step refuses without enough dated samples and flags chains that have not converged.", "BEAST skygrid")
+
+
+def p_mod_trans(S):
+    return _module(S, "mod_transmission", "Transmission trees (hypothesis only)", "24_transmission", "run_transmission", ["*summary*.tsv", "*links*.tsv", "*status*.tsv"], ["*CAVEAT*.txt", "*caveat*.txt"],
+                   "Who could have infected whom. Lassa is mostly rodent-to-human spillover; these methods assume person-to-person chains.", "Transmission trees")
+
+
+def p_mod_denovo(S):
+    return _module(S, "mod_denovo", "De novo assembly of divergent samples", "25_denovo", "run_denovo", ["*summary*.tsv", "*decision*.tsv"], ["*caveat*.txt", "*README*"],
+                   "Genomes assembled without a reference for samples the reference route handled badly. Reported separately; never added to the trees above.", "De novo assembly")
+
+
+def p_mod_epitope(S):
+    return _module(S, "mod_epitopes", "Epitope and glycosylation prediction", "26_epitopes", "run_epitope", ["*summary*.tsv", "glyco*.tsv"], ["*caveat*.txt", "*CAVEAT*.txt"],
+                   "Predicted binding and sequon changes around substitutions in the gene of interest. Predicted binding is not immunogenicity or escape.", "Epitope prediction")
+
+
+def p_mod_epimodels(S):
+    return _module(S, "mod_epimodels", "Case-count models (Rt, nowcast, signals, SEIR)", "29_epi_models", "run_epi_models", ["rt*.tsv", "anomal*.tsv", "nowcast*.tsv", "seir*.tsv"], ["caveats*.txt", "*caveat*.txt"],
+                   "Transmission, reporting delay and unusual weeks. From the sample table these describe sequenced samples only, not incidence.", "Case-count models")
+
+
+# ================================================================= assembly
+def _kpis(S, shared):
+    segs = S.R.segments
+    n = len(S.rows)
+    pf = float(getattr(S.R.profile, "pass_frac", 0.9) or 0.9)
+    ks = []
+    for s in segs:
+        v = [x for x in (S.seg_comp(r, s) for r in S.rows) if x is not None]
+        ks.append(kpi(f"{s} complete", f"{sum(1 for x in v if x >= pf)} of {n}", f"at least {pf:.0%} called" if v else "no data"))
+    cats = Counter(S.cat(r) for r in S.rows if S.cat(r) != "Unassigned")
+    mons = [m for m in (C.month_of(r.get("collection_date", "")) for r in S.rows) if m]
+    clus = Counter(r.get("cluster", "") for r in S.rows if not C.blank(r.get("cluster")))
+    states = {S.state(r) for r in S.rows} - {"Unknown"}
+    return {"n": n, "per_seg": ks, "cats": len(cats), "states": len(states), "span": (f"{min(mons)} to {max(mons)}" if mons else ""), "clusters": sum(1 for v in clus.values() if v >= 2)}
+
+
+def build(R, **opts) -> dict:
+    S = _S(R)
+    shared: dict = {}
+    funcs = [
+        ("lineage_by_place", p_lineage_by_place), ("tile_map", p_tile_map), ("lineage_drill", p_lineage_drill), ("temporal", p_temporal), ("diversity", p_diversity),
+        ("tree", lambda s: p_tree(s, shared)), ("novelty", p_novelty), ("candidates", p_candidates), ("rarefaction", p_rarefaction), ("pairdist", p_pairdist),
+        ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
+        ("segment_concordance", p_concord_matrix), ("mod_epitopes", p_mod_epitope),
+        ("completeness", p_completeness), ("ct_scatter", p_ct), ("temporal_signal", p_clock), ("method_perf", p_method), ("depth_profile", p_depth), ("mod_denovo", p_mod_denovo),
+        ("growth", p_growth), ("cases_vs_seq", p_cases), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
+        ("metadata_completeness", p_metadata), ("quality_tiers", p_tiers), ("cross_tool", p_cross_tool), ("qc_fail", p_qc_fail),
+    ]
+    panels = {}
+    for pid, fn in funcs:                         # the tree runs before the tanglegram (it fills `shared`)
+        panels[pid] = _safe(fn, pid, pid.replace("_", " ").capitalize())(S)
+    k = _kpis(S, shared)
+    tabs = [
+        {"id": "lineage", "title": "1 · Lineage & diversity", "kpis": [C.kpi(S.cat_name.split(" (")[0] + "s" if S.curated else "Reference groups", k["cats"], "categories called"),
+                                                                     C.kpi("States", k["states"], "with samples"), C.kpi("Sampling window", k["span"] or "not dated", "collection months")],
+         "panels": ["lineage_by_place", "tile_map", "lineage_drill", "temporal", "diversity", "tree", "novelty", "candidates", "rarefaction", "pairdist"]},
+        {"id": "molecular", "title": "2 · Molecular evolution", "kpis": [C.kpi("Clusters of 2 or more", k["clusters"], "SNP-distance clusters")],
+         "panels": ["tanglegram", "gpc_sites", "epitope_sites", "dnds", "epitope_burden", "segment_concordance", "mod_epitopes"]},
+        {"id": "quality", "title": "3 · Quality & operations", "kpis": k["per_seg"], "panels": ["completeness", "ct_scatter", "temporal_signal", "method_perf", "depth_profile", "mod_denovo"]},
+        {"id": "spatiotemporal", "title": "4 · Place & time", "kpis": [C.kpi("Sampling window", k["span"] or "not dated")],
+         "panels": ["growth", "cases_vs_seq", "migration", "mantel", "mod_beast", "mod_transmission", "mod_epimodels"]},
+        {"id": "metadata", "title": "5 · Metadata & QC", "kpis": [], "panels": ["metadata_completeness", "quality_tiers", "cross_tool", "qc_fail"]},
+    ]
+    pack = C.pack_payload("lineage", TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])
+    pack["cats"] = S.cats
+    pack["strip"] = [C.kpi("Samples sequenced", k["n"])] + [C.kpi(x["l"], x["v"]) for x in k["per_seg"]] + [C.kpi("Categories called", k["cats"]), C.kpi("States", k["states"]), C.kpi("Sampling window", k["span"] or "not dated")]
+    pack["cat_name"] = S.cat_name
+    pack["curated"] = S.curated
+    pack["shared"] = shared
+    pack["kpis"] = {"n": k["n"], "states": k["states"], "cats": k["cats"], "span": k["span"]}
+    return pack

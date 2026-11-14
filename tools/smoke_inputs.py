@@ -29,7 +29,7 @@ cfgs = {
     "fa": dict(input_type="fasta", input_path=str(fa)),
 }
 cfg = dict(cfgs[case], kind="all", run_name="smoke_" + case, mode="full", refs=str(D / "refs.fasta"),
-           params={"max_cpus": 2, "nf_workdir": "run", "exec_mode": "docker", "strict_validation": "0"} if False else {"max_cpus": 2, "nf_workdir": "run"})
+           params={"max_cpus": 2, "nf_workdir": "run", **json.loads(os.environ.get("SMOKE_PARAMS", "{}"))})        # SMOKE_PARAMS: JSON of extra settings, e.g. optional steps on
 runs = T / "runs"
 runs.mkdir(exist_ok=True)
 run, steps = wizard.build_plan(cfg, runs)

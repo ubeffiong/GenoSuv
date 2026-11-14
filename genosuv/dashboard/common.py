@@ -1,0 +1,344 @@
+"""Shared helpers for every dashboard pack (lineage, assays, ...): read a results folder, say what is and is not assessed, and keep small cells private.
+
+A pack is a function `build(R: Results, **opts) -> dict` that returns {"id", "title", "tabs": [...], "panels": {...}, "rules": [...]}. The helpers here are what a
+pack should use instead of re-deriving them:
+
+* `Results`      one results folder: sample table, params, pathogen profile, safe readers, privacy settings, anonymous labels.
+* `ok / not_assessed / insufficient`   build a panel; a panel without its inputs is never drawn, it says what it needs.
+* `pool_small / compose / mask`        k-suppression that cannot be undone by subtraction (see `pool_small`).
+* `Labels`       deterministic anonymous row labels (S001, S002...) and the restricted id map.
+* `table_of`     the table every panel carries so it can be read as a table and downloaded as CSV.
+* `logistic`     logistic regression (IRLS, numpy) with Wald intervals.
+
+Nothing here invents data. A value that cannot be computed is absent, and the panel says why.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+import hashlib
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+
+from .. import metadata, pathogens
+
+OK, NOT_ASSESSED, INSUFFICIENT = "ok", "not_assessed", "insufficient"
+EMPTY = {"", "na", "n/a", "nan", "none", "null", "unknown", "."}
+MIN_K = 2
+
+
+# ---------------------------------------------------------------- panels
+def ok(pid: str, title: str, caption: str = "", **data) -> dict:
+    return {"id": pid, "title": title, "caption": caption, "status": OK, **data}
+
+
+def not_assessed(pid: str, title: str, need: str, setting: str = "", caption: str = "", **extra) -> dict:
+    """`need` is a plain sentence naming the missing prerequisite; `setting` names the setting or step that produces it."""
+    return {"id": pid, "title": title, "caption": caption, "status": NOT_ASSESSED, "need": need, "setting": setting, **extra}
+
+
+def insufficient(pid: str, title: str, n, minimum, need: str = "", caption: str = "", **extra) -> dict:
+    return {"id": pid, "title": title, "caption": caption, "status": INSUFFICIENT, "n": n, "minimum": minimum,
+            "need": need or f"{n} available, at least {minimum} needed", **extra}
+
+
+def table_of(columns: list, rows: list) -> dict:
+    """The numbers a panel plots, as a table (view-as-table toggle and CSV download)."""
+    return {"columns": [str(c) for c in columns], "rows": [[("" if v is None else v) for v in r] for r in rows]}
+
+
+def kpi(label: str, value, note: str = "", flag: str = "") -> dict:
+    return {"l": label, "v": value, "n": note, "flag": flag}
+
+
+# ---------------------------------------------------------------- small-cell suppression
+def mask(n, k: int):
+    """A single count for display: '<k' when it is between 1 and k-1."""
+    return f"<{k}" if n is not None and 0 < n < k else n
+
+
+def pool_small(counts: dict, k: int):
+    """Return (kept, pooled, hidden_labels): categories with at least k members stay; the rest are pooled.
+
+    Hiding one small cell is not enough while a total is shown: total minus the visible cells gives the hidden count back. So the pool is
+    topped up with the next-smallest visible category until it holds at least k (or nothing visible is left). The pooled number is therefore
+    either 0 or at least k, and no single category below k can be recovered by subtraction.
+    `hidden_labels` are the categories folded into the pool (their own counts are not shown)."""
+    items = sorted(((n, lab) for lab, n in counts.items() if n), key=lambda t: (t[0], str(t[1])))
+    kept = [t for t in items if t[0] >= k]
+    pool = [t for t in items if t[0] < k]
+    pooled = sum(n for n, _ in pool)
+    while 0 < pooled < k and kept:
+        t = kept.pop(0)
+        pool.append(t)
+        pooled += t[0]
+    return {lab: n for n, lab in kept}, pooled, [lab for _, lab in pool]
+
+
+def compose(by_group: dict, k: int, other_group: str = "Other places", other_cat: str = "Other"):
+    """by_group {group: {category: n}} -> rows [{group, total, parts: {category: n}}] that are safe to show.
+
+    Groups below k are pooled into `other_group` (topped up as in pool_small); inside each shown group, categories below k are pooled into
+    `other_cat` the same way. A group whose pooled remainder cannot reach k is shown with all its categories pooled."""
+    totals = {g: sum(c.values()) for g, c in by_group.items()}
+    kept_g, pooled_g, hidden_g = pool_small(totals, k)
+    rows = []
+    for g in sorted(kept_g, key=lambda x: -kept_g[x]):
+        rows.append(_row(g, by_group[g], k, other_cat))
+    if pooled_g >= k:
+        merged: dict = {}
+        for g in hidden_g:
+            for c, n in by_group[g].items():
+                merged[c] = merged.get(c, 0) + n
+        rows.append(_row(other_group, merged, k, other_cat, pooled=True))
+    return rows, bool(hidden_g)
+
+
+def _row(group, cats: dict, k: int, other_cat: str, pooled: bool = False) -> dict:
+    kept, p, _ = pool_small(cats, k)
+    parts = dict(kept)
+    if p:
+        parts[other_cat] = parts.get(other_cat, 0) + p
+    return {"group": group, "total": sum(cats.values()), "parts": parts, "pooled": pooled}
+
+
+# ---------------------------------------------------------------- anonymous labels
+class Labels:
+    """Deterministic anonymous row labels for sample-level panels. `show_ids` (an explicit opt-in) shows sample IDs instead."""
+
+    def __init__(self, ids, show_ids: bool = False, lab_ids: dict | None = None):
+        self.show = bool(show_ids)
+        self.order = sorted({str(i) for i in ids if str(i)}, key=_natural)
+        self.map = {s: f"S{n:03d}" for n, s in enumerate(self.order, 1)}
+        self.lab = lab_ids or {}
+
+    def __call__(self, sample_id) -> str:
+        s = str(sample_id)
+        return s if self.show else self.map.get(s, "S???")
+
+    def id_map_rows(self) -> list:
+        return [[self.map[s], s, self.lab.get(s, "")] for s in self.order]
+
+    def write_id_map(self, path) -> None:
+        """The RESTRICTED key from anonymous label to sample id and lab id. Keep it in the lab; do not share it with the dashboard."""
+        rows = [["anon_label", "sample_id", "lab_id"]] + self.id_map_rows()
+        Path(path).write_text("\n".join("\t".join(str(c) for c in r) for r in rows) + "\n", encoding="utf-8")
+
+
+def _natural(s: str):
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
+
+
+# ---------------------------------------------------------------- one results folder
+class Results:
+    """A results folder (`<run>/results`) plus its run folder (params_used.json). Every reader tolerates a missing or empty file."""
+
+    def __init__(self, results_dir, run_dir=None, show_ids: bool | None = None, k: int | None = None, geo_level: str | None = None):
+        self.res = Path(results_dir)
+        self.run = Path(run_dir) if run_dir else self.res.parent
+        self.params = self.read_json(self.run / "params_used.json", abs_path=True) or {}
+        self.k = max(MIN_K, int(k if k is not None else self.params.get("k_anonymity", 5) or 5))
+        self.geo_level = (geo_level or self.params.get("geo_level") or "state").lower()
+        self.show_ids = bool(show_ids if show_ids is not None else str(self.params.get("dashboard_show_ids", "")).lower() in ("1", "true"))
+        pid = str(self.params.get("pathogen") or "lassa")
+        try:
+            self.profile = pathogens.load(pid)
+        except Exception:
+            self.profile = pathogens.load("lassa")
+        self.segments = [s["id"] for s in self.profile.segments]
+        self._table = None
+        self._labels = None
+
+    # --- readers
+    def path(self, rel) -> Path:
+        return self.res / rel
+
+    def exists(self, rel) -> bool:
+        p = self.path(rel)
+        return p.is_file() and p.stat().st_size > 0
+
+    def tsv(self, rel) -> list:
+        p = self.path(rel)
+        if not p.is_file() or p.stat().st_size == 0:
+            return []
+        try:
+            return metadata.read_tsv(p)
+        except Exception:
+            return []
+
+    def read_json(self, rel, abs_path: bool = False):
+        p = Path(rel) if abs_path else self.path(rel)
+        try:
+            return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
+        except (OSError, ValueError):
+            return None
+
+    def text(self, rel, limit: int = 4000) -> str:
+        p = self.path(rel)
+        try:
+            return p.read_text(encoding="utf-8", errors="replace")[:limit] if p.is_file() else ""
+        except OSError:
+            return ""
+
+    def glob(self, pattern) -> list:
+        return sorted(self.res.glob(pattern))
+
+    # --- sample table
+    @property
+    def table(self) -> list:
+        if self._table is None:
+            self._table = [r for r in self.tsv("11_summary/sample_table.tsv") if r.get("sample_id")]
+        return self._table
+
+    @property
+    def labels(self) -> Labels:
+        if self._labels is None:
+            self._labels = Labels([r["sample_id"] for r in self.table], self.show_ids, {r["sample_id"]: r.get("lab_id", "") for r in self.table})
+        return self._labels
+
+    def place_of(self, row) -> str:
+        v = str(row.get("lga" if self.geo_level == "lga" else "state", "") or "").strip()
+        return "Unknown" if v.lower() in EMPTY else v
+
+    def params_hash(self) -> str:
+        safe = {k: v for k, v in sorted(self.params.items()) if "salt" not in k.lower()}
+        return hashlib.sha256(json.dumps(safe, sort_keys=True, default=str).encode()).hexdigest()[:12]
+
+    def versions(self) -> list:
+        t = self.text("pipeline_info/VERSIONS.txt", 3000)
+        return [l.strip() for l in t.splitlines() if l.strip() and not l.startswith("#")][:30]
+
+    def lineage_field(self) -> tuple:
+        """('lineage' | 'ref_group', is_curated). 'lineage' only when the table carries real designations; otherwise the nearest-reference group,
+        which is a clustering label and must never be presented as a lineage."""
+        t = self.table
+        if any(str(r.get("lineage", "")).strip().lower() not in EMPTY for r in t):
+            return "lineage", True
+        return "ref_group", False
+
+
+# ---------------------------------------------------------------- values
+def num(x):
+    try:
+        v = float(str(x).replace(",", ""))
+        return v if np.isfinite(v) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def blank(x) -> bool:
+    return str(x if x is not None else "").strip().lower() in EMPTY
+
+
+def month_of(s: str):
+    """'YYYY-MM' from a date string (never finer), or None."""
+    m = re.match(r"^(\d{4})-(\d{2})", str(s or "").strip())
+    if not m or not 1 <= int(m.group(2)) <= 12:
+        return None
+    return f"{m.group(1)}-{m.group(2)}"
+
+
+def period_of(month: str, gran: str) -> str:
+    y, m = month.split("-")
+    return month if gran == "month" else f"{y}-Q{(int(m) - 1) // 3 + 1}"
+
+
+def span_months(months: list) -> int:
+    if not months:
+        return 0
+    a, b = min(months), max(months)
+    return (int(b[:4]) - int(a[:4])) * 12 + int(b[5:7]) - int(a[5:7]) + 1
+
+
+def decimal_year(month: str) -> float:
+    return int(month[:4]) + (int(month[5:7]) - 0.5) / 12
+
+
+# ---------------------------------------------------------------- statistics
+def logistic(x, k, n, iters: int = 50) -> dict | None:
+    """Binomial logistic regression of successes k out of n on x (IRLS). Returns slope, se, 95% Wald interval, or None if it cannot be fitted."""
+    x, k, n = (np.asarray(v, float) for v in (x, k, n))
+    if len(x) < 3 or k.sum() == 0 or k.sum() == n.sum():
+        return None
+    X = np.column_stack([np.ones_like(x), x - x.mean()])
+    b = np.zeros(2)
+    for _ in range(iters):
+        eta = X @ b
+        p = 1 / (1 + np.exp(-np.clip(eta, -30, 30)))
+        W = np.maximum(n * p * (1 - p), 1e-9)
+        z = eta + (k - n * p) / W
+        H = X.T @ (X * W[:, None])
+        try:
+            nb = np.linalg.solve(H, X.T @ (W * z))
+        except np.linalg.LinAlgError:
+            return None
+        if np.max(np.abs(nb - b)) < 1e-8:
+            b = nb
+            break
+        b = nb
+    try:
+        cov = np.linalg.inv(X.T @ (X * W[:, None]))
+    except np.linalg.LinAlgError:
+        return None
+    se = float(np.sqrt(cov[1, 1]))
+    if not np.isfinite(se) or se > 50:
+        return None
+    return {"slope": float(b[1]), "se": se, "lo": float(b[1] - 1.96 * se), "hi": float(b[1] + 1.96 * se)}
+
+
+def sd_se(vals: list):
+    a = np.asarray(vals, float)
+    if len(a) < 2:
+        return float(a.mean()) if len(a) else None, None
+    return float(a.mean()), float(a.std(ddof=1) / np.sqrt(len(a)))
+
+
+# ---------------------------------------------------------------- Nigeria geography (tile map)
+ZONES = {
+    "North-West": ["Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Sokoto", "Zamfara"],
+    "North-East": ["Adamawa", "Bauchi", "Borno", "Gombe", "Taraba", "Yobe"],
+    "North-Central": ["Benue", "FCT", "Kogi", "Kwara", "Nasarawa", "Niger", "Plateau"],
+    "South-West": ["Ekiti", "Lagos", "Ogun", "Ondo", "Osun", "Oyo"],
+    "South-East": ["Abia", "Anambra", "Ebonyi", "Enugu", "Imo"],
+    "South-South": ["Akwa Ibom", "Bayelsa", "Cross River", "Delta", "Edo", "Rivers"],
+}
+_ALIASES = {"abuja": "FCT", "federal capital territory": "FCT", "fct abuja": "FCT", "fct-abuja": "FCT", "akwaibom": "Akwa Ibom", "cross-river": "Cross River"}
+_STATE_INDEX = {s.lower(): s for zs in ZONES.values() for s in zs}
+
+
+def canon_state(name: str):
+    """The canonical Nigerian state name for a value, or None."""
+    s = re.sub(r"\s+state$", "", str(name or "").strip().lower())
+    return _ALIASES.get(s) or _STATE_INDEX.get(s)
+
+
+def zone_of(state: str):
+    for z, ss in ZONES.items():
+        if state in ss:
+            return z
+    return None
+
+
+def abbr(name: str) -> str:
+    w = re.findall(r"[A-Za-z]+", name)
+    return (w[0][:3] if len(w) == 1 else "".join(x[0] for x in w[:3])).title() if name != "FCT" else "FCT"
+
+
+# ---------------------------------------------------------------- contract
+SCHEMA = 1
+PHASES = {"status": [OK, NOT_ASSESSED, INSUFFICIENT]}
+
+
+def pack_payload(pid: str, title: str, tabs: list, panels: dict, rules: list | None = None) -> dict:
+    """tabs: [{id, title, kpis: [kpi...], panels: [panel id...]}] ; panels: {id: panel dict}. Every panel listed in a tab must exist."""
+    for t in tabs:
+        for p in t["panels"]:
+            if p not in panels:
+                raise KeyError(f"tab {t['id']} lists panel {p} which was not built")
+    return {"id": pid, "title": title, "tabs": tabs, "panels": panels, "rules": rules or []}
+
+
+def now_text() -> str:
+    return _dt.datetime.now().strftime("%Y-%m-%d %H:%M")

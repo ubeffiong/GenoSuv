@@ -126,6 +126,27 @@ def tools_env_ready() -> bool:
     return out.strip().endswith("yes")
 
 
+# optional tool groups: image tag, conda environment name and a program that proves the environment is usable
+EXTRAS = {
+    "phylodyn": dict(label="BEAST + R (BEAST skygrid, transmission trees)", probe="beast", steps="BEAST skygrid, Transmission trees"),
+    "denovo": dict(label="SPAdes + MEGAHIT (de novo assembly)", probe="spades.py", steps="De novo assembly"),
+    "epitope": dict(label="MHCflurry (epitope prediction)", probe="mhcflurry-predict", steps="Epitope prediction"),
+    "quarto": dict(label="Quarto (editable report)", probe="quarto", steps="Quarto report"),
+}
+
+
+def extras_image(group: str) -> str:
+    return f"genosuv-{group}:0.1.0"
+
+
+def extras_ready(group: str, mode: str) -> bool:
+    """The tools of one optional group exist where the pipeline runs (image in Docker mode, conda environment otherwise)."""
+    if mode == "docker":
+        return image_present(extras_image(group))
+    rc, out = _bash(f'test -x "$HOME/.genosuv/envs/genosuv-{group}/bin/{EXTRAS[group]["probe"]}" && echo yes', 20)
+    return out.strip().endswith("yes")
+
+
 def package_managers() -> list[str]:
     return [m for m in ("apt", "dnf", "yum", "pacman", "zypper", "brew", "winget", "choco") if shutil.which(m)]
 

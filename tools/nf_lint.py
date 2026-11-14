@@ -107,7 +107,8 @@ def find_calls(src: str, names: set) -> list:
 def lint(root: Path) -> list:
     wf = root / "workflows"
     problems = []
-    files = [wf / "main.nf", wf / "modules" / "processes.nf", wf / "modules" / "extras.nf", wf / "nextflow.config"]
+    mods = sorted((wf / "modules").glob("*.nf"))            # every module file: new optional modules are linted without editing this list
+    files = [wf / "main.nf", *mods, wf / "nextflow.config"]
     texts = {}
     for f in files:
         if not f.exists():
@@ -120,7 +121,7 @@ def lint(root: Path) -> list:
     if problems:
         return problems
     procs = {}
-    for n in ("processes.nf", "extras.nf"):
+    for n in [m.name for m in mods]:
         procs.update(parse_processes(strip_comments_strings(texts[n])))
     main = strip_comments_strings(texts["main.nf"])
     included = set(re.findall(r"\b([A-Z][A-Z0-9_]+)\b", " ".join(re.findall(r"include\s*\{([^}]*)\}", main))))

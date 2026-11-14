@@ -11,6 +11,10 @@ EXCEL_EPOCH = dt.date(1899, 12, 30)
 
 COLUMN_MAP = {
     "sn": [r"^s/?n$"],
+    "rin": [r"^rin$", r"rna integrity"],
+    "residual_volume_ul": [r"residual.*vol", r"volume left", r"remaining.*vol"],
+    "library_complexity": [r"library complexity", r"^complexity$"],
+    "batch": [r"^batch", r"extraction batch", r"^plate"],
     "lab_id": [r"specimen id", r"^sample[_ ]?id$", r"^lab[_ ]?id$", r"^sample$", r"^sample[ _-]?(name|no|number)$", r"^specimen$", r"^isolate", r"^id$", r"^accession"],
     "age": [r"^age", r"\bage\b"],
     "sex": [r"^gender$", r"^sex$"],
@@ -53,7 +57,7 @@ COLUMN_MAP = {
     "hearing_loss": [r"hearing|audiolog|sensorineural"],                               # sequelae
 }
 DATE_COLS = ("onset_date", "hosp_date", "collection_date", "sequencing_date")
-NUM_COLS = ("age", "ct_gpc", "ct_l", "conc", "latitude", "longitude", "timepoint")
+NUM_COLS = ("age", "ct_gpc", "ct_l", "conc", "latitude", "longitude", "timepoint", "rin", "residual_volume_ul", "library_complexity")
 
 
 def _map_columns(headers):

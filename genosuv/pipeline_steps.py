@@ -130,6 +130,43 @@ STEPS: list[dict] = [
               "come from the model, not your data. The result is checked against the clock-signal test.",
          needs=["Collection dates for most samples", "Temporal signal in the data"],
          makes=["20_treetime: dated tree, rate and root date with an interval"]),
+    dict(id="epimodels", phase="modules", title="Case-count models (Rt, nowcast, signals, SEIR)", optional=True, applies=ALL, modes=RUNS, widget=None, params=[],
+         gate=dict(param="run_epi_models", kind="bool"), short="Transmission, reporting delay, unusual weeks, scenario",
+         does="Estimates the effective reproduction number, corrects recent weeks for cases not yet collected, flags unusual weeks, and runs a SEIR transmission scenario. "
+              "Different from the forecast in the results step: that one projects monthly sample counts against a naive baseline; these estimate transmission and delay. "
+              "From the sample table every number describes sequenced samples only, not incidence, and counts below k are hidden; give a case-count file to use real incidence. "
+              "Exploratory, not validated on real data; the SEIR part is a scenario, not a prediction.",
+         needs=["Dated samples (onset or collection dates), or a case-count file", "Serial interval and SEIR rates from your own epidemiology (the defaults are placeholders)"],
+         makes=["29_epi_models: weekly series, rt, nowcast, anomalies, seir_scenarios, plots and caveats.txt"]),
+    dict(id="denovo", phase="modules", title="De novo assembly of divergent samples", optional=True, applies=READS, modes=RUNS, widget=None, params=[],
+         gate=dict(param="run_denovo", kind="bool"),
+         short="Assemble samples the reference route could not",
+         does="For samples whose reference-based genome is incomplete or whose reads mostly fail to map, assembles the cleaned reads without a reference "
+              "(SPAdes, or MEGAHIT) and places the contigs on the reference panel. De novo genomes are reported and made available; they are never swapped "
+              "into the tree, clusters or summary table. Placement works up to roughly 15-20% divergence from the panel.",
+         needs=["Cleaned reads and the reference-based consensus", "SPAdes/MEGAHIT (the extras environment)"],
+         makes=["25_denovo: decision for every sample, contigs, best contig per segment with length, identity and reference coverage, denovo_genomes.fasta"]),
+    dict(id="epitope", phase="modules", title="Epitope and glycosylation prediction", optional=True, applies=ALL, modes=RUNS, widget=None, params=[],
+         gate=dict(param="run_epitope", kind="bool"),
+         short="Predicted T-cell epitope and sequon changes",
+         does="Around every protein change in the gene of interest, predicts MHC class I binding of the reference and the sample peptide (binder loss, gain or "
+              "no change) and scans N-glycosylation sequons (retained, lost, gained). Predicted binding is not immunogenicity or escape; the HLA list is yours to choose.",
+         needs=["The gene-of-interest step", "MHCflurry (open source) or your own licensed NetMHCpan"],
+         makes=["26_epitopes: predictions, per-sample and per-variant summaries, glyco_scan.tsv, caveats"]),
+    dict(id="beast", phase="modules", title="BEAST skygrid (alternative to TreeTime)", optional=True, applies=ALL, modes=RUNS, widget=None, params=[],
+         gate=dict(param="run_beast", kind="bool"), short="Bayesian dated tree and population history",
+         does="Runs BEAST with a skygrid tree prior on each segment alignment: clock rate, root date and population-size history with 95% intervals. It refuses "
+              "when too few samples have collection dates or the dates do not spread out in time, and it flags chains that have not converged (ESS below 200). "
+              "Default chain lengths are a starting point, not publication-grade.",
+         needs=["Collection dates for at least 10 samples spanning a month or more", "Alignments from the tree step"],
+         makes=["23_beast: summary table, skygrid trajectory, MCC tree, status table"]),
+    dict(id="transmission", phase="modules", title="Transmission trees (hypothesis only)", optional=True, applies=ALL, modes=RUNS, widget=None, params=[],
+         gate=dict(param="run_transmission", kind="bool"), short="Who could have infected whom",
+         does="TransPhylo (from the TreeTime dated tree) or outbreaker2 (from alignment and dates) estimate who could have infected whom. Lassa is mostly "
+              "rodent-to-human spillover and these methods assume person-to-person chains, so treat every link as a hypothesis. The generation-time defaults "
+              "are placeholders: set them from local epidemiology.",
+         needs=["Collection dates", "For TransPhylo: the time-scaled tree (switch on TreeTime)"],
+         makes=["24_transmission: links with support, reproduction number (TransPhylo), caveat file, status table"]),
     dict(id="assays", phase="modules", title="Diagnostic assay check", optional=True, applies=ALL, modes=RUNS, widget=None,
          params=["assays", "offtarget"], gate=dict(param="assays", kind="path"),
          short="Primer/probe mismatches",
@@ -159,6 +196,24 @@ STEPS: list[dict] = [
               "raises re-identification risk in anything you share.",
          needs=["All earlier results"],
          makes=["11_summary, 12_surveillance, the HTML report and 13_exports"]),
+    dict(id="dashboard", phase="outputs", title="Analytical dashboard", optional=True, applies=ALL, modes=RUNS, widget=None, params=[],
+         gate=dict(param="run_dashboard", kind="bool"), short="One self-contained page of the results",
+         does="Draws the results as one HTML page you can open anywhere: lineage and diversity, molecular evolution, quality and operations, place and time, metadata. "
+              "Everything is computed from this run's files; a panel without its inputs says what it needs. Places and groups with fewer than k genomes are pooled, rows are anonymous, "
+              "and the key to the labels is a separate file.",
+         needs=["The finished results"], makes=["dashboard.html and dashboard_id_map.tsv (the key: keep it in the lab)"]),
+    dict(id="quarto", phase="outputs", title="Quarto report (editable)", optional=True, applies=ALL, modes=RUNS, widget=None, params=[],
+         gate=dict(param="run_quarto", kind="bool"), short="Editable HTML/Word report",
+         does="Writes report.qmd from the results (pure markdown: no Jupyter or R) and renders it to HTML and/or Word with Quarto. Tables with one row per "
+              "sample are summarised and small counts are masked. Exploratory, not validated; the report says so.",
+         needs=["The finished results", "The quarto program (optional: the .qmd is written regardless)"],
+         makes=["27_quarto: report.qmd, report.html, report.docx, figures"]),
+    dict(id="submission", phase="outputs", title="Submission package (ENA / Pathoplexus)", optional=True, applies=ALL, modes=RUNS, widget=None, params=[],
+         gate=dict(param="run_submission", kind="bool"), short="Files ready for upload (nothing is uploaded)",
+         does="Builds one folder per repository from the anonymised public release only: metadata, FASTA of the segments that passed QC, ENA manifests, a "
+              "plain-language validation report, a record of what was withheld and the upload steps. It never uploads and never handles credentials.",
+         needs=["Consent confirmed (Tables, report & exports) and a salt file", "The consensus genomes", "Things only you can supply: collector, authors, accessions, terms"],
+         makes=["28_submission/ena and pathoplexus, validation_report.tsv, withheld_report.tsv"]),
     dict(id="run", phase="outputs", title="Review & run", optional=False, applies=ALL, modes=EVERY_MODE, widget="review",
          params=["nf_workdir", "exec_mode", "max_cpus"],
          short="Name it, check the computer, start",

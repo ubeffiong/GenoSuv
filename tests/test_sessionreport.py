@@ -64,7 +64,7 @@ def test_report_covers_every_stage(run_folder):
     assert rep["state"] == "done" and rep["summary"]["verdict"] in ("AGREE", "REVIEW", "INCOMPLETE", "DIFFERENT")
     # timeline: two attempts, per-step durations, and the failure reason from the saved job log
     tl = sec(rep, "timeline")
-    assert tl["level"] == "bad" and "2 attempt" in tl["summary"]
+    assert tl["level"] == "info" and "2 attempt" in tl["summary"]
     text = json.dumps(tl)
     assert "BaseSpace" in text and "license agreement" in text and "1m 30s" in text
     # local demux numbers come from the Reports written by the demultiplexer
@@ -80,7 +80,8 @@ def test_report_covers_every_stage(run_folder):
     # attention items collect problems from several sections
     texts = " | ".join(i["text"] for i in rep["issues"])
     assert "Attempt 1 failed" in texts and "index hopping" in texts.lower()
-    assert any(i["level"] == "bad" for i in rep["issues"]) and sec(rep, "attention")["level"] == "bad"
+    assert not any(i["level"] == "bad" for i in rep["issues"])                       # the later attempt completed: nothing is open
+    assert any("resolved" in i["text"] and i["level"] == "info" for i in rep["issues"])
     # files written next to the run
     assert (run / "session_report.json").exists() and json.loads((run / "session_report.json").read_text())["run"] == "r1"
 
@@ -178,3 +179,38 @@ def test_report_shows_basespace_failure_with_its_explanation(tmp_path):
     txt = json.dumps(sec_)
     assert "sequencing statistics" in txt and "NullReferenceException" in txt and "return code 1" in txt
     assert any("BaseSpace stopped at 'wait'" in i["text"] and i["level"] == "bad" for i in rep["issues"])
+
+
+def test_earlier_failures_that_a_later_attempt_fixed_are_not_open_problems(tmp_path):
+    import json
+    from genosuv import sessionreport as S
+    run = tmp_path / "r"
+    run.mkdir()
+    hist = [{"state": "failed", "started": 1, "finished": 2, "step": "Run the analysis pipeline (Nextflow)", "job": "j1", "steps": []},
+            {"state": "done", "started": 3, "finished": 4, "steps": []}]
+    (run / "run_state.json").write_text(json.dumps({"history": hist, "state": "done", "cfg": {"mode": "full"}}))
+    logs = tmp_path / "logs" / "job_logs"
+    logs.mkdir(parents=True)
+    (logs / "j1.log").write_text("genosuv: error: argument cmd: invalid choice: 'selftest' (choose from 'prepare')\n")
+    rep = S.build(run, tmp_path / "logs")
+    att = [i for i in rep["issues"]] if "issues" in rep else []
+    txt = S.summary_text(rep)
+    assert "0 problem(s)" in txt                               # nothing is still open
+    assert "container image is older" in json.dumps(rep)       # and the cause is explained in plain words
+
+
+def test_explain_failure_knows_the_common_causes():
+    from genosuv import sessionreport as S
+    assert "Rebuild" in S.explain_failure("invalid choice: 'selftest' (choose from 'a')")
+    assert "memory" in S.explain_failure("#8 56.50 Transaction starting")
+    assert S.explain_failure("something unrelated") == ""
+
+
+def test_quick_test_findings_are_expected_not_problems(tmp_path):
+    from genosuv import sessionreport as S
+    S._RUN = tmp_path
+    (tmp_path / "run_state.json").write_text('{"cfg": {"mode": "pilot"}}')
+    lvl, txt = S._note_for_pilot(tmp_path, "warn", "No genome passed QC")
+    assert lvl == "info" and "quick test" in txt
+    (tmp_path / "run_state.json").write_text('{"cfg": {"mode": "full"}}')
+    assert S._note_for_pilot(tmp_path, "warn", "No genome passed QC")[0] == "warn"

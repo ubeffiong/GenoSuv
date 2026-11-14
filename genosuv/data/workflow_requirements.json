@@ -7,6 +7,12 @@
   "--out",
   "--title"
  ],
+ "beast-run": [
+  "--outdir",
+  "--segment",
+  "--status",
+  "--table"
+ ],
  "clock-signal": [
   "--date-column",
   "--outdir",
@@ -30,6 +36,20 @@
  "conservation": [
   "--outdir"
  ],
+ "denovo-merge": [
+  "--outdir"
+ ],
+ "denovo-run": [
+  "--consensus",
+  "--flagstat",
+  "--mem-gb",
+  "--outdir",
+  "--reads1",
+  "--reads2",
+  "--refs",
+  "--sample",
+  "--threads"
+ ],
  "discordance": [
   "--outdir"
  ],
@@ -43,12 +63,22 @@
   "--name",
   "--outdir"
  ],
+ "epitope-predict": [
+  "--outdir",
+  "--proteins",
+  "--skip-if-unavailable"
+ ],
  "export": [
   "--geo",
   "--outdir"
  ],
  "forecast": [
   "--outdir"
+ ],
+ "glyco-scan": [
+  "--outdir",
+  "--proteins",
+  "--skip-if-unavailable"
  ],
  "gpc": [
   "--outdir"
@@ -72,6 +102,7 @@
   "--outdir",
   "--table"
  ],
+ "itself": [],
  "lineage": [
   "--consensus-qc",
   "--min-completeness",
@@ -116,6 +147,14 @@
   "--samplesheet",
   "--strict"
  ],
+ "qreport": [
+  "--formats",
+  "--k",
+  "--outdir",
+  "--per-sample",
+  "--run-dir",
+  "--run-name"
+ ],
  "recomb": [
   "--out"
  ],
@@ -139,6 +178,15 @@
   "--offset",
   "--outdir"
  ],
+ "submit-package": [
+  "--confirm-release",
+  "--fasta",
+  "--k",
+  "--min-completeness",
+  "--outdir",
+  "--results",
+  "--target"
+ ],
  "summarize": [
   "--consensus-qc",
   "--crosswalk",
@@ -150,6 +198,13 @@
  ],
  "surveillance": [
   "--outdir"
+ ],
+ "transmission-run": [
+  "--alignment",
+  "--outdir",
+  "--segment",
+  "--status",
+  "--table"
  ],
  "tree-input": [
   "--genomes",

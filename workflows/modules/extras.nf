@@ -10,8 +10,9 @@ process NEG_AUDIT {
     path 'negatives_audit.tsv', optional: true   // no PCR-negative samples (or no metadata)
     script:
     def ntc = params.ntc_ids ? "--ntc ${params.ntc_ids.tokenize(',').join(' ')}" : ''
+    def thr = "--min-breadth10 ${params.neg_min_breadth10} --min-breadth1 ${params.neg_min_breadth1} --min-fold ${params.neg_min_fold}"
     """
-    genosuv negatives-audit ${table} --mapstats ${mapstats} ${ntc} --out negatives_audit.tsv
+    genosuv negatives-audit ${table} --mapstats ${mapstats} ${ntc} ${thr} --out negatives_audit.tsv
     """
 }
 

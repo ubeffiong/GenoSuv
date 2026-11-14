@@ -705,6 +705,43 @@ def _optional(cfg: dict, P: dict, itype: str, mode: str, sample_ids: list, recs:
         _places_for_phylogeo(recs, P, out)
 
 
+_EXTRAS_FOR = {"run_beast": ("phylodyn", "beast"), "run_transmission": ("phylodyn", "transmission"), "run_denovo": ("denovo", "denovo"),
+               "run_epitope": ("epitope", "epitope"), "run_quarto": ("quarto", "quarto")}
+
+
+def _optional_modules(cfg: dict, P: dict, itype: str, mode: str, out: _Findings):
+    """Things the newer optional steps need that the page can tell the user about before the run starts."""
+    if mode == "check":
+        return
+    if _gate_set(P.get("run_transmission")) and P.get("transmission_method") == "transphylo" and not _gate_set(P.get("run_treetime")):
+        out.warn("transmission", "transphylo_needs_treetime", "TransPhylo needs the time-scaled tree, so switch on the TreeTime step too (or choose outbreaker2).",
+                 field="transmission_method")
+    if _gate_set(P.get("run_epitope")) and not (_gate_set(P.get("ref_gpc")) or _gate_set(P.get("run_antigen"))):
+        out.warn("epitope", "epitope_needs_gene", "Epitope prediction works on the gene of interest: switch on that step (or give a reference protein).", field="run_epitope")
+    if _gate_set(P.get("run_submission")) and not (_gate_set(P.get("confirm_release")) and _gate_set(P.get("salt_file"))):
+        out.warn("submission", "submission_needs_consent", "The submission package is only built when you confirm consent for public release and give the salt file; "
+                 "otherwise it writes a note and nothing else.", field="confirm_release")
+    wanted: dict = {}
+    for key, (group, step) in _EXTRAS_FOR.items():
+        if _gate_set(P.get(key)):
+            wanted.setdefault(group, (key, step))
+    if not wanted:
+        return
+    from . import envinfo
+    try:
+        emode = envinfo.effective_mode()
+    except Exception:
+        return
+    for group, (key, step) in wanted.items():
+        try:
+            ready = envinfo.extras_ready(group, emode)
+        except Exception:
+            continue
+        if not ready:
+            out.warn(step, group + "_tools_missing", f"This step needs {envinfo.EXTRAS[group]['label']}, which is not installed yet.",
+                     "Open 'Set up this computer' and install it (optional items). Without it the step is skipped with a note.", field=key)
+
+
 def _assays(path: str, out: _Findings):
     from . import assays
     p = Path(path)
@@ -917,6 +954,7 @@ def check(cfg: dict, runs_dir, *, user_defaults=None, running=(), env=None, deep
     _guard("The primer scheme", "consensus", _primer_bed, cfg, P, itype, mode, out)
     _guard("The tool settings", "run", _tool_settings, cfg, P, itype, mode, out)
     _guard("The optional modules", "run", _optional, cfg, P, itype, mode, sample_ids, recs, out)
+    _guard("The newer optional steps", "run", _optional_modules, cfg, P, itype, mode, out)
     _guard("The run name", "run", _run_name, cfg, runs_dir, running, out)
     watch = [("The run folder", cfg.get("run_dir")), ("Your data", cfg.get("input_path")), ("The reference panel", cfg.get("refs")),
              ("The sample sheet", cfg.get("samplesheet")), ("The metadata", cfg.get("metadata")), ("The working folder", str(runs_dir))]

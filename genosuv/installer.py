@@ -42,6 +42,14 @@ ITEMS = [
          note="about 1.3 GB, builds in roughly 10 minutes"),
     dict(id="tools_env", label="Conda tool environment (no Docker)", group="required", modes=["conda"], depends=["nextflow"],
          why="all bioinformatics tools from bioconda, in a private environment", note="about 3 GB, 10 minutes, no administrator needed"),
+    dict(id="extras_phylodyn", label="BEAST + R (optional: BEAST skygrid, transmission trees)", group="optional", depends=["nextflow"],
+         why="only needed if you switch those steps on", note="about 2 GB, 15 minutes"),
+    dict(id="extras_denovo", label="SPAdes + MEGAHIT (optional: de novo assembly)", group="optional", depends=["nextflow"],
+         why="only needed if you switch the de novo step on", note="about 1.5 GB, 10 minutes"),
+    dict(id="extras_epitope", label="MHCflurry (optional: epitope prediction)", group="optional", depends=["nextflow"],
+         why="only needed if you switch epitope prediction on (NetMHCpan/NetNGlyc are licensed: you install those yourself)", note="about 6 GB, 20 minutes"),
+    dict(id="extras_quarto", label="Quarto (optional: editable report)", group="optional", depends=["nextflow"],
+         why="only needed if you switch the Quarto report on", note="about 400 MB"),
     dict(id="git", label="Git", group="optional", why="version control from the Git panel", depends=[], admin=True, note="about 60 MB", only="win"),
     dict(id="gh", label="GitHub CLI", group="optional", why="sign in to GitHub and create repositories from the Git panel", depends=[], admin=True,
          note="about 40 MB", only="win"),
@@ -92,6 +100,12 @@ def status(env: list[dict] | None = None) -> list[dict]:
         ok["tools_env"], detail["tools_env"] = bool(envinfo.tools_env_ready()), "ready" if envinfo.tools_env_ready() else "not created"
     except Exception:
         mode, ok["tools_env"], detail["tools_env"] = "docker", False, "not checked"
+    for g in ("phylodyn", "denovo", "epitope", "quarto"):
+        try:
+            ready = bool(envinfo.extras_ready(g, mode))
+            ok["extras_" + g], detail["extras_" + g] = ready, "ready" if ready else "not installed"
+        except Exception:
+            ok["extras_" + g], detail["extras_" + g] = False, "not checked"
     out = []
     winget = bool(shutil.which("winget")) if IS_WIN else False
     for it in ITEMS:
@@ -121,6 +135,8 @@ def status(env: list[dict] | None = None) -> list[dict]:
             manual = "" if auto else "Install Docker (https://docs.docker.com/engine/install/) or switch to conda mode in Advanced settings"
         elif it["id"] == "tools_env":
             auto = bool(shutil.which("curl")) or IS_WIN
+        elif it["id"].startswith("extras_"):
+            auto = (bool(shutil.which("curl")) or IS_WIN) if mode == "conda" else (True if IS_WIN else bool(shutil.which("docker")))
         i.update(auto=auto, manual=manual)
         out.append(i)
     return out
@@ -182,6 +198,17 @@ def step_for(item_id: str) -> dict:
                           (REPO / "tools" / "setup_conda_env.sh").read_text(encoding="utf-8").replace("${1:?usage: setup_conda_env.sh <GenoSuv repository path>}",
                                                                                                    shlex.quote(wizard.win_to_wsl(REPO) if IS_WIN else str(REPO))),
                           "setup_conda_env.sh")
+    if item_id.startswith("extras_"):
+        from . import envinfo
+        g = item_id[len("extras_"):]
+        repo = shlex.quote(wizard.win_to_wsl(REPO) if IS_WIN else str(REPO))
+        if envinfo.effective_mode() == "conda":
+            return _bash_step(f"Create the conda environment for {envinfo.EXTRAS[g]['label']}",
+                              f"#!/usr/bin/env bash\nset -e\nbash {repo}/tools/setup_extras.sh {g} {repo}\n", f"setup_extras_{g}.sh")
+        envfile = {"quarto": "publish.yml"}.get(g, f"{g}.yml")
+        return _bash_step(f"Build the container image for {envinfo.EXTRAS[g]['label']}",
+                          f"#!/usr/bin/env bash\nset -e\ncd {repo}\ndocker build -f containers/Dockerfile.extras --build-arg GROUP={g} --build-arg ENVFILE={envfile} "
+                          f"-t {envinfo.extras_image(g)} .\necho BUILD_OK\n", f"build_extras_{g}.sh")
     if item_id == "image":
         return _bash_step("Build the GenoSuv container image (about 10 minutes)",
                           f"#!/usr/bin/env bash\nset -e\ncd {shlex.quote(wizard.win_to_wsl(REPO))}\ndocker build -f containers/Dockerfile -t {wizard.IMAGE} .\necho BUILD_OK\n",

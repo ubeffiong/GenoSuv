@@ -16,6 +16,11 @@ include { PREFLIGHT_IMAGE; VALIDATE; BCLCONVERT; MERGE_LANES; FASTP; HOST_DEPLET
           SUMMARIZE; SURVEILLANCE; REPORT; EXPORT; MULTIQC } from './modules/processes.nf'
 include { NEG_AUDIT; EVOLUTION; ISNV; CONSERVATION; AUSPICE_EXPORT; FORECAST; TREETIME; PHYLO_SIGNAL;
           GPC_SELECTION; GPC_STRUCTURE; PHYLOGEO } from './modules/extras.nf'
+include { QUARTO_REPORT; SUBMISSION_PACKAGE } from './modules/publish.nf'
+include { DASHBOARD } from './modules/dashboard.nf'
+include { EPI_MODELS } from './modules/epimodels.nf'
+include { BEAST_SKYGRID; TRANSMISSION } from './modules/phylodyn.nf'
+include { DENOVO; DENOVO_MERGE; EPITOPE } from './modules/assembly.nf'
 
 def helpMsg() {
     log.info """
@@ -29,7 +34,7 @@ def helpMsg() {
       --lasv_refs      Multi-FASTA of references, ids 'accession|lineage|segment' (S/L)
       --outdir         Output directory (default: results)
     Optional: --host_ref  --kraken_db  --kraken_targets  --ntc_ids  --assays  --ref_gpc  --epitopes
-              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --pathogen  --variant  --nextclade_auto  --run_antigen  --run_treetime  --run_phylogeo  --salt  --salt_file
+              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --pathogen  --variant  --nextclade_auto  --run_antigen  --run_treetime  --run_phylogeo  --run_quarto  --run_dashboard  --run_submission  --run_epi_models  --run_beast  --run_transmission  --run_denovo  --run_epitope  --salt  --salt_file
     """.stripIndent()
 }
 
@@ -37,7 +42,7 @@ workflow {
     if (Params.bool(params.help)) { helpMsg(); exit 0 }
     // Booleans arrive as strings from the command line; fail loudly on '--flag maybe'
     // rather than silently treating it as true.
-    Params.validateBooleans(params, ['help', 'strict_validation', 'include_refs_in_tree', 'run_treetime', 'run_phylogeo', 'nextclade_auto', 'run_antigen'])
+    Params.validateBooleans(params, ['help', 'strict_validation', 'include_refs_in_tree', 'run_treetime', 'run_phylogeo', 'nextclade_auto', 'run_antigen', 'run_quarto', 'run_dashboard', 'dashboard_show_ids', 'run_submission', 'run_epi_models', 'run_beast', 'run_transmission', 'run_denovo', 'run_epitope', 'quarto_per_sample', 'confirm_release'])
     def prof = Pathogen.load(params, workflow.projectDir)      // fails at once, with the valid names, for an unknown --pathogen
     log.info "Pathogen profile: ${prof.name} (segments: ${Pathogen.segmentWords(params, workflow.projectDir)})"
     if (!(params.refs ?: params.lasv_refs)) error "missing --refs (or --lasv_refs): the reference panel"
@@ -133,6 +138,10 @@ workflow {
     SAMPLE_STATS(MAP_CONSENSUS.out.stats)
     ch_fa = MAP_CONSENSUS.out.consensus.map { it[1] }.collect()
     ch_mapstats = SAMPLE_STATS.out.table.collect()
+    if (Params.bool(params.run_denovo, false)) {
+        DENOVO(ch_clean.join(MAP_CONSENSUS.out.consensus).join(MAP_CONSENSUS.out.stats.map { sid, fs, sm, th -> tuple(sid, fs) }), ch_refs)
+        DENOVO_MERGE(DENOVO.out.decision.mix(DENOVO.out.summary, DENOVO.out.genomes).collect())
+    }
     }   // end of the reads-based branch
 
     GENOME_QC(ch_fa, ch_refs)
@@ -194,16 +203,48 @@ workflow {
         TREETIME(ALIGN_TREE.out.alignments, ALIGN_TREE.out.trees, SUMMARIZE.out.table,
                  PHYLO_SIGNAL.out.files.collect())
     }
+    if (Params.bool(params.run_beast)) {
+        BEAST_SKYGRID(ALIGN_TREE.out.alignments, SUMMARIZE.out.table, ch_clusters)
+    }
+    if (Params.bool(params.run_transmission)) {
+        ch_tt = Params.bool(params.run_treetime) ? TREETIME.out[0].collect().ifEmpty(file('NO_FILE')) : Channel.value(file('NO_FILE'))
+        TRANSMISSION(ALIGN_TREE.out.alignments, SUMMARIZE.out.table, ch_tt)
+    }
     if (Params.bool(params.run_phylogeo)) {
         PHYLOGEO(ALIGN_TREE.out.trees, SUMMARIZE.out.table)
     }
     if (gpcOn) {
         GPC_SELECTION(GPC.out.files)
+        if (Params.bool(params.run_epitope, false)) {
+            EPITOPE(GPC.out.files, params.ref_gpc ? file(params.ref_gpc, checkIfExists: true) : file('NO_FILE'))
+        }
         GPC_STRUCTURE(GPC.out.files, params.epitopes ? file(params.epitopes) : file('NO_FILE'))
     }
     SURVEILLANCE(SUMMARIZE.out.table)
+    if (Params.bool(params.run_epi_models, false)) {
+        EPI_MODELS(SUMMARIZE.out.table, params.case_counts ? file(params.case_counts, checkIfExists: true) : file('NO_FILE'))
+    }
     REPORT(SUMMARIZE.out.table)
     ch_salt = params.salt_file ? Channel.value(file(params.salt_file, checkIfExists: true)) : Channel.value(file('NO_FILE'))
     EXPORT(SUMMARIZE.out.table, ch_salt)
     if (!params.fasta_dir) { MULTIQC(FASTP.out.json.collect()) }
+    // Reports and repository packages read the published results, so they wait for the tables they summarise.
+    if (Params.bool(params.run_quarto, false) || Params.bool(params.run_submission, false) || Params.bool(params.run_dashboard, true)) {
+        def ch_surv = SURVEILLANCE.out          // (a variable keeps the static linter from reading '.collect' as an output name)
+        def ch_rep = REPORT.out
+        def ch_exp = EXPORT.out[0]
+        ch_results = ch_surv.collect().combine(ch_rep).combine(ch_exp.collect()).map { file(params.outdir) }
+        if (Params.bool(params.run_dashboard, true)) {
+            def dpu = file("${params.outdir}/../params_used.json")
+            def dash_in = [params.assays, params.epitopes, params.vaccine_immunogens, params.mab_contacts, params.hla_frequencies, params.case_counts].findAll { it }.collect { file(it) }
+            DASHBOARD(ch_results, dpu.exists() ? dpu : file('NO_FILE'), Channel.value(params.dashboard_kinds.toString()), dash_in ?: file('NO_FILE'))
+        }
+        if (Params.bool(params.run_quarto, false)) {
+            def pu = file("${params.outdir}/../params_used.json")
+            QUARTO_REPORT(ch_results, pu.exists() ? pu : file('NO_FILE'))
+        }
+        if (Params.bool(params.run_submission, false)) {
+            SUBMISSION_PACKAGE(SUMMARIZE.out.table, ch_fa, ch_salt, ch_results)
+        }
+    }
 }

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:">
+<meta name="color-scheme" content="light dark">
+<title>Genomic surveillance dashboard</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<a class="sr" href="#main">Skip to the dashboard</a>
+<header class="top" id="hdr">
+  <div class="hdr-row">
+    <div><h1 id="h1">Genomic surveillance dashboard</h1><div class="hdr-sub" id="hsub"></div></div>
+    <div class="hdr-ctl"><select id="packSel" aria-label="Dashboard" hidden></select><button id="themeBtn" type="button" aria-label="Colour theme: automatic">Theme: auto</button><button id="printBtn" type="button">Print</button></div>
+  </div>
+  <div class="banner" id="banner" role="note"></div>
+  <div class="strip" id="strip" role="list"></div>
+</header>
+<nav class="tabs" id="nav" role="tablist" aria-label="Dashboard sections"></nav>
+<main id="main"></main>
+<footer class="foot" id="foot"></footer>
+<div class="tip" id="tip" role="tooltip"></div>
+<script type="application/json" id="gs-data">/*__DATA__*/</script>
+<script>/*__JS__*/</script>
+</body>
+</html>

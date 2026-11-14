@@ -746,6 +746,13 @@ def main(argv=None):
     cli_extra.register(sp)
     from . import bsapps
     bsapps.register(sp)
+    import importlib
+    for _m in ("cli_phylodyn", "cli_denovo", "cli_publish", "cli_epi", "cli_dashboard"):        # optional-module commands, one file each
+        try:
+            importlib.import_module(f"{__package__}.{_m}").register(sp)
+        except ModuleNotFoundError as _e:
+            if _e.name != f"{__package__}.{_m}":
+                raise
 
     a = p.parse_args(argv)
     return a.f(a) or 0

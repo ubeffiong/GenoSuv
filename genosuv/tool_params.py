@@ -21,6 +21,8 @@ SAFE_ARGS = r"^[A-Za-z0-9_ .,=:/+-]{0,200}$"
 SAFE_SEQ = r"^[ACGTNacgtn]{0,80}$"
 SAFE_MODEL = r"^[A-Za-z0-9+*{},._-]{1,60}$"
 SAFE_NUM = r"^(\d+(\.\d+)?(e-?\d+)?)?$"
+SAFE_NAME = r"^[A-Za-z0-9 .,&()/;:-]{0,160}$"        # names for repository forms: no quotes or shell characters
+SAFE_DATE = r"^(\d{4}-\d{2}-\d{2})?$"
 # options a user may not add, because the pipeline sets them (input, output, threads) and a second value would break the task
 FORBID_FASTP = r"(^|\s)(-i|-I|-o|-O|-j|-h|-w|--in1|--in2|--out1|--out2|--json|--html|--thread|--report_title|--adapter_sequence|--adapter_sequence_r2)(\s|=|$)"
 FORBID_MM2 = r"(^|\s)(-o|-t|-a|-x|-d|-I|--secondary|--split-prefix)(\s|=|$)"
@@ -42,6 +44,23 @@ PATHOGEN = "Pathogen"
 NEXTCLADE = "Nextclade (lineage calling)"
 PRIMERS = "Amplicon primers"
 ANTIGEN = "Gene of interest"
+QUARTO = "Quarto report"
+SUBMIT = "Repository submission package"
+DASHSET = "Analytical dashboard"
+EPIMODELS = "Case-count models (Rt, nowcast, signals, SEIR)"
+DENOVO = "De novo assembly (SPAdes / MEGAHIT)"
+EPITOPE = "Epitope and glycosylation prediction"
+BEAST = "BEAST (skygrid phylodynamics)"
+TRANSMISSION = "Transmission trees (TransPhylo / outbreaker2)"
+SAFE_PATH = r"^[A-Za-z0-9_./:~+-]{0,200}$"
+
+
+def _ppx_organisms() -> list:
+    try:
+        from . import submission_pkg
+        return list(submission_pkg.PPX_ORGANISMS)
+    except Exception:                      # a broken optional module must not take the settings page down
+        return []
 
 
 def _p(id, tool, label, kind, default, help, **kw):
@@ -179,6 +198,135 @@ TOOL_PARAMS: list[dict] = [
     # ---------------------------------------------------------------- reporting
     _p("k_anonymity", REPORT, "Smallest group shown in shared tables (k)", "int", 5, "A table cell with fewer people than this is hidden in the public release and submissions, "
        "so no one can be picked out. Lower values risk re-identification.", min=2, max=100, presets=[3, 5, 10]),
+    _p("confirm_release", REPORT, "I confirm consent and ethics cover public release", "bool", False, "Needed before any file for ENA or Pathoplexus is built from your data. "
+       "It is your statement, not a check GenoSuv can make."),
+    _p("salt_file", REPORT, "File holding the private salt for public IDs", "path", "", "A text file whose first line is a secret phrase. It turns lab IDs into public IDs "
+       "nobody can reverse. Keep the file out of Git and out of anything you share."),
+
+    _p("run_dashboard", REPORT, "Write the analytical dashboard (one HTML file)", "bool", True, "A single self-contained page of the results: lineage and diversity, quality, place and time. It never needs the internet. A panel without its inputs says what it needs. Computed from this run's own files; not validated on real data."),
+    _p("dashboard_show_ids", REPORT, "Show sample IDs instead of anonymous labels in the dashboard", "bool", False, "Off: rows are S001, S002... and the key is written to a separate dashboard_id_map.tsv that stays in the lab. On: the dashboard shows sample IDs and must not be shared."),
+    _p("dashboard_kinds", DASHSET, "Dashboard pages to write", "text", "all", "all, or a comma list of: lineage, assays, negatives. A page whose inputs are missing says what it needs.", pattern=r"^[a-z, ]{1,60}$", presets=["all", "lineage", "lineage,assays"]),
+    _p("assay_dct_threshold", DASHSET, "Assay check: GPC-minus-L Ct gap that counts as discordant", "float", 3.0, "Operational default, not validated. A sample is a probable mismatch case only if the lagging target also carries a 3-prime primer mismatch.", min=0.5, max=15.0, presets=[2.0, 3.0, 4.0]),
+    _p("assay_lod_ct", DASHSET, "Assay check: limit-of-detection Ct (optional)", "text", "", "Blank = not used. When given, the page adds a model-based what-if of samples pushed past this Ct.", pattern=SAFE_NUM),
+    _p("assay_min_mismatch_samples", DASHSET, "Assay check: fewest samples with a 3-prime mismatch", "int", 5, "Below this the mismatch effect on Ct is reported as insufficient, not estimated.", min=2, max=100, presets=[3, 5, 10]),
+    _p("neg_min_breadth10", DASHSET, "Negatives: breadth at 10x to call LASV", "float", 0.5, "Share of the genome at 10x or deeper. Fix it before looking at the data.", min=0.0, max=1.0, presets=[0.3, 0.5, 0.8]),
+    _p("neg_min_breadth1", DASHSET, "Negatives: breadth at 1x for a low-level candidate", "float", 0.10, "Share of the genome at 1x or deeper.", min=0.0, max=1.0, presets=[0.05, 0.1, 0.2]),
+    _p("neg_min_fold", DASHSET, "Negatives: fold over the blank control", "float", 10.0, "Reads must exceed the negative control by this factor (its inverse is the contamination flag).", min=1.0, max=1000.0, presets=[5.0, 10.0, 20.0]),
+    _p("outcome_min_events", DASHSET, "Outcomes: fewest deaths (or survivors) to fit a model", "int", 10, "A regression is not fitted unless both the deaths and the survivors number at least this many. Operational default, not validated.", min=3, max=200, presets=[5, 10, 20]),
+    _p("outcome_min_carriers", DASHSET, "Outcomes: fewest carriers of a variant to test it", "int", 3, "A variant carried by fewer cases (or lacked by fewer) is not tested. Operational default, not validated.", min=2, max=50, presets=[3, 5, 10]),
+    _p("dashboard_focus_variant", DASHSET, "Outcomes: variant fixed in advance", "text", "", "Name one variant (for example A76T) BEFORE looking at the results. It is shown without a multiple-comparison penalty. Blank = none.", pattern=r"^[A-Za-z0-9*]{0,20}$"),
+    _p("reprep_min_rin", DASHSET, "Re-prep: lowest RNA integrity (RIN)", "float", 5.0, "Below this a sample is treated as degraded. Operational default, not validated.", min=1.0, max=10.0, presets=[4.0, 5.0, 7.0]),
+    _p("reprep_max_days", DASHSET, "Re-prep: longest days from collection to processing", "int", 14, "Longer delays count as a missed criterion. Operational default, not validated.", min=1, max=365, presets=[7, 14, 30]),
+    _p("reprep_min_volume_ul", DASHSET, "Re-prep: least residual volume (uL)", "float", 10.0, "Less than this means no new preparation is possible. Operational default, not validated.", min=0.0, max=1000.0, presets=[5.0, 10.0, 20.0]),
+    _p("reprep_min_complexity", DASHSET, "Re-prep: least library complexity (0 to 1)", "float", 0.3, "Share of non-duplicate reads. Operational default, not validated.", min=0.0, max=1.0, presets=[0.2, 0.3, 0.5]),
+    _p("reprep_sample_types", DASHSET, "Re-prep: sample types suitable for unbiased sequencing", "text", "whole blood, blood, plasma, serum, csf", "Comma-separated; a type containing one of these words counts as suitable. Your choice for your protocol.", pattern=SAFE_NAME),
+
+    _p("vaccine_immunogens", DASHSET, "Coverage page: vaccine insert sequences (your table)", "path", "", "FASTA of the insert's protein, or TSV with columns name, protein_sequence, source and optionally lineage. GenoSuv ships none: you supply them with their source. Blank = the insert panels say they are not assessed."),
+    _p("mab_contacts", DASHSET, "Coverage page: antibody contact residues (your table)", "path", "", "TSV with columns antibody, position, wildtype, note, source and optionally class. Positions are used exactly as numbered in your table. Blank = the antibody panels say they are not assessed (the epitope table is used instead if given)."),
+    _p("hla_frequencies", DASHSET, "Coverage page: HLA allele frequencies (your table)", "path", "", "TSV with columns allele, frequency for the population you care about. Without it T-cell coverage is not weighted by population."),
+    _p("coverage_flag_contact_subs", DASHSET, "Coverage flags: contact residues changed per genome", "int", 2, "A genome counts toward the contact-residue rule when at least this many antibody contact residues differ from the nearest insert. Operational default, not validated.", min=1, max=50, presets=[1, 2, 3]),
+    _p("coverage_flag_min_identity", DASHSET, "Coverage flags: identity to the nearest insert below", "float", 0.95, "A genome counts toward the identity rule when its amino-acid identity to the nearest insert is below this. Operational default, not validated.", min=0.5, max=1.0, presets=[0.9, 0.95, 0.98]),
+    _p("coverage_flag_group_share", DASHSET, "Coverage flags: share of a group's genomes that raises a flag", "float", 0.25, "A rule fires for a group when at least this share of its genomes meet it. Operational default, not validated.", min=0.05, max=1.0, presets=[0.1, 0.25, 0.5]),
+    _p("coverage_window", DASHSET, "Coverage page: window length along the protein (residues)", "int", 25, "Windows used for the substitution-density and conservation panels.", min=5, max=200, presets=[10, 25, 50]),
+
+    # ---------------------------------------------------------------- Quarto report
+    _p("run_quarto", QUARTO, "Also write a Quarto report (editable HTML and Word)", "bool", False, "The standard HTML report is always written; this adds an editable "
+       "report.qmd rendered to the formats below. Needs the quarto program (Set up this computer installs it); without it the .qmd is still written."),
+    _p("quarto_formats", QUARTO, "Report formats", "choice", "html", "docx opens in Word.", choices=["html", "docx", "html docx"]),
+    _p("quarto_per_sample", QUARTO, "List one-row-per-sample tables", "bool", False, "Off: such tables are summarised and counts below k are masked. On is for your own "
+       "lab's copy; lab IDs are never printed either way."),
+
+    # ---------------------------------------------------------------- repository submission package
+    _p("run_submission", SUBMIT, "Build a submission package (ENA / Pathoplexus)", "bool", False, "Only built when you also confirm release and give a salt file. "
+       "Nothing is uploaded and no credentials are used."),
+    _p("submission_target", SUBMIT, "Repository", "choice", "both", "Lassa virus is not a Pathoplexus organism (checked 2026-11-13); that part then says so and builds nothing.",
+       choices=["ena", "pathoplexus", "both"]),
+    _p("submission_institution", SUBMIT, "Collecting institution", "text", "", "Required by ENA.", pattern=SAFE_NAME),
+    _p("submission_collector", SUBMIT, "Collector name", "text", "", "Required by ENA checklist ERC000033.", pattern=SAFE_NAME),
+    _p("submission_platform", SUBMIT, "Sequencing platform (ENA manifest)", "text", "", "For example Illumina NextSeq 500.", pattern=SAFE_NAME),
+    _p("submission_study", SUBMIT, "ENA study accession", "text", "", "PRJEB... from the Webin portal.", pattern=r"^(PRJ[EDN][A-Z]\d+)?$"),
+    _p("submission_authors", SUBMIT, "Authors (Pathoplexus)", "text", "", "Surname, Given; Surname, Given (ASCII letters).", pattern=SAFE_NAME),
+    _p("submission_affiliation", SUBMIT, "Author affiliations (Pathoplexus)", "text", "", "Institution(s) of the authors, as the repository should show them.", pattern=SAFE_NAME),
+    _p("submission_terms", SUBMIT, "Pathoplexus data-use terms", "choice", "", "Your decision; there is no default.", choices=["", "open", "restricted"]),
+    _p("submission_restricted_until", SUBMIT, "Restricted until (YYYY-MM-DD)", "text", "", "At most one year ahead.", pattern=SAFE_DATE),
+    _p("submission_organism", SUBMIT, "Pathoplexus organism", "choice", "", "Blank = from the pathogen profile.", choices=[""] + sorted(_ppx_organisms())),
+    _p("submission_instrument", SUBMIT, "Sequencing instrument (Pathoplexus)", "text", "", "For example Illumina NextSeq 500.", pattern=SAFE_NAME),
+    _p("submission_min_completeness", SUBMIT, "Least completeness for a segment to be submitted", "float", 0.9, "Segments below this are left out.", min=0.5, max=1.0,
+       presets=[0.7, 0.8, 0.9, 0.95]),
+    # ---------------------------------------------------------------- case-count models
+    _p("run_epi_models", EPIMODELS, "Run case-count models (Rt, nowcast, signals, SEIR)", "bool", False, "Exploratory models of transmission, reporting delay and unusual weeks, plus a SEIR scenario. Not validated on real data. From the sample table they describe sequenced samples only, not incidence, and hide counts below k."),
+    _p("case_counts", EPIMODELS, "Case-count file (optional)", "path", "", "CSV or TSV with columns date, place, cases. When given it replaces the sample table as input (real incidence) and small-cell hiding is not applied to it."),
+    _p("epi_date_column", EPIMODELS, "Date used for the sample table", "choice", "auto", "auto uses the onset date, falling back to the collection date.", choices=["auto", "onset_date", "collection_date"]),
+    _p("epi_by", EPIMODELS, "Analyse", "choice", "all", "all = one series. state = also each state with enough cases (counts below k are never shown).", choices=["all", "state"]),
+    _p("epi_min_cases", EPIMODELS, "Fewest cases for a state to be analysed", "int", 20, "States with fewer dated cases are skipped.", min=5, max=1000, presets=[10, 20, 50]),
+    _p("rt_si_mean", EPIMODELS, "Serial interval, mean (days)", "float", 8.0, "PLACEHOLDER, not an estimate for any disease. Set it from contact tracing or the literature for your pathogen.", min=1.0, max=60.0, presets=[5.0, 8.0, 12.0]),
+    _p("rt_si_sd", EPIMODELS, "Serial interval, spread (days)", "float", 4.0, "PLACEHOLDER, not an estimate for any disease. Set it from your own epidemiology.", min=0.5, max=40.0, presets=[2.0, 4.0, 6.0]),
+    _p("rt_window_days", EPIMODELS, "Rt window (days)", "int", 14, "Cases in this many days feed each estimate. Longer is steadier, shorter follows change faster.", min=7, max=60, presets=[7, 14, 28]),
+    _p("nowcast_max_delay_days", EPIMODELS, "Longest reporting delay considered (days)", "int", 28, "Onset-to-collection delays beyond this are ignored. Cases with onset earlier than this many days before the latest collection teach the model the delay.", min=7, max=120, presets=[14, 28, 56]),
+    _p("nowcast_delay_mean", EPIMODELS, "Reporting delay, mean (days; 0 = learn from the data)", "float", 0.0, "Set both mean and spread only when there are too few fully observed cases to learn the delay.", min=0.0, max=60.0),
+    _p("nowcast_delay_sd", EPIMODELS, "Reporting delay, spread (days; 0 = learn from the data)", "float", 0.0, "Used together with the mean above.", min=0.0, max=60.0),
+    _p("anomaly_method", EPIMODELS, "Unusual-week method", "choice", "both", "farrington = regression limit on past weeks; ears = CDC EARS C2 rolling limit. A flag is a prompt to look, not an outbreak.", choices=["farrington", "ears", "both"]),
+    _p("anomaly_baseline_weeks", EPIMODELS, "Weeks of history for the limit", "int", 26, "A shorter series gets a shorter baseline (never below 8 weeks).", min=8, max=156, presets=[12, 26, 52]),
+    _p("anomaly_alpha", EPIMODELS, "False-alarm level", "float", 0.05, "About this share of normal weeks is flagged by chance.", min=0.001, max=0.2, presets=[0.01, 0.05, 0.1]),
+    _p("anomaly_min_cases", EPIMODELS, "Fewest cases for a week to be flagged", "int", 5, "Weeks with fewer cases are never flagged.", min=1, max=100, presets=[3, 5, 10]),
+    _p("seir_population", EPIMODELS, "SEIR scenario: population", "int", 100000, "PLACEHOLDER. The scenario is not fitted to your data and is not a prediction.", min=100, max=1000000000, presets=[10000, 100000, 1000000]),
+    _p("seir_r0", EPIMODELS, "SEIR scenario: R0", "float", 1.5, "PLACEHOLDER, not an estimate for any disease. Scenario only.", min=0.1, max=20.0, presets=[0.8, 1.5, 2.5]),
+    _p("seir_incubation_days", EPIMODELS, "SEIR scenario: incubation (days)", "float", 7.0, "PLACEHOLDER. Time from infection to becoming infectious.", min=0.5, max=60.0, presets=[3.0, 7.0, 14.0]),
+    _p("seir_infectious_days", EPIMODELS, "SEIR scenario: infectious period (days)", "float", 8.0, "PLACEHOLDER. Time someone stays infectious.", min=0.5, max=60.0, presets=[4.0, 8.0, 14.0]),
+    _p("seir_initial_infectious", EPIMODELS, "SEIR scenario: people infectious at the start", "int", 10, "Scenario starting point, not taken from your data.", min=1, max=1000000, presets=[1, 10, 100]),
+    _p("seir_horizon_days", EPIMODELS, "SEIR scenario: days to simulate", "int", 180, "How far the scenario runs.", min=30, max=730, presets=[90, 180, 365]),
+    _p("seir_reduction", EPIMODELS, "SEIR scenario: cut in transmission (0 = no second scenario)", "float", 0.0, "Adds a scenario where transmission falls by this share from the day below.", min=0.0, max=0.95, presets=[0.0, 0.3, 0.5]),
+    _p("seir_intervention_day", EPIMODELS, "SEIR scenario: day the cut starts", "int", 30, "Used only when the cut above is more than 0.", min=0, max=730, presets=[14, 30, 60]),
+    _p("seir_stochastic_runs", EPIMODELS, "SEIR scenario: random replicates (0 = none)", "int", 0, "Adds chance variation (5th, 50th, 95th percentile of infectious people).", min=0, max=1000, presets=[0, 100, 500]),
+    _p("epi_seed", EPIMODELS, "Random seed", "int", 1, "Set a number to repeat the same intervals.", min=0, max=2147483647, presets=[1, 12345]),
+    # ---------------------------------------------------------------- de novo assembly
+    _p("run_denovo", DENOVO, "Assemble divergent samples de novo", "bool", False, "For samples the reference-based genome handled badly (low completeness, or few reads mapped), assembles the reads without a reference and places the contigs on the reference panel. The result is reported separately and is never added to the tree."),
+    _p("denovo_when", DENOVO, "Which samples to assemble", "choice", "divergent", "divergent = only samples that fall below the thresholds below. all = every sample (slow). never = switch the step off while keeping its settings.", choices=["divergent", "all", "never"]),
+    _p("denovo_assembler", DENOVO, "Assembler", "choice", "spades", "SPAdes (rnaviralSPAdes mode) is the first choice. MEGAHIT is faster and lighter on memory, and is used automatically if SPAdes fails.", choices=["spades", "megahit"]),
+    _p("denovo_min_completeness", DENOVO, "A segment is divergent below this completeness", "float", 0.9, "Share of the expected segment length that the reference-based genome called. Below this in any segment, the sample is assembled.", min=0.1, max=1.0, presets=[0.7, 0.8, 0.9, 0.95]),
+    _p("denovo_min_mapped", DENOVO, "...or when fewer reads than this share mapped", "float", 0.2, "Share of reads that mapped to the panel. Capture libraries have off-target reads, so keep this low.", min=0.0, max=1.0, presets=[0.05, 0.1, 0.2, 0.4]),
+    _p("denovo_min_contig", DENOVO, "Shortest contig kept (bases)", "int", 500, "Shorter contigs are dropped before placing them on the reference.", min=100, max=5000, presets=[200, 500, 1000]),
+    _p("denovo_min_cover", DENOVO, "Share of the nearest reference a contig must cover", "float", 0.5, "A best contig covering less than this is reported as a fragment and not written to denovo_genomes.fasta.", min=0.1, max=1.0, presets=[0.3, 0.5, 0.8, 0.9]),
+
+    # ---------------------------------------------------------------- epitope and glycosylation
+    _p("run_epitope", EPITOPE, "Predict epitope and glycosylation changes", "bool", False, "For every protein change in the gene of interest, predicts MHC class I binding of the reference and the sample peptide and scans N-glycosylation sequons. Needs the gene-of-interest step. Predicted binding is not immunogenicity or escape."),
+    _p("epitope_backend", EPITOPE, "Predictor", "choice", "auto", "auto uses MHCflurry (open source) if it is installed, else your own NetMHCpan if its path is set below. NetMHCpan is licensed software from DTU: GenoSuv does not install it.", choices=["auto", "mhcflurry", "netmhcpan"]),
+    _p("epitope_alleles", EPITOPE, "HLA class I alleles", "text", "HLA-A*01:01,HLA-A*02:01,HLA-A*03:01,HLA-A*24:02,HLA-B*07:02,HLA-B*08:01,HLA-B*15:01,HLA-B*35:01,HLA-B*44:02,HLA-B*58:01", "Comma-separated. The default is a short list of widely used reference alleles, NOT matched to the allele frequencies of any population: choose alleles for the people you study.", pattern=r"^[A-Za-z0-9*:,\- ]{0,600}$"),
+    _p("epitope_lengths", EPITOPE, "Peptide lengths", "text", "8-11", "A range or a list, 8 to 15.", pattern=r"^\d{1,2}(-\d{1,2})?(,\d{1,2}(-\d{1,2})?)*$", presets=["8-11", "9", "9-10"]),
+    _p("epitope_aff_nm", EPITOPE, "Binder: affinity at most (nM)", "int", 500, "A peptide counts as a binder when its predicted affinity is at most this AND its percentile rank is within the next setting.", min=50, max=50000, presets=[50, 500, 1000]),
+    _p("epitope_rank_pct", EPITOPE, "Binder: percentile rank at most", "float", 2.0, "Lower is stricter. 2 = within the best 2% of random peptides for that allele.", min=0.1, max=20.0, presets=[0.5, 2.0, 5.0]),
+    _p("epitope_netmhcpan", EPITOPE, "NetMHCpan program (your own licensed copy)", "text", "", "Path of the netMHCpan script as seen where the pipeline runs (inside WSL or the container). Blank = not used.", pattern=SAFE_PATH),
+    _p("epitope_netnglyc", EPITOPE, "NetNGlyc program (your own licensed copy)", "text", "", "Optional: adds NetNGlyc's predicted potential to the glycosylation table. Blank = not used.", pattern=SAFE_PATH),
+    # ---------------------------------------------------------------- BEAST skygrid
+    _p("run_beast", BEAST, "Run BEAST skygrid (alternative to TreeTime)", "bool", False, "Bayesian dated tree and population-size history (GMRF skygrid). Slow; needs collection dates that span time. Not run when too few samples are dated; the reason is in 23_beast/beast_status.tsv."),
+    _p("beast_model", BEAST, "Substitution model", "choice", "HKY", "HKY is simpler; GTR has more parameters.", choices=["HKY", "GTR"]),
+    _p("beast_clock", BEAST, "Clock", "choice", "strict", "strict = one rate; relaxed = a rate per branch (needs more data).", choices=["strict", "relaxed"]),
+    _p("beast_grid_points", BEAST, "Skygrid population-size parameters", "int", 20, "More points = finer population history, noisier.", min=3, max=200, presets=[10, 20, 50]),
+    _p("beast_cutoff", BEAST, "Skygrid span (years before latest sample; 0 = automatic)", "float", 0, "Must be older than the root. Automatic is a heuristic.", min=0, max=100000, presets=[0, 10, 30, 100]),
+    _p("beast_chain", BEAST, "MCMC length (states)", "int", 10000000, "10 million is a starting point, not publication-grade. Check the ESS column.", min=10000, max=2000000000, presets=[1000000, 10000000, 100000000]),
+    _p("beast_sample_every", BEAST, "Log every (states; 0 = chain/2000)", "int", 0, "0 gives about 2000 samples.", min=0, max=100000000),
+    _p("beast_seed", BEAST, "Random seed", "int", 1, "Same seed, same chain.", min=1, max=2147483647, presets=[1, 12345]),
+    _p("beast_burnin", BEAST, "Burn-in fraction", "float", 0.1, "Share of the chain discarded.", min=0, max=0.9, presets=[0.1, 0.2, 0.3]),
+    _p("beast_min_dated", BEAST, "Fewest dated samples", "int", 10, "Fewer than this: the step refuses.", min=4, max=10000, presets=[10, 20]),
+    _p("beast_min_span_days", BEAST, "Least spread of collection dates (days)", "float", 30, "Dates must span at least this long, or a rate cannot be told from the prior.", min=0, max=36500, presets=[30, 90, 365]),
+    _p("beast_partial_dates", BEAST, "Dates known only to the month or year", "choice", "uncertainty", "uncertainty = sample the date within its month/year; drop = leave the sample out (listed in beast_S_dropped.tsv).", choices=["uncertainty", "drop"]),
+    _p("beast_trait", BEAST, "Place trait for the discrete-trait analysis", "choice", "none", "none = skygrid only. state, region, lga or lineage adds a discrete-trait analysis (ancestral places, route support, jumps) on that table column. It describes where lineages were among the SAMPLED places; sampling bias distorts it.", choices=["none", "state", "region", "lga", "lineage"]),
+    _p("beast_trait_min_tips", BEAST, "Fewest samples for a place to stay separate", "int", 5, "Places with fewer samples are pooled as 'Other'.", min=2, max=100, presets=[3, 5, 10]),
+    _p("beast_bssvs", BEAST, "Test which routes the data need (BSSVS)", "bool", True, "Switches each place-to-place rate on or off and reports a Bayes factor per route. Off = all routes always on, no support values."),
+    _p("beast_jumps", BEAST, "Count place-to-place jumps (Markov jumps)", "bool", True, "Expected number of changes of place along the branches, per route. Adds a history log file."),
+    _p("beast_dta_min_bf", BEAST, "Bayes factor for a route to count as supported", "float", 3.0, "A route is called supported when its BSSVS Bayes factor is at least this and its inclusion probability is at least 0.5. 3 is a common, weak threshold; 10 is stricter.", min=1.0, max=1000.0, presets=[3.0, 10.0, 100.0]),
+
+    # ---------------------------------------------------------------- transmission trees
+    _p("run_transmission", TRANSMISSION, "Run transmission-tree inference", "bool", False, "HYPOTHESIS ONLY: Lassa is mostly rodent spillover, and this assumes person-to-person chains."),
+    _p("transmission_method", TRANSMISSION, "Method", "choice", "transphylo", "transphylo needs the time-scaled tree (TreeTime); outbreaker2 uses the alignment and dates.", choices=["transphylo", "outbreaker2"]),
+    _p("transmission_iterations", TRANSMISSION, "MCMC iterations", "int", 5000, "More is slower; outbreaker2 took about 3.5 minutes for 61 cases at 20000.", min=500, max=100000000, presets=[5000, 20000, 100000]),
+    _p("transmission_burnin", TRANSMISSION, "Burn-in fraction", "float", 0.5, "Share discarded.", min=0, max=0.9, presets=[0.3, 0.5]),
+    _p("transmission_seed", TRANSMISSION, "Random seed", "int", 1, "Same seed, same chain.", min=1, max=2147483647),
+    _p("transmission_min_tips", TRANSMISSION, "Fewest dated samples", "int", 5, "Fewer: the step refuses.", min=3, max=10000),
+    _p("transmission_gen_mean", TRANSMISSION, "Generation time, mean (days)", "float", 10, "PLACEHOLDER: set from local epidemiology. Until you change the four timing settings, results are marked placeholder.", min=0.5, max=365),
+    _p("transmission_gen_sd", TRANSMISSION, "Generation time, sd (days)", "float", 5, "PLACEHOLDER, as above.", min=0.1, max=365),
+    _p("transmission_samp_mean", TRANSMISSION, "Infection-to-collection delay, mean (days)", "float", 12, "PLACEHOLDER: set from local epidemiology.", min=0.5, max=365),
+    _p("transmission_samp_sd", TRANSMISSION, "Infection-to-collection delay, sd (days)", "float", 6, "PLACEHOLDER, as above.", min=0.1, max=365),
 ]
 
 # headings inside a tool's block, so twenty settings read as five short groups
@@ -206,6 +354,14 @@ BY_STEP = {
     "treetime": [p["id"] for p in TOOL_PARAMS if p["tool"] == TREETIME],
     "phylogeo": [p["id"] for p in TOOL_PARAMS if p["tool"] == PHYLOGEO],
     "gpc": ["run_antigen"] + [p["id"] for p in TOOL_PARAMS if p["tool"] == HYPHY],
-    "outputs": ["k_anonymity"],
+    "outputs": ["k_anonymity", "confirm_release", "salt_file"],
+    "dashboard": ["run_dashboard", "dashboard_show_ids"] + [p["id"] for p in TOOL_PARAMS if p["tool"] == DASHSET],
+    "quarto": [p["id"] for p in TOOL_PARAMS if p["tool"] == QUARTO],
+    "submission": [p["id"] for p in TOOL_PARAMS if p["tool"] == SUBMIT],
+    "epimodels": [p["id"] for p in TOOL_PARAMS if p["tool"] == EPIMODELS],
+    "denovo": [p["id"] for p in TOOL_PARAMS if p["tool"] == DENOVO],
+    "epitope": [p["id"] for p in TOOL_PARAMS if p["tool"] == EPITOPE],
+    "beast": [p["id"] for p in TOOL_PARAMS if p["tool"] == BEAST],
+    "transmission": [p["id"] for p in TOOL_PARAMS if p["tool"] == TRANSMISSION],
     "nextclade": ["nextclade_dataset", "nextclade_auto"],
 }

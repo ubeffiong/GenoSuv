@@ -1,0 +1,10 @@
+# Tools for the optional report and submission-package steps (QUARTO_REPORT, SUBMISSION_PACKAGE).
+# Pinned on purpose (see containers/environment.yml for the reason). Only the quarto binary is needed:
+# the generated report.qmd is plain markdown, so no Jupyter, knitr or R is installed.
+# Verified 2026-11-13: quarto 1.9.38 from conda-forge renders the demo report to HTML and DOCX.
+name: genosuv-quarto
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - quarto=1.9.38
