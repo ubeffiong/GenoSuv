@@ -19,6 +19,7 @@ include { NEG_AUDIT; EVOLUTION; ISNV; CONSERVATION; AUSPICE_EXPORT; FORECAST; TR
 include { QUARTO_REPORT; SUBMISSION_PACKAGE } from './modules/publish.nf'
 include { IMPORT_STUDY; TREE_FROM_ALIGNMENT; FETCH_REFS; FETCH_CONTEXT } from './modules/study.nf'
 include { DASHBOARD } from './modules/dashboard.nf'
+include { DAVT_EXPORT } from './modules/davt.nf'
 include { EPI_MODELS } from './modules/epimodels.nf'
 include { BEAST_SKYGRID; TRANSMISSION } from './modules/phylodyn.nf'
 include { DENOVO; DENOVO_MERGE; EPITOPE } from './modules/assembly.nf'
@@ -42,7 +43,7 @@ def helpMsg() {
       --lasv_refs      Multi-FASTA of references, ids 'accession|lineage|segment' (S/L)
       --outdir         Output directory (default: results)
     Optional: --host_ref  --kraken_db  --kraken_targets  --ntc_ids  --assays  --ref_gpc  --epitopes
-              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --study --stages --skip_stages --require_tree  --pathogen  --variant  --nextclade_auto  --run_antigen  --run_treetime  --run_phylogeo  --run_quarto  --run_dashboard  --run_submission  --run_epi_models  --run_beast  --run_transmission  --run_denovo  --run_epitope  --salt  --salt_file
+              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --study --stages --skip_stages --require_tree  --pathogen  --variant  --nextclade_auto  --run_antigen  --run_treetime  --run_phylogeo  --run_quarto  --run_dashboard  --run_davt_export  --run_submission  --run_epi_models  --run_beast  --run_transmission  --run_denovo  --run_epitope  --salt  --salt_file
     """.stripIndent()
 }
 
@@ -50,7 +51,7 @@ workflow {
     if (Params.bool(params.help)) { helpMsg(); exit 0 }
     // Booleans arrive as strings from the command line; fail loudly on '--flag maybe'
     // rather than silently treating it as true.
-    Params.validateBooleans(params, ['help', 'strict_validation', 'include_refs_in_tree', 'require_tree', 'context_auto', 'run_treetime', 'run_phylogeo', 'nextclade_auto', 'run_antigen', 'run_quarto', 'run_dashboard', 'dashboard_show_ids', 'run_submission', 'run_epi_models', 'run_beast', 'run_transmission', 'run_denovo', 'run_epitope', 'quarto_per_sample', 'confirm_release'])
+    Params.validateBooleans(params, ['help', 'strict_validation', 'include_refs_in_tree', 'require_tree', 'context_auto', 'run_treetime', 'run_phylogeo', 'nextclade_auto', 'run_antigen', 'run_quarto', 'run_dashboard', 'run_davt_export', 'dashboard_show_ids', 'run_submission', 'run_epi_models', 'run_beast', 'run_transmission', 'run_denovo', 'run_epitope', 'quarto_per_sample', 'confirm_release'])
     def prof = Pathogen.load(params, workflow.projectDir)      // fails at once, with the valid names, for an unknown --pathogen
     log.info "Pathogen profile: ${prof.name} (segments: ${Pathogen.segmentWords(params, workflow.projectDir)})"
     Pathogen.variantId(params, workflow.projectDir)            // fails at once for a variant this pathogen does not have
@@ -315,7 +316,7 @@ workflow {
     if (Stages.on(plan, 'export')) { EXPORT(SUMMARIZE.out.table, ch_salt) }
     if (entry == 'reads') { MULTIQC(FASTP.out.json.collect()) }
     // Reports and repository packages read the published results, so they wait for the tables they summarise.
-    if (Stages.on(plan, 'quarto') || Stages.on(plan, 'submission') || Stages.on(plan, 'dashboard')) {
+    if (Stages.on(plan, 'quarto') || Stages.on(plan, 'submission') || Stages.on(plan, 'dashboard') || Stages.on(plan, 'davt')) {
         def ch_surv = SURVEILLANCE.out          // (a variable keeps the static linter from reading '.collect' as an output name)
         def ch_rep = REPORT.out
         def ch_exp = EXPORT.out[0]
@@ -324,6 +325,10 @@ workflow {
             def dpu = file("${params.outdir}/../params_used.json")
             def dash_in = [params.assays, params.epitopes, params.vaccine_immunogens, params.mab_contacts, params.hla_frequencies, params.case_counts].findAll { it }.collect { file(it) }
             DASHBOARD(ch_results, dpu.exists() ? dpu : file('NO_FILE'), Channel.value(params.dashboard_kinds.toString()), dash_in ?: file('NO_FILE'))
+        }
+        if (Stages.on(plan, 'davt')) {
+            def dvp = file("${params.outdir}/../params_used.json")
+            DAVT_EXPORT(ch_results, dvp.exists() ? dvp : file('NO_FILE'))
         }
         if (Stages.on(plan, 'quarto')) {
             def pu = file("${params.outdir}/../params_used.json")

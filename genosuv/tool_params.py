@@ -49,6 +49,7 @@ ANTIGEN = "Gene of interest"
 QUARTO = "Quarto report"
 SUBMIT = "Repository submission package"
 DASHSET = "Analytical dashboard"
+DAVT = "DAVT sharing"
 EPIMODELS = "Case-count models (Rt, nowcast, signals, SEIR)"
 DENOVO = "De novo assembly (SPAdes / MEGAHIT)"
 EPITOPE = "Epitope and glycosylation prediction"
@@ -252,6 +253,11 @@ TOOL_PARAMS: list[dict] = [
     _p("coverage_flag_group_share", DASHSET, "Coverage flags: share of a group's genomes that raises a flag", "float", 0.25, "A rule fires for a group when at least this share of its genomes meet it. Operational default, not validated.", min=0.05, max=1.0, presets=[0.1, 0.25, 0.5]),
     _p("coverage_window", DASHSET, "Coverage page: window length along the protein (residues)", "int", 25, "Windows used for the substitution-density and conservation panels.", min=5, max=200, presets=[10, 25, 50]),
 
+    _p("run_davt_export", DAVT, "Build a data payload for DAVT after the run", "bool", False, "Builds a versioned JSON payload (aggregates only, small cells pooled) and a CSV copy. It never sends anything: sending is a separate step."),
+    _p("davt_tier", DAVT, "Payload tier built by the pipeline", "choice", "public", "The pipeline builds the public tier only. A restricted (case-level) payload is built by hand with an explicit confirmation.", choices=["public", "restricted"]),
+    _p("lab_name", DAVT, "Sequencing laboratory name (shared with DAVT)", "text", "", "Blank = shared as a generic laboratory label.", pattern=SAFE_NAME),
+    _p("dashboard_season_months", DAVT, "Months counted as the assumed high-transmission season", "text", "12,1,2,3", "An assumption, not a finding. Used for the season flag in the date table.", pattern=r"^[0-9, ]{0,40}$"),
+
     # ---------------------------------------------------------------- Quarto report
     _p("run_quarto", QUARTO, "Also write a Quarto report (editable HTML and Word)", "bool", False, "The standard HTML report is always written; this adds an editable "
        "report.qmd rendered to the formats below. Needs the quarto program (Set up this computer installs it); without it the .qmd is still written."),
@@ -378,6 +384,7 @@ BY_STEP = {
     "phylogeo": [p["id"] for p in TOOL_PARAMS if p["tool"] == PHYLOGEO],
     "gpc": ["run_antigen"] + [p["id"] for p in TOOL_PARAMS if p["tool"] == HYPHY],
     "outputs": ["k_anonymity", "confirm_release", "salt_file"],
+    "davt": [p["id"] for p in TOOL_PARAMS if p["tool"] == DAVT],
     "dashboard": ["run_dashboard", "dashboard_show_ids"] + [p["id"] for p in TOOL_PARAMS if p["tool"] == DASHSET],
     "quarto": [p["id"] for p in TOOL_PARAMS if p["tool"] == QUARTO],
     "submission": [p["id"] for p in TOOL_PARAMS if p["tool"] == SUBMIT],

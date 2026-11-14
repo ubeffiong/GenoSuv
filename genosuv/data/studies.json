@@ -400,6 +400,24 @@
    ],
    "flag": "run_submission",
    "does": "Files for the sequence repositories. Needs genomes."
+  },
+  "davt": {
+   "title": "Data payload for DAVT",
+   "group": "outputs",
+   "needs": [
+    "summary",
+    "surveillance",
+    "report",
+    "export"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree"
+   ],
+   "flag": "run_davt_export",
+   "does": "Versioned JSON and CSV tables for DAVT's public visualisation; aggregates only; never sends."
   }
  },
  "studies": {

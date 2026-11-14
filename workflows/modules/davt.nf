@@ -1,6 +1,6 @@
 // DAVT sharing: BUILD a versioned payload (JSON envelope + CSV copies + MANIFEST) from the published results. It never posts anything:
 // sending is the separate command `genosuv davt-push --send`. Public tier only: a restricted payload is built by hand (--confirm-restricted), never here.
-// It runs last, may produce nothing and never fails a finished run. Container: needs only genosuv itself (python + numpy).
+// It runs last, may produce nothing and never fails a finished run. Container: needs only the GenoSuv package (python + numpy).
 
 def davtQuote(Object v) {
     "'" + v.toString().replace("'", "'\"'\"'") + "'"

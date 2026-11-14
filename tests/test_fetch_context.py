@@ -244,9 +244,14 @@ def test_context_genomes_join_the_tree_but_are_never_samples(tmp_path):
     prev = pathogens._ACTIVE["id"]
     pathogens.set_active("sars-cov-2")
     try:
-        assert cli.main(["--pathogen", "sars-cov-2", "tree-input", "--genomes", str(g), "--context", str(c), "--outdir", str(tmp_path / "o"), "--min-samples", "3"]) == 0
+        _tree_input_cases(cli, tmp_path, g, c)
     finally:
         pathogens._ACTIVE["id"] = prev
+
+
+def _tree_input_cases(cli, tmp_path, g, c):
+    if True:
+        assert cli.main(["--pathogen", "sars-cov-2", "tree-input", "--genomes", str(g), "--context", str(c), "--outdir", str(tmp_path / "o"), "--min-samples", "3"]) == 0
     status = (tmp_path / "o" / "tree_input_status.tsv").read_text().splitlines()[1].split("\t")
     assert status[1] == "1" and status[2] == "4" and status[3] == "6" and "context genome" in status[4]
     fa = (tmp_path / "o" / "G.fasta").read_text()

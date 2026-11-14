@@ -138,7 +138,6 @@
   "--outdir",
   "--table"
  ],
- "itself": [],
  "lineage": [
   "--consensus-qc",
   "--min-completeness",

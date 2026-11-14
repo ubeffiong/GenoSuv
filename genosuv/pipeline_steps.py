@@ -203,6 +203,10 @@ STEPS: list[dict] = [
               "Everything is computed from this run's files; a panel without its inputs says what it needs. Places and groups with fewer than k genomes are pooled, rows are anonymous, "
               "and the key to the labels is a separate file.",
          needs=["The finished results"], makes=["dashboard.html and dashboard_id_map.tsv (the key: keep it in the lab)"]),
+    dict(id="davt", phase="outputs", title="Data payload for DAVT", optional=True, applies=ALL, modes=RUNS, widget=None, params=[],
+         gate=dict(param="run_davt_export", kind="bool"), short="Versioned data for DAVT's public visualisation",
+         does="Builds a versioned payload (JSON plus CSV copies, with a data dictionary and reconciliation checks) from the results: aggregates only, small cells pooled, no identifiers. It never sends anything.",
+         needs=["The finished results"], makes=["davt/payloads/<PayloadId>/, davt/CHANGELOG.tsv"]),
     dict(id="quarto", phase="outputs", title="Quarto report (editable)", optional=True, applies=ALL, modes=RUNS, widget=None, params=[],
          gate=dict(param="run_quarto", kind="bool"), short="Editable HTML/Word report",
          does="Writes report.qmd from the results (pure markdown: no Jupyter or R) and renders it to HTML and/or Word with Quarto. Tables with one row per "
