@@ -914,3 +914,38 @@ and typing, not a laboratory's wet-lab noise. They replace the earlier synthetic
 A segment with fewer than three sequences now gets "no tree" and the run goes on.
 
 **Full test suite.** Run in full: 771 passed, 1 skipped, 1 deselected (it takes about 100 minutes on this machine). One static test that pinned the old text of a workflow line was updated; nothing else failed.
+
+## Addendum 30 - the plan's missing components, built and wired (2026-11-13)
+
+Built as optional steps (all off by default; each has settings in the page, a step in the workflow panel, a Nextflow process, a command and tests):
+
+| Step | What | Verified with | Honest limits |
+|---|---|---|---|
+| BEAST skygrid (`23_beast`) | BEAST 1.10 GMRF skygrid XML from the segment alignments, run, summarised (HPD, ESS, root date, skygrid trajectory); refuses on too few or too narrow dates | Real BEAST 1.10.4 on a simulated set (truth inside the HPD; the chain was flagged not converged and said so) | Default chain is a starting point; BEAST X 10.5 XML untested; bioconda beagle-lib 4.2.0 crashes on CPUs without AVX-512, pinned to 4.0.1 |
+| Transmission trees (`24_transmission`) | TransPhylo (dated tree) or outbreaker2 (alignment + dates) | Real R packages on a TransPhylo-simulated outbreak (30 of 32 high-support links right; outbreaker2 over-confident) | Lassa is mostly spillover: hypothesis only; generation-time defaults are placeholders |
+| De novo assembly (`25_denovo`) | SPAdes (rnaviral) or MEGAHIT on samples with low completeness or few mapped reads; contigs placed on the panel; never added to the tree | Real SPAdes 4.3.0 and MEGAHIT 1.2.9 on simulated divergent samples; recovered up to ~15% divergence, reported a gap at 20% | Nucleotide placement stops working near 15-20% divergence |
+| Epitope and glycosylation (`26_epitopes`) | MHC class I binding of reference vs sample peptides, sequon changes | Real MHCflurry 2.3.28 (known binder scored as expected) | NetMHCpan and NetNGlyc are licensed (DTU): runners and parsers tested on fixtures only; the default HLA list is not population-matched; binding is not escape |
+| Case-count models (`29_epi_models`) | Rt (Cori-style), nowcast, unusual-week signals (Farrington-style, EARS C2), SEIR scenario; from REACH, rewritten | Simulated epidemics with known truth (Rt interval coverage 90-99.5%, false-alarm rates near the stated level, SEIR vs closed form) | Not validated on real data; from the sample table they describe sequenced samples, not incidence; REACH's nowcast, "Farrington" and EARS code were wrong and were not ported as written |
+| Quarto report (`27_quarto`) | Pure-markdown `report.qmd` rendered to HTML and Word | Real quarto 1.9.38 | The standard HTML report stays the default |
+| ENA / Pathoplexus package (`28_submission`) | One folder per repository from the anonymised release only; never uploads or asks for credentials | ENA and Pathoplexus pages read 2026-11-13; real Nextflow run | Lassa is not a Pathoplexus organism; some Pathoplexus required-field details unverified; collector, authors, accession, terms are never invented |
+
+Wiring: every setting is in `genosuv/tool_params.py` (so the page draws and validates it and `nf_args` passes it), every step is in `genosuv/pipeline_steps.py`, defaults are in `workflows/nextflow.config` (a test keeps them equal), and the pre-run check warns about missing tools, missing prerequisites (TransPhylo needs TreeTime; epitope prediction needs the gene step) and missing consent for a submission package.
+The tools are not in the main image: one image per group (`containers/Dockerfile.extras`) or one conda environment per group (`tools/setup_extras.sh`), offered as optional items in Set up this computer. `tools/nf_lint.py` now reads every file in `workflows/modules/`.
+
+## Addendum 31 - real public reads, the NCBI key, and what is still unvalidated (2026-11-14)
+
+**NCBI key.** Settable in the app (Set up this computer -> NCBI access) or through `NCBI_API_KEY`; stored per user, never returned or logged, signed into E-utilities URLs only. It raises the limit from about 3 to 10 requests a second. B/Yamagata now has its own reference and Nextclade dataset.
+
+**Real-read harness** (`tools/validate_real.py`): finds public Illumina runs through NCBI/ENA, rejects runs with reads under 50 bases or too little of the organism (expected depth under 20x), downloads the first 150,000 pairs, and runs the pipeline.
+
+| Result on real reads | Pathogens |
+|---|---|
+| Whole genome PASS, correct type where Nextclade applies | dengue (DENV2, DENV3), Ebola Makona, HCV, mumps (G), Lassa (S and L), rabies (one run), RSV, influenza B (all 8 segments, B.8) |
+| Partial or low | nipah (85-88%), poliovirus (about 73%), Sudan ebolavirus (69-80%), CCHFV (30-53% per segment), norovirus, zika |
+| Reads map but few positions covered (targeted or amplicon data, not confirmed as a defect) | mpox, West Nile, yellow fever |
+| Too little organism in the run | HBV (SRR30889294, probable 5'RACE amplicon), HIV-1 (SRR39941485, 0.6% of reads map), MERS-CoV, HEV |
+| No suitable public run found or run did not complete | marburg, rubella, RVFV, influenza A, chikungunya |
+
+Defect found and fixed: an empty `synonyms` object in a profile crashed MAP_CONSENSUS (HBV, HIV-1).
+
+**Still not validated on real reads:** influenza A, HIV-1, HBV, marburg, rubella, RVFV, chikungunya, B/Yamagata. Their earlier checks use simulated reads of real genomes (Addendum 29). The full test suite passes except the check that wants the Docker image rebuilt.
