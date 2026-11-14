@@ -41,11 +41,18 @@ def cmd_prepare(a):
         ri = samplesheet.read_run_info(run_dir / "RunInfo.xml")
     ss = samplesheet.SampleSheet.read(ss_path)
     issues = samplesheet.validate(ss, ri)
+    fixed_ss = None
+    if ri:
+        fixed_ss = samplesheet.repair(ss, ri)
+        # a finding the repaired copy no longer has was repaired: say so, instead of leaving an ERROR the run no longer suffers from
+        still = {i.code for i in samplesheet.validate(fixed_ss, ri)}
+        issues = [samplesheet.Issue("REPAIRED", i.code, i.message + " - fixed in SampleSheet.fixed.csv (your original file is unchanged)")
+                  if i.level == "ERROR" and i.code in samplesheet.REPAIRABLE and i.code not in still else i for i in issues]
     # Always UTF-8: on Windows the default was cp1252 while every reader opens UTF-8,
     # so an accented sample name made the issues file unreadable (or silently mojibake).
     (out / "samplesheet_issues.txt").write_text("\n".join(map(str, issues)) + "\n", encoding="utf-8")
-    if ri:
-        (out / "SampleSheet.fixed.csv").write_text(samplesheet.repair(ss, ri).to_text(), encoding="utf-8")
+    if fixed_ss is not None:
+        (out / "SampleSheet.fixed.csv").write_text(fixed_ss.to_text(), encoding="utf-8")
     meta, warns = metadata.load(md_path)
     metadata.write_tsv(meta, out / "metadata.clean.tsv")
     mqc = metadata.qc(meta)
@@ -88,7 +95,8 @@ def cmd_prepare(a):
                 + report.table(mqc)))
     (out / "prepare_report.html").write_text(report.page("GenoSuv - run preparation", sec,
                                                          {"run": ri["run_id"] if ri else "n/a"}), encoding="utf-8")
-    print(f"samplesheet: {len(errs)} errors, {len(issues)} findings; metadata {len(meta)} rows; "
+    n_rep = sum(1 for i in issues if i.level == "REPAIRED")
+    print(f"samplesheet: {len(errs)} errors{f' ({n_rep} repaired automatically)' if n_rep else ''}, {len(issues)} findings; metadata {len(meta)} rows; "
           f"crosswalk unmatched sheet={len(cw['unmatched_sheet'])} meta={len(cw['unmatched_meta'])}")
     print(f"wrote {out}")
     return 1 if errs and a.strict else 0

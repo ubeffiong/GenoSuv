@@ -107,7 +107,8 @@ def cmd_context(a):
             return 1
     excl = list(a.exclude or [])
     try:
-        man = context.build(pathogens.active(), a.outdir, a.n, a.strategy, rows, excl, a.country or None, a.since, a.until)
+        countries = [c for x in (a.country or []) for c in str(x).split(",") if c.strip()] or None
+        man = context.build(pathogens.active(), a.outdir, a.n, a.strategy, rows, excl, countries, a.since or None, a.until or None, window=a.window)
     except fetchacc.FetchError as e:
         print("ERROR: " + str(e), file=sys.stderr)
         return 1
@@ -130,7 +131,9 @@ def register(sp):
     s.add_argument("--n", type=int, default=50, help="genomes per segment")
     s.add_argument("--strategy", choices=["closest", "temporal_uniform", "geographic_weighted", "max_diversity"], default="closest")
     s.add_argument("--focal-metadata", help="your samples' table (collection_date, country): the choice is steered towards their time and place")
-    s.add_argument("--country", action="append", help="only genomes from this country; repeatable")
+    s.add_argument("--country", action="append", help="only genomes from this place; repeatable or comma list. A country name, @samples (the countries in your metadata, the "
+                                                      "default), @any (no filter), or a group: @west_africa @central_africa @east_africa @southern_africa @north_africa @africa @europe @asia @americas @oceania")
+    s.add_argument("--window", choices=["auto", "wide", "any"], default="auto", help="time window when --since/--until are not given: the years of your samples +/- 1 (auto), +/- 2 (wide), or any time")
     s.add_argument("--since"); s.add_argument("--until")
     s.add_argument("--exclude", action="append", help="accession to leave out (your own isolate); repeatable")
     s.set_defaults(f=cmd_context)

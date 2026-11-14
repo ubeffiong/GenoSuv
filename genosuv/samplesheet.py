@@ -171,9 +171,13 @@ def _hamming(a: str, b: str) -> int:
     return sum(x != y for x, y in zip(a, b)) + abs(len(a) - len(b))
 
 
+# findings that `repair` fixes in its copy of the sheet; once it has, they are reported with level REPAIRED instead of ERROR
+REPAIRABLE = {"CYCLE_MISMATCH", "READS_MISMATCH", "NO_OVERRIDE_CYCLES", "INDEX_SHORTER_THAN_READ"}
+
+
 @dataclass
 class Issue:
-    level: str   # ERROR | WARN | INFO
+    level: str   # ERROR | WARN | INFO | REPAIRED
     code: str
     message: str
 

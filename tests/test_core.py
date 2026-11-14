@@ -170,3 +170,19 @@ def test_cli_end_to_end(demo, tmp_path):
     pub = (tmp_path / "exp" / "public_release_metadata.csv").read_text()
     assert "SYN/DEMO" not in pub and "onset" not in pub       # no identifiers/dates leak
     assert "<svg" in (tmp_path / "report.html").read_text()
+
+
+def test_a_cycle_mismatch_the_repair_fixes_is_reported_as_repaired_not_as_an_error(demo, tmp_path):
+    prep = tmp_path / "prep"
+    main(["prepare", "--run-dir", str(demo), "--samplesheet", str(demo / "SampleSheet.csv"), "--metadata", str(demo / "metadata.xlsx"), "--outdir", str(prep)])
+    lines = (prep / "samplesheet_issues.txt").read_text(encoding="utf-8").splitlines()
+    assert any(l.startswith("[REPAIRED] CYCLE_MISMATCH") and "SampleSheet.fixed.csv" in l for l in lines)
+    assert any(l.startswith("[REPAIRED] READS_MISMATCH") for l in lines)
+    assert not any(l.startswith("[ERROR] CYCLE_MISMATCH") or l.startswith("[ERROR] READS_MISMATCH") for l in lines)
+    # the original is untouched, and the repaired copy is clean
+    assert "151" in (demo / "SampleSheet.csv").read_text() or "145" in (demo / "SampleSheet.csv").read_text()
+    fixed = samplesheet.SampleSheet.parse((prep / "SampleSheet.fixed.csv").read_text(encoding="utf-8"))
+    assert not [i for i in samplesheet.validate(fixed, samplesheet.read_run_info(demo / "RunInfo.xml")) if i.level == "ERROR"]
+    # --strict no longer fails a run whose only findings were repaired
+    assert main(["prepare", "--run-dir", str(demo), "--samplesheet", str(demo / "SampleSheet.csv"), "--metadata", str(demo / "metadata.xlsx"),
+                 "--outdir", str(tmp_path / "prep2"), "--strict"]) == 0

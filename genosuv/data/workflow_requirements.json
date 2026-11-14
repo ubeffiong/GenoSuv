@@ -40,7 +40,8 @@
   "--focal-metadata",
   "--n",
   "--outdir",
-  "--strategy"
+  "--strategy",
+  "--window"
  ],
  "dashboard": [
   "--geo-level",

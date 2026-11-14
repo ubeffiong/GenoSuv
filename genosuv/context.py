@@ -40,6 +40,45 @@ def _date(s: str):
         return None
 
 
+REGIONS = {
+    "west_africa": ["Nigeria", "Ghana", "Benin", "Togo", "Cote d'Ivoire", "Burkina Faso", "Mali", "Niger", "Senegal", "Gambia", "Guinea", "Guinea-Bissau",
+                    "Sierra Leone", "Liberia", "Mauritania", "Cabo Verde"],
+    "central_africa": ["Cameroon", "Chad", "Central African Republic", "Gabon", "Equatorial Guinea", "Republic of the Congo", "Democratic Republic of the Congo"],
+    "east_africa": ["Kenya", "Uganda", "Tanzania", "Rwanda", "Burundi", "Ethiopia", "Somalia", "South Sudan", "Sudan", "Eritrea", "Djibouti"],
+    "southern_africa": ["South Africa", "Mozambique", "Zimbabwe", "Zambia", "Malawi", "Botswana", "Namibia", "Angola", "Lesotho", "Eswatini", "Madagascar"],
+    "north_africa": ["Egypt", "Libya", "Tunisia", "Algeria", "Morocco"],
+    "europe": ["United Kingdom", "France", "Germany", "Italy", "Spain", "Netherlands", "Belgium", "Switzerland", "Sweden", "Denmark", "Portugal", "Ireland", "Austria", "Norway"],
+    "asia": ["China", "India", "Japan", "South Korea", "Thailand", "Viet Nam", "Singapore", "Pakistan", "Bangladesh", "Indonesia", "Malaysia", "Philippines"],
+    "americas": ["USA", "Canada", "Brazil", "Mexico", "Argentina", "Colombia", "Peru", "Chile"],
+    "oceania": ["Australia", "New Zealand"],
+}
+REGIONS["africa"] = [c for k in ("west_africa", "central_africa", "east_africa", "southern_africa", "north_africa") for c in REGIONS[k]]
+REGION_LABELS = {"west_africa": "West Africa", "central_africa": "Central Africa", "east_africa": "East Africa", "southern_africa": "Southern Africa",
+                 "north_africa": "North Africa", "africa": "All of Africa", "europe": "Europe", "asia": "Asia", "americas": "The Americas", "oceania": "Oceania"}
+WINDOWS = ("auto", "wide", "any")
+
+
+def expand_countries(tokens, focal_countries=()) -> list | None:
+    """Country names from a list of choices: names as they are, @samples = the countries in your metadata, @<region> = that region's countries,
+    @any = no filter. Returns None for 'no filter' (also when nothing is chosen and your metadata names no country)."""
+    out = []
+    for t in tokens or []:
+        t = str(t).strip()
+        if not t:
+            continue
+        if t == "@any":
+            return None
+        if t == "@samples":
+            out += list(focal_countries)
+        elif t.startswith("@"):
+            if t[1:] not in REGIONS:
+                raise fetchacc.FetchError(f"unknown place group '{t}' (choose from: @samples, @any, " + ", ".join("@" + k for k in REGIONS) + ")")
+            out += REGIONS[t[1:]]
+        else:
+            out.append(t)
+    return list(dict.fromkeys(out)) or None
+
+
 def focal_profile(rows: list) -> dict:
     """What your samples say about when and where: {'midpoint': date|None, 'countries': [...], 'span_days': int}."""
     ds = sorted(d for d in (_date(r.get("collection_date")) for r in rows) if d)
@@ -182,16 +221,22 @@ def fetch_sequences(rows: list, get=fetchacc._get, pause=ncbi.pause) -> dict:
 
 
 def build(prof, outdir, n: int = 50, strategy: str = "closest", focal_rows=None, exclude=(), countries=None, since=None, until=None,
-          focal_seqs=None, get=fetchacc._get, pause=ncbi.pause) -> dict:
+          focal_seqs=None, get=fetchacc._get, pause=ncbi.pause, window: str = "auto") -> dict:
     """Search, rank, choose, download, filter and write the context set; returns the manifest dict. Raises FetchError when nothing usable is found."""
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
     focal = focal_profile(focal_rows or [])
-    use_countries = countries if countries is not None else (focal["countries"] or None)      # default: where your samples are from
-    if since is None and until is None and focal_rows:                                       # default: the years of your samples, a year either side
+    if window not in WINDOWS:
+        raise fetchacc.FetchError(f"unknown time window '{window}' (choose from: {', '.join(WINDOWS)})")
+    if countries is None:
+        use_countries = focal["countries"] or None                                           # default: where your samples are from
+    else:
+        use_countries = expand_countries(countries, focal["countries"])
+    if since is None and until is None and focal_rows and window != "any":                    # default: the years of your samples, a year (or two) either side
         ys = sorted(d.year for d in (_date(r.get("collection_date")) for r in focal_rows) if d)
         if ys:
-            since, until = str(ys[0] - 1), str(ys[-1] + 1)
+            pad = 2 if window == "wide" else 1
+            since, until = str(ys[0] - pad), str(ys[-1] + pad)
     cands = candidates(prof, use_countries, since, until, get=get, pause=pause)
     skip = {str(x).split(".")[0] for x in exclude}
     cands = [r for r in cands if r["acc"].split(".")[0] not in skip]
@@ -236,7 +281,7 @@ def build(prof, outdir, n: int = 50, strategy: str = "closest", focal_rows=None,
             w.writerow([fetchacc._slug(r["acc"]), r["segment"], r["date"], r["country"], r["state"], r["strain"], r["acc"], r["score"]])
     man = {"fetched": time.strftime("%Y-%m-%d"), "pathogen": prof.id, "strategy": strategy, "n_requested": n, "segments": per_seg,
            "focal": {"midpoint": str(focal["midpoint"] or ""), "countries": focal["countries"]}, "countries_filter": use_countries or [],
-           "since": since or "", "until": until or "", "accessions": [r["acc"] for r in picked_all],
+           "since": since or "", "until": until or "", "window": window, "accessions": [r["acc"] for r in picked_all],
            "fasta_sha256": hashlib.sha256(fasta.read_bytes()).hexdigest(),
            "source": "NCBI Nucleotide (public GenBank records); chosen by closeness in time and place to the focal samples, not by phylogeny"}
     (out / "context.json").write_text(json.dumps(man, indent=1), encoding="utf-8")

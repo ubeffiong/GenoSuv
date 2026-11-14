@@ -1,3 +1,8 @@
+// Quote a value for the shell: single quotes, with any single quote inside it closed, escaped and reopened.
+def shq(String v) {
+    return "'" + v.replace("'", "'" + "\\" + "''") + "'"
+}
+
 // Starting a study from something other than reads: finished genomes, a ready alignment, a ready tree, or a reference panel
 // fetched for the run. The checks live in genosuv/studyio.py; a bad input stops here with the reason.
 
@@ -97,11 +102,12 @@ process FETCH_CONTEXT {
     path 'context_metadata.tsv'
     path 'context.json'
     script:
-    def ctry = (params.context_country ?: '').toString().tokenize(',').collect { "--country '${it.trim()}'" }.join(' ')
-    def ex = (exclude ?: '').toString().tokenize(',').collect { "--exclude '${it.trim()}'" }.join(' ')
-    def since = params.context_since ? "--since ${params.context_since}" : ''
+    def ctry = (params.context_country ?: '').toString().tokenize(',').collect { "--country ${shq(it.trim())}" }.join(' ')
+    def ex = (exclude ?: '').toString().tokenize(',').collect { "--exclude ${shq(it.trim())}" }.join(' ')
+    def since = params.context_since ? "--since ${shq(params.context_since.toString())}" : ''
+    def until = params.context_until ? "--until ${shq(params.context_until.toString())}" : ''
     """
     set -euo pipefail
-    genosuv context --outdir . --n ${params.context_n} --strategy ${params.context_strategy} --focal-metadata ${focal_table} ${ctry} ${since} ${ex}
+    genosuv context --outdir . --n ${params.context_n} --strategy ${params.context_strategy} --window ${params.context_window} --focal-metadata ${focal_table} ${ctry} ${since} ${until} ${ex}
     """
 }

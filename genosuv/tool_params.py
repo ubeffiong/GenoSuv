@@ -63,6 +63,21 @@ def _study_ids() -> list:
     return studies.study_ids()
 
 
+def _stage_options() -> list:
+    from . import studies
+    return [{"v": k, "l": v["title"]} for k, v in studies.spec()["stages"].items()]
+
+
+def _place_options() -> list:
+    from . import context
+    out = [{"v": "@samples", "l": "Same countries as my samples (from the metadata)", "g": "Choose by"},
+           {"v": "@any", "l": "Anywhere in the world", "g": "Choose by"}]
+    out += [{"v": "@" + k, "l": context.REGION_LABELS[k], "g": "Regions"} for k in context.REGION_LABELS]
+    out += [{"v": c, "l": c, "g": "Countries"} for c in sorted(c for c in set(context.REGIONS["africa"] + context.REGIONS["europe"] + context.REGIONS["asia"]
+                                                                    + context.REGIONS["americas"] + context.REGIONS["oceania"]) if "'" not in c)]      # (a name with an apostrophe is reached through its region)
+    return out
+
+
 def _ppx_organisms() -> list:
     try:
         from . import submission_pkg
@@ -87,9 +102,9 @@ TOOL_PARAMS: list[dict] = [
     _p("study", STUDY, "What to run", "choice", "full", "The question this run answers. 'full' runs everything the input and pathogen allow; 'phylo' runs only the alignment, "
        "tree and tree-based analyses (the genome quality check and sample table are added because the tree needs them); the others run one analysis. "
        "The plan on this page lists exactly what will run and why.", choices=_study_ids()),
-    _p("stages", STUDY, "Run exactly these stages", "text", "", "Optional, overrides the choice above: a comma list such as tree,clusters. Stages they need are added and listed. "
-       "Naming an optional module here (for example treetime) switches it on.", pattern=SAFE_STAGES),
-    _p("skip_stages", STUDY, "Never run these stages", "text", "", "Optional comma list. A stage that something you asked for needs cannot be skipped: the run is refused with the reason.", pattern=SAFE_STAGES),
+    _p("stages", STUDY, "Run exactly these stages", "multi", "", "Optional, overrides the choice above: tick the stages you want. Stages they need are added and listed. "
+       "Ticking an optional module (for example TreeTime) switches it on.", options=_stage_options()),
+    _p("skip_stages", STUDY, "Never run these stages", "multi", "", "Optional. A stage that something you asked for needs cannot be skipped: the run is refused with the reason.", options=_stage_options()),
     _p("context_fasta", STUDY, "Public context genomes for the tree (FASTA)", "path", "", "A FASTA from `genosuv context` (or the Data step's 'Fetch context'): published genomes of the same pathogen "
        "that are shown in the tree next to your samples. They are never counted as samples. Leave blank for a tree of your samples only."),
     _p("context_auto", STUDY, "Fetch the context genomes during the run", "bool", False, "Downloads public genomes of this pathogen near your samples in time and place when the run starts (needs internet), "
@@ -97,7 +112,13 @@ TOOL_PARAMS: list[dict] = [
     _p("context_n", STUDY, "Context genomes per segment", "int", 50, "How many public genomes to add for each segment.", min=3, max=500, presets=[20, 50, 100, 200]),
     _p("context_strategy", STUDY, "How context genomes are chosen", "choice", "closest", "Closest in time and place to your samples (the default), spread evenly over time, in proportion to the countries "
        "present, or the most diverse set.", choices=["closest", "temporal_uniform", "geographic_weighted", "max_diversity"]),
-    _p("context_country", STUDY, "Context genomes only from", "text", "", "Optional comma list of countries. Blank = the countries in your metadata, or anywhere if it has none.", pattern=r"^[A-Za-z ,'.-]{0,120}$"),
+    _p("context_country", STUDY, "Context genomes only from", "multi", "", "Tick places: the countries in your metadata, anywhere, a region (West Africa, Europe ...), "
+       "or named countries; add others by typing. Blank = the countries in your metadata, or anywhere if it names none.", options=_place_options(), custom=True,
+       custom_pattern=r"^[A-Za-z][A-Za-z .()-]{1,60}$"),
+    _p("context_window", STUDY, "Time window for context genomes", "choice", "auto", "auto = the years of your samples, a year either side; wide = two years either side; any = any time. "
+       "Dates below override it.", choices=["auto", "wide", "any"]),
+    _p("context_since", STUDY, "Context genomes from year", "text", "", "Optional: first year, for example 2020.", pattern=r"^(\d{4})?$"),
+    _p("context_until", STUDY, "Context genomes up to year", "text", "", "Optional: last year, for example 2023.", pattern=r"^(\d{4})?$"),
     _p("require_tree", STUDY, "Stop if no tree can be built", "bool", False, "Off: a run with too few genomes for a tree carries on without one (and says so). On: it stops, "
        "which is what a phylogenetics-only study wants."),
     _p("nextclade_auto", NEXTCLADE, "Download the pathogen's Nextclade dataset for the run", "bool", False, "Uses the dataset names in the pathogen profile (checked against the Nextclade index when "
@@ -373,7 +394,7 @@ for _title, _ids in _SUBS.items():
 
 # which step each tool group appears on (pipeline_steps.STEPS lists the ids)
 BY_STEP = {
-    "pathogen": ["pathogen", "variant", "study", "stages", "skip_stages", "require_tree", "context_fasta", "context_auto", "context_n", "context_strategy", "context_country"],
+    "pathogen": ["pathogen", "variant", "study", "stages", "skip_stages", "require_tree", "context_fasta", "context_auto", "context_n", "context_strategy", "context_country", "context_window", "context_since", "context_until"],
     "qc": [p["id"] for p in TOOL_PARAMS if p["tool"] == FASTP],
     "host": ["host_extra"],
     "screen": [p["id"] for p in TOOL_PARAMS if p["tool"] == KRAKEN],

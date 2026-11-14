@@ -465,6 +465,13 @@ def _coerce(p: dict, v):
         if x != x or not (p.get("min", -1e18) <= x <= p.get("max", 1e18)):
             raise ValueError(f"{name}: must be between {p.get('min')} and {p.get('max')}")
         return x
+    if k == "multi":
+        items = [x.strip() for x in (v if isinstance(v, (list, tuple)) else re.split(r"[;,]", str(v or ""))) if str(x).strip()]
+        ok = {o["v"] for o in p["options"]}
+        for x in items:
+            if x not in ok and not (p.get("custom") and re.fullmatch(p.get("custom_pattern", r"^[A-Za-z0-9 ._-]{1,60}$"), x)):
+                raise ValueError(f"{name}: '{x}' is not one of the choices")
+        return ",".join(dict.fromkeys(items))
     if k == "choice":
         if str(v) not in p["choices"]:
             raise ValueError(f"{name}: choose one of {', '.join(p['choices'])}")
@@ -509,7 +516,7 @@ def nf_args(P: dict, w) -> list[str]:
         elif p["id"] == "max_cpus":
             if v:
                 out += ["--max_cpus", str(v)]
-        elif p["kind"] in ("text", "choice") and v == "":
+        elif p["kind"] in ("text", "choice", "multi") and v == "":
             continue
         else:
             out += [f"--{p['id']}", str(v)]
@@ -703,14 +710,31 @@ def build_plan(cfg: dict, runs_dir: Path, run: Path | None = None) -> tuple[Path
             return run, [{"title": "Fetch " + (accs[0] if len(accs) == 1 else f"{len(accs)} accessions") + " from NCBI / ENA",
                           "argv": [sys.executable, "-m", "genosuv", "--pathogen", prof.id, "fetch", *accs, "--outdir", str(dest), *(["--max-pairs", str(mp)] if mp > 0 else [])],
                           "progress": None}]
-        n = max(3, min(int(cfg.get("context_n") or 50), 500))
-        argv = [sys.executable, "-m", "genosuv", "--pathogen", prof.id, "context", "--outdir", str(dest), "--n", str(n),
-                "--strategy", str(cfg.get("context_strategy") or "closest")]
+        P = cfg.get("params") or {}
+        pick = lambda k, d="": P.get(k, cfg.get(k, d))          # the page sends the settings in params; the older card sent them at the top level
+        n = max(3, min(int(pick("context_n", 50) or 50), 500))
+        strat = str(pick("context_strategy", "closest") or "closest")
+        if strat not in ("closest", "temporal_uniform", "geographic_weighted", "max_diversity"):
+            raise ValueError("unknown way of choosing context genomes")
+        win = str(pick("context_window", "auto") or "auto")
+        if win not in ("auto", "wide", "any"):
+            raise ValueError("unknown time window")
+        argv = [sys.executable, "-m", "genosuv", "--pathogen", prof.id, "context", "--outdir", str(dest), "--n", str(n), "--strategy", strat, "--window", win]
+        for k, flag in (("context_since", "--since"), ("context_until", "--until")):
+            v = str(pick(k) or "").strip()
+            if v:
+                if not re.fullmatch(r"\d{4}", v):
+                    raise ValueError("years have four digits, for example 2021")
+                argv += [flag, v]
         if cfg.get("metadata") and Path(cfg["metadata"]).is_file():
             argv += ["--focal-metadata", cfg["metadata"]]
-        for c in re.split(r"[;,]", str(cfg.get("context_country") or "")):
-            if re.fullmatch(r"[A-Za-z .'-]{2,60}", c.strip()):
-                argv += ["--country", c.strip()]
+        from . import context
+        for c in re.split(r"[;,]", str(pick("context_country") or "")):
+            c = c.strip()
+            if c and (c in ("@samples", "@any") or (c.startswith("@") and c[1:] in context.REGIONS) or re.fullmatch(r"[A-Za-z][A-Za-z .()-]{1,60}", c)):
+                argv += ["--country", c]
+            elif c:
+                raise ValueError(f"'{c}' is not a place GenoSuv can use")
         return run, [{"title": "Fetch public context genomes from NCBI", "argv": argv, "progress": None}]
     if kind == "fetch_refs":
         refs = run / "refs"

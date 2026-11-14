@@ -462,7 +462,7 @@ def make_handler(root: Path, workdir: str | None = None, use_config: bool = Fals
             return org is None or urlparse(org).netloc == host
 
         # ---------------------------------------------------------- GET
-        NO_WS = ("/api/workspace", "/api/env", "/api/browse", "/api/detect", "/api/params", "/api/defaults", "/api/ncbi", "/api/setup", "/api/envinfo", "/api/wslconfig", "/api/git", "/api/bs", "/api/inputs")
+        NO_WS = ("/api/workspace", "/api/env", "/api/browse", "/api/detect", "/api/params", "/api/defaults", "/api/ncbi", "/api/fetch", "/api/setup", "/api/envinfo", "/api/wslconfig", "/api/git", "/api/bs", "/api/inputs")
 
         def unavailable_msg(self) -> str:
             return (f"The working folder {WS.path} is not available (drive disconnected or folder removed). Reconnect it and press Retry, "
@@ -735,6 +735,15 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                                 "has_report": (d / "session_report.html").exists(), "reports": len(run_reports(d)),
                                 "when": int(max((x.stat().st_mtime for x in (d / "run_state.json", d / "results") if x.exists()), default=d.stat().st_mtime))})
                 return self.jsend(200, {"runs": out})
+            if path == "/api/fetch/preview":
+                from . import fetchacc, pathogens
+                try:
+                    prof = pathogens.load((q.get("pathogen") or [pathogens.DEFAULT])[0])
+                    return self.jsend(200, fetchacc.preview((q.get("acc") or [""])[0].strip(), prof))
+                except (fetchacc.FetchError, pathogens.ProfileError) as e:
+                    return self.jsend(400, {"error": str(e)})
+                except Exception as e:  # noqa: BLE001
+                    return self.jsend(502, {"error": f"the archive could not be asked ({type(e).__name__})"})
             if path == "/api/ncbi":
                 from . import ncbi
                 return self.jsend(200, ncbi.status())                  # whether a key is set and where from: never the key

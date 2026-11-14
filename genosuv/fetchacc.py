@@ -230,3 +230,67 @@ def fetch(accessions, outdir, max_pairs: int = 0, pathogen=None, get=_get, opene
     (out / "fetch.json").write_text(json.dumps(prov, indent=1), encoding="utf-8")
     return {"kind": kind, "n": len(rows), "dir": str(out), "input": str(out / ("genomes" if kind == "fasta" else "reads")), "metadata": str(out / "metadata.tsv"),
             "warnings": warns, "items": items}
+
+
+# ---------------------------------------------------------------- look before fetching
+def _pair_choices(read_count: int, bases_per_pair: float, genome_len: int) -> list:
+    """Options for how many read pairs to keep: whole run, plus the counts that give about 100x, 500x and 2000x of the genome (those smaller than the run)."""
+    out = []
+    if bases_per_pair and genome_len:
+        for depth in (100, 500, 2000):
+            n = int(depth * genome_len / bases_per_pair / 1000 + 0.5) * 1000
+            n = max(n, 5000)
+            if not read_count or n < read_count * 0.9:
+                out.append({"pairs": n, "depth": depth, "label": f"{n:,} pairs (about {depth}x of the genome)"})
+    out.append({"pairs": 0, "depth": round(read_count * bases_per_pair / genome_len) if (read_count and bases_per_pair and genome_len) else None,
+                "label": "the whole run" + (f" ({read_count:,} pairs" + (f", about {round(read_count * bases_per_pair / genome_len):,}x of the genome)" if bases_per_pair and genome_len else ")") if read_count else "")})
+    return out
+
+
+def preview(accession: str, pathogen=None, get=_get) -> dict:
+    """What an accession is, before anything big is downloaded: kind, organism / layout / size, what the submitter recorded, and sensible choices
+    for the fetch (read pairs to keep, and the place and time to look for context genomes). Raises FetchError for what cannot be fetched."""
+    kind = classify(accession)
+    gl = sum(int(x or 0) for x in (pathogen.expected_lengths().values() if pathogen is not None else [])) or 0
+    if kind == "genome":
+        j = json.loads(get(EUTILS + "esummary.fcgi?db=nuccore&retmode=json&id=" + urllib.parse.quote(accession)))
+        res = j.get("result", {})
+        if not res.get("uids"):
+            raise FetchError(f"{accession}: no such record at NCBI Nucleotide")
+        r = res[res["uids"][0]]
+        sub = _subname(r)
+        country, _, place = (sub.get("country") or sub.get("geo_loc_name") or "").partition(":")
+        d = sub.get("collection_date", "")
+        yr = d[:4] if re.match(r"^\d{4}", d) else ""
+        out = {"kind": "genome", "accession": r.get("accessionversion") or accession, "organism": r.get("organism", ""), "length": int(r.get("slen", 0)),
+               "date": d, "country": country.strip(), "place": place.strip(), "strain": sub.get("strain") or sub.get("isolate") or "", "host": sub.get("host", "")}
+        out["suggest"] = {"countries": [country.strip()] if country.strip() else [], "since": str(int(yr) - 1) if yr else "", "until": str(int(yr) + 1) if yr else "",
+                          "n": [20, 50, 100, 200], "note": "context genomes from the same country and the year before to the year after"}
+        out["pathogen_ok"] = None
+        if pathogen is not None:
+            want = str(pathogen.taxonomy.get("organism") or "").lower()
+            org = out["organism"].lower()
+            out["pathogen_ok"] = (not want) or (not org) or want.split()[0] in org or org.split()[0] in want
+        return out
+    runs = runs_in(accession) if kind == "group" else [accession.upper()]
+    q = {"result": "read_run", "query": f'run_accession="{runs[0]}"', "fields": "run_accession,library_layout,read_count,base_count,instrument_platform,library_strategy,sample_accession,scientific_name,fastq_bytes", "format": "json"}
+    d = json.loads(get(ENA + "search?" + urllib.parse.urlencode(q)) or "[]")
+    if not d:
+        raise FetchError(f"{runs[0]}: no such run at ENA")
+    r = d[0]
+    rc, bc = int(r.get("read_count") or 0), int(r.get("base_count") or 0)
+    paired = str(r.get("library_layout", "")).upper() == "PAIRED"
+    # ENA counts a pair as one read of two mates: bases per pair is the run's bases over its read count
+    bpp = (bc / rc) if rc and bc else 0
+    if str(r.get("instrument_platform", "")).upper() in ("OXFORD_NANOPORE", "PACBIO_SMRT"):
+        raise FetchError(f"{runs[0]}: this is a long-read run; GenoSuv's read pipeline is built for Illumina short reads")
+    bs = biosample(r.get("sample_accession", ""), get)
+    country, _, place = (bs.get("geo_loc_name") or "").partition(":")
+    d0 = bs.get("collection_date", "")
+    yr = d0[:4] if re.match(r"^\d{4}", d0) else ""
+    out = {"kind": "reads", "accession": runs[0], "runs": runs[:20], "n_runs": len(runs), "layout": "paired" if paired else "single-end", "platform": r.get("instrument_platform", ""),
+           "strategy": r.get("library_strategy", ""), "organism": bs.get("organism") or r.get("scientific_name", ""), "read_count": rc, "bases": bc,
+           "date": d0, "country": country.strip(), "place": place.strip(), "host": bs.get("host", ""), "genome_length": gl,
+           "pair_choices": _pair_choices(rc, bpp, gl)}
+    out["suggest"] = {"countries": [country.strip()] if country.strip() else [], "since": str(int(yr) - 1) if yr else "", "until": str(int(yr) + 1) if yr else "", "n": [20, 50, 100, 200]}
+    return out

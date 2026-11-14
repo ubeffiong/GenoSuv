@@ -268,3 +268,90 @@ def test_fetching_again_into_the_same_folder_replaces_the_earlier_files(tmp_path
     (tmp_path / "genomes" / "OLD_1.fasta").write_text(">OLD_1\nACGT\n")
     fetchacc.fetch(["MZ021680.1"], tmp_path, get=_ncbi(SUM))
     assert [p.name for p in (tmp_path / "genomes").glob("*.fasta")] == ["MZ021680_1.fasta"]
+
+
+# ---------------------------------------------------------------- multi-select settings, places, previews
+def test_stage_and_place_settings_are_multi_selects_that_only_accept_their_choices():
+    from genosuv import wizard
+    assert wizard.PARAM_BY_ID["stages"]["kind"] == "multi" and wizard.PARAM_BY_ID["skip_stages"]["kind"] == "multi"
+    assert {"tree", "clusters", "treetime"} <= {o["v"] for o in wizard.PARAM_BY_ID["stages"]["options"]}
+    P = wizard.validate_params({"stages": ["tree", "clusters", "tree"], "skip_stages": "report,dashboard"})
+    assert P["stages"] == "tree,clusters" and P["skip_stages"] == "report,dashboard"
+    with pytest.raises(ValueError, match="not one of the choices"):
+        wizard.validate_params({"stages": "tree,rm -rf"})
+    cc = wizard.validate_params({"context_country": "@west_africa,Nigeria,Cabo Verde"})["context_country"]
+    assert cc == "@west_africa,Nigeria,Cabo Verde"                                   # a typed-in place is allowed for this setting
+    for bad in ("@nowhere", "x'y", "$(id)", "a|b"):
+        with pytest.raises(ValueError):
+            wizard.validate_params({"context_country": bad})
+
+
+def test_an_empty_multi_select_sends_nothing_to_nextflow():
+    from genosuv import wizard
+    args = wizard.nf_args(wizard.validate_params({}), str)
+    assert "--stages" not in args and "--skip_stages" not in args and "--context_country" not in args
+    args = wizard.nf_args(wizard.validate_params({"stages": "tree,clusters"}), str)
+    assert args[args.index("--stages") + 1] == "tree,clusters"
+
+
+def test_place_groups_expand_and_unknown_ones_are_refused():
+    got = context.expand_countries(["@west_africa", "Kenya"], ["Chad"])
+    assert "Nigeria" in got and "Kenya" in got and "Chad" not in got
+    assert context.expand_countries(["@samples"], ["Chad", "Niger"]) == ["Chad", "Niger"]
+    assert context.expand_countries(["@any", "Nigeria"], []) is None
+    assert context.expand_countries([], []) is None
+    assert set(context.REGIONS["west_africa"]) <= set(context.REGIONS["africa"])
+    with pytest.raises(fetchacc.FetchError, match="unknown place group"):
+        context.expand_countries(["@mars"])
+
+
+def test_the_time_window_follows_the_samples_unless_dates_are_given(tmp_path):
+    prof = pathogens.load("sars-cov-2")
+    seen = {}
+    real = context.candidates
+
+    def spy(p, countries, since, until, **kw):
+        seen.update(countries=countries, since=since, until=until)
+        return real(p, countries, since, until, **kw)
+    context.candidates = spy
+    try:
+        rows = [{"collection_date": "2021-03-01", "country": "Nigeria"}, {"collection_date": "2022-04-01", "country": "Ghana"}]
+        context.build(prof, tmp_path / "a", 5, "closest", rows, get=_fake(), pause=lambda: None, window="wide")
+        assert (seen["since"], seen["until"]) == ("2019", "2024") and seen["countries"] == ["Ghana", "Nigeria"]
+        context.build(prof, tmp_path / "b", 5, "closest", rows, countries=["@west_africa"], get=_fake(), pause=lambda: None, window="any")
+        assert (seen["since"], seen["until"]) == (None, None) and "Senegal" in seen["countries"]
+        context.build(prof, tmp_path / "c", 5, "closest", rows, countries=["@any"], since="2020", until="2021", get=_fake(), pause=lambda: None)
+        assert seen["countries"] is None and (seen["since"], seen["until"]) == ("2020", "2021")
+    finally:
+        context.candidates = real
+    with pytest.raises(fetchacc.FetchError, match="unknown time window"):
+        context.build(prof, tmp_path / "d", 5, window="never")
+
+
+def test_the_page_job_for_context_reads_the_new_settings_and_refuses_bad_ones(tmp_path):
+    from genosuv import wizard
+    base = {"kind": "fetch_context", "run_name": "t", "pathogen": "sars-cov-2"}
+    run, steps = wizard.build_plan(dict(base, params={"context_n": 30, "context_strategy": "temporal_uniform", "context_country": "@africa,Nigeria",
+                                                       "context_window": "wide", "context_since": "2020"}), tmp_path)
+    argv = steps[0]["argv"]
+    assert argv[argv.index("--n") + 1] == "30" and argv[argv.index("--strategy") + 1] == "temporal_uniform" and argv[argv.index("--window") + 1] == "wide"
+    assert argv.count("--country") == 2 and "@africa" in argv and argv[argv.index("--since") + 1] == "2020"
+    for bad in ({"context_since": "20x0"}, {"context_country": "a;b"}, {"context_strategy": "nope"}):
+        with pytest.raises(ValueError):
+            wizard.build_plan(dict(base, params=bad), tmp_path)
+
+
+def test_a_preview_offers_read_counts_that_fit_the_run_and_a_place_for_context():
+    def get(url, timeout=0):
+        if "ena/portal" in url:
+            return json.dumps([{"run_accession": "SRR1234567", "library_layout": "PAIRED", "read_count": "400000", "base_count": str(400000 * 300),
+                                "instrument_platform": "ILLUMINA", "library_strategy": "AMPLICON", "sample_accession": "SAMN1", "scientific_name": "x"}])
+        return ("<BioSampleSet><BioSample><Attributes><Attribute harmonized_name=\"geo_loc_name\">Nigeria: Osun</Attribute>"
+                "<Attribute harmonized_name=\"collection_date\">2021-05-03</Attribute></Attributes></BioSample></BioSampleSet>")
+    pv = fetchacc.preview("SRR1234567", pathogens.load("sars-cov-2"), get=get)
+    pairs = [c["pairs"] for c in pv["pair_choices"]]
+    assert pairs[-1] == 0 and all(0 < p < 400000 for p in pairs[:-1]) and pairs == sorted(pairs[:-1]) + [0]
+    assert pv["pair_choices"][0]["depth"] == 100 and pv["layout"] == "paired" and pv["suggest"]["countries"] == ["Nigeria"]
+    assert (pv["suggest"]["since"], pv["suggest"]["until"]) == ("2020", "2022")
+    g = fetchacc.preview("MZ021680.1", pathogens.load("lassa"), get=_ncbi(SUM))
+    assert g["kind"] == "genome" and g["pathogen_ok"] is False and g["suggest"]["countries"] == ["Nigeria"]

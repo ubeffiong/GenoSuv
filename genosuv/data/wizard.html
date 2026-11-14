@@ -95,6 +95,12 @@ input[type=text]:focus,input[type=number]:focus,select:focus{border-color:var(--
 .skiplink{position:absolute;left:-999px;top:0;background:var(--accent);color:#fff;padding:8px 12px;z-index:100}.skiplink:focus{left:8px;top:8px}
 
 
+.msel{position:relative;flex:1;min-width:0}.msel>summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.msel>summary::-webkit-details-marker{display:none}.msel>summary:after{content:'\25BE';opacity:.6}.msel[open]>summary{border-color:var(--acc,#2563eb)}
+.msel .mpanel{position:absolute;z-index:20;left:0;right:0;margin-top:4px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px}
+.msel .mg{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 6px 2px}.msel label.mo{display:flex;gap:8px;align-items:center;padding:4px 6px;margin:0;border-radius:6px;cursor:pointer;font-weight:400}
+.msel label.mo:hover{background:rgba(127,127,127,.12)}.msel .mfind,.msel .madd{width:100%;box-sizing:border-box;margin:4px 0}.msel .mclr{font-size:12px;margin:2px 6px}
+.fetchpanel{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:var(--card)}.fetchpanel .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
 .fld .rst{display:none}.fld.chg .rst{display:inline-block}.fld .ctl>input,.fld .ctl>select{flex:1;min-width:0}
 .fld .ctl .rst{flex:none}.fld.tog .ctl{justify-content:space-between}
 
@@ -1298,13 +1304,36 @@ function subFields(ps){let last=null,h='';ps.forEach(p=>{if(p.sub&&p.sub!==last)
 function presetList(p){return p.presets&&p.presets.length?`<datalist id="dl_${p.id}">${p.presets.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`:''}
 /* the range a number may take, shown under the box so the limits are known before a value is typed */
 function rangeNote(p){return (p.kind==='int'||p.kind==='float')&&p.min!=null&&p.max!=null&&p.max<1e9?` <span class="rng">(${p.min}–${p.max})</span>`:''}
+/* ---------- multi-select dropdown (stages, places): ticked values are kept as a comma list; custom entries can be typed when the setting allows */
+function msItems(v){return String(v||'').split(',').map(x=>x.trim()).filter(Boolean)}
+function msLabel(p,v){const it=msItems(v);if(!it.length)return '<span class="mut">none chosen</span>';const m=Object.fromEntries((p.options||[]).map(o=>[o.v,o.l]));const t=it.map(x=>m[x]||x);return esc(t.length>3?t.slice(0,3).join(', ')+' +'+(t.length-3)+' more':t.join(', '))}
+function msHtml(p,v){const on=new Set(msItems(v));let last=null,h='';
+  (p.options||[]).forEach(o=>{if(o.g&&o.g!==last){h+=`<div class="mg">${esc(o.g)}</div>`;last=o.g}h+=`<label class="mo" data-t="${esc((o.l+' '+o.v).toLowerCase())}"><input type="checkbox" data-ms="${p.id}" value="${esc(o.v)}" ${on.has(o.v)?'checked':''}> <span>${esc(o.l)}</span></label>`});
+  const known=new Set((p.options||[]).map(o=>o.v)),extra=[...on].filter(x=>!known.has(x));
+  extra.forEach(x=>{h+=`<label class="mo"><input type="checkbox" data-ms="${p.id}" value="${esc(x)}" checked> <span>${esc(x)}</span></label>`});
+  return `<details class="msel" data-m="${p.id}"><summary id="f_${p.id}" data-p="${p.id}" tabindex="0"><span data-ml>${msLabel(p,v)}</span></summary><div class="mpanel">`
+    +((p.options||[]).length>12?`<input type="text" class="mfind" placeholder="Search…" aria-label="Search the choices">`:'')+h
+    +(p.custom?`<input type="text" class="madd" placeholder="Other: type a name and press Enter" aria-label="Add another">`:'')
+    +`<button type="button" class="sec mclr">Clear all</button></div></details>`}
+function msBind(root){root.querySelectorAll('details.msel').forEach(d=>{const p=pdef(d.dataset.m);
+  const commit=()=>{const vals=[...d.querySelectorAll('input[data-ms]:checked')].map(i=>i.value);setParam(p.id,vals.join(','));d.querySelector('[data-ml]').innerHTML=msLabel(p,vals.join(','));
+    const f=d.closest('.fld');if(f)f.classList.toggle('chg',p.id in S.cfg.params);saveDraft();renderSteps()};
+  d.querySelectorAll('input[data-ms]').forEach(i=>i.onchange=commit);
+  const fd=d.querySelector('.mfind');if(fd)fd.oninput=()=>{const q=fd.value.toLowerCase();d.querySelectorAll('label.mo[data-t]').forEach(l=>l.style.display=!q||l.dataset.t.includes(q)?'':'none')};
+  const ad=d.querySelector('.madd');if(ad)ad.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const v=ad.value.trim();if(!v)return;
+    if(p.custom_pattern&&!new RegExp(p.custom_pattern).test(v)){toast('Use letters, spaces and dots only');return}
+    if(![...d.querySelectorAll('input[data-ms]')].some(i=>i.value===v)){const l=document.createElement('label');l.className='mo';l.innerHTML=`<input type="checkbox" data-ms="${esc(p.id)}" value="${esc(v)}" checked> <span>${esc(v)}</span>`;ad.before(l);l.querySelector('input').onchange=commit}
+    ad.value='';commit()};
+  d.querySelector('.mclr').onclick=()=>{d.querySelectorAll('input[data-ms]').forEach(i=>i.checked=false);commit()};
+  document.addEventListener('click',e=>{if(d.open&&!d.contains(e.target))d.open=false})})}
 function fieldHtml(p){
   const v=effOf(p),chg=p.id in S.cfg.params&&String(S.cfg.params[p.id])!==String(baseOf(p)),id='f_'+p.id;let inp;
   const rst=`<button class="rst" type="button" data-r="${p.id}" title="Back to default (${esc(baseOf(p)===''?'blank':baseOf(p))})">↺ default</button>`;
   if(p.kind==='bool')return `<div class="fld tog${chg?' chg':''}" data-f="${p.id}"><div class="ctl"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="${id}" data-p="${p.id}" ${v?'checked':''}> <span>${esc(p.label)}</span></label>${rst}</div>${p.help?`<div class="h">${esc(p.help)}</div>`:''}</div>`;
-  if(p.kind==='choice')inp=`<select id="${id}" data-p="${p.id}">${p.choices.map(c=>`<option ${String(v)===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
+  if(p.kind==='multi')inp=msHtml(p,v);
+  else if(p.kind==='choice')inp=`<select id="${id}" data-p="${p.id}">${p.choices.map(c=>`<option ${String(v)===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
   else if(p.kind==='int'||p.kind==='float')inp=`<input type="number" id="${id}" data-p="${p.id}" value="${esc(v)}" min="${p.min}" max="${p.max}" step="${p.kind==='int'?1:'any'}"${p.presets?` list="dl_${p.id}"`:''}>${presetList(p)}`;
-  else if(p.kind==='path')inp=`<input type="text" id="${id}" data-p="${p.id}" value="${esc(v)}" placeholder="not set"><button class="sec" type="button" data-b="${p.id}">Browse…</button>`;
+  else if(p.kind==='path')inp=`<input type="text" id="${id}" data-p="${p.id}" value="${esc(v)}" placeholder="not set"><button class="sec" type="button" data-b="${p.id}">Browse…</button>${p.id==='context_fasta'?'<button class="sec" type="button" id="ctxfetch">Fetch from NCBI…</button>':''}`;
   else inp=`<input type="text" id="${id}" data-p="${p.id}" value="${esc(v)}"${p.presets?` list="dl_${p.id}"`:''} ${p.kind==='text'&&p.pattern?'spellcheck="false" autocomplete="off"':''}>${presetList(p)}`;
   return `<div class="fld${chg?' chg':''}" data-f="${p.id}"><label for="${id}">${esc(p.label)}</label><div class="ctl">${inp}${rst}</div>${p.help||rangeNote(p)?`<div class="h">${esc(p.help||'')}${rangeNote(p)}</div>`:''}</div>`}
 function fieldsHtml(ids,{groups=true}={}){
@@ -1318,13 +1347,35 @@ function fieldsHtml(ids,{groups=true}={}){
   if(groups&&files.length&&rest.length)return `<div class="grp">Files</div>${files.map(fieldHtml).join('')}<div class="grp">Options</div>${rest.map(fieldHtml).join('')}`;
   return ps.map(fieldHtml).join('')}
 function bindFields(root){
-  root.querySelectorAll('[data-p]').forEach(el=>{const p=pdef(el.dataset.p);
+  msBind(root);
+  const cf=root.querySelector('#ctxfetch');if(cf)cf.onclick=()=>ctxPanel(cf);
+  root.querySelectorAll('[data-p]').forEach(el=>{const p=pdef(el.dataset.p);if(p.kind==='multi')return;
     el.onchange=()=>{setParam(p.id,p.kind==='bool'?el.checked:el.value);const chg=p.id in S.cfg.params;el.closest('.fld').classList.toggle('chg',chg);
       saveDraft();renderSteps();const d=el.closest('details.tool');if(d){const n=[...d.querySelectorAll('.fld.chg')].length,s=d.querySelector('summary');let b=s.querySelector('.chgn');
         if(n){if(!b){b=document.createElement('span');b.className='chgn';s.appendChild(b)}b.textContent=n+' changed'}else if(b)b.remove()}
       if(p.id==='demux_method')renderMain()}});
   root.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{delete S.cfg.params[b.dataset.r];saveDraft();renderSteps();renderMain()});
   root.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const id=b.dataset.b;pick('Choose a file or folder','file',eff(id)||S.cfg.run_dir||S.cfg.input_path||'',pp=>{setParam(id,pp);saveDraft();renderSteps();renderMain()})})}
+
+/* ---------- fetch public context genomes from NCBI, with the choices that steer what is pulled ---------- */
+function ctxPanel(btn){const host=btn.closest('.fld');let pnl=host.querySelector('.fetchpanel');if(pnl){pnl.remove();return}
+  const g=id=>effOf(pdef(id)),pp=pdef('context_country');
+  pnl=document.createElement('div');pnl.className='fetchpanel';
+  pnl.innerHTML=`<b>What should be pulled from NCBI?</b>
+   <div class="h">Published genomes of ${esc(profile().name)}, chosen near your samples. Nothing is added to the sample table: they only appear in the tree. Needs internet.</div>
+   <div class="row"><label for="cf_n">How many per segment</label><input type="number" id="cf_n" min="3" max="500" value="${esc(g('context_n'))}" style="max-width:90px" list="cf_nl"><datalist id="cf_nl"><option value="20"><option value="50"><option value="100"><option value="200"></datalist>
+    <label for="cf_s">Choose them</label><select id="cf_s">${pdef('context_strategy').choices.map(c=>`<option value="${c}" ${g('context_strategy')===c?'selected':''}>${({closest:'Closest in time and place',temporal_uniform:'Spread evenly over time',geographic_weighted:'In proportion to country',max_diversity:'Most diverse'})[c]||c}</option>`).join('')}</select></div>
+   <div class="row" style="align-items:flex-start"><label>From where</label>${msHtml(pp,g('context_country'))}</div>
+   <div class="row"><label for="cf_w">When</label><select id="cf_w">${pdef('context_window').choices.map(c=>`<option value="${c}" ${g('context_window')===c?'selected':''}>${({auto:'The years of my samples, a year either side',wide:'The years of my samples, two years either side',any:'Any time'})[c]}</option>`).join('')}</select>
+    <label for="cf_a">or from year</label><input type="text" id="cf_a" value="${esc(g('context_since'))}" placeholder="2020" style="max-width:80px" inputmode="numeric"><label for="cf_b">to</label><input type="text" id="cf_b" value="${esc(g('context_until'))}" placeholder="2023" style="max-width:80px" inputmode="numeric"></div>
+   <div class="row"><button type="button" id="cf_go">Fetch now</button><button type="button" class="sec" id="cf_x">Close</button><span class="mut" id="cf_r"></span></div>`;
+  host.appendChild(pnl);msBind(pnl);
+  pnl.querySelector('#cf_x').onclick=()=>pnl.remove();
+  pnl.querySelector('#cf_go').onclick=async()=>{const a=pnl.querySelector('#cf_a').value.trim(),b=pnl.querySelector('#cf_b').value.trim();
+    if((a&&!/^\d{4}$/.test(a))||(b&&!/^\d{4}$/.test(b)))return toast('Years have four digits, for example 2021');
+    setParam('context_n',Number(pnl.querySelector('#cf_n').value||50));setParam('context_strategy',pnl.querySelector('#cf_s').value);setParam('context_window',pnl.querySelector('#cf_w').value);setParam('context_since',a);setParam('context_until',b);saveDraft();
+    try{const j=await post('/api/start',{kind:'fetch_context',run_name:S.cfg.run_name||'fetch',pathogen:curPath(),metadata:S.cfg.metadata||'',params:buildParams()});
+      monitor(j.id,{kind:'refs',title:'Fetching context genomes from NCBI',onDone:jj=>{if(jj.state==='done'&&jj.context){setParam('context_fasta',jj.context);saveDraft();renderMain()}}})}catch(e){toast(e.message)}}}
 
 /* ---------- validation: ask the server, show the findings where they can be fixed ---------- */
 const LEVEL_CLASS={error:'badc',warning:'warnc',info:'infoc'};
@@ -1402,14 +1453,28 @@ function wDataHtml(){const t=S.cfg.input_type||'auto';
    <div class="fld" data-f="input_type"><label for="itype">Data type</label><select id="itype">${[['auto','Detect automatically'],['bcl','Sequencing run (BCL)'],['fastq','FASTQ reads'],['fasta','FASTA genomes'],['alignment','A ready alignment (start at the tree)'],['tree','A ready tree (start at the tree analyses)']].map(([v,l])=>`<option value="${v}" ${t===v?'selected':''}>${l}</option>`).join('')}</select></div>
    <div id="det"></div>
    <details class="more" id="facc" ${(S.cfg.input_path||S.cfg.run_dir)?'':'open'}><summary>No data yet? Fetch an isolate by accession</summary>
-    <div class="fld"><label for="fa">Accession(s)</label><div class="ctl"><input type="text" id="fa" placeholder="MZ021680.1  or  SRR1234567" aria-label="Accessions" style="min-width:260px"><input type="number" id="fam" min="0" step="10000" placeholder="max read pairs (reads only)" aria-label="Maximum read pairs" style="max-width:190px"><button class="sec" id="fab" type="button">Fetch</button></div>
+    <div class="fld"><label for="fa">Accession(s)</label><div class="ctl"><input type="text" id="fa" placeholder="MZ021680.1  or  SRR1234567" aria-label="Accessions" style="min-width:260px"><button class="sec" id="fal" type="button">Look up</button></div>
+    <div id="fapv"></div><div class="ctl"><select id="fap" aria-label="Read pairs to keep" style="display:none"></select><button class="sec" id="fab" type="button">Fetch</button></div>
     <div class="h">A GenBank genome (MZ123456.1) or a public Illumina sequencing run (SRR, ERR or DRR); several can be given, but genomes and reads separately. It is downloaded from NCBI / ENA with what the submitter recorded (date, place), and then used as your data. Needs internet; the choice of pathogen above is checked against the record.</div></div>
     <div class="fld"><label for="cn">Public context genomes for the tree</label><div class="ctl"><input type="number" id="cnn" min="3" max="500" value="50" aria-label="How many" style="max-width:90px"><select id="cns" aria-label="How to choose">${[['closest','Closest in time and place'],['temporal_uniform','Spread over time'],['geographic_weighted','In proportion to country'],['max_diversity','Most diverse']].map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select><button class="sec" id="cnb" type="button">Fetch context</button><span class="mut" id="cnr"></span></div>
     <div class="h">Published genomes of the same pathogen, chosen near your samples in time and place, so the tree shows where your isolate sits among them. They are shown in the tree but never counted as your samples. Needs internet.</div></div>
    </details>`}
 function bindData(){
+  $('#fal').onclick=async()=>{const a=$('#fa').value.trim().split(/[\s,;]+/)[0];if(!a)return toast('Type an accession first');const pv=$('#fapv');pv.innerHTML='<span class="mut">Looking it up…</span>';
+    try{const j=await api('/api/fetch/preview?acc='+encodeURIComponent(a)+'&pathogen='+encodeURIComponent(curPath()));
+      const sel=$('#fap');sel.style.display='none';sel.innerHTML='';
+      let h=`<div class="callout ${j.pathogen_ok===false?'warnc':'okc'}"><b>${esc(j.accession)}</b> · ${esc(j.kind==='genome'?'GenBank genome':'sequencing run ('+j.layout+', '+(j.platform||'')+(j.strategy?', '+j.strategy:'')+')')}<br>`
+        +`${esc(j.organism||'organism not recorded')}${j.date?' · collected '+esc(j.date):''}${j.country?' · '+esc(j.country)+(j.place?', '+esc(j.place):''):''}${j.host?' · '+esc(j.host):''}`
+        +(j.kind==='genome'?`<br>${(j.length||0).toLocaleString()} bases`:`<br>${(j.read_count||0).toLocaleString()} read pairs in the run`)
+        +(j.pathogen_ok===false?`<br><b>This does not look like ${esc(profile().name)}: check the pathogen chosen on the Pathogen step.</b>`:'')
+        +(j.n_runs>1?`<br>${j.n_runs} runs under this accession; all will be fetched.`:'')+'</div>';
+      if(j.pair_choices&&j.pair_choices.length){sel.innerHTML=j.pair_choices.map(c=>`<option value="${c.pairs}">${esc(c.label)}</option>`).join('');sel.style.display='';sel.value=String((j.pair_choices.find(c=>c.depth&&c.depth>=500&&c.pairs)||j.pair_choices[j.pair_choices.length-1]).pairs);
+        h+='<div class="h">How many read pairs to keep: fewer is faster to download and to analyse; about 500x of the genome is plenty for a consensus.</div>'}
+      if(j.suggest&&(j.suggest.countries.length||j.suggest.since)){h+=`<div class="h">For the tree, context genomes could be taken from <b>${esc(j.suggest.countries.join(', ')||'anywhere')}</b>${j.suggest.since?' between '+j.suggest.since+' and '+j.suggest.until:''}. <a href="#" id="fasug">Use this for the context genomes</a></div>`}
+      pv.innerHTML=h;const sg=$('#fasug');if(sg)sg.onclick=e=>{e.preventDefault();setParam('context_country',j.suggest.countries.join(','));setParam('context_since',j.suggest.since);setParam('context_until',j.suggest.until);saveDraft();toast('Context settings set from this isolate')}
+    }catch(e){pv.innerHTML=`<div class="callout warnc">${esc(e.message)}</div>`}};
   $('#fab').onclick=async()=>{const a=$('#fa').value.trim();if(!a)return toast('Type an accession first');
-    try{const j=await post('/api/start',{kind:'fetch_accession',run_name:S.cfg.run_name||'fetch',pathogen:curPath(),accessions:a,max_pairs:Number($('#fam').value||0)});
+    try{const j=await post('/api/start',{kind:'fetch_accession',run_name:S.cfg.run_name||'fetch',pathogen:curPath(),accessions:a,max_pairs:Number($('#fap').value||0)});
       monitor(j.id,{kind:'refs',title:'Fetching '+a,onDone:jj=>{const f=jj.fetched;if(jj.state==='done'&&f&&f.input){S.cfg.input_path=f.input;S.cfg.run_dir='';S.cfg.input_type=f.kind==='fasta'?'fasta':'fastq';S.cfg.metadata=f.metadata;S.det=null;saveDraft();renderMain()}}})}catch(e){toast(e.message)}};
   $('#cnb').onclick=async()=>{try{const j=await post('/api/start',{kind:'fetch_context',run_name:S.cfg.run_name||'fetch',pathogen:curPath(),metadata:S.cfg.metadata||'',context_n:Number($('#cnn').value||50),context_strategy:$('#cns').value});
       monitor(j.id,{kind:'refs',title:'Fetching context genomes',onDone:jj=>{if(jj.state==='done'&&jj.context){S.cfg.params=S.cfg.params||{};S.cfg.params.context_fasta=jj.context;saveDraft();const r=$('#cnr');if(r)r.textContent='Context ready; it will be added to the tree'}}})}catch(e){toast(e.message)}};
