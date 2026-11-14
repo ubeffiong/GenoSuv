@@ -64,7 +64,38 @@ def validate(cat: dict, tables: dict | None = None) -> list:
                 out.append(f"{i}: unknown DAVT table {t}")
             elif r.get("tier") == "public" and tables[t].tier != "public":
                 out.append(f"{i}: a public analytic cannot use the restricted table {t}")
+    if cat.get("cookbook_version"):
+        for r in cat["analytics"]:
+            if r["status"] in ("available", "needs_sormas") and not r.get("cookbook_ref"):
+                out.append(f"{r['id']}: {r['status']} but no cookbook recipe")
+            if not r.get("cookbook_doc"):
+                out.append(f"{r['id']}: no cookbook_doc")
     return out
+
+
+COOKBOOK_DOC = "docs/davt/03_analytics_cookbook.md"
+APPENDIX_B = COOKBOOK_DOC + "#appendix-b-blocked-or-future-analytics"
+
+
+def set_cookbook_refs(cat: dict, refs: dict, version: str = "1.0.0") -> dict:
+    """Add `cookbook_ref` (recipe ids) and `cookbook_doc` (where to read) to every analytic, and bump the catalog's minor version.
+    Analytics with no recipe because their data are not available (needs_input, future_support, not_possible) point at the blocked appendix."""
+    for r in cat["analytics"]:
+        ids = refs.get(r["id"]) or []
+        r["cookbook_ref"] = ids
+        if ids:
+            r["cookbook_doc"] = f"{COOKBOOK_DOC}#{ids[0]}"
+        else:
+            r["cookbook_doc"] = APPENDIX_B
+    cat["cookbook_version"] = version
+    major, minor, patch = (int(x) for x in cat["catalog_version"].split("."))
+    if minor < 2:
+        cat["catalog_version"] = f"{major}.2.0"
+    return cat
+
+
+def save(cat: dict, path=None) -> None:
+    Path(path or PATH).write_text(json.dumps(cat, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
 def counts(cat: dict) -> dict:
@@ -109,6 +140,10 @@ def to_markdown(cat: dict) -> str:
             L.append("- QA checks: " + " | ".join(r["qa_checks"]))
         if r["pitfalls"]:
             L.append("- Pitfalls: " + " | ".join(r["pitfalls"]))
+        if r.get("cookbook_ref"):
+            L.append("- Cookbook: " + ", ".join(f"`{x}` (sql/ansi/analytics/{x}.sql, sql/tsql/analytics/{x}.sql)" for x in r["cookbook_ref"]) + f" in {r['cookbook_doc']}")
+        elif r.get("cookbook_doc"):
+            L.append(f"- Cookbook: see {r['cookbook_doc']}")
         if r.get("needs"):
             L.append(f"- Needs: {r['needs']}")
         if r["status"] == "future_support":

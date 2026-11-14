@@ -1,0 +1,5 @@
+Label,GrowthRatePerYear,Lo95,Hi95,NGenomes,Reading
+II,-1.1,-1.8,-0.4,241,interval below zero
+II,-1.1,-1.8,-0.4,52,interval below zero
+III,1.9,1.2,2.6,141,interval above zero
+III,1.9,1.2,2.6,73,interval above zero

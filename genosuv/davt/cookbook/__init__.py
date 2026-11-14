@@ -72,12 +72,12 @@ def load_all():
     return REGISTRY
 
 
-def views():
+def view_recipes():
     load_all()
     return [REGISTRY[i] for i in VIEW_ORDER]
 
 
-def analytics():
+def analytic_recipes():
     load_all()
     return [r for r in REGISTRY.values() if r.kind == "analytic"]
 
@@ -110,3 +110,15 @@ def cookbook_refs() -> dict:
         for cid in r.serves:
             refs.setdefault(cid, []).append(r.id)
     return refs
+
+
+def annotate_catalog(path=None) -> dict:
+    """Write cookbook_ref / cookbook_doc into catalog.json (and bump its minor version once). Raises if the catalog is then invalid."""
+    from .. import catalog as cm
+    cat = cm.load(path)
+    cm.set_cookbook_refs(cat, cookbook_refs())
+    errs = cm.validate(cat)
+    if errs:
+        raise ValueError("catalog problems after adding cookbook refs:\n  " + "\n  ".join(errs[:10]))
+    cm.save(cat, path)
+    return cat

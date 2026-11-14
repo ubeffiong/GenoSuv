@@ -439,9 +439,17 @@ def make_handler(root: Path, workdir: str | None = None, use_config: bool = Fals
             if cookie and not getattr(self.server, "no_token", False):
                 # So the page's own fetches carry the token without it sitting in every URL.
                 self.send_header("Set-Cookie",
-                                 f"genosuv_token={SESSION_TOKEN}; Path=/; SameSite=Strict; HttpOnly")
+                                 f"{self.cookie_name()}={SESSION_TOKEN}; Path=/; SameSite=Strict; HttpOnly")
             self.end_headers()
             self.wfile.write(body)
+
+        def cookie_name(self) -> str:
+            """One cookie per port. Browsers share cookies across ports of the same host, so two GenoSuv servers on 127.0.0.1 (an older one still
+            running, a second started on another port) overwrote each other's key and every page then sent the other server's key: 'Failed to fetch'."""
+            try:
+                return f"genosuv_token_{self.server.server_address[1]}"
+            except (AttributeError, IndexError, TypeError):
+                return "genosuv_token"
 
         def redirect(self, to: str):
             self.send_response(303)
@@ -477,7 +485,7 @@ def make_handler(root: Path, workdir: str | None = None, use_config: bool = Fals
                 cookie = self.headers.get("Cookie") or ""
                 for part in cookie.split(";"):
                     k, _, v = part.strip().partition("=")
-                    if k == "genosuv_token":
+                    if k == self.cookie_name():
                         tok = v
                         break
             return secrets.compare_digest(tok or "", SESSION_TOKEN)

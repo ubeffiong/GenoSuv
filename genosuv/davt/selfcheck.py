@@ -98,7 +98,7 @@ def iso_week(day: dt.date):
 def build_sormas():
     """(case rows, test rows, samples, truth). Rows carry only whitelisted columns plus SORMAS bookkeeping."""
     cases, tests, samples = [], [], []
-    truth = {"reported": {}, "seq": {}, "orphans": [], "deleted": [], "restored": [], "duplicates": [], "null_onset": [], "non_lassa": 30}
+    truth = {"reported": {}, "seq": {}, "orphans": [], "deleted": [], "restored": [], "duplicates": [], "null_onset": [], "non_lassa": 30, "date_violations": [], "final_outcome": {}, "delay": {"onset_to_sample": {}, "lab": {}}}
     g = 0
     seq_i = 0
     for mi, month in enumerate(MONTHS):
@@ -120,7 +120,7 @@ def build_sormas():
                 age_group = AGE_GROUPS[g % 5]
                 lab = "Lab-A" if g % 2 == 0 else "Lab-B"
                 deleted = (g % 37 == 0)
-                restored = (g % 53 == 5)
+                restored = (g % 53 == 5) and not deleted
                 row = {"CaseId": cid, "EpidNumber": f"SYN-{place[:3].upper()}-{y % 100}-{g:04d}", "Disease": "Lassa", "DateOfReport": iso(report),
                        "DateOfOnset": None if null_onset else iso(d0), "ResponsibleRegion": SORMAS_SPELLING.get(place, place),
                        "ResponsibleDistrict": f"{place} Central", "Sex": "MALE" if g % 2 else "FEMALE", "AgeGroup": age_group, "Age": AGE_OF[age_group],
@@ -133,8 +133,9 @@ def build_sormas():
                        "Diarrhea": "NO", "SoreThroat": "YES" if g % 5 == 0 else "NO", "IsDeleted": 1 if deleted else 0, "IngestedAt": "2026-05-01 00:00:00",
                        "LastUpdated": "2026-05-01 00:00:00"}
                 has_sample = classification in ("CONFIRMED", "PROBABLE", "NOT_A_CASE") and not null_onset
+                violation = has_sample and g % 97 == 7          # a planted date error: the sample is dated BEFORE onset (such a case is never sequenced)
                 if has_sample:
-                    sample = d0 + dt.timedelta(days=S_DELAY[g % 8])
+                    sample = d0 + dt.timedelta(days=-2 if violation else S_DELAY[g % 8])
                     sent = sample + dt.timedelta(days=1)
                     recv = sent + dt.timedelta(days=RECV_DELAY[lab][g % len(RECV_DELAY[lab])])
                     res = recv + dt.timedelta(days=RES_DELAY[lab][g % len(RES_DELAY[lab])])
@@ -142,12 +143,21 @@ def build_sormas():
                     row.update({"FieldSampleNumber": f"FS{g:04d}", "SampleUuid": f"SYN-UUID-{g:04d}", "DateSampleCollected": iso(sample), "DateSentToLaboratory": iso(sent),
                                 "DateReceivedInTheLaboratory": iso(recv), "PathogenTestResult": "POSITIVE" if positive else "NEGATIVE",
                                 "PathogenTestType": "PCR_RT_PCR", "PathogenTestDateResultReleased": iso(res)})
+                    if not deleted:         # planted truth for the delay recipes, recorded here and not read back from any table
+                        dd = truth["delay"]
+                        for key, a, b in (("collection_to_receipt", sample, recv), ("receipt_to_result", recv, res), ("collection_to_result", sample, res)):
+                            dd["lab"].setdefault(key, {}).setdefault(lab, []).append((b - a).days)
+                        if classification != "NOT_A_CASE" and (sample - d0).days >= 0:
+                            dd["onset_to_sample"].setdefault(month_of(d0), []).append((sample - d0).days)
                     if g % 11 == 4:        # an earlier indeterminate test for the same case: only the latest result must count
                         tests.append({"CaseId": cid, "SampleDate": iso(sample - dt.timedelta(days=2)), "SampleReason": "DIAGNOSTIC", "LabFacility": lab,
                                       "Result": "INDETERMINATE", "ReceivedDate": iso(recv - dt.timedelta(days=2))})
                     tests.append({"CaseId": cid, "SampleDate": iso(sample), "SampleReason": "DIAGNOSTIC", "LabFacility": lab, "Result": row["PathogenTestResult"],
                                   "ReceivedDate": iso(recv)})
+                truth["final_outcome"][cid] = outc
                 month_cases.append((row, has_sample, lab, g))
+                if violation:
+                    truth["date_violations"].append((cid, bool(deleted)))
                 if deleted:
                     truth["deleted"].append(cid)
                 if restored:
@@ -166,7 +176,7 @@ def build_sormas():
             rep = [r for r, _, _, _ in month_cases if not r["IsDeleted"] and r["CaseClassification"] != "NOT_A_CASE"]
             truth["reported"][(month, place)] = len(rep)
             # sequencing: first n of the eligible (confirmed, sampled, not deleted)
-            elig = [(r, lab, gg) for r, hs, lab, gg in month_cases if hs and r["CaseClassification"] == "CONFIRMED" and not r["IsDeleted"]]
+            elig = [(r, lab, gg) for r, hs, lab, gg in month_cases if hs and r["CaseClassification"] == "CONFIRMED" and not r["IsDeleted"] and gg % 97 != 7]
             n_seq = min(len(elig), int(SEQ_FRAC[place] * len(rep)))
             for r, lab, gg in elig[:n_seq]:
                 seq_i += 1
@@ -586,7 +596,35 @@ def rows_of(env: dict, table: str):
     return env["Tables"].get(table, {"Rows": []})["Rows"]
 
 
-# ---------------------------------------------------------------- files
+# ---------------------------------------------------------------- verification and files
+def verify(bundle=None) -> list:
+    """Run every analytic recipe's ANSI SQL on the bundle in SQLite and compare with the pure-Python reference. Returns [(recipe, ok, first differences, rows)]."""
+    from . import cookbook, reference, reference_sormas  # noqa: F401  (reference_sormas registers its functions)
+    b = bundle or build()
+    con = connect()
+    load(con, b)
+    create_views(con)
+    ctx = reference.Ctx(b)
+    res = []
+    for r in cookbook.analytic_recipes():
+        exp = reference.REFERENCE[r.id](ctx)[1]
+        got = run_recipe(con, r)
+        diffs = compare_rows(exp, got)
+        res.append((r.id, not diffs, diffs[:3], len(exp)))
+    return res
+
+
+def manifest(out) -> dict:
+    """sha256 of every generated file (so a regenerated copy can be checked against the committed one)."""
+    import hashlib
+    out = Path(out)
+    m = {}
+    for sub in ("payloads", "sormas", "expected"):
+        for p in sorted((out / sub).glob("*")):
+            m[f"{sub}/{p.name}"] = hashlib.sha256(p.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    return m
+
+
 def write(out) -> dict:
     """Write the bundle: payloads/*.json, sormas/*.csv (whitelisted columns only), expected/*.csv (from the pure-Python reference) and a README."""
     from . import reference
@@ -617,4 +655,44 @@ def write(out) -> dict:
         "How to use it: load `payloads/` with your load procedure, load `sormas/` into tables with the same names, run each query in sql/tsql/analytics/ and compare with `expected/`.\n"
         "The ANSI versions of these queries were executed against this bundle in SQLite and matched exactly; the T-SQL versions were translated and have not been executed by GenoSuv.\n"
         f"Planted facts: see genosuv/davt/selfcheck.py (docstring). Small-cell rule k = {K}.\n", encoding="utf-8", newline="\n")
+    (out / "MANIFEST.json").write_text(json.dumps({"about": "sha256 of every generated file (line endings normalised); regenerate with genosuv davt-selfcheck and compare",
+                                                    "files": manifest(out)}, indent=1), encoding="utf-8", newline="\n")
     return {"recipes": len(res), "out": str(out)}
+
+
+# ---------------------------------------------------------------- running recipes
+def create_views(con):
+    """Create the conformed views (ANSI dialect) on a loaded connection."""
+    from . import cookbook
+    for r in cookbook.view_recipes():
+        con.executescript(r.render("ansi"))
+    con.commit()
+
+
+def run_recipe(con, recipe):
+    """Execute the ANSI rendering of an analytic recipe and return its rows as a list of tuples."""
+    sql = recipe.render("ansi").strip().rstrip(";")
+    return [tuple(r) for r in con.execute(sql).fetchall()]
+
+
+def compare_rows(expected, actual, tol: float = 2e-6) -> list:
+    """Differences between two row lists (same order). Floats compare within `tol`; None equals None only."""
+    diffs = []
+    if len(expected) != len(actual):
+        diffs.append(f"row count: expected {len(expected)}, got {len(actual)}")
+    for i, (a, b) in enumerate(zip(expected, actual)):
+        if len(a) != len(b):
+            diffs.append(f"row {i}: width {len(a)} vs {len(b)}")
+            continue
+        for j, (x, y) in enumerate(zip(a, b)):
+            if x is None or y is None:
+                if x is not y:
+                    diffs.append(f"row {i} col {j}: {x!r} vs {y!r}")
+            elif isinstance(x, (int, float)) and isinstance(y, (int, float)) and not isinstance(x, bool):
+                if abs(float(x) - float(y)) > tol:
+                    diffs.append(f"row {i} col {j}: {x!r} vs {y!r}")
+            elif x != y:
+                diffs.append(f"row {i} col {j}: {x!r} vs {y!r}")
+        if len(diffs) > 12:
+            break
+    return diffs

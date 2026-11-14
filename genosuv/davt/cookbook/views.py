@@ -113,7 +113,7 @@ UNION ALL
 SELECT 'sormas_without_genomic' AS Issue, MAX(c.ResponsibleRegion) AS Place, COUNT(*) AS NCases
 FROM {G}vw_SormasLassaCases AS c
 LEFT JOIN {G}vw_GenomicPlaceMap AS p ON p.SormasKey = LOWER(c.ResponsibleRegion)
-WHERE p.PlaceKey IS NULL
+WHERE p.PlaceKey IS NULL AND c.CaseClassification <> 'NOT_A_CASE'
 GROUP BY LOWER(c.ResponsibleRegion);
 {GO}""",
 ))

@@ -1,0 +1,17 @@
+-- FUTURE: contacts. NOT ACTIVE, NOT EXECUTABLE, NOT EXECUTED.
+-- SORMAS is being extended with contact tracing. Every table and column name below is a PLACEHOLDER until DAVT confirms the real SORMAS contact schema
+-- (see docs/davt_sormas_extract.sql, section 'FUTURE: contacts'). When the real names are known: replace them, remove the comment markers, add a recipe,
+-- and let it feed GenomicClusterConcordanceSummary (public) and GenomicContactLinkConcordance (restricted), which exist in the contract and carry no rows.
+-- Keep to contact PAIRS and classification fields: no contact names, phone numbers or addresses.
+--
+-- CREATE OR ALTER VIEW genomics_restricted.vw_ContactLinks AS
+-- SELECT k.CaseId            AS SourceCaseId,           -- placeholder
+--        k.ContactId         AS ContactCaseId,          -- placeholder: the contact's own case id when the contact became a case
+--        k.ContactClassification,                       -- placeholder
+--        k.ContactProximity,                            -- placeholder
+--        k.LastContactDate                              -- placeholder
+-- FROM   dbo.SORMASContacts AS k                        -- placeholder table name
+-- WHERE  k.IsDeleted = 0;
+--
+-- Pair concordance would then compare, for pairs of sequenced cases within a SNP threshold, whether a recorded contact link exists:
+-- genomically close and linked, genomically close and not linked, linked and genomically distant. Counts only in the public tier, k-suppressed.

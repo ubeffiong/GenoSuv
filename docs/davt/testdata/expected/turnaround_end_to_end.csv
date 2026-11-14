@@ -1,0 +1,4 @@
+Stage,NMonths,TotalSamples,ApproxMedianDays,MaxP90Days
+collection_to_sequencing,15,501,16.0,21.0
+onset_to_collection,15,501,5.0,8.0
+onset_to_sequencing,15,501,21.081836,27.0

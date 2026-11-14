@@ -1,0 +1,2 @@
+TableName,Rule,NCellsPooled,NCellsSuppressed,KAnonymity
+GenomicSequencingByPeriodPlace,pool places below k,15,2,5

@@ -219,7 +219,7 @@ def test_session_token_required_and_accepted(tmp_path):
                 assert e.code == 403
         # query parameter works, and the page hands out a cookie for its own fetches
         r = urllib.request.urlopen(base + "/classic?t=" + web.SESSION_TOKEN)
-        assert r.status == 200 and "genosuv_token=" in (r.headers.get("Set-Cookie") or "")
+        assert r.status == 200 and "genosuv_token_" in (r.headers.get("Set-Cookie") or "")
         # header works for API calls
         req = urllib.request.Request(base + "/api/workspace",
                                      headers={"X-GenoSuv-Token": web.SESSION_TOKEN})
@@ -487,3 +487,20 @@ def test_a_hard_reload_button_exists_and_keeps_the_session_key():
     assert 'id="hreload"' in page and 'id="i-refresh"' in page
     # it must not drop the token: that would land the user on "Forbidden" rather than the app
     assert "new URL(location.href)" in page and "searchParams.set('r'" in page
+
+
+def test_two_servers_on_one_host_do_not_share_a_session_cookie(tmp_path):
+    """A second GenoSuv server on another port must not overwrite the first one's access cookie (the cause of 'Failed to fetch')."""
+    import threading
+    from http.server import ThreadingHTTPServer
+    names = []
+    for _ in range(2):
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), web.make_handler(tmp_path))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            import urllib.request
+            r = urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/?t={web.SESSION_TOKEN}")
+            names.append((r.headers.get("Set-Cookie") or "").split("=")[0])
+        finally:
+            srv.shutdown()
+    assert names[0].startswith("genosuv_token_") and names[0] != names[1]

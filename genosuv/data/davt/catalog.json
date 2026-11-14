@@ -1,5 +1,5 @@
 {
- "catalog_version": "1.1.0",
+ "catalog_version": "1.2.0",
  "schema_version": "1.0.0",
  "statuses": {
   "available": "Computed from GenoSuv outputs today.",
@@ -43,7 +43,11 @@
    "qa_checks": [
     "Run files present."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [
+    "internal_pipeline_dag"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#internal_pipeline_dag"
   },
   {
    "id": "pipe-versions",
@@ -88,7 +92,11 @@
    "qa_checks": [
     "Run files present."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [
+    "pipeline_versions"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#pipeline_versions"
   },
   {
    "id": "pipe-reproducibility",
@@ -122,7 +130,9 @@
    "qa_checks": [
     "Run files present."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "pipe-funnel",
@@ -179,7 +189,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "funnel_by_month"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#funnel_by_month"
   },
   {
    "id": "pipe-stage-latency",
@@ -215,7 +229,11 @@
    "qa_checks": [
     "Run files present."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [
+    "internal_stage_latency"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#internal_stage_latency"
   },
   {
    "id": "life-latency",
@@ -275,7 +293,11 @@
    "pitfalls": [
     "Do not compare months without noting right truncation.",
     "A median hides a long tail: show P90."
-   ]
+   ],
+   "cookbook_ref": [
+    "time_end_to_end_side_by_side"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#time_end_to_end_side_by_side"
   },
   {
    "id": "life-throughput",
@@ -328,7 +350,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "funnel_by_month"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#funnel_by_month"
   },
   {
    "id": "life-inflight",
@@ -360,7 +386,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "qc-gates",
@@ -413,7 +441,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "segment_quality"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#segment_quality"
   },
   {
    "id": "qc-failure-reasons",
@@ -458,7 +490,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "qc_failure_reasons"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#qc_failure_reasons"
   },
   {
    "id": "qc-failed-log",
@@ -514,7 +550,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "qc_failed_log"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#qc_failed_log"
   },
   {
    "id": "ns-build-freshness",
@@ -548,7 +588,9 @@
    "qa_checks": [
     "Run files present."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "ns-auspice-export",
@@ -584,7 +626,11 @@
    "qa_checks": [
     "Run files present."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [
+    "internal_auspice_export"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#internal_auspice_export"
   },
   {
    "id": "payload-freshness",
@@ -620,7 +666,11 @@
    "qa_checks": [
     "Run files present."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [
+    "payload_freshness"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#payload_freshness"
   },
   {
    "id": "sormas-schema-map",
@@ -690,7 +740,11 @@
    "qa_checks": [
     "Run files present."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [
+    "sormas_field_map"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#sormas_field_map"
   },
   {
    "id": "sormas-field-coverage",
@@ -736,7 +790,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "metadata_completeness"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#metadata_completeness"
   },
   {
    "id": "sormas-lineage-latency",
@@ -776,7 +834,9 @@
    "qa_checks": [
     "Run files present."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "sormas-field-mapping",
@@ -815,7 +875,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "internal_field_mapping"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#internal_field_mapping"
   },
   {
    "id": "dep-status",
@@ -849,7 +913,9 @@
    "qa_checks": [
     "Register dated."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "dep-accession-latency",
@@ -883,7 +949,9 @@
    "qa_checks": [
     "Register dated."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "dep-ethics",
@@ -917,7 +985,9 @@
    "qa_checks": [
     "Register dated."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "dep-detail",
@@ -953,7 +1023,9 @@
    "qa_checks": [
     "Register dated."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "ops-ccp",
@@ -985,7 +1057,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "ops-alerts",
@@ -1017,7 +1091,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "ops-dhis2",
@@ -1051,7 +1127,9 @@
    "qa_checks": [
     "Register dated."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "ops-backup",
@@ -1083,7 +1161,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "dec-top8",
@@ -1115,7 +1195,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "dec-coverage",
@@ -1184,7 +1266,11 @@
    "qa_checks": [
     "Run files present."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [
+    "catalog_status"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#catalog_status"
   },
   {
    "id": "dec-changes",
@@ -1221,7 +1307,11 @@
    "qa_checks": [
     "Run files present."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [
+    "payload_changes"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#payload_changes"
   },
   {
    "id": "dec-gap-closure",
@@ -1288,7 +1378,11 @@
    "qa_checks": [
     "Run files present."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [
+    "catalog_status"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#catalog_status"
   },
   {
    "id": "tx-network",
@@ -1347,7 +1441,9 @@
    ],
    "pitfalls": [
     "Absence of a recorded link is not absence of contact."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "tx-concordance",
@@ -1395,7 +1491,9 @@
    ],
    "pitfalls": [
     "Absence of a recorded link is not absence of contact."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "tx-snp-distribution",
@@ -1444,7 +1542,11 @@
    ],
    "pitfalls": [
     "Do not compare distances computed with different overlap thresholds."
-   ]
+   ],
+   "cookbook_ref": [
+    "snp_distance_distribution"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#snp_distance_distribution"
   },
   {
    "id": "tx-clusters",
@@ -1491,7 +1593,11 @@
    ],
    "pitfalls": [
     "Absence of a recorded link is not absence of contact."
-   ]
+   ],
+   "cookbook_ref": [
+    "cluster_sizes"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#cluster_sizes"
   },
   {
    "id": "tx-pairs",
@@ -1549,7 +1655,9 @@
    ],
    "pitfalls": [
     "Absence of a recorded link is not absence of contact."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "tx-serial-interval",
@@ -1592,7 +1700,9 @@
    ],
    "pitfalls": [
     "Absence of a recorded link is not absence of contact."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "tx-trees",
@@ -1630,7 +1740,9 @@
    ],
    "pitfalls": [
     "Do not read place transitions as the direction of spread."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "tx-lga-timeline",
@@ -1688,7 +1800,9 @@
    ],
    "pitfalls": [
     "Do not read place transitions as the direction of spread."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "tx-migration",
@@ -1735,7 +1849,11 @@
    ],
    "pitfalls": [
     "Do not read place transitions as the direction of spread."
-   ]
+   ],
+   "cookbook_ref": [
+    "migration_top_routes"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#migration_top_routes"
   },
   {
    "id": "tx-route-bf",
@@ -1773,7 +1891,9 @@
    ],
    "pitfalls": [
     "Do not read place transitions as the direction of spread."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "tx-first-detection",
@@ -1812,7 +1932,9 @@
    ],
    "pitfalls": [
     "Do not read place transitions as the direction of spread."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "spread-cases-lineage",
@@ -1868,7 +1990,11 @@
    "pitfalls": [
     "Do not read a share among sequenced samples as a share of all cases.",
     "Do not call a reference group a lineage (check LabelIsLineage)."
-   ]
+   ],
+   "cookbook_ref": [
+    "lineage_by_month"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#lineage_by_month"
   },
   {
    "id": "spread-share-of-cases",
@@ -1932,7 +2058,11 @@
    "pitfalls": [
     "Recent months look under-covered because cases are reported late.",
     "Coverage differences by place may be laboratory access, not epidemiology."
-   ]
+   ],
+   "cookbook_ref": [
+    "coverage_share_of_cases"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#coverage_share_of_cases"
   },
   {
    "id": "rt-sequenced",
@@ -1984,7 +2114,11 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [
+    "rt_latest"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#rt_latest"
   },
   {
    "id": "rt-incidence",
@@ -2046,7 +2180,11 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [
+    "incidence_series"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#incidence_series"
   },
   {
    "id": "rt-by-lineage",
@@ -2078,7 +2216,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "phase-by-lga",
@@ -2124,7 +2264,11 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [
+    "phase_by_place"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#phase_by_place"
   },
   {
    "id": "rt-table",
@@ -2174,7 +2318,11 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [
+    "rt_latest"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#rt_latest"
   },
   {
    "id": "turnover-frequency",
@@ -2221,7 +2369,11 @@
    "pitfalls": [
     "Do not read a share among sequenced samples as a share of all cases.",
     "Do not call a reference group a lineage (check LabelIsLineage)."
-   ]
+   ],
+   "cookbook_ref": [
+    "lineage_by_month"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#lineage_by_month"
   },
   {
    "id": "turnover-growth",
@@ -2274,7 +2426,11 @@
    "pitfalls": [
     "Do not read a share among sequenced samples as a share of all cases.",
     "Do not call a reference group a lineage (check LabelIsLineage)."
-   ]
+   ],
+   "cookbook_ref": [
+    "lineage_growth"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#lineage_growth"
   },
   {
    "id": "turnover-verdict",
@@ -2306,7 +2462,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "ews-aberration",
@@ -2357,7 +2515,11 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [
+    "ews_signals"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#ews_signals"
   },
   {
    "id": "ews-active",
@@ -2406,7 +2568,11 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [
+    "ews_signals"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#ews_signals"
   },
   {
    "id": "ews-lead-time",
@@ -2450,7 +2616,11 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [
+    "ews_lead_time"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#ews_lead_time"
   },
   {
    "id": "ews-history",
@@ -2490,7 +2660,11 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [
+    "ews_signals"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#ews_signals"
   },
   {
    "id": "equity-vaccination",
@@ -2526,7 +2700,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "equity-age",
@@ -2580,7 +2756,11 @@
    "pitfalls": [
     "Recent months look under-covered because cases are reported late.",
     "Coverage differences by place may be laboratory access, not epidemiology."
-   ]
+   ],
+   "cookbook_ref": [
+    "demographics_age_sex"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#demographics_age_sex"
   },
   {
    "id": "equity-sequencing",
@@ -2628,7 +2808,11 @@
    "pitfalls": [
     "Recent months look under-covered because cases are reported late.",
     "Coverage differences by place may be laboratory access, not epidemiology."
-   ]
+   ],
+   "cookbook_ref": [
+    "equity_sequencing_place"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#equity_sequencing_place"
   },
   {
    "id": "lab-performance",
@@ -2676,7 +2860,11 @@
    "pitfalls": [
     "Do not compare Ct across assays or laboratories.",
     "Laboratories differ in case mix: compare with care."
-   ]
+   ],
+   "cookbook_ref": [
+    "lab_performance"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#lab_performance"
   },
   {
    "id": "lab-turnaround",
@@ -2726,7 +2914,11 @@
    "pitfalls": [
     "Do not compare Ct across assays or laboratories.",
     "Laboratories differ in case mix: compare with care."
-   ]
+   ],
+   "cookbook_ref": [
+    "lab_turnaround"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#lab_turnaround"
   },
   {
    "id": "lab-rejection",
@@ -2758,7 +2950,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "xb-context",
@@ -2798,7 +2992,9 @@
    "pitfalls": [
     "Do not read a share among sequenced samples as a share of all cases.",
     "Do not call a reference group a lineage (check LabelIsLineage)."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "xb-importation",
@@ -2834,7 +3030,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "xb-incidence",
@@ -2866,7 +3064,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "env-wastewater",
@@ -2898,7 +3098,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "env-coverage",
@@ -2930,7 +3132,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "env-leadtime",
@@ -2962,7 +3166,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "qa-accuracy",
@@ -3000,7 +3206,9 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "qa-disagreement",
@@ -3036,7 +3244,9 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "qa-version-history",
@@ -3080,7 +3290,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "pipeline_versions"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#pipeline_versions"
   },
   {
    "id": "ethics-gates",
@@ -3114,7 +3328,9 @@
    "qa_checks": [
     "Register dated."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "ethics-blocked",
@@ -3150,7 +3366,11 @@
    "qa_checks": [
     "Register dated."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [
+    "internal_ethics_blocked"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#internal_ethics_blocked"
   },
   {
    "id": "ethics-latency",
@@ -3184,7 +3404,9 @@
    "qa_checks": [
     "Register dated."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "escape-post-rollout",
@@ -3216,7 +3438,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "escape-baseline",
@@ -3268,7 +3492,11 @@
    ],
    "pitfalls": [
     "Frequency is not escape."
-   ]
+   ],
+   "cookbook_ref": [
+    "variant_frequency"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#variant_frequency"
   },
   {
    "id": "escape-log",
@@ -3318,7 +3546,11 @@
    ],
    "pitfalls": [
     "Frequency is not escape."
-   ]
+   ],
+   "cookbook_ref": [
+    "variant_frequency"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#variant_frequency"
   },
   {
    "id": "wf-cycle",
@@ -3350,7 +3582,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "wf-roles",
@@ -3382,7 +3616,9 @@
    "disclosure_rules": "Not applicable.",
    "owner_role": "Programme",
    "qa_checks": [],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "own-run-summary",
@@ -3434,7 +3670,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "run_summary"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#run_summary"
   },
   {
    "id": "own-segment-quality",
@@ -3496,7 +3736,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "segment_quality"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#segment_quality"
   },
   {
    "id": "own-diversity",
@@ -3551,7 +3795,11 @@
    ],
    "pitfalls": [
     "Do not compare distances computed with different overlap thresholds."
-   ]
+   ],
+   "cookbook_ref": [
+    "diversity_divergence"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#diversity_divergence"
   },
   {
    "id": "own-lineage-place",
@@ -3643,7 +3891,11 @@
    "pitfalls": [
     "Do not read a share among sequenced samples as a share of all cases.",
     "Do not call a reference group a lineage (check LabelIsLineage)."
-   ]
+   ],
+   "cookbook_ref": [
+    "lineage_by_zone"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#lineage_by_zone"
   },
   {
    "id": "own-case-results",
@@ -3709,7 +3961,11 @@
    "pitfalls": [
     "Do not read a share among sequenced samples as a share of all cases.",
     "Do not call a reference group a lineage (check LabelIsLineage)."
-   ]
+   ],
+   "cookbook_ref": [
+    "own_case_results"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#own_case_results"
   },
   {
    "id": "own-negatives",
@@ -3758,7 +4014,11 @@
    "pitfalls": [
     "Do not read a share among sequenced samples as a share of all cases.",
     "Do not call a reference group a lineage (check LabelIsLineage)."
-   ]
+   ],
+   "cookbook_ref": [
+    "negatives_summary"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#negatives_summary"
   },
   {
    "id": "own-assay-mismatch",
@@ -3815,7 +4075,9 @@
    ],
    "pitfalls": [
     "A mismatch is a hypothesis, not proof of a false negative."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "own-outcomes",
@@ -3864,7 +4126,11 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [
+    "outcomes_by_lineage"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#outcomes_by_lineage"
   },
   {
    "id": "own-sormas-outcome",
@@ -3912,7 +4178,11 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [
+    "own_sormas_outcome"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#own_sormas_outcome"
   },
   {
    "id": "own-rodent-exposure",
@@ -3960,7 +4230,11 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [
+    "own_rodent_exposure"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#own_rodent_exposure"
   },
   {
    "id": "cov-by-outcome-class",
@@ -4026,7 +4300,11 @@
    ],
    "pitfalls": [
     "Outcome among sequenced samples is not a case fatality rate."
-   ]
+   ],
+   "cookbook_ref": [
+    "cov_by_outcome_class"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#cov_by_outcome_class"
   },
   {
    "id": "cov-by-onset-delay",
@@ -4082,7 +4360,11 @@
    "pitfalls": [
     "Recent months look under-covered because cases are reported late.",
     "Coverage differences by place may be laboratory access, not epidemiology."
-   ]
+   ],
+   "cookbook_ref": [
+    "cov_by_onset_delay"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#cov_by_onset_delay"
   },
   {
    "id": "cov-representativeness",
@@ -4147,7 +4429,11 @@
    "pitfalls": [
     "Recent months look under-covered because cases are reported late.",
     "Coverage differences by place may be laboratory access, not epidemiology."
-   ]
+   ],
+   "cookbook_ref": [
+    "cov_representativeness"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#cov_representativeness"
   },
   {
    "id": "cov-by-lab",
@@ -4204,7 +4490,11 @@
    "pitfalls": [
     "Do not compare Ct across assays or laboratories.",
     "Laboratories differ in case mix: compare with care."
-   ]
+   ],
+   "cookbook_ref": [
+    "cov_by_lab"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#cov_by_lab"
   },
   {
    "id": "time-onset-to-sample",
@@ -4262,7 +4552,11 @@
    "pitfalls": [
     "Do not compare months without noting right truncation.",
     "A median hides a long tail: show P90."
-   ]
+   ],
+   "cookbook_ref": [
+    "time_onset_to_sample"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#time_onset_to_sample"
   },
   {
    "id": "time-sample-to-result",
@@ -4310,7 +4604,11 @@
    "pitfalls": [
     "Do not compare months without noting right truncation.",
     "A median hides a long tail: show P90."
-   ]
+   ],
+   "cookbook_ref": [
+    "lab_turnaround"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#lab_turnaround"
   },
   {
    "id": "time-result-to-sequence",
@@ -4366,7 +4664,11 @@
    "pitfalls": [
     "Do not compare months without noting right truncation.",
     "A median hides a long tail: show P90."
-   ]
+   ],
+   "cookbook_ref": [
+    "time_end_to_end_side_by_side"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#time_end_to_end_side_by_side"
   },
   {
    "id": "time-notification-delay",
@@ -4414,7 +4716,11 @@
    "pitfalls": [
     "Do not compare months without noting right truncation.",
     "A median hides a long tail: show P90."
-   ]
+   ],
+   "cookbook_ref": [
+    "time_notification_delay"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#time_notification_delay"
   },
   {
    "id": "time-end-to-end",
@@ -4464,7 +4770,11 @@
    "pitfalls": [
     "Do not compare months without noting right truncation.",
     "A median hides a long tail: show P90."
-   ]
+   ],
+   "cookbook_ref": [
+    "turnaround_end_to_end"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#turnaround_end_to_end"
   },
   {
    "id": "time-reporting-completeness",
@@ -4514,7 +4824,11 @@
    "pitfalls": [
     "Do not compare months without noting right truncation.",
     "A median hides a long tail: show P90."
-   ]
+   ],
+   "cookbook_ref": [
+    "reporting_delay_cdf"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#reporting_delay_cdf"
   },
   {
    "id": "season-sequenced-by-month",
@@ -4575,7 +4889,11 @@
    ],
    "pitfalls": [
     "Sampling effort and disease seasonality are mixed."
-   ]
+   ],
+   "cookbook_ref": [
+    "seasonality_sequenced"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#seasonality_sequenced"
   },
   {
    "id": "season-incidence-overlay",
@@ -4644,7 +4962,11 @@
    ],
    "pitfalls": [
     "Sampling effort and disease seasonality are mixed."
-   ]
+   ],
+   "cookbook_ref": [
+    "season_incidence_overlay"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#season_incidence_overlay"
   },
   {
    "id": "season-lineage",
@@ -4702,7 +5024,11 @@
    ],
    "pitfalls": [
     "Sampling effort and disease seasonality are mixed."
-   ]
+   ],
+   "cookbook_ref": [
+    "seasonality_lineage"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#seasonality_lineage"
   },
   {
    "id": "desc-sequenced-vs-unsequenced",
@@ -4764,7 +5090,11 @@
    "pitfalls": [
     "Recent months look under-covered because cases are reported late.",
     "Coverage differences by place may be laboratory access, not epidemiology."
-   ]
+   ],
+   "cookbook_ref": [
+    "desc_sequenced_vs_unsequenced"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#desc_sequenced_vs_unsequenced"
   },
   {
    "id": "rt-nowcast-incidence",
@@ -4826,7 +5156,11 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [
+    "incidence_series"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#incidence_series"
   },
   {
    "id": "ews-weekly-rules",
@@ -4885,7 +5219,11 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [
+    "ews_sormas_rules"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#ews_sormas_rules"
   },
   {
    "id": "assay-3prime-share",
@@ -4940,7 +5278,9 @@
    ],
    "pitfalls": [
     "A mismatch is a hypothesis, not proof of a false negative."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "assay-ct-vs-mismatch",
@@ -4979,7 +5319,9 @@
    ],
    "pitfalls": [
     "A mismatch is a hypothesis, not proof of a false negative."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "assay-gpc-l-discordance",
@@ -5018,7 +5360,9 @@
    ],
    "pitfalls": [
     "A mismatch is a hypothesis, not proof of a false negative."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "assay-negatives-with-reads",
@@ -5065,7 +5409,9 @@
    ],
    "pitfalls": [
     "A mismatch is a hypothesis, not proof of a false negative."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "dq-reconciliation",
@@ -5114,7 +5460,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "dq_reconciliation"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#dq_reconciliation"
   },
   {
    "id": "dq-suppression-transparency",
@@ -5160,7 +5510,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "suppression_transparency"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#suppression_transparency"
   },
   {
    "id": "dq-completeness-trend",
@@ -5204,7 +5558,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "metadata_completeness"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#metadata_completeness"
   },
   {
    "id": "dq-sormas-id-match",
@@ -5250,7 +5608,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "dq_sormas_id_match"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#dq_sormas_id_match"
   },
   {
    "id": "dq-date-consistency",
@@ -5296,7 +5658,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "dq_date_consistency"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#dq_date_consistency"
   },
   {
    "id": "lab-sequencing-capacity",
@@ -5350,7 +5716,11 @@
    "pitfalls": [
     "Do not compare Ct across assays or laboratories.",
     "Laboratories differ in case mix: compare with care."
-   ]
+   ],
+   "cookbook_ref": [
+    "funnel_by_month"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#funnel_by_month"
   },
   {
    "id": "lab-positive-rate",
@@ -5398,7 +5768,11 @@
    "pitfalls": [
     "Do not compare Ct across assays or laboratories.",
     "Laboratories differ in case mix: compare with care."
-   ]
+   ],
+   "cookbook_ref": [
+    "lab_performance"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#lab_performance"
   },
   {
    "id": "lab-concordance-pcr-seq",
@@ -5464,7 +5838,11 @@
    "pitfalls": [
     "Do not compare Ct across assays or laboratories.",
     "Laboratories differ in case mix: compare with care."
-   ]
+   ],
+   "cookbook_ref": [
+    "lab_concordance_pcr_seq"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#lab_concordance_pcr_seq"
   },
   {
    "id": "clin-symptoms-by-label",
@@ -5527,7 +5905,11 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [
+    "clin_symptoms_by_label"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#clin_symptoms_by_label"
   },
   {
    "id": "gen-divergence",
@@ -5575,7 +5957,11 @@
    ],
    "pitfalls": [
     "Do not compare distances computed with different overlap thresholds."
-   ]
+   ],
+   "cookbook_ref": [
+    "diversity_divergence"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#diversity_divergence"
   },
   {
    "id": "gen-depth-quality",
@@ -5621,7 +6007,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "depth_bands"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#depth_bands"
   },
   {
    "id": "gen-ct-by-lineage",
@@ -5668,7 +6058,11 @@
    ],
    "pitfalls": [
     "Do not compare distances computed with different overlap thresholds."
-   ]
+   ],
+   "cookbook_ref": [
+    "ct_by_lineage"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#ct_by_lineage"
   },
   {
    "id": "gen-age-sex-lineage",
@@ -5715,7 +6109,11 @@
    ],
    "pitfalls": [
     "Do not compare distances computed with different overlap thresholds."
-   ]
+   ],
+   "cookbook_ref": [
+    "demographics_age_sex"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#demographics_age_sex"
   },
   {
    "id": "gen-evolution-screens",
@@ -5762,7 +6160,11 @@
    ],
    "pitfalls": [
     "Do not compare distances computed with different overlap thresholds."
-   ]
+   ],
+   "cookbook_ref": [
+    "evolution_screens"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#evolution_screens"
   },
   {
    "id": "gen-tmrca",
@@ -5813,7 +6215,9 @@
    ],
    "pitfalls": [
     "Do not compare distances computed with different overlap thresholds."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "gen-skygrid-vs-cases",
@@ -5870,7 +6274,9 @@
    "pitfalls": [
     "Rt from sequenced samples is not incidence-based Rt.",
     "Do not read a signal as an outbreak."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "gen-first-detection",
@@ -5915,7 +6321,11 @@
    ],
    "pitfalls": [
     "Do not compare distances computed with different overlap thresholds."
-   ]
+   ],
+   "cookbook_ref": [
+    "first_detection"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#first_detection"
   },
   {
    "id": "gen-metadata-completeness",
@@ -5959,7 +6369,11 @@
    ],
    "pitfalls": [
     "A complete field in sequenced records says nothing about unsequenced cases."
-   ]
+   ],
+   "cookbook_ref": [
+    "metadata_completeness"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#metadata_completeness"
   },
   {
    "id": "gov-payload-provenance",
@@ -6003,7 +6417,11 @@
    "qa_checks": [
     "Register dated."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [
+    "provenance_footer"
+   ],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#provenance_footer"
   },
   {
    "id": "gov-consent-register",
@@ -6037,7 +6455,9 @@
    "qa_checks": [
     "Register dated."
    ],
-   "pitfalls": []
+   "pitfalls": [],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "contact-superspreading",
@@ -6093,7 +6513,9 @@
    ],
    "pitfalls": [
     "Absence of a recorded link is not absence of contact."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "contact-linked-share",
@@ -6141,7 +6563,9 @@
    ],
    "pitfalls": [
     "Absence of a recorded link is not absence of contact."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "contact-chain-vs-cluster",
@@ -6193,7 +6617,9 @@
    ],
    "pitfalls": [
     "Absence of a recorded link is not absence of contact."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   },
   {
    "id": "contact-followup-completeness",
@@ -6230,7 +6656,10 @@
    ],
    "pitfalls": [
     "Absence of a recorded link is not absence of contact."
-   ]
+   ],
+   "cookbook_ref": [],
+   "cookbook_doc": "docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics"
   }
- ]
+ ],
+ "cookbook_version": "1.0.0"
 }

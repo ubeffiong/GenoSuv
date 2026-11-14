@@ -109,7 +109,62 @@ def cmd_dictionary(a):
     return 0
 
 
+def cmd_ddl(a):
+    from .davt import ddl
+    paths = ddl.write_all(a.out, a.dialect)
+    for p in paths:
+        print(f"wrote {p}")
+    if a.dialect == "tsql":
+        print("These T-SQL files are generated from the data dictionary and were NOT executed by GenoSuv (no SQL Server was available): review them and run them in a test database first.")
+    return 0
+
+
+def cmd_selfcheck(a):
+    from .davt import selfcheck
+    r = selfcheck.write(a.out)
+    print(f"wrote the synthetic self-check bundle to {r['out']} ({r['recipes']} expected results). Everything in it is invented.")
+    if a.verify:
+        bad = 0
+        for rid, ok, diffs, n in selfcheck.verify():
+            print(f"  {'ok  ' if ok else 'DIFF'} {rid} ({n} rows)" + ("" if ok else "  " + "; ".join(diffs)))
+            bad += 0 if ok else 1
+        print("ANSI SQL (SQLite) versus the Python reference: " + ("every recipe matches." if not bad else f"{bad} recipe(s) differ."))
+        return 1 if bad else 0
+    return 0
+
+
+def cmd_cookbook(a):
+    from .davt import cookbook
+    from .davt.cookbook import docs
+    cookbook.load_all()
+    if a.sql_out:
+        paths = cookbook.write_sql(a.sql_out)
+        print(f"wrote {len(paths)} SQL files under {a.sql_out} (ansi = executed in tests; tsql = translated, not executed)")
+    if a.catalog:
+        cat = cookbook.annotate_catalog()
+        print(f"catalog {cat['catalog_version']}: cookbook refs written")
+    if a.markdown:
+        Path(a.markdown).write_text(docs.generate(), encoding="utf-8", newline="\n")
+        print(f"wrote {a.markdown}")
+    if a.docs_dir:
+        d = Path(a.docs_dir)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "03_analytics_cookbook.md").write_text(docs.generate(), encoding="utf-8", newline="\n")
+        (d / "02_sormas_joins.md").write_text(docs.joins_markdown(), encoding="utf-8", newline="\n")
+        print(f"wrote {d / '02_sormas_joins.md'} and {d / '03_analytics_cookbook.md'}")
+    print(f"{len(cookbook.analytic_recipes())} analytic recipes, {len(cookbook.view_recipes())} views")
+    return 0
+
+
 def register(sp):
+    s = sp.add_parser("davt-ddl", help="write the DAVT-side DDL, T-SQL load procedure, permissions and monitoring queries (generated from the data dictionary)")
+    s.add_argument("--dialect", choices=["tsql", "ansi"], required=True); s.add_argument("--out", required=True); s.set_defaults(f=cmd_ddl)
+    s = sp.add_parser("davt-selfcheck", help="write the SYNTHETIC test bundle (payloads, SORMAS rows, expected results); --verify runs the ANSI SQL against it")
+    s.add_argument("--out", required=True); s.add_argument("--verify", action="store_true"); s.set_defaults(f=cmd_selfcheck)
+    s = sp.add_parser("davt-cookbook", help="write the cookbook SQL files, the cookbook references in catalog.json and the cookbook Markdown")
+    s.add_argument("--sql-out", help="folder that gets ansi/ and tsql/ (the repository's sql/ folder)"); s.add_argument("--catalog", action="store_true", help="write cookbook_ref into catalog.json")
+    s.add_argument("--markdown", help="write docs/davt/03_analytics_cookbook.md only")
+    s.add_argument("--docs-dir", help="write docs/davt/02_sormas_joins.md and 03_analytics_cookbook.md"); s.set_defaults(f=cmd_cookbook)
     s = sp.add_parser("davt-export", help="build a versioned payload (JSON envelope + CSV copies) for DAVT from a results folder; never sends")
     s.add_argument("results", help="the run's results folder")
     s.add_argument("--out", required=True, help="folder for the archive (payloads/<PayloadId>/, CHANGELOG.tsv)")

@@ -1,4 +1,4 @@
-# Analytics catalog (version 1.1.0, schema 1.0.0)
+# Analytics catalog (version 1.2.0, schema 1.0.0)
 
 Generated from `genosuv/data/davt/catalog.json` by `genosuv davt-catalog --markdown`. Do not edit by hand.
 
@@ -238,6 +238,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: flow diagram
 - QA checks: Run files present.
+- Cookbook: `internal_pipeline_dag` (sql/ansi/analytics/internal_pipeline_dag.sql, sql/tsql/analytics/internal_pipeline_dag.sql) in docs/davt/03_analytics_cookbook.md#internal_pipeline_dag
 
 ### pipe-versions - Software and container version pins
 
@@ -255,6 +256,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: table
 - QA checks: Run files present.
+- Cookbook: `pipeline_versions` (sql/ansi/analytics/pipeline_versions.sql, sql/tsql/analytics/pipeline_versions.sql) in docs/davt/03_analytics_cookbook.md#pipeline_versions
 
 ### pipe-reproducibility - Reproducibility check (same input, same output)
 
@@ -272,6 +274,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: table
 - QA checks: Run files present.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Two runs of the same input to compare; GenoSuv records settings and versions (ParamsHash) but does not repeat runs.
 
 ### pipe-funnel - Funnel: samples, sequenced, genome passing QC
@@ -291,6 +294,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: funnel by month
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `funnel_by_month` (sql/ansi/analytics/funnel_by_month.sql, sql/tsql/analytics/funnel_by_month.sql) in docs/davt/03_analytics_cookbook.md#funnel_by_month
 
 ### pipe-stage-latency - Pipeline stage duration (median, 95th percentile)
 
@@ -308,6 +312,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: bar of durations
 - QA checks: Run files present.
+- Cookbook: `internal_stage_latency` (sql/ansi/analytics/internal_stage_latency.sql, sql/tsql/analytics/internal_stage_latency.sql) in docs/davt/03_analytics_cookbook.md#internal_stage_latency
 
 ### life-latency - Sample turnaround: collection to received to sequenced to result
 
@@ -326,6 +331,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: box by month
 - QA checks: No negative intervals; intervals above 365 days dropped and counted. | Recent months flagged as right-truncated.
 - Pitfalls: Do not compare months without noting right truncation. | A median hides a long tail: show P90.
+- Cookbook: `time_end_to_end_side_by_side` (sql/ansi/analytics/time_end_to_end_side_by_side.sql, sql/tsql/analytics/time_end_to_end_side_by_side.sql) in docs/davt/03_analytics_cookbook.md#time_end_to_end_side_by_side
 - Needs: SORMAS sample dates joined to the sequenced sample by EpidNumber or CaseId.
 
 ### life-throughput - Samples sequenced over time
@@ -345,6 +351,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bars by month
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `funnel_by_month` (sql/ansi/analytics/funnel_by_month.sql, sql/tsql/analytics/funnel_by_month.sql) in docs/davt/03_analytics_cookbook.md#funnel_by_month
 
 ### life-inflight - Samples currently in flight
 
@@ -361,6 +368,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: not applicable
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: GenoSuv sees finished runs only; in-flight tracking needs a laboratory information system that nobody feeds into GenoSuv.
 
 ### qc-gates - Pass and fail counts per QC gate
@@ -380,6 +388,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: stacked bars per segment
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `segment_quality` (sql/ansi/analytics/segment_quality.sql, sql/tsql/analytics/segment_quality.sql) in docs/davt/03_analytics_cookbook.md#segment_quality
 
 ### qc-failure-reasons - Why samples did not give a genome
 
@@ -398,6 +407,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: horizontal bars
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `qc_failure_reasons` (sql/ansi/analytics/qc_failure_reasons.sql, sql/tsql/analytics/qc_failure_reasons.sql) in docs/davt/03_analytics_cookbook.md#qc_failure_reasons
 
 ### qc-failed-log - Failed sample log
 
@@ -416,6 +426,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: table (restricted)
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `qc_failed_log` (sql/ansi/analytics/qc_failed_log.sql, sql/tsql/analytics/qc_failed_log.sql) in docs/davt/03_analytics_cookbook.md#qc_failed_log
 
 ### ns-build-freshness - Nextstrain build freshness over time
 
@@ -433,6 +444,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: timeline
 - QA checks: Run files present.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: GenoSuv writes an Auspice file (18_auspice) but does not run or track Nextstrain builds; a build log would have to be supplied.
 
 ### ns-auspice-export - Auspice export produced for this run
@@ -451,6 +463,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: badge
 - QA checks: Run files present.
+- Cookbook: `internal_auspice_export` (sql/ansi/analytics/internal_auspice_export.sql, sql/tsql/analytics/internal_auspice_export.sql) in docs/davt/03_analytics_cookbook.md#internal_auspice_export
 
 ### payload-freshness - Data export history (when each payload was built, what it replaced)
 
@@ -468,6 +481,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: timeline
 - QA checks: Run files present.
+- Cookbook: `payload_freshness` (sql/ansi/analytics/payload_freshness.sql, sql/tsql/analytics/payload_freshness.sql) in docs/davt/03_analytics_cookbook.md#payload_freshness
 
 ### sormas-schema-map - Schema integration map: genomic fields and SORMAS fields
 
@@ -485,6 +499,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: table
 - QA checks: Run files present.
+- Cookbook: `sormas_field_map` (sql/ansi/analytics/sormas_field_map.sql, sql/tsql/analytics/sormas_field_map.sql) in docs/davt/03_analytics_cookbook.md#sormas_field_map
 
 ### sormas-field-coverage - Coverage of genomic fields in the sample table
 
@@ -503,6 +518,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bar per field
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `metadata_completeness` (sql/ansi/analytics/metadata_completeness.sql, sql/tsql/analytics/metadata_completeness.sql) in docs/davt/03_analytics_cookbook.md#metadata_completeness
 
 ### sormas-lineage-latency - Time from genome result to lineage appearing in SORMAS
 
@@ -520,6 +536,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: box
 - QA checks: Run files present.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: GenoSuv does not write back to SORMAS; the latency can only be measured once a write-back (for example into VirusStrain) exists and its timestamps are logged.
 
 ### sormas-field-mapping - Sample field-mapping detail (sample table to SORMAS)
@@ -539,6 +556,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: table
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `internal_field_mapping` (sql/ansi/analytics/internal_field_mapping.sql, sql/tsql/analytics/internal_field_mapping.sql) in docs/davt/03_analytics_cookbook.md#internal_field_mapping
 
 ### dep-status - Deposition status in ENA, GenBank, Pathoplexus
 
@@ -556,6 +574,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: table
 - QA checks: Register dated.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: GenoSuv builds submission packages but does not upload; accession numbers returned by a repository must be recorded in a file for status to be shown. Pathoplexus has no Lassa organism (checked 2026-11-13).
 
 ### dep-accession-latency - Time from package to accession
@@ -574,6 +593,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: box
 - QA checks: Register dated.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Accession dates recorded by the user.
 
 ### dep-ethics - Ethics and access-and-benefit-sharing status
@@ -592,6 +612,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: table
 - QA checks: Register dated.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Only the consent statement (confirm_release) is recorded; ethics approvals and ABS agreements need a register.
 
 ### dep-detail - Deposit detail per sequence
@@ -610,6 +631,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: table (restricted)
 - QA checks: Register dated.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: As for deposition status; the submission package's validation report lists what was blocked.
 
 ### ops-ccp - Critical control point status
@@ -627,6 +649,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: traffic lights
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: An operations monitoring system; not part of the genomic outputs.
 
 ### ops-alerts - Alert log, last 30 days
@@ -644,6 +667,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: table
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Alert history from a monitoring system; GenoSuv writes run logs, not alerts.
 
 ### ops-dhis2 - DHIS2 reporting status
@@ -662,6 +686,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: badge
 - QA checks: Register dated.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: GenoSuv writes DHIS2 line-list files (13_exports) but does not receive confirmation from DHIS2.
 
 ### ops-backup - Backup and archive status
@@ -679,6 +704,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: badge
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Storage operations; not part of the genomic outputs. Payload archives are hash-checked (MANIFEST.json).
 
 ### dec-top8 - Top decisions this week
@@ -696,6 +722,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: none
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: A decision list is a human judgement; GenoSuv supplies the evidence panels, not the recommendations.
 
 ### dec-coverage - Surveillance coverage across domains
@@ -714,6 +741,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: stacked bar
 - QA checks: Run files present.
+- Cookbook: `catalog_status` (sql/ansi/analytics/catalog_status.sql, sql/tsql/analytics/catalog_status.sql) in docs/davt/03_analytics_cookbook.md#catalog_status
 
 ### dec-changes - What changed since the last payload
 
@@ -731,6 +759,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: table of changes
 - QA checks: Run files present.
+- Cookbook: `payload_changes` (sql/ansi/analytics/payload_changes.sql, sql/tsql/analytics/payload_changes.sql) in docs/davt/03_analytics_cookbook.md#payload_changes
 
 ### dec-gap-closure - Gap closure status
 
@@ -748,6 +777,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: table
 - QA checks: Run files present.
+- Cookbook: `catalog_status` (sql/ansi/analytics/catalog_status.sql, sql/tsql/analytics/catalog_status.sql) in docs/davt/03_analytics_cookbook.md#catalog_status
 
 ### tx-network - Transmission network: genomic distance with contact-tracing links
 
@@ -766,6 +796,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: network (restricted)
 - QA checks: Contact extract version recorded; pairs counted once.
 - Pitfalls: Absence of a recorded link is not absence of contact.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Contact tracing data are being added to SORMAS.
 - Future support needs: Contact tracing data in SORMAS (field names are PLACEHOLDERS until DAVT confirms the real SORMAS contact schema): contact pairs (CaseId/ContactId); ContactClassification; ContactProximity or ContactCategory; ContactStatus; LastContactDate; RelationToCase; FollowUpStatus
 
@@ -786,6 +817,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: 2x2 table
 - QA checks: Contact extract version recorded; pairs counted once.
 - Pitfalls: Absence of a recorded link is not absence of contact.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Contact tracing data are being added to SORMAS.
 - Future support needs: Contact tracing data in SORMAS (field names are PLACEHOLDERS until DAVT confirms the real SORMAS contact schema): contact pairs (CaseId/ContactId); ContactClassification; ContactProximity or ContactCategory; ContactStatus; LastContactDate; RelationToCase; FollowUpStatus
 
@@ -806,6 +838,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: histogram
 - QA checks: Group sizes shown; MinN rule applied.
 - Pitfalls: Do not compare distances computed with different overlap thresholds.
+- Cookbook: `snp_distance_distribution` (sql/ansi/analytics/snp_distance_distribution.sql, sql/tsql/analytics/snp_distance_distribution.sql) in docs/davt/03_analytics_cookbook.md#snp_distance_distribution
 
 ### tx-clusters - Cluster sizes (no membership)
 
@@ -824,6 +857,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bars by size band
 - QA checks: Contact extract version recorded; pairs counted once.
 - Pitfalls: Absence of a recorded link is not absence of contact.
+- Cookbook: `cluster_sizes` (sql/ansi/analytics/cluster_sizes.sql, sql/tsql/analytics/cluster_sizes.sql) in docs/davt/03_analytics_cookbook.md#cluster_sizes
 
 ### tx-pairs - Candidate transmission pairs
 
@@ -842,6 +876,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: table (restricted)
 - QA checks: Contact extract version recorded; pairs counted once.
 - Pitfalls: Absence of a recorded link is not absence of contact.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Contact tracing data are being added to SORMAS.
 - Future support needs: Contact tracing data in SORMAS (field names are PLACEHOLDERS until DAVT confirms the real SORMAS contact schema): contact pairs (CaseId/ContactId); ContactClassification; ContactProximity or ContactCategory; ContactStatus; LastContactDate; RelationToCase; FollowUpStatus
 
@@ -862,6 +897,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: histogram
 - QA checks: Contact extract version recorded; pairs counted once.
 - Pitfalls: Absence of a recorded link is not absence of contact.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Contact tracing data are being added to SORMAS.
 - Future support needs: Contact tracing data in SORMAS (field names are PLACEHOLDERS until DAVT confirms the real SORMAS contact schema): contact pairs (CaseId/ContactId); ContactClassification; ContactProximity or ContactCategory; ContactStatus; LastContactDate; RelationToCase; FollowUpStatus
 
@@ -882,6 +918,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: network (restricted)
 - QA checks: Pooled places listed; tree support reported.
 - Pitfalls: Do not read place transitions as the direction of spread.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Switch on --run_transmission with a dated tree; hypothesis-generating only (Lassa is mostly rodent-to-human). Contact data would let the result be checked against recorded links.
 
 ### tx-lga-timeline - Introduction timeline by place
@@ -901,6 +938,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: timeline by place
 - QA checks: Pooled places listed; tree support reported.
 - Pitfalls: Do not read place transitions as the direction of spread.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: BEAST discrete-trait run (--run_beast with a place trait) for dated introductions; the parsimony transitions are available now.
 
 ### tx-migration - Migration routes between places
@@ -920,6 +958,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: matrix
 - QA checks: Pooled places listed; tree support reported.
 - Pitfalls: Do not read place transitions as the direction of spread.
+- Cookbook: `migration_top_routes` (sql/ansi/analytics/migration_top_routes.sql, sql/tsql/analytics/migration_top_routes.sql) in docs/davt/03_analytics_cookbook.md#migration_top_routes
 
 ### tx-route-bf - Route support (Bayes factors)
 
@@ -938,6 +977,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: ranked bars
 - QA checks: Pooled places listed; tree support reported.
 - Pitfalls: Do not read place transitions as the direction of spread.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: BEAST discrete-trait run with BSSVS (--run_beast, trait setting).
 
 ### tx-first-detection - First detection against inferred introduction by place
@@ -957,6 +997,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: dumbbell
 - QA checks: Pooled places listed; tree support reported.
 - Pitfalls: Do not read place transitions as the direction of spread.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: BEAST discrete-trait dating plus the first sequenced collection month (available).
 
 ### spread-cases-lineage - Sequenced cases over time by lineage
@@ -976,6 +1017,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: stacked area
 - QA checks: Sum of shown labels per month equals sequenced samples with a label, or the remainder is 0 or >= k (GenomicDataQualityChecks). | LabelIsLineage is constant within a payload.
 - Pitfalls: Do not read a share among sequenced samples as a share of all cases. | Do not call a reference group a lineage (check LabelIsLineage).
+- Cookbook: `lineage_by_month` (sql/ansi/analytics/lineage_by_month.sql, sql/tsql/analytics/lineage_by_month.sql) in docs/davt/03_analytics_cookbook.md#lineage_by_month
 
 ### spread-share-of-cases - Share of reported cases that were sequenced, by place and month
 
@@ -994,6 +1036,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: line by place
 - QA checks: Sequenced <= reported for every stratum. | Join rate of sequenced samples to SORMAS cases reported alongside.
 - Pitfalls: Recent months look under-covered because cases are reported late. | Coverage differences by place may be laboratory access, not epidemiology.
+- Cookbook: `coverage_share_of_cases` (sql/ansi/analytics/coverage_share_of_cases.sql, sql/tsql/analytics/coverage_share_of_cases.sql) in docs/davt/03_analytics_cookbook.md#coverage_share_of_cases
 - Needs: Reported case counts from SORMAS for CasesReported.
 
 ### rt-sequenced - Reproduction number from sequenced samples
@@ -1013,6 +1056,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: line with band
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: `rt_latest` (sql/ansi/analytics/rt_latest.sql, sql/tsql/analytics/rt_latest.sql) in docs/davt/03_analytics_cookbook.md#rt_latest
 
 ### rt-incidence - Reproduction number from reported incidence
 
@@ -1031,6 +1075,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: line with band
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: `incidence_series` (sql/ansi/analytics/incidence_series.sql, sql/tsql/analytics/incidence_series.sql) in docs/davt/03_analytics_cookbook.md#incidence_series
 - Needs: Case counts by onset date from SORMAS supplied as the case_counts file (--case_counts).
 
 ### rt-by-lineage - Reproduction number by lineage
@@ -1048,6 +1093,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: none
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Lineage-specific Rt needs lineage on most cases; only sequenced samples carry it, so the result would describe sampling. Not offered.
 
 ### phase-by-lga - Epidemic phase indicator by place
@@ -1067,6 +1113,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: tile map
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: `phase_by_place` (sql/ansi/analytics/phase_by_place.sql, sql/tsql/analytics/phase_by_place.sql) in docs/davt/03_analytics_cookbook.md#phase_by_place
 - Needs: Incidence by place from SORMAS (case_counts).
 
 ### rt-table - Reproduction number table with interpretation
@@ -1086,6 +1133,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: table
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: `rt_latest` (sql/ansi/analytics/rt_latest.sql, sql/tsql/analytics/rt_latest.sql) in docs/davt/03_analytics_cookbook.md#rt_latest
 
 ### turnover-frequency - Lineage frequency over time
 
@@ -1104,6 +1152,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: lines
 - QA checks: Sum of shown labels per month equals sequenced samples with a label, or the remainder is 0 or >= k (GenomicDataQualityChecks). | LabelIsLineage is constant within a payload.
 - Pitfalls: Do not read a share among sequenced samples as a share of all cases. | Do not call a reference group a lineage (check LabelIsLineage).
+- Cookbook: `lineage_by_month` (sql/ansi/analytics/lineage_by_month.sql, sql/tsql/analytics/lineage_by_month.sql) in docs/davt/03_analytics_cookbook.md#lineage_by_month
 
 ### turnover-growth - Growth rate per lineage
 
@@ -1122,6 +1171,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: forest of rates
 - QA checks: Sum of shown labels per month equals sequenced samples with a label, or the remainder is 0 or >= k (GenomicDataQualityChecks). | LabelIsLineage is constant within a payload.
 - Pitfalls: Do not read a share among sequenced samples as a share of all cases. | Do not call a reference group a lineage (check LabelIsLineage).
+- Cookbook: `lineage_growth` (sql/ansi/analytics/lineage_growth.sql, sql/tsql/analytics/lineage_growth.sql) in docs/davt/03_analytics_cookbook.md#lineage_growth
 
 ### turnover-verdict - Turnover verdict
 
@@ -1138,6 +1188,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: none
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: A verdict is a judgement; rates with intervals are shown instead.
 
 ### ews-aberration - Genomic aberration signal
@@ -1157,6 +1208,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: marks on a series
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: `ews_signals` (sql/ansi/analytics/ews_signals.sql, sql/tsql/analytics/ews_signals.sql) in docs/davt/03_analytics_cookbook.md#ews_signals
 
 ### ews-active - Active early-warning events
 
@@ -1175,6 +1227,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: list
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: `ews_signals` (sql/ansi/analytics/ews_signals.sql, sql/tsql/analytics/ews_signals.sql) in docs/davt/03_analytics_cookbook.md#ews_signals
 
 ### ews-lead-time - Lead time of genomic against epidemiological detection
 
@@ -1193,6 +1246,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: dumbbell
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: `ews_lead_time` (sql/ansi/analytics/ews_lead_time.sql, sql/tsql/analytics/ews_lead_time.sql) in docs/davt/03_analytics_cookbook.md#ews_lead_time
 - Needs: SORMAS report dates and at least several payloads over time.
 
 ### ews-history - Signal history
@@ -1212,6 +1266,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: timeline
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: `ews_signals` (sql/ansi/analytics/ews_signals.sql, sql/tsql/analytics/ews_signals.sql) in docs/davt/03_analytics_cookbook.md#ews_signals
 
 ### equity-vaccination - Vaccination coverage by place
 
@@ -1228,6 +1283,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: none
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: There is no licensed Lassa vaccine to record; the SORMAS immunisation table holds other diseases' vaccines.
 
 ### equity-age - Age distribution of sequenced cases
@@ -1247,6 +1303,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: population-pyramid style bars
 - QA checks: Sequenced <= reported for every stratum. | Join rate of sequenced samples to SORMAS cases reported alongside.
 - Pitfalls: Recent months look under-covered because cases are reported late. | Coverage differences by place may be laboratory access, not epidemiology.
+- Cookbook: `demographics_age_sex` (sql/ansi/analytics/demographics_age_sex.sql, sql/tsql/analytics/demographics_age_sex.sql) in docs/davt/03_analytics_cookbook.md#demographics_age_sex
 
 ### equity-sequencing - Sequencing equity: sequenced share by place, age and sex
 
@@ -1265,6 +1322,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: dot plot
 - QA checks: Sequenced <= reported for every stratum. | Join rate of sequenced samples to SORMAS cases reported alongside.
 - Pitfalls: Recent months look under-covered because cases are reported late. | Coverage differences by place may be laboratory access, not epidemiology.
+- Cookbook: `equity_sequencing_place` (sql/ansi/analytics/equity_sequencing_place.sql, sql/tsql/analytics/equity_sequencing_place.sql) in docs/davt/03_analytics_cookbook.md#equity_sequencing_place
 - Needs: Reported cases by place, age and sex as denominators.
 
 ### lab-performance - Per-laboratory performance
@@ -1284,6 +1342,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: small multiples
 - QA checks: Laboratory names are matched between GenoSuv and SORMAS LabFacility (DAVT confirms the mapping). | Counts below k are withheld.
 - Pitfalls: Do not compare Ct across assays or laboratories. | Laboratories differ in case mix: compare with care.
+- Cookbook: `lab_performance` (sql/ansi/analytics/lab_performance.sql, sql/tsql/analytics/lab_performance.sql) in docs/davt/03_analytics_cookbook.md#lab_performance
 - Needs: SORMAS test results joined to sequencing outcome by sample.
 
 ### lab-turnaround - Turnaround by laboratory
@@ -1303,6 +1362,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bars
 - QA checks: Laboratory names are matched between GenoSuv and SORMAS LabFacility (DAVT confirms the mapping). | Counts below k are withheld.
 - Pitfalls: Do not compare Ct across assays or laboratories. | Laboratories differ in case mix: compare with care.
+- Cookbook: `lab_turnaround` (sql/ansi/analytics/lab_turnaround.sql, sql/tsql/analytics/lab_turnaround.sql) in docs/davt/03_analytics_cookbook.md#lab_turnaround
 
 ### lab-rejection - Sample rejection reasons
 
@@ -1319,6 +1379,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: none
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: The SORMAS schema given has no rejection reason field (Result and Received only).
 
 ### xb-context - Regional phylogenetic context
@@ -1338,6 +1399,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: tree
 - QA checks: Sum of shown labels per month equals sequenced samples with a label, or the remainder is 0 or >= k (GenomicDataQualityChecks). | LabelIsLineage is constant within a payload.
 - Pitfalls: Do not read a share among sequenced samples as a share of all cases. | Do not call a reference group a lineage (check LabelIsLineage).
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: A reference panel of public sequences labelled by country (fetch-refs can download accessions); other countries' unpublished data are not available.
 
 ### xb-importation - Importation candidate cases
@@ -1355,6 +1417,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: none
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Needs travel destinations and other countries' genomes; SORMAS holds only a yes or no for travel.
 
 ### xb-incidence - Regional incidence context
@@ -1372,6 +1435,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: none
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Other countries' case data are not collected here.
 
 ### env-wastewater - Wastewater against clinical detections
@@ -1389,6 +1453,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: none
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: No environmental or wastewater sequencing is collected.
 
 ### env-coverage - Environmental sampling coverage
@@ -1406,6 +1471,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: none
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: No environmental sampling programme feeds GenoSuv.
 
 ### env-leadtime - Environmental lead-time record
@@ -1423,6 +1489,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: none
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: No environmental data.
 
 ### qa-accuracy - Lineage-call accuracy over time
@@ -1442,6 +1509,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: line
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: A second lineage caller's results (CLASV) or reference calls to compare with; Nextclade calls alone cannot measure accuracy.
 
 ### qa-disagreement - Types of disagreement between lineage tools
@@ -1461,6 +1529,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: matrix
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: As above; GenoSuv has the lineage-concordance command when both result sets exist.
 
 ### qa-version-history - Nextclade and CLASV version history
@@ -1480,6 +1549,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: table
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `pipeline_versions` (sql/ansi/analytics/pipeline_versions.sql, sql/tsql/analytics/pipeline_versions.sql) in docs/davt/03_analytics_cookbook.md#pipeline_versions
 
 ### ethics-gates - Sequence status across consent, ethics and data-use gates
 
@@ -1497,6 +1567,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: table
 - QA checks: Register dated.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Only the consent statement is recorded (confirm_release); ethics and data-use decisions need a register.
 
 ### ethics-blocked - Sequences blocked from release and why
@@ -1515,6 +1586,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: table (restricted)
 - QA checks: Register dated.
+- Cookbook: `internal_ethics_blocked` (sql/ansi/analytics/internal_ethics_blocked.sql, sql/tsql/analytics/internal_ethics_blocked.sql) in docs/davt/03_analytics_cookbook.md#internal_ethics_blocked
 
 ### ethics-latency - Time from sequence to deposition
 
@@ -1532,6 +1604,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: box
 - QA checks: Register dated.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Deposition dates recorded by the user.
 
 ### escape-post-rollout - Escape substitutions detected after rollout
@@ -1549,6 +1622,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: none
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: There is no vaccine rollout to compare with yet.
 
 ### escape-baseline - Pre-rollout baseline of antigen substitution frequency
@@ -1568,6 +1642,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: heat map
 - QA checks: Position numbering matches ProteinNumbering.
 - Pitfalls: Frequency is not escape.
+- Cookbook: `variant_frequency` (sql/ansi/analytics/variant_frequency.sql, sql/tsql/analytics/variant_frequency.sql) in docs/davt/03_analytics_cookbook.md#variant_frequency
 
 ### escape-log - Full log of antigen substitutions
 
@@ -1586,6 +1661,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: table
 - QA checks: Position numbering matches ProteinNumbering.
 - Pitfalls: Frequency is not escape.
+- Cookbook: `variant_frequency` (sql/ansi/analytics/variant_frequency.sql, sql/tsql/analytics/variant_frequency.sql) in docs/davt/03_analytics_cookbook.md#variant_frequency
 
 ### wf-cycle - Weekly cycle, refresh cadence, escalation triggers
 
@@ -1602,6 +1678,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: none
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: An organisational process, not an analytic; the refresh cadence of each analytic is in this catalog.
 
 ### wf-roles - Role to page mapping
@@ -1619,6 +1696,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Known biases: Not applicable.
 - Disclosure rules: Not applicable.
 - Recommended visual: none
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: An organisational decision for DAVT.
 
 ### own-run-summary - Run summary
@@ -1638,6 +1716,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: KPI tiles
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `run_summary` (sql/ansi/analytics/run_summary.sql, sql/tsql/analytics/run_summary.sql) in docs/davt/03_analytics_cookbook.md#run_summary
 
 ### own-segment-quality - Genome quality by segment (never collapsed)
 
@@ -1656,6 +1735,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: lines per segment
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `segment_quality` (sql/ansi/analytics/segment_quality.sql, sql/tsql/analytics/segment_quality.sql) in docs/davt/03_analytics_cookbook.md#segment_quality
 
 ### own-diversity - Nucleotide diversity by group
 
@@ -1674,6 +1754,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bars
 - QA checks: Group sizes shown; MinN rule applied.
 - Pitfalls: Do not compare distances computed with different overlap thresholds.
+- Cookbook: `diversity_divergence` (sql/ansi/analytics/diversity_divergence.sql, sql/tsql/analytics/diversity_divergence.sql) in docs/davt/03_analytics_cookbook.md#diversity_divergence
 
 ### own-lineage-place - Lineage by place and month
 
@@ -1692,6 +1773,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: tile map with bars
 - QA checks: Sum of shown labels per month equals sequenced samples with a label, or the remainder is 0 or >= k (GenomicDataQualityChecks). | LabelIsLineage is constant within a payload.
 - Pitfalls: Do not read a share among sequenced samples as a share of all cases. | Do not call a reference group a lineage (check LabelIsLineage).
+- Cookbook: `lineage_by_zone` (sql/ansi/analytics/lineage_by_zone.sql, sql/tsql/analytics/lineage_by_zone.sql) in docs/davt/03_analytics_cookbook.md#lineage_by_zone
 
 ### own-case-results - Case-level genomic results for the SORMAS record
 
@@ -1710,6 +1792,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: table (restricted)
 - QA checks: Sum of shown labels per month equals sequenced samples with a label, or the remainder is 0 or >= k (GenomicDataQualityChecks). | LabelIsLineage is constant within a payload.
 - Pitfalls: Do not read a share among sequenced samples as a share of all cases. | Do not call a reference group a lineage (check LabelIsLineage).
+- Cookbook: `own_case_results` (sql/ansi/analytics/own_case_results.sql, sql/tsql/analytics/own_case_results.sql) in docs/davt/03_analytics_cookbook.md#own_case_results
 - Needs: A join key in the sample table (sormas_key) built from the SORMAS extract; without it rows are keyed to anonymous sample labels and cannot be joined.
 
 ### own-negatives - PCR-negative cohort analysis
@@ -1729,6 +1812,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bars
 - QA checks: Sum of shown labels per month equals sequenced samples with a label, or the remainder is 0 or >= k (GenomicDataQualityChecks). | LabelIsLineage is constant within a payload.
 - Pitfalls: Do not read a share among sequenced samples as a share of all cases. | Do not call a reference group a lineage (check LabelIsLineage).
+- Cookbook: `negatives_summary` (sql/ansi/analytics/negatives_summary.sql, sql/tsql/analytics/negatives_summary.sql) in docs/davt/03_analytics_cookbook.md#negatives_summary
 
 ### own-assay-mismatch - Assay primer and probe mismatch against circulating genomes
 
@@ -1747,6 +1831,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: heat map
 - QA checks: Oligo sites fully called before a mismatch is counted. | Oligo ids exist in GenomicDimAssay.
 - Pitfalls: A mismatch is a hypothesis, not proof of a false negative.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: The assay table (setting assays); GenoSuv bundles no primer sequences.
 
 ### own-outcomes - Outcome associations among sequenced test-positives
@@ -1766,6 +1851,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: 100% bars
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: `outcomes_by_lineage` (sql/ansi/analytics/outcomes_by_lineage.sql, sql/tsql/analytics/outcomes_by_lineage.sql) in docs/davt/03_analytics_cookbook.md#outcomes_by_lineage
 
 ### own-sormas-outcome - Outcome and classification from SORMAS for every sequenced case
 
@@ -1784,6 +1870,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: table
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: `own_sormas_outcome` (sql/ansi/analytics/own_sormas_outcome.sql, sql/tsql/analytics/own_sormas_outcome.sql) in docs/davt/03_analytics_cookbook.md#own_sormas_outcome
 - Needs: SORMAS extract joined to the sequenced sample.
 
 ### own-rodent-exposure - Rodent exposure of sequenced cases
@@ -1803,6 +1890,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bars
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: `own_rodent_exposure` (sql/ansi/analytics/own_rodent_exposure.sql, sql/tsql/analytics/own_rodent_exposure.sql) in docs/davt/03_analytics_cookbook.md#own_rodent_exposure
 - Needs: SORMAS exposure fields, k-suppressed, joined to sequenced cases.
 
 ### cov-by-outcome-class - Sequencing coverage by case classification and outcome
@@ -1822,6 +1910,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: dot plot of coverage by stratum
 - QA checks: Outcome categories sum to the label total; unknown share shown.
 - Pitfalls: Outcome among sequenced samples is not a case fatality rate.
+- Cookbook: `cov_by_outcome_class` (sql/ansi/analytics/cov_by_outcome_class.sql, sql/tsql/analytics/cov_by_outcome_class.sql) in docs/davt/03_analytics_cookbook.md#cov_by_outcome_class
 - Needs: Reported cases by classification and outcome from SORMAS as denominators.
 
 ### cov-by-onset-delay - Does sequencing favour early or late presentation? Sequenced share by days from onset to sample
@@ -1841,6 +1930,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: line of share by delay band
 - QA checks: Sequenced <= reported for every stratum. | Join rate of sequenced samples to SORMAS cases reported alongside.
 - Pitfalls: Recent months look under-covered because cases are reported late. | Coverage differences by place may be laboratory access, not epidemiology.
+- Cookbook: `cov_by_onset_delay` (sql/ansi/analytics/cov_by_onset_delay.sql, sql/tsql/analytics/cov_by_onset_delay.sql) in docs/davt/03_analytics_cookbook.md#cov_by_onset_delay
 - Needs: SORMAS onset and sample dates for all cases.
 
 ### cov-representativeness - Representativeness of sequenced cases against all cases (age, sex, place, outcome)
@@ -1860,6 +1950,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: love plot of standardised differences
 - QA checks: Sequenced <= reported for every stratum. | Join rate of sequenced samples to SORMAS cases reported alongside.
 - Pitfalls: Recent months look under-covered because cases are reported late. | Coverage differences by place may be laboratory access, not epidemiology.
+- Cookbook: `cov_representativeness` (sql/ansi/analytics/cov_representativeness.sql, sql/tsql/analytics/cov_representativeness.sql) in docs/davt/03_analytics_cookbook.md#cov_representativeness
 - Needs: Distribution of the same fields among all reported cases from SORMAS.
 
 ### cov-by-lab - Sequencing coverage by submitting laboratory
@@ -1879,6 +1970,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bar by laboratory
 - QA checks: Laboratory names are matched between GenoSuv and SORMAS LabFacility (DAVT confirms the mapping). | Counts below k are withheld.
 - Pitfalls: Do not compare Ct across assays or laboratories. | Laboratories differ in case mix: compare with care.
+- Cookbook: `cov_by_lab` (sql/ansi/analytics/cov_by_lab.sql, sql/tsql/analytics/cov_by_lab.sql) in docs/davt/03_analytics_cookbook.md#cov_by_lab
 - Needs: SORMAS test results with LabFacility joined to the sequenced samples.
 
 ### time-onset-to-sample - Delay from symptom onset to sample collection
@@ -1898,6 +1990,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: box by month
 - QA checks: No negative intervals; intervals above 365 days dropped and counted. | Recent months flagged as right-truncated.
 - Pitfalls: Do not compare months without noting right truncation. | A median hides a long tail: show P90.
+- Cookbook: `time_onset_to_sample` (sql/ansi/analytics/time_onset_to_sample.sql, sql/tsql/analytics/time_onset_to_sample.sql) in docs/davt/03_analytics_cookbook.md#time_onset_to_sample
 - Needs: All cases' dates are in SORMAS; GenoSuv has them only for sequenced samples (onset_to_collection).
 
 ### time-sample-to-result - Delay from sample collection to laboratory result
@@ -1917,6 +2010,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: box by month and laboratory
 - QA checks: No negative intervals; intervals above 365 days dropped and counted. | Recent months flagged as right-truncated.
 - Pitfalls: Do not compare months without noting right truncation. | A median hides a long tail: show P90.
+- Cookbook: `lab_turnaround` (sql/ansi/analytics/lab_turnaround.sql, sql/tsql/analytics/lab_turnaround.sql) in docs/davt/03_analytics_cookbook.md#lab_turnaround
 - Needs: SORMAS sample and result dates.
 
 ### time-result-to-sequence - Delay from laboratory result to sequencing
@@ -1936,6 +2030,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: box by month
 - QA checks: No negative intervals; intervals above 365 days dropped and counted. | Recent months flagged as right-truncated.
 - Pitfalls: Do not compare months without noting right truncation. | A median hides a long tail: show P90.
+- Cookbook: `time_end_to_end_side_by_side` (sql/ansi/analytics/time_end_to_end_side_by_side.sql, sql/tsql/analytics/time_end_to_end_side_by_side.sql) in docs/davt/03_analytics_cookbook.md#time_end_to_end_side_by_side
 - Needs: SORMAS result date joined to GenoSuv's sequencing date by sample.
 
 ### time-notification-delay - Delay from onset to notification (report) in SORMAS
@@ -1955,6 +2050,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: box by month
 - QA checks: No negative intervals; intervals above 365 days dropped and counted. | Recent months flagged as right-truncated.
 - Pitfalls: Do not compare months without noting right truncation. | A median hides a long tail: show P90.
+- Cookbook: `time_notification_delay` (sql/ansi/analytics/time_notification_delay.sql, sql/tsql/analytics/time_notification_delay.sql) in docs/davt/03_analytics_cookbook.md#time_notification_delay
 - Needs: SORMAS only: GenoSuv adds nothing; it is listed because the nowcast and Rt analytics depend on it.
 
 ### time-end-to-end - End-to-end delay from onset to a sequenced genome
@@ -1974,6 +2070,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: box by month
 - QA checks: No negative intervals; intervals above 365 days dropped and counted. | Recent months flagged as right-truncated.
 - Pitfalls: Do not compare months without noting right truncation. | A median hides a long tail: show P90.
+- Cookbook: `turnaround_end_to_end` (sql/ansi/analytics/turnaround_end_to_end.sql, sql/tsql/analytics/turnaround_end_to_end.sql) in docs/davt/03_analytics_cookbook.md#turnaround_end_to_end
 
 ### time-reporting-completeness - Nowcast of recent cases not yet reported
 
@@ -1992,6 +2089,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bars of observed against nowcast
 - QA checks: No negative intervals; intervals above 365 days dropped and counted. | Recent months flagged as right-truncated.
 - Pitfalls: Do not compare months without noting right truncation. | A median hides a long tail: show P90.
+- Cookbook: `reporting_delay_cdf` (sql/ansi/analytics/reporting_delay_cdf.sql, sql/tsql/analytics/reporting_delay_cdf.sql) in docs/davt/03_analytics_cookbook.md#reporting_delay_cdf
 - Needs: SORMAS case counts with onset and report dates (case_counts file) for the epi-model nowcast; the model is built (29_epi_models).
 
 ### season-sequenced-by-month - Seasonality of sequenced samples (calendar month across years)
@@ -2011,6 +2109,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: month-of-year bars by year
 - QA checks: Season months setting recorded.
 - Pitfalls: Sampling effort and disease seasonality are mixed.
+- Cookbook: `seasonality_sequenced` (sql/ansi/analytics/seasonality_sequenced.sql, sql/tsql/analytics/seasonality_sequenced.sql) in docs/davt/03_analytics_cookbook.md#seasonality_sequenced
 
 ### season-incidence-overlay - Seasonal incidence of reported cases with sequencing overlay
 
@@ -2029,6 +2128,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: line with shaded season
 - QA checks: Season months setting recorded.
 - Pitfalls: Sampling effort and disease seasonality are mixed.
+- Cookbook: `season_incidence_overlay` (sql/ansi/analytics/season_incidence_overlay.sql, sql/tsql/analytics/season_incidence_overlay.sql) in docs/davt/03_analytics_cookbook.md#season_incidence_overlay
 - Needs: SORMAS case counts by month.
 
 ### season-lineage - Lineage mix in the assumed high-transmission season against the rest of the year
@@ -2048,6 +2148,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: paired bars
 - QA checks: Season months setting recorded.
 - Pitfalls: Sampling effort and disease seasonality are mixed.
+- Cookbook: `seasonality_lineage` (sql/ansi/analytics/seasonality_lineage.sql, sql/tsql/analytics/seasonality_lineage.sql) in docs/davt/03_analytics_cookbook.md#seasonality_lineage
 
 ### desc-sequenced-vs-unsequenced - Clinical and epidemiological description: sequenced against unsequenced cases
 
@@ -2066,6 +2167,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: table with differences
 - QA checks: Sequenced <= reported for every stratum. | Join rate of sequenced samples to SORMAS cases reported alongside.
 - Pitfalls: Recent months look under-covered because cases are reported late. | Coverage differences by place may be laboratory access, not epidemiology.
+- Cookbook: `desc_sequenced_vs_unsequenced` (sql/ansi/analytics/desc_sequenced_vs_unsequenced.sql, sql/tsql/analytics/desc_sequenced_vs_unsequenced.sql) in docs/davt/03_analytics_cookbook.md#desc_sequenced_vs_unsequenced
 - Needs: The same description for all cases from SORMAS.
 
 ### rt-nowcast-incidence - Reproduction number with delay-corrected recent cases
@@ -2085,6 +2187,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: line with band
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: `incidence_series` (sql/ansi/analytics/incidence_series.sql, sql/tsql/analytics/incidence_series.sql) in docs/davt/03_analytics_cookbook.md#incidence_series
 - Needs: SORMAS counts as the case_counts file for the epi models.
 
 ### ews-weekly-rules - Weekly early-warning rules on reported incidence
@@ -2104,6 +2207,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: series with limit
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: `ews_sormas_rules` (sql/ansi/analytics/ews_sormas_rules.sql, sql/tsql/analytics/ews_sormas_rules.sql) in docs/davt/03_analytics_cookbook.md#ews_sormas_rules
 - Needs: SORMAS weekly counts; the Farrington-style and EARS rules are implemented (29_epi_models).
 
 ### assay-3prime-share - Share of circulating genomes with a 3-prime primer mismatch, per oligo
@@ -2123,6 +2227,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: heat map by oligo
 - QA checks: Oligo sites fully called before a mismatch is counted. | Oligo ids exist in GenomicDimAssay.
 - Pitfalls: A mismatch is a hypothesis, not proof of a false negative.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: The assay table (setting assays): GenoSuv bundles no primer or probe sequences.
 
 ### assay-ct-vs-mismatch - Does mismatch burden shift Ct? (effect per 3-prime mismatch with interval)
@@ -2142,6 +2247,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: scatter with fit
 - QA checks: Oligo sites fully called before a mismatch is counted. | Oligo ids exist in GenomicDimAssay.
 - Pitfalls: A mismatch is a hypothesis, not proof of a false negative.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: The assay table and Ct values for both targets.
 
 ### assay-gpc-l-discordance - GPC against L Ct discordance and probable mismatch cases
@@ -2161,6 +2267,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: histogram with flagged tails
 - QA checks: Oligo sites fully called before a mismatch is counted. | Oligo ids exist in GenomicDimAssay.
 - Pitfalls: A mismatch is a hypothesis, not proof of a false negative.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: The assay table and both targets' Ct.
 
 ### assay-negatives-with-reads - Candidate false negatives: PCR-negative samples with sequencing evidence
@@ -2180,6 +2287,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bars by call
 - QA checks: Oligo sites fully called before a mismatch is counted. | Oligo ids exist in GenomicDimAssay.
 - Pitfalls: A mismatch is a hypothesis, not proof of a false negative.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: PCR result in the metadata; a negative-template control for any call.
 
 ### dq-reconciliation - Reconciliation checks run on every payload
@@ -2199,6 +2307,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: table of checks
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `dq_reconciliation` (sql/ansi/analytics/dq_reconciliation.sql, sql/tsql/analytics/dq_reconciliation.sql) in docs/davt/03_analytics_cookbook.md#dq_reconciliation
 
 ### dq-suppression-transparency - What was pooled or withheld, and how much
 
@@ -2217,6 +2326,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bars per table
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `suppression_transparency` (sql/ansi/analytics/suppression_transparency.sql, sql/tsql/analytics/suppression_transparency.sql) in docs/davt/03_analytics_cookbook.md#suppression_transparency
 
 ### dq-completeness-trend - Metadata completeness over time (payload to payload)
 
@@ -2235,6 +2345,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: lines per field
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `metadata_completeness` (sql/ansi/analytics/metadata_completeness.sql, sql/tsql/analytics/metadata_completeness.sql) in docs/davt/03_analytics_cookbook.md#metadata_completeness
 
 ### dq-sormas-id-match - Share of sequenced samples matched to a SORMAS case
 
@@ -2253,6 +2364,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: KPI with unmatched list (restricted)
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `dq_sormas_id_match` (sql/ansi/analytics/dq_sormas_id_match.sql, sql/tsql/analytics/dq_sormas_id_match.sql) in docs/davt/03_analytics_cookbook.md#dq_sormas_id_match
 - Needs: SORMAS keys and GenoSuv's restricted GenomicCaseResults (or the sormas_key column).
 
 ### dq-date-consistency - Date logic across SORMAS and GenoSuv (collection after onset, result after collection ...)
@@ -2272,6 +2384,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: table of violations
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `dq_date_consistency` (sql/ansi/analytics/dq_date_consistency.sql, sql/tsql/analytics/dq_date_consistency.sql) in docs/davt/03_analytics_cookbook.md#dq_date_consistency
 - Needs: SORMAS dates joined to sequenced samples.
 
 ### lab-sequencing-capacity - Sequencing throughput of the laboratory per month
@@ -2291,6 +2404,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bars by month
 - QA checks: Laboratory names are matched between GenoSuv and SORMAS LabFacility (DAVT confirms the mapping). | Counts below k are withheld.
 - Pitfalls: Do not compare Ct across assays or laboratories. | Laboratories differ in case mix: compare with care.
+- Cookbook: `funnel_by_month` (sql/ansi/analytics/funnel_by_month.sql, sql/tsql/analytics/funnel_by_month.sql) in docs/davt/03_analytics_cookbook.md#funnel_by_month
 
 ### lab-positive-rate - Share of laboratory results that are positive, by laboratory and month
 
@@ -2309,6 +2423,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: line by laboratory
 - QA checks: Laboratory names are matched between GenoSuv and SORMAS LabFacility (DAVT confirms the mapping). | Counts below k are withheld.
 - Pitfalls: Do not compare Ct across assays or laboratories. | Laboratories differ in case mix: compare with care.
+- Cookbook: `lab_performance` (sql/ansi/analytics/lab_performance.sql, sql/tsql/analytics/lab_performance.sql) in docs/davt/03_analytics_cookbook.md#lab_performance
 - Needs: SORMAS test results only.
 
 ### lab-concordance-pcr-seq - Agreement between PCR result and sequencing outcome, by Ct band
@@ -2328,6 +2443,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: heat map by Ct band
 - QA checks: Laboratory names are matched between GenoSuv and SORMAS LabFacility (DAVT confirms the mapping). | Counts below k are withheld.
 - Pitfalls: Do not compare Ct across assays or laboratories. | Laboratories differ in case mix: compare with care.
+- Cookbook: `lab_concordance_pcr_seq` (sql/ansi/analytics/lab_concordance_pcr_seq.sql, sql/tsql/analytics/lab_concordance_pcr_seq.sql) in docs/davt/03_analytics_cookbook.md#lab_concordance_pcr_seq
 - Needs: SORMAS PCR results joined to genome status.
 
 ### clin-symptoms-by-label - Symptom profile by lineage (descriptive)
@@ -2347,6 +2463,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: dot plot of shares
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: `clin_symptoms_by_label` (sql/ansi/analytics/clin_symptoms_by_label.sql, sql/tsql/analytics/clin_symptoms_by_label.sql) in docs/davt/03_analytics_cookbook.md#clin_symptoms_by_label
 - Needs: SORMAS symptom fields joined to lineage; descriptive only.
 
 ### gen-divergence - How divergent sequenced genomes are from their nearest reference, by label
@@ -2366,6 +2483,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: quantile bars
 - QA checks: Group sizes shown; MinN rule applied.
 - Pitfalls: Do not compare distances computed with different overlap thresholds.
+- Cookbook: `diversity_divergence` (sql/ansi/analytics/diversity_divergence.sql, sql/tsql/analytics/diversity_divergence.sql) in docs/davt/03_analytics_cookbook.md#diversity_divergence
 
 ### gen-depth-quality - Depth and breadth quality of genomes by segment
 
@@ -2384,6 +2502,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: stacked bars per segment
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `depth_bands` (sql/ansi/analytics/depth_bands.sql, sql/tsql/analytics/depth_bands.sql) in docs/davt/03_analytics_cookbook.md#depth_bands
 
 ### gen-ct-by-lineage - Ct distribution by lineage
 
@@ -2402,6 +2521,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: stacked bars
 - QA checks: Group sizes shown; MinN rule applied.
 - Pitfalls: Do not compare distances computed with different overlap thresholds.
+- Cookbook: `ct_by_lineage` (sql/ansi/analytics/ct_by_lineage.sql, sql/tsql/analytics/ct_by_lineage.sql) in docs/davt/03_analytics_cookbook.md#ct_by_lineage
 
 ### gen-age-sex-lineage - Lineage by age band and sex
 
@@ -2420,6 +2540,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: small multiples
 - QA checks: Group sizes shown; MinN rule applied.
 - Pitfalls: Do not compare distances computed with different overlap thresholds.
+- Cookbook: `demographics_age_sex` (sql/ansi/analytics/demographics_age_sex.sql, sql/tsql/analytics/demographics_age_sex.sql) in docs/davt/03_analytics_cookbook.md#demographics_age_sex
 
 ### gen-evolution-screens - Reassortment and recombination screens (counts)
 
@@ -2438,6 +2559,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bars
 - QA checks: Group sizes shown; MinN rule applied.
 - Pitfalls: Do not compare distances computed with different overlap thresholds.
+- Cookbook: `evolution_screens` (sql/ansi/analytics/evolution_screens.sql, sql/tsql/analytics/evolution_screens.sql) in docs/davt/03_analytics_cookbook.md#evolution_screens
 
 ### gen-tmrca - Root date and clock rate with intervals
 
@@ -2456,6 +2578,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: interval plot
 - QA checks: Group sizes shown; MinN rule applied.
 - Pitfalls: Do not compare distances computed with different overlap thresholds.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: BEAST run (--run_beast) with enough dated samples.
 
 ### gen-skygrid-vs-cases - Skygrid population size against reported cases over time
@@ -2475,6 +2598,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: two-axis line (with caution)
 - QA checks: Provisional flag shown for incomplete recent windows. | Estimates carry intervals; Basis column checked (sample_table or case_counts).
 - Pitfalls: Rt from sequenced samples is not incidence-based Rt. | Do not read a signal as an outbreak.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: BEAST run plus SORMAS case counts; Ne is not the number of cases.
 
 ### gen-first-detection - First month each lineage was sequenced, by place
@@ -2494,6 +2618,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: timeline
 - QA checks: Group sizes shown; MinN rule applied.
 - Pitfalls: Do not compare distances computed with different overlap thresholds.
+- Cookbook: `first_detection` (sql/ansi/analytics/first_detection.sql, sql/tsql/analytics/first_detection.sql) in docs/davt/03_analytics_cookbook.md#first_detection
 
 ### gen-metadata-completeness - Completeness of the clinical and epidemiological fields in the sample table
 
@@ -2512,6 +2637,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bars per field
 - QA checks: Reconciliation checks pass (GenomicDataQualityChecks).
 - Pitfalls: A complete field in sequenced records says nothing about unsequenced cases.
+- Cookbook: `metadata_completeness` (sql/ansi/analytics/metadata_completeness.sql, sql/tsql/analytics/metadata_completeness.sql) in docs/davt/03_analytics_cookbook.md#metadata_completeness
 
 ### gov-payload-provenance - Provenance of every number: payload, batch, settings hash, versions
 
@@ -2529,6 +2655,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: table
 - QA checks: Register dated.
+- Cookbook: `provenance_footer` (sql/ansi/analytics/provenance_footer.sql, sql/tsql/analytics/provenance_footer.sql) in docs/davt/03_analytics_cookbook.md#provenance_footer
 
 ### gov-consent-register - Consent and data-use status of the data shared
 
@@ -2546,6 +2673,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Disclosure rules: No patient-level information.
 - Recommended visual: table
 - QA checks: Register dated.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: A register of consent scope and data-use terms; GenoSuv records only the release confirmation.
 
 ### contact-superspreading - Distribution of secondary cases per source case (superspreading)
@@ -2565,6 +2693,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: histogram (restricted)
 - QA checks: Contact extract version recorded; pairs counted once.
 - Pitfalls: Absence of a recorded link is not absence of contact.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Contact tracing data are being added to SORMAS.
 - Future support needs: Contact tracing data in SORMAS (field names are PLACEHOLDERS until DAVT confirms the real SORMAS contact schema): contact pairs (CaseId/ContactId); ContactClassification; ContactProximity or ContactCategory; ContactStatus; LastContactDate; RelationToCase; FollowUpStatus
 
@@ -2585,6 +2714,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bars by threshold
 - QA checks: Contact extract version recorded; pairs counted once.
 - Pitfalls: Absence of a recorded link is not absence of contact.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Contact tracing data are being added to SORMAS.
 - Future support needs: Contact tracing data in SORMAS (field names are PLACEHOLDERS until DAVT confirms the real SORMAS contact schema): contact pairs (CaseId/ContactId); ContactClassification; ContactProximity or ContactCategory; ContactStatus; LastContactDate; RelationToCase; FollowUpStatus
 
@@ -2605,6 +2735,7 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: scatter (restricted)
 - QA checks: Contact extract version recorded; pairs counted once.
 - Pitfalls: Absence of a recorded link is not absence of contact.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: Contact tracing data are being added to SORMAS.
 - Future support needs: Contact tracing data in SORMAS (field names are PLACEHOLDERS until DAVT confirms the real SORMAS contact schema): contact pairs (CaseId/ContactId); ContactClassification; ContactProximity or ContactCategory; ContactStatus; LastContactDate; RelationToCase; FollowUpStatus
 
@@ -2625,5 +2756,6 @@ One block per analytic: the question it answers, how it is defined and read, wha
 - Recommended visual: bars by region
 - QA checks: Contact extract version recorded; pairs counted once.
 - Pitfalls: Absence of a recorded link is not absence of contact.
+- Cookbook: see docs/davt/03_analytics_cookbook.md#appendix-b-blocked-or-future-analytics
 - Needs: SORMAS contact follow-up data only; listed because it limits every contact-linked analytic.
 - Future support needs: Contact tracing data in SORMAS (field names are PLACEHOLDERS until DAVT confirms the real SORMAS contact schema): contact pairs (CaseId/ContactId); ContactClassification; ContactProximity or ContactCategory; ContactStatus; LastContactDate; RelationToCase; FollowUpStatus

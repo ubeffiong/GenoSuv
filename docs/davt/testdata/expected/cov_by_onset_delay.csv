@@ -1,0 +1,4 @@
+DelayBand,NCases,NSequenced,Coverage
+0-3,115,74,0.643478
+4-6,667,376,0.563718
+7+,85,51,0.6

@@ -1,0 +1,7 @@
+RunId,Kind,Component,Version
+RUN-2025A,genosuv,genosuv,0.1.0
+RUN-2025A,package,nextclade,3.8.2
+RUN-2025A,params,k_anonymity,5
+RUN-2026B,genosuv,genosuv,0.1.0
+RUN-2026B,package,nextclade,3.8.2
+RUN-2026B,params,k_anonymity,5

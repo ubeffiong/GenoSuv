@@ -1,0 +1,3 @@
+LabFacility,NTests,NPositive,PositiveShare,PositiveLo,PositiveHi,NIndeterminate
+Lab-A,511,411,0.804305,0.767689,0.83638,43
+Lab-B,508,351,0.690945,0.649452,0.729571,42

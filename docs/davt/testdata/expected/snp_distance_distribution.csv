@@ -1,0 +1,5 @@
+Segment,Scope,BinLabel,NPairs,ShareOfScope
+S,all,0-2,240,0.071006
+S,all,3-5,520,0.153846
+S,all,6-10,820,0.242604
+S,all,11+,1800,0.532544

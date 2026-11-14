@@ -59,7 +59,8 @@ def table_ddl(t, dialect: str) -> str:
         ty = _tsql_type(c, c["name"] in keys) if tsql else _ansi_type(c)
         if not tsql and c["name"] in keys and not c["nullable"]:
             null = "NOT NULL"
-        lines.append(f"    {c['name']:<28}{ty:<15}{null}")
+        nm = f"[{c['name']}]" if tsql else c["name"]
+        lines.append(f"    {nm:<28}{ty:<15}{null}")
     if tsql:
         head = f"CREATE TABLE {sch}{name} (\n    RowId                       BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_{name} PRIMARY KEY,\n"
         tail = (f",\n    IngestedAt                  DATETIME2(0)   NOT NULL CONSTRAINT DF_{name}_IngestedAt DEFAULT SYSUTCDATETIME(),\n"
@@ -70,7 +71,7 @@ def table_ddl(t, dialect: str) -> str:
         tail = (",\n    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),\n"
                 "    IsCurrent                   INTEGER NOT NULL DEFAULT 1,\n    IsDeleted                   INTEGER NOT NULL DEFAULT 0\n);\n")
     body = head + ",\n".join(lines) + tail
-    key = ", ".join(["PayloadId"] + list(t["key"]))
+    key = ", ".join((f"[{k}]" for k in ["PayloadId"] + list(t["key"])) if tsql else ["PayloadId"] + list(t["key"]))
     if tsql:
         body += f"CREATE UNIQUE INDEX UX_{name}_Key ON {sch}{name} ({key});\n"
         body += f"CREATE INDEX IX_{name}_Current ON {sch}{name} (IsCurrent, RunId);\n"
@@ -173,7 +174,7 @@ def _with_clause(t, indent: str = "        ") -> str:
         ty = _tsql_type(c, c["name"] in _key_cols(t))
         if c["type"] == "string" and c["name"] != "PayloadId" and "MAX" not in ty:
             ty = "NVARCHAR(MAX)" if c["name"] in LONG_TEXT else ty
-        parts.append(f"{indent}{c['name']:<28}{ty:<15}'$.{c['name']}'")
+        parts.append(f"{indent}[{c['name']}]".ljust(len(indent) + 30) + f"{ty:<15}'$.{c['name']}'")
     return ",\n".join(parts)
 
 
@@ -242,14 +243,14 @@ def load_procedure_tsql(tier: str = "public") -> str:
                   "            FROM #r AS r",
                   f"            WHERE {cond};",
                   "            SET @n = @@ROWCOUNT; SET @NQ = @NQ + @n;",
-                  f"            INSERT INTO {sch}.{n} ({', '.join(cols)}, IsCurrent)",
-                  f"            SELECT {', '.join('r.' + c for c in cols)}, @IsNewest",
+                  f"            INSERT INTO {sch}.{n} ({', '.join('[' + c + ']' for c in cols)}, IsCurrent)",
+                  f"            SELECT {', '.join('r.[' + c + ']' for c in cols)}, @IsNewest",
                   "            FROM #r AS r",
                   f"            WHERE NOT ({cond});"]
         else:
             L += [f"            SET @n = 0;",
-                  f"            INSERT INTO {sch}.{n} ({', '.join(cols)}, IsCurrent)",
-                  f"            SELECT {', '.join('r.' + c for c in cols)}, @IsNewest",
+                  f"            INSERT INTO {sch}.{n} ({', '.join('[' + c + ']' for c in cols)}, IsCurrent)",
+                  f"            SELECT {', '.join('r.[' + c + ']' for c in cols)}, @IsNewest",
                   "            FROM #r AS r;"]
         L += [f"            INSERT INTO {ingest}.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)",
               f"            SELECT @PayloadId, N'{n}', (SELECT COUNT(*) FROM #r), ISNULL(@n, 0);",

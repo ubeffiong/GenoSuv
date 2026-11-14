@@ -1,0 +1,7 @@
+RunId,Segment,RankNo,FromPlace,ToPlace,ExpectedChanges
+RUN-2025A,S,1,Bauchi,Gombe,4.2
+RUN-2025A,S,2,Bauchi,Taraba,2.1
+RUN-2025A,S,3,Gombe,Bauchi,1.3
+RUN-2026B,S,1,Bauchi,Gombe,4.2
+RUN-2026B,S,2,Bauchi,Taraba,2.1
+RUN-2026B,S,3,Gombe,Bauchi,1.3

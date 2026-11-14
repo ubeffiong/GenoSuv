@@ -1,0 +1,16 @@
+Symptom,Lineage,NCases,NYes,ShareYes
+Bleeding,II,265,37,0.139623
+Bleeding,III,214,27,0.126168
+Bleeding,IV,22,3,0.136364
+Fever,II,265,265,1.0
+Fever,III,214,214,1.0
+Fever,IV,22,22,1.0
+Headache,II,265,175,0.660377
+Headache,III,214,147,0.686916
+Headache,IV,22,12,0.545455
+SoreThroat,II,265,67,0.25283
+SoreThroat,III,214,48,0.224299
+SoreThroat,IV,22,3,0.136364
+Vomiting,II,265,83,0.313208
+Vomiting,III,214,67,0.313084
+Vomiting,IV,22,4,0.181818

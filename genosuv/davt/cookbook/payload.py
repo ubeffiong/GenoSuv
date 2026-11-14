@@ -117,7 +117,7 @@ add(Recipe(
     WHERE l.Status = 'loaded' AND l.PayloadKind = 'PublicAggregate'
 )
 SELECT n.RunId,
-       {CONCAT:{CONCAT:{CONCAT:'GenoSuv payload ',n.PayloadId},{CONCAT:{CONCAT:' (schema ',n.SchemaVersion},{CONCAT:'; settings ',{LEFTN:n.ParamsHash,12}}}},')'} AS FooterText
+       {CAT:'GenoSuv payload ',n.PayloadId,' (schema ',n.SchemaVersion,'; settings ',{LEFTN:n.ParamsHash,12},')'} AS FooterText
 FROM newest AS n
 WHERE n.rn = 1
 ORDER BY n.RunId;"""))
@@ -232,7 +232,7 @@ ORDER BY t.Segment, t.SizeBand;"""))
 
 add(Recipe(
     id="migration_top_routes", title="The best-supported movements between places on the tree", serves=["tx-migration"],
-    tables=["GenomicPhylogeographyTransitions"], columns=["RunId", "Segment", "Rank", "FromPlace", "ToPlace", "ExpectedChanges"],
+    tables=["GenomicPhylogeographyTransitions"], columns=["RunId", "Segment", "RankNo", "FromPlace", "ToPlace", "ExpectedChanges"],
     reads=("The three largest expected numbers of changes of place along the tree, per run and segment. These describe the sequences you have, not the route of spread: "
            "places that sequence more are over-represented, and direction depends on the tree root."),
     pitfalls=["Never write 'spread from A to B'. Write 'lineages sampled in B are closest to lineages sampled in A'.", "Expected changes are not counts of people moving."],
@@ -243,7 +243,7 @@ add(Recipe(
     FROM {G}GenomicPhylogeographyTransitions AS t
     WHERE {CUR:t} AND t.Suppressed = 0
 )
-SELECT r.RunId, r.Segment, r.Rnk AS Rank, r.FromPlace, r.ToPlace, r.ExpectedChanges
+SELECT r.RunId, r.Segment, r.Rnk AS RankNo, r.FromPlace, r.ToPlace, r.ExpectedChanges
 FROM r
 WHERE r.Rnk <= 3
 ORDER BY r.RunId, r.Segment, r.Rnk;"""))
@@ -399,8 +399,8 @@ add(Recipe(
     sql="""WITH o AS (
     SELECT t.Label,
            SUM(CASE WHEN t.Outcome <> 'Unknown' THEN t.NGenomes END) AS NKnown,
-           SUM(CASE WHEN t.Outcome = 'Died' THEN t.NGenomes END) AS NDied,
-           SUM(CASE WHEN t.Outcome = 'Unknown' THEN t.NGenomes END) AS NUnknown,
+           COALESCE(SUM(CASE WHEN t.Outcome = 'Died' THEN t.NGenomes END), 0) AS NDied,
+           COALESCE(SUM(CASE WHEN t.Outcome = 'Unknown' THEN t.NGenomes END), 0) AS NUnknown,
            SUM(t.NGenomes) AS NAll
     FROM {G}GenomicOutcomeByLineage AS t
     WHERE {CUR:t} AND t.Suppressed = 0
@@ -521,12 +521,12 @@ ORDER BY x.SeasonFlag, x.Label;"""))
 # ---------------------------------------------------------------- data quality
 add(Recipe(
     id="dq_reconciliation", title="Reconciliation: do the tables agree with each other?", serves=["dq-reconciliation"],
-    tables=["GenomicDataQualityChecks", "GenomicLineageByPeriod", "GenomicSequencingByPeriodPlace"], columns=["Check", "Detail", "Value"],
+    tables=["GenomicDataQualityChecks", "GenomicLineageByPeriod", "GenomicSequencingByPeriodPlace"], columns=["CheckKind", "Detail", "Value"],
     reads=("Two parts. (1) GenoSuv's own checks that did not pass. (2) An independent recomputation by DAVT: per month, the genomes in GenomicLineageByPeriod against the sequenced samples in "
            "GenomicSequencingByPeriodPlace (visible rows); the difference should be zero except for withheld cells. Trust, but verify."),
     pitfalls=["A non-zero difference is not always an error: a withheld cell removes counts from one table and not the other. Read it with the suppression report."],
     visual="Status list: green when the Value is 0.", qa=["No 'failed_check' rows on a payload you publish."], min_n="Not applicable.", tier="internal",
-    sql="""SELECT 'failed_check' AS Check_, q.CheckId AS Detail, 1 AS Value
+    sql="""SELECT 'failed_check' AS CheckKind, q.CheckId AS Detail, 1 AS Value
 FROM {G}GenomicDataQualityChecks AS q
 WHERE {CUR:q} AND q.Result = 'fail'
 UNION ALL
@@ -536,18 +536,18 @@ FROM (SELECT t.Period, SUM(t.NGenomes) AS NLineage
 JOIN (SELECT t.Period, SUM(t.NSequenced) AS NSeq
       FROM {G}GenomicSequencingByPeriodPlace AS t WHERE {CUR:t} AND t.Suppressed = 0 GROUP BY t.Period) AS s ON s.Period = l.Period
 WHERE l.NLineage <> s.NSeq
-ORDER BY 1, 2;""".replace("Check_", "CheckKind")))
+ORDER BY 1, 2;"""))
 
 add(Recipe(
     id="suppression_transparency", title="What was pooled or withheld, and how much", serves=["dq-suppression-transparency"],
     tables=["GenomicSuppressionReport"], columns=["TableName", "Rule", "NCellsPooled", "NCellsSuppressed", "KAnonymity"],
     reads="Per table and rule: how many cells GenoSuv pooled into 'Other' and how many it withheld, and the k that applied. Publish it: it tells readers how much is hidden.",
     visual="Table; no chart.", qa=["k is the same on every row of a payload."], min_n="Not applicable.", tier="public",
-    sql="""SELECT t.TableName, t.Rule, SUM(t.NCellsPooled) AS NCellsPooled, SUM(t.NCellsSuppressed) AS NCellsSuppressed, MAX(t.KAnonymity) AS KAnonymity
+    sql="""SELECT t.TableName, t.[Rule], SUM(t.NCellsPooled) AS NCellsPooled, SUM(t.NCellsSuppressed) AS NCellsSuppressed, MAX(t.KAnonymity) AS KAnonymity
 FROM {G}GenomicSuppressionReport AS t
 WHERE {CUR:t}
-GROUP BY t.TableName, t.Rule
-ORDER BY t.TableName, t.Rule;"""))
+GROUP BY t.TableName, t.[Rule]
+ORDER BY t.TableName, t.[Rule];"""))
 
 add(Recipe(
     id="unmatched_places", title="Places that do not line up between GenoSuv and SORMAS", serves=[],

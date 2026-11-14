@@ -1,0 +1,7 @@
+LabFacility,Metric,N,MedianDays,P90Days
+Lab-A,collection_to_receipt,468,2,3
+Lab-A,collection_to_result,468,4,5
+Lab-A,receipt_to_result,468,2,2
+Lab-B,collection_to_receipt,466,5,7
+Lab-B,collection_to_result,466,8,11
+Lab-B,receipt_to_result,466,3,4

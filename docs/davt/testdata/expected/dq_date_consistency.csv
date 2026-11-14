@@ -1,0 +1,6 @@
+RuleName,NViolations,NChecked
+onset_after_report,0,1166
+sample_before_onset,10,934
+sent_before_collected,0,934
+received_before_sent,0,934
+result_before_received,0,934

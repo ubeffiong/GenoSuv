@@ -18,8 +18,10 @@ Macros look like {NAME} or {NAME:arg1,arg2}. Arguments are split on commas outsi
 | {DAYS:a,b}           | CAST(ROUND(julianday(b) - julianday(a)) AS INTEGER) | DATEDIFF(day, a, b)                    |
 | {MONTH:d}            | substr(d, 1, 7)                                | CONVERT(char(7), d, 23)                     |
 | {MOY:d}              | CAST(substr(d, 6, 2) AS INTEGER)               | MONTH(d)                                    |
+| {MOYSTR:p}           | CAST(substr(p, 6, 2) AS INTEGER) (p is 'YYYY-MM') | CAST(RIGHT(p, 2) AS INT)                 |
 | {YEAR:d}             | CAST(substr(d, 1, 4) AS INTEGER)               | YEAR(d)                                     |
 | {CONCAT:a,b}         | (a || b)                                       | CONCAT(a, b)                                |
+| {CAT:a,b,c,...}      | (a || b || c)                                  | CONCAT(a, b, c)                             |
 | {REAL}               | REAL                                           | FLOAT                                       |
 | {CREATE_VIEW:name}   | CREATE VIEW name AS                            | CREATE OR ALTER VIEW genomics.name AS       |
 | {CREATE_RVIEW:name}  | CREATE VIEW name AS                            | CREATE OR ALTER VIEW genomics_restricted.name AS |
@@ -40,19 +42,21 @@ import re
 
 K_SMALL = 5
 
-_TOK = re.compile(r"\{([A-Z_]+)(?::([^{}]*(?:\([^{}]*\)[^{}]*)*))?\}")
+_TOK = re.compile(r"\{([A-Z_]+)(?::([^{}]*))?\}")
 
 
 def _args(s: str | None) -> list:
     if s is None:
         return []
-    out, depth, cur = [], 0, ""
+    out, depth, cur, quoted = [], 0, "", False
     for ch in s:
-        if ch == "(":
+        if ch == "'":
+            quoted = not quoted
+        elif not quoted and ch == "(":
             depth += 1
-        elif ch == ")":
+        elif not quoted and ch == ")":
             depth -= 1
-        if ch == "," and depth == 0:
+        if ch == "," and depth == 0 and not quoted:
             out.append(cur.strip())
             cur = ""
         else:
@@ -79,10 +83,14 @@ def _macro(name: str, args: list, dialect: str) -> str:
         return f"CONVERT(char(7), {args[0]}, 23)" if t else f"substr({args[0]}, 1, 7)"
     if name == "MOY":
         return f"MONTH({args[0]})" if t else f"CAST(substr({args[0]}, 6, 2) AS INTEGER)"
+    if name == "MOYSTR":
+        return f"CAST(RIGHT({args[0]}, 2) AS INT)" if t else f"CAST(substr({args[0]}, 6, 2) AS INTEGER)"
     if name == "YEAR":
         return f"YEAR({args[0]})" if t else f"CAST(substr({args[0]}, 1, 4) AS INTEGER)"
     if name == "CONCAT":
         return f"CONCAT({args[0]}, {args[1]})" if t else f"({args[0]} || {args[1]})"
+    if name == "CAT":
+        return f"CONCAT({', '.join(args)})" if t else "(" + " || ".join(args) + ")"
     if name == "REAL":
         return "FLOAT" if t else "REAL"
     if name == "CREATE_VIEW":
@@ -110,7 +118,13 @@ def render(template: str, dialect: str) -> str:
     """Expand the macros for 'ansi' or 'tsql'. Raises on an unknown macro."""
     if dialect not in ("ansi", "tsql"):
         raise ValueError("dialect must be ansi or tsql")
-    return _TOK.sub(lambda m: _macro(m.group(1), _args(m.group(2)), dialect), template)
+    out = template
+    for _ in range(8):                      # macros may be nested: the innermost matches first, so repeat until none are left
+        new = _TOK.sub(lambda m: _macro(m.group(1), _args(m.group(2)), dialect), out)
+        if new == out:
+            break
+        out = new
+    return out
 
 
 TSQL_HEADER = ("-- TRANSLATED FOR SQL SERVER, NOT EXECUTED: this project had no SQL Server. It is generated from the same source as the ANSI file next to it\n"
