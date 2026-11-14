@@ -69,7 +69,9 @@ function makeCtx(pack,p){return{H,S,esc,fmt,linear,band,ticks,extent,svg:svgBox,
   kpi:(el,items)=>{items.forEach(k=>{const d=H('div',{class:'kpi',role:'listitem'},el);H('div',{class:'l'},d,k.l);H('div',{class:'v'},d,String(k.v));if(k.n)H('div',{class:'n'},d,k.n);});}};}
 function renderPanel(pack,def,parent){const data=pack.panels[def.id];if(!data)return;const wide=def.wide||12;
   const sec=H('section',{class:'panel c'+wide,id:'p-'+pack.id+'-'+def.id,'aria-labelledby':'h-'+pack.id+'-'+def.id},parent);
-  const tools=H('div',{class:'tools'},sec);const h=H('h2',{id:'h-'+pack.id+'-'+def.id},sec,data.title||def.title||def.id);if(data.caption)H('p',{class:'cap'},sec,data.caption);
+  sec._gs={pack:pack,data:data};const tools=H('div',{class:'tools'},sec);const hd=H('div',{class:'phd'},sec);const h=H('h2',{id:'h-'+pack.id+'-'+def.id},hd,data.title||def.title||def.id);
+  if(data.interp)hd.appendChild(interpBtn(data.title||def.title||def.id,b=>openHelp(interpContent(pack,data),b)));
+  if(data.caption)H('p',{class:'cap'},sec,data.caption);if(data.interp&&data.status==='ok'&&data.interp.reading&&data.interp.reading.length)H('p',{class:'live'},sec,data.interp.reading[0]);
   const chart=H('div',{class:'chart'},sec);const tab=H('div',{class:'tabular',hidden:''},sec);
   if(data.status!=='ok'){notAssessed(chart,data);return;}
   const ctx=makeCtx(pack,data);ctx.wide=wide;const rfn=def.render||GS.renderers[data.type];
@@ -246,6 +248,85 @@ GS.renderer('tangle',(el,d,c)=>{const tr=c.shared.trees,sA=d.segments[0],sB=d.se
   drawTree(svg,nA,LA,xa0,xa1,y0,rh,1,n=>n[6]?'var(--c-ref)':c.catColor(n[4]),{catName:d.cat_name});drawTree(svg,nB,LB,xb0,xb1,y0,rh,-1,n=>n[6]?'var(--c-ref)':c.catColor(n[4]),{catName:d.cat_name});
   H('div',{class:'mut',style:'font-size:12px;margin-top:4px'},el,fmt.n(d.screened)+' genomes screened · '+d.flagged.length+' flagged'+(d.rf!=null?' · normalised Robinson-Foulds distance '+d.rf:''));});
 
+
+/* ---------- help: one popup for the whole page and one per tab, built only from data already in the page ---------- */
+const HELP={dlg:null,opener:null,text:''};
+function firstSentence(t){t=String(t||'').trim();const m=/^(.+?[.!?])(\s|$)/.exec(t);return (m?m[1]:t).slice(0,220);}
+function helpQuestion(){const s=S('svg',{viewBox:'0 0 24 24','aria-hidden':'true',focusable:'false'});S('circle',{cx:12,cy:12,r:10},s);S('path',{d:'M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5'},s);S('line',{x1:12,y1:17.5,x2:12.01,y2:17.5},s);return s;}
+function helpDialog(){
+  if(HELP.dlg)return HELP.dlg;const d=H('dialog',{class:'hlp',id:'gs-help','aria-labelledby':'gs-help-title'},document.body);
+  const hd=H('div',{class:'hlp-hd'},d);H('h2',{id:'gs-help-title'},hd);const x=H('button',{type:'button','aria-label':'Close help'},hd,'Close');x.onclick=()=>d.close();
+  H('div',{class:'hlp-body',tabindex:'0'},d);const ft=H('div',{class:'hlp-ft'},d);const cp=H('button',{type:'button'},ft,'Copy as text');H('span',{class:'hlp-st',role:'status','aria-live':'polite'},ft);
+  cp.onclick=()=>{const st=$('.hlp-st',d);const done=ok=>{st.textContent=ok?'Copied.':'Could not copy: select the text and copy it by hand.';};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(HELP.text).then(()=>done(true),()=>done(false));else done(false);};
+  d.addEventListener('click',e=>{if(e.target===d)d.close();});
+  d.addEventListener('close',()=>{const o=HELP.opener;HELP.opener=null;if(o&&o.isConnected){try{o.focus();}catch(e){}}});
+  HELP.dlg=d;return d;}
+/* content = {title, sections:[{h, p?:string, items?:[string]}]} */
+function openHelp(content,opener){
+  const d=helpDialog();HELP.opener=opener||document.activeElement;$('#gs-help-title',d).textContent=content.title;const b=$('.hlp-body',d);b.textContent='';$('.hlp-st',d).textContent='';
+  const lines=[content.title,''];
+  content.sections.forEach(sec=>{H('h3',null,b,sec.h);lines.push(sec.h+':');if(sec.p){H('p',null,b,sec.p);lines.push(sec.p);}
+    if(sec.items&&sec.items.length){const ul=H('ul',null,b);sec.items.forEach(it=>{H('li',null,ul,it);lines.push('- '+it);});}
+    if(sec.action){const ab=H('button',{type:'button',class:'hlp-act'},b,sec.action.label);ab.onclick=()=>sec.action.fn(ab);}lines.push('');});
+  HELP.text=lines.join('\n');b.scrollTop=0;if(!d.open)d.showModal();}
+function helpBtn(label,fn,cls){const b=H('button',{type:'button',class:cls||'hbtn','aria-haspopup':'dialog','aria-label':'Help: '+label,title:'Help: '+label},null);b.appendChild(helpQuestion());b.onclick=()=>fn(b);return b;}
+function privacyLines(M){return ['Groups with fewer than '+M.k+' records are pooled or shown as "<'+M.k+'". A hidden cell is withheld, not zero.',
+  'Places are shown at '+(M.geo_level==='lga'?'local-government-area':'state')+' level.',
+  M.show_ids?'Sample rows show sample IDs. Do not share this file.':'Sample rows use anonymous labels (S001, S002, ...). The key to the labels is a separate file kept in the lab, never inside this page.',
+  'Dates are shown no finer than the month.'];}
+/* ---------- interpretation cards (panel pop-ups) ---------- */
+function rs(v){const t=(GS.data&&GS.data.interp_strings)||[];return typeof v==='number'?t[v]:v;}
+function interpBtn(label,fn){const b=H('button',{type:'button',class:'hbtn ibtn','aria-haspopup':'dialog','aria-label':'Interpretation: '+label,title:'Interpretation: '+label},null);b.appendChild(helpQuestion());b.onclick=()=>fn(b);return b;}
+function setLine(s){const v=s.value;return s.label+' ('+s.name+') = '+v+' - '+(s.is_default?'default':'changed from the default')+(s.note?'; '+s.note:'');}
+function srcLine(s){return s.path+(s.step?': '+s.step+(s.program?' ('+s.program+')':''):'')+(s.found?'':' (looked for, not found)');}
+function interpContent(pack,d){const c=d.interp,M=GS.data.meta,secs=[];
+  if(c.state)secs.push({h:'Status in this run',p:(c.state==='insufficient'?'Too few records to say anything.':'Not assessed.')+' '+(c.need||'')+(c.setting?' To get it: '+c.setting+'.':'')});
+  secs.push({h:'What it shows',p:rs(c.what)});secs.push({h:'Why this analysis',p:rs(c.why)});
+  const how=c.how.map(rs);(c.settings||[]).forEach(s=>how.push(setLine(s)));secs.push({h:'How it is computed',items:how});
+  const src=(c.sources||[]).map(srcLine);if(c.columns&&c.columns.length)src.push('Sample-table columns used: '+c.columns.join(', '));
+  src.push('Pack: '+pack.title+'; GenoSuv '+M.version+'; parameters hash '+M.params_hash+(M.versions&&M.versions.length?'; tools: '+M.versions.slice(0,6).join('; '):''));
+  secs.push({h:'Where the data come from',items:src.length>1?src:['No result file was read for this panel.'].concat(src)});
+  secs.push({h:'What the values say now',items:c.reading});secs.push({h:'Significance: how to read the size of the values',items:c.significance.map(rs)});
+  secs.push({h:'What it can inform',p:rs(c.informs)});secs.push({h:'Cautions',items:c.cautions.map(rs)});
+  return {title:'Interpretation: '+(d.title||d.id),sections:secs};}
+function interpMarkdown(){const D=GS.data,M=D.meta,o=['# Interpretation of the dashboard: '+M.run,'','Pathogen: '+M.pathogen.name+'. Generated '+M.generated+' with GenoSuv '+M.version+'; parameters hash '+M.params_hash+'.',''];
+  D.packs.forEach(pack=>{o.push('## '+pack.title,'');pack.tabs.forEach(t=>{o.push('### '+t.title,'');t.panels.forEach(pid=>{const d=pack.panels[pid];if(!d||!d.interp)return;const c=d.interp;
+    o.push('#### '+(d.title||pid),'','**What it shows.** '+rs(c.what),'','**Why this analysis.** '+rs(c.why),'','**How it is computed.**');c.how.forEach(x=>o.push('- '+rs(x)));
+    if(c.settings&&c.settings.length){o.push('','Settings used:');c.settings.forEach(s=>o.push('- '+setLine(s)));}
+    o.push('','**Where the data come from.**');if(c.sources&&c.sources.length)c.sources.forEach(s=>o.push('- '+srcLine(s)));else o.push('- no result file was read');if(c.columns&&c.columns.length)o.push('- sample-table columns used: '+c.columns.join(', '));
+    o.push('','**What the values say now.**');c.reading.forEach(x=>o.push('- '+x));o.push('','**Significance.**');c.significance.forEach(x=>o.push('- '+rs(x)));
+    o.push('','**What it can inform.** '+rs(c.informs),'','**Cautions.**');c.cautions.forEach(x=>o.push('- '+rs(x)));o.push('');});});});
+  return o.join('\n');}
+/* print: append a compact interpretation block to each visible panel, remove it afterwards (no hidden copy of 200 cards in the page) */
+function printBlocks(){document.querySelectorAll('.tab.on section.panel').forEach(sec=>{const g=sec._gs;if(!g||!g.data.interp||sec.querySelector('.iprint'))return;const c=g.data.interp,b=H('div',{class:'iprint'},sec);
+  const add=(h,t)=>{if(!t||(Array.isArray(t)&&!t.length))return;const p=H('p',null,b);H('b',null,p,h+' ');p.appendChild(document.createTextNode(Array.isArray(t)?t.join(' '):t));};
+  add('What it shows.',rs(c.what));add('Why.',rs(c.why));add('How.',c.how.map(rs));add('Now.',c.reading);add('Significance.',c.significance.map(rs));add('Can inform.',rs(c.informs));add('Cautions.',c.cautions.map(rs));
+  add('Data from.',(c.sources||[]).map(s=>s.path).join('; '));});}
+function printClean(){document.querySelectorAll('.iprint').forEach(n=>n.remove());}
+addEventListener('beforeprint',printBlocks);addEventListener('afterprint',printClean);
+function tabHelp(pack,t){
+  const M=GS.data.meta,pd=pack.panels||{},shows=[],limits=[];let ok=0,na=0,ins=0;
+  (t.panels||[]).forEach(id=>{const d=pd[id];if(!d)return;const ttl=d.title||id;
+    if(d.status==='ok'){ok++;shows.push(ttl+(d.caption?': '+firstSentence(d.caption):''));}
+    else{if(d.status==='insufficient')ins++;else na++;shows.push(ttl+' (not drawn: see below)');limits.push(ttl+': '+(d.need||'its inputs are not available in this run')+(d.status==='insufficient'&&d.n!=null?' (available: '+d.n+')':''));}});
+  const rules=(pack.rules||[]).map(r=>(r.title?r.title+'. ':'')+(r.text||''));
+  const secs=[{h:'What this page shows',p:'The "'+t.title+'" page of the "'+pack.title+'" dashboard has '+(t.panels||[]).length+' panels. Each is computed from this run\'s own files; nothing is estimated for display.',items:shows}];
+  if(rules.length)secs.push({h:'How to read it',items:rules});
+  secs.push({h:'What can limit it',p:ok+' panel'+(ok===1?'':'s')+' drawn, '+na+' not assessed, '+ins+' with too few records to say anything.'+(limits.length?' A panel without its inputs says what it needs: that is an honest gap, not a fault.':''),items:limits});
+  secs.push({h:'Privacy',items:privacyLines(M)});
+  secs.push({h:'Tips',items:['Use the arrow keys, Home and End to move between pages (tabs).','The Table button shows the numbers behind a chart; CSV, SVG and PNG save them.','Hover or tab to a mark for its details.','Print gives one panel per block, without the buttons.']});
+  return {title:t.title+' (help)',sections:secs};}
+function globalHelp(){
+  const D=GS.data,M=D.meta;
+  return {title:'About this dashboard',sections:[
+    {h:'What this page is',p:M.banner+' It was computed by GenoSuv from one run\'s own result files and works offline; it never contacts a server.'},
+    {h:'Versions and provenance',items:['Run: '+M.run,'Pathogen profile: '+M.pathogen.name,'Samples: '+M.n_samples,'Generated: '+M.generated,'GenoSuv version: '+M.version,'Parameters hash: '+M.params_hash,'Dashboards on this page: '+D.packs.map(p=>p.title).join('; ')]},
+    {h:'How suppression works',items:privacyLines(M)},
+    {h:'Interpretation of every panel',p:'Each panel has a ? button beside its title that opens its interpretation: what it shows, why, how it is computed and with which settings, which files the numbers came from, what the values say now, how to read their size, what it can inform and the cautions.',action:{label:'Download interpretation (all panels, .md)',fn:()=>saveBlob(new Blob([interpMarkdown()],{type:'text/markdown;charset=utf-8'}),'interpretation_'+GS.data.meta.run+'.md')}},
+    {h:'How to cite or compare it',p:'Quote the run name, the generated time, the GenoSuv version and the parameters hash. Two pages with the same hash were built with the same settings.'},
+    {h:'Honest limits',items:['Results are exploratory unless a panel says it was checked against real data.','A panel that says "not assessed" lacks an input; "too few" means the records exist but are too few to say anything.','Association is not cause, and a screen is not a confirmation.']}]};}
+
 /* ---------- page assembly ---------- */
 function boot(){const el=$('#gs-data');GS.data=JSON.parse(el.textContent);const D=GS.data,M=D.meta;document.title=M.pathogen.name+' · '+M.run+' · genomic surveillance dashboard';
   $('#h1').textContent=M.pathogen.name+' — genomic surveillance';$('#hsub').textContent='Run '+M.run+' · '+M.n_samples+' samples · generated '+M.generated+' · GenoSuv '+M.version;$('#banner').textContent=M.banner;
@@ -255,7 +336,7 @@ function boot(){const el=$('#gs-data');GS.data=JSON.parse(el.textContent);const 
   function showPack(pid,tid){const pack=packs.find(p=>p.id===pid)||packs[0];curPack=pack.id;sel.value=pack.id;const def=GS.packs[pack.id]||{tabs:[]};const nav=$('#nav'),main=$('#main'),strip=$('#strip');nav.innerHTML='';main.innerHTML='';strip.innerHTML='';
     (pack.strip||[]).forEach(k=>{const d=H('div',{role:'listitem'},strip);H('div',{class:'v'},d,String(k.v));H('div',{class:'l'},d,k.l);});
     const tabs=pack.tabs;tabs.forEach((t,ti)=>{const jd=(def.tabs||[]).find(x=>x.id===t.id)||{panels:[]};const b=H('button',{type:'button',role:'tab',id:'tb-'+t.id,'aria-selected':'false','aria-controls':'tab-'+t.id,tabindex:'-1'},nav,t.title);
-      const sec=H('div',{class:'tab',id:'tab-'+t.id,role:'tabpanel','aria-labelledby':'tb-'+t.id,'data-title':t.title},main);const k=H('div',{class:'kpis',role:'list'},sec);makeCtx(pack,{}).kpi(k,t.kpis||[]);if(!(t.kpis||[]).length)k.remove();
+      const sec=H('div',{class:'tab',id:'tab-'+t.id,role:'tabpanel','aria-labelledby':'tb-'+t.id,'data-title':t.title},main);const th=H('div',{class:'tabhd'},sec);H('h2',{class:'tabtitle'},th,t.title);th.appendChild(helpBtn(t.title,b2=>openHelp(tabHelp(pack,t),b2),'hbtn'));const k=H('div',{class:'kpis',role:'list'},sec);makeCtx(pack,{}).kpi(k,t.kpis||[]);if(!(t.kpis||[]).length)k.remove();
       const g=H('div',{class:'grid'},sec);const wide={};(jd.panels||[]).forEach(p=>wide[p.id]=p);t.panels.forEach(pid=>renderPanel(pack,Object.assign({id:pid,wide:12},wide[pid]||{}),g));
       if(ti===tabs.length-1&&pack.rules&&pack.rules.length){const r=H('section',{class:'panel c12'},g);H('h2',null,r,'How to read this dashboard');const rg=H('div',{class:'rules'},r);pack.rules.forEach(x=>{const n=H('div',{class:'note'},rg);H('b',null,n,x.title+'. ');n.appendChild(document.createTextNode(x.text));});}
       b.onclick=()=>showTab(t.id);b.onkeydown=e=>{const bs=[...nav.children];let i=bs.indexOf(b);if(e.key==='ArrowRight')i=(i+1)%bs.length;else if(e.key==='ArrowLeft')i=(i-1+bs.length)%bs.length;else if(e.key==='Home')i=0;else if(e.key==='End')i=bs.length-1;else return;e.preventDefault();bs[i].focus();bs[i].click();};});
@@ -267,8 +348,9 @@ function boot(){const el=$('#gs-data');GS.data=JSON.parse(el.textContent);const 
   const ft=$('#foot');ft.textContent='Provenance: parameters hash '+M.params_hash+' · pathogen profile '+M.pathogen.id+' · k = '+M.k+' · place detail: '+M.geo_level+' · sample rows '+(M.show_ids?'show sample IDs (do not share this file)':'use anonymous labels (the key is dashboard_id_map.tsv, kept by the lab)')+(M.versions.length?' · tools: '+M.versions.join('; '):'')+'.';
   const root=document.documentElement;const tb=$('#themeBtn');const modes=['auto','light','dark'];let mi=0;try{const s=localStorage.getItem('gs-theme');if(s&&modes.indexOf(s)>=0)mi=modes.indexOf(s);}catch(e){}
   function applyTheme(){const m=modes[mi];if(m==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',m);tb.textContent='Theme: '+m;tb.setAttribute('aria-label','Colour theme: '+m+'. Activate to change.');try{localStorage.setItem('gs-theme',m);}catch(e){}}
-  tb.onclick=()=>{mi=(mi+1)%3;applyTheme();};applyTheme();$('#printBtn').onclick=()=>print();}
-GS.boot=boot;
+  tb.onclick=()=>{mi=(mi+1)%3;applyTheme();};applyTheme();$('#printBtn').onclick=()=>print();
+  const hb=$('#helpBtn');if(hb){hb.onclick=()=>openHelp(globalHelp(),hb);}}
+GS.boot=boot;GS.interpMarkdown=interpMarkdown;GS.printBlocks=printBlocks;
 GS.draw={hbars:hbars,heat:heat,scatter:scatter,lineBand:lineBand,layoutTree:layoutTree,drawTree:drawTree,table:table,legend:legend,linear:linear,band:band,ticks:ticks,extent:extent,fmt:fmt,tip:tip,hover:hover,H:H,S:S,esc:esc,csvDownload:csvDownload,svgDownload:svgDownload,pngDownload:pngDownload,catColor:catColor};
 document.addEventListener('DOMContentLoaded',()=>{if(window.GS_AUTOBOOT!==false)boot();});
 })();

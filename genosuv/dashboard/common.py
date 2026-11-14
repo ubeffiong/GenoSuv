@@ -30,18 +30,26 @@ MIN_K = 2
 
 
 # ---------------------------------------------------------------- panels
+def _stamp(panel: dict) -> dict:
+    """While a dashboard is being built, remember which files, columns and settings this panel used (genosuv.dashboard.interp.provenance)."""
+    from .interp import provenance
+    if provenance.ACTIVE:
+        panel["_prov"] = provenance.take()
+    return panel
+
+
 def ok(pid: str, title: str, caption: str = "", **data) -> dict:
-    return {"id": pid, "title": title, "caption": caption, "status": OK, **data}
+    return _stamp({"id": pid, "title": title, "caption": caption, "status": OK, **data})
 
 
 def not_assessed(pid: str, title: str, need: str, setting: str = "", caption: str = "", **extra) -> dict:
     """`need` is a plain sentence naming the missing prerequisite; `setting` names the setting or step that produces it."""
-    return {"id": pid, "title": title, "caption": caption, "status": NOT_ASSESSED, "need": need, "setting": setting, **extra}
+    return _stamp({"id": pid, "title": title, "caption": caption, "status": NOT_ASSESSED, "need": need, "setting": setting, **extra})
 
 
 def insufficient(pid: str, title: str, n, minimum, need: str = "", caption: str = "", **extra) -> dict:
-    return {"id": pid, "title": title, "caption": caption, "status": INSUFFICIENT, "n": n, "minimum": minimum,
-            "need": need or f"{n} available, at least {minimum} needed", **extra}
+    return _stamp({"id": pid, "title": title, "caption": caption, "status": INSUFFICIENT, "n": n, "minimum": minimum,
+                   "need": need or f"{n} available, at least {minimum} needed", **extra})
 
 
 def table_of(columns: list, rows: list) -> dict:
@@ -104,6 +112,42 @@ def _row(group, cats: dict, k: int, other_cat: str, pooled: bool = False) -> dic
     return {"group": group, "total": sum(cats.values()), "parts": parts, "pooled": pooled}
 
 
+def _note(rel, found: bool, kind: str = "file"):
+    from .interp import provenance
+    provenance.note_file(rel, found, kind)
+
+
+class _Row(dict):
+    """A sample-table row that remembers which columns a builder read (for the interpretation card's 'columns used')."""
+    __slots__ = ()
+
+    def get(self, key, default=None):
+        from .interp import provenance
+        if provenance.ACTIVE:
+            provenance.note_col(key)
+        return dict.get(self, key, default)
+
+    def __getitem__(self, key):
+        from .interp import provenance
+        if provenance.ACTIVE:
+            provenance.note_col(key)
+        return dict.__getitem__(self, key)
+
+
+class _Params(dict):
+    """params_used.json that remembers which settings a builder read."""
+
+    def get(self, key, default=None):
+        from .interp import provenance
+        provenance.note_param(key)
+        return dict.get(self, key, default)
+
+    def __getitem__(self, key):
+        from .interp import provenance
+        provenance.note_param(key)
+        return dict.__getitem__(self, key)
+
+
 # ---------------------------------------------------------------- anonymous labels
 class Labels:
     """Deterministic anonymous row labels for sample-level panels. `show_ids` (an explicit opt-in) shows sample IDs instead."""
@@ -138,7 +182,7 @@ class Results:
     def __init__(self, results_dir, run_dir=None, show_ids: bool | None = None, k: int | None = None, geo_level: str | None = None):
         self.res = Path(results_dir)
         self.run = Path(run_dir) if run_dir else self.res.parent
-        self.params = self.read_json(self.run / "params_used.json", abs_path=True) or {}
+        self.params = _Params(self.read_json(self.run / "params_used.json", abs_path=True) or {})
         self.k = max(MIN_K, int(k if k is not None else self.params.get("k_anonymity", 5) or 5))
         self.geo_level = (geo_level or self.params.get("geo_level") or "state").lower()
         self.show_ids = bool(show_ids if show_ids is not None else str(self.params.get("dashboard_show_ids", "")).lower() in ("1", "true"))
@@ -153,43 +197,56 @@ class Results:
 
     # --- readers
     def path(self, rel) -> Path:
-        return self.res / rel
+        p = self.res / rel
+        _note(rel, p.exists(), "file" if Path(str(rel)).suffix else "folder")
+        return p
 
     def exists(self, rel) -> bool:
-        p = self.path(rel)
-        return p.is_file() and p.stat().st_size > 0
+        p = self.res / rel
+        found = p.is_file() and p.stat().st_size > 0
+        _note(rel, found, "checked")
+        return found
 
     def tsv(self, rel) -> list:
-        p = self.path(rel)
+        p = self.res / rel
         if not p.is_file() or p.stat().st_size == 0:
+            _note(rel, False)
             return []
+        _note(rel, True)
         try:
             return metadata.read_tsv(p)
         except Exception:
             return []
 
     def read_json(self, rel, abs_path: bool = False):
-        p = Path(rel) if abs_path else self.path(rel)
+        p = Path(rel) if abs_path else self.res / rel
+        if not abs_path:
+            _note(rel, p.is_file())
         try:
             return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
         except (OSError, ValueError):
             return None
 
     def text(self, rel, limit: int = 4000) -> str:
-        p = self.path(rel)
+        p = self.res / rel
+        _note(rel, p.is_file())
         try:
             return p.read_text(encoding="utf-8", errors="replace")[:limit] if p.is_file() else ""
         except OSError:
             return ""
 
     def glob(self, pattern) -> list:
-        return sorted(self.res.glob(pattern))
+        found = sorted(self.res.glob(pattern))
+        _note(pattern, bool(found), "pattern")
+        return found
 
     # --- sample table
     @property
     def table(self) -> list:
         if self._table is None:
-            self._table = [r for r in self.tsv("11_summary/sample_table.tsv") if r.get("sample_id")]
+            self._table = [_Row(r) for r in self.tsv("11_summary/sample_table.tsv") if r.get("sample_id")]
+        else:
+            _note("11_summary/sample_table.tsv", True)
         return self._table
 
     @property

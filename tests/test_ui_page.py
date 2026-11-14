@@ -70,3 +70,21 @@ def test_run_reports_lists_only_what_exists_in_workflow_order(tmp_path):
 def test_reports_can_be_framed_by_the_page_but_by_nothing_else():
     assert "frame-ancestors 'self'" in web.FILE_CSP
     assert "sandbox" in web.FILE_CSP and "allow-scripts" not in web.FILE_CSP
+
+
+def test_the_page_has_document_tabs_and_a_richer_git_panel():
+    """Adopted from PlasBench's window: commits, changed files, tracked files and reports open as tabs; history shows where you are."""
+    page = (web.Path(web.__file__).parent / "data" / "wizard.html").read_text(encoding="utf-8")
+    for needle in ('id="mtabs"', 'id="v_doc"', "function openDoc(", "function mtActivate(", "function mtClose(", "function diffTable(", "function renderDoc(",
+                   "'git/commit'" if False else "/api/git/commit?", "/api/git/file?", "/api/git/filestate?", "data-ct=", "data-dt=", "data-ft=", "HLEG", "commitKind"):
+        assert needle in page, needle
+    assert "'doc']" in page and "files:'Files'" in page
+    # the pages that worked before are still there
+    for needle in ('id="v_pipeline"', 'id="v_runs"', 'id="v_setup"', 'id="v_bs"', 'id="v_git"', 'id="v_rep"', 'id="ncbicard"', 'id="facc"'):
+        assert needle in page, needle
+
+
+def test_the_git_panel_lets_the_user_edit_the_ignore_rules():
+    page = (web.Path(web.__file__).parent / "data" / "wizard.html").read_text(encoding="utf-8")
+    for needle in ("ignore:'Ignore rules'", "id=\"g_ign_t\"", "op:'ignore_save'", "gget('ignore')", "gget('ignored'", "protective block", "data-vc="):
+        assert needle in page, needle

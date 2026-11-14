@@ -323,12 +323,32 @@ def _build_page():
     global PAGE, BUILD, _PAGE_MTIME
     import hashlib
     raw = PAGE_SRC.read_bytes()
-    BUILD = hashlib.sha1(raw + str(API_LEVEL).encode() + __version__.encode()).hexdigest()[:10]
-    PAGE = raw.replace(b"__BUILD__", BUILD.encode()).replace(b"__API__", str(API_LEVEL).encode())
+    help_block = _help_block()                      # help.css + help.json + help.js, inlined: the page works offline
+    BUILD = hashlib.sha1(raw + help_block + str(API_LEVEL).encode() + __version__.encode()).hexdigest()[:10]
+    PAGE = raw.replace(b"<!--GENOSUV_HELP-->", help_block).replace(b"__BUILD__", BUILD.encode()).replace(b"__API__", str(API_LEVEL).encode())
+    _PAGE_MTIME = _page_mtime()
+
+
+HELP_FILES = ("help.css", "help.json", "help.js")
+
+
+def _help_block() -> bytes:
+    """The help UI as one block of HTML. Missing files only mean the page has no help icons: they never stop the page."""
+    d = PAGE_SRC.parent
     try:
-        _PAGE_MTIME = PAGE_SRC.stat().st_mtime
+        css, js = (d / "help.css").read_text(encoding="utf-8"), (d / "help.js").read_text(encoding="utf-8")
+        data = (d / "help.json").read_text(encoding="utf-8").replace("</", "<\\/")
     except OSError:
-        _PAGE_MTIME = 0.0
+        return b""
+    return f'<style id="gs-help-css">{css}</style><script type="application/json" id="gs-help-data">{data}</script><script id="gs-help-js">{js}</script>'.encode("utf-8")
+
+
+def _page_mtime() -> float:
+    """The newest change among the page and its help files (so editing any of them shows up without a restart)."""
+    try:
+        return max([PAGE_SRC.stat().st_mtime] + [(PAGE_SRC.parent / n).stat().st_mtime for n in HELP_FILES if (PAGE_SRC.parent / n).exists()])
+    except OSError:
+        return 0.0
 
 
 def current_page() -> bytes:
@@ -338,7 +358,7 @@ def current_page() -> bytes:
     ignores caches, but the stalest cache was the server's own, and the only way to see an
     updated page was to stop and start the server."""
     try:
-        if PAGE_SRC.stat().st_mtime != _PAGE_MTIME:
+        if _page_mtime() != _PAGE_MTIME:
             _build_page()
     except OSError:
         pass
@@ -777,6 +797,18 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                         return self.jsend(400, {"error": str(e)})
                 if what == "files":                     # what git tracks here (read-only ls-files)
                     return self.jsend(200, gitops.files(repo))
+                if what == "file":                      # one text file inside the repository, for a tab (secrets and binaries are refused)
+                    try:
+                        return self.jsend(200, gitops.read_file(repo, (q.get("path") or [""])[0]))
+                    except ValueError as e:
+                        return self.jsend(400, {"error": str(e)})
+                if what == "ignore":                    # the .gitignore: the user's own rules and the managed block (read-only)
+                    return self.jsend(200, gitops.read_ignore(repo))
+                if what == "ignored":                   # is this path ignored, and by which rule?
+                    try:
+                        return self.jsend(200, gitops.check_ignored(repo, (q.get("path") or [""])[0]))
+                    except ValueError as e:
+                        return self.jsend(400, {"error": str(e)})
                 if what == "filestate":                 # one file's state, for a diff tab
                     try:
                         return self.jsend(200, gitops.file_state(repo, (q.get("path") or [""])[0]))
@@ -970,7 +1002,10 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 return {"repo": str(repo)}
             with GIT_LOCK:
                 if op == "init":
-                    return gitops.init(repo, body.get("branch") or "main", bool(body.get("first_commit")), body.get("message") or "Initial commit")
+                    kind = body.get("kind") or ("runs" if paths.inside(repo, WS.path) else gitops.default_kind(repo))     # a run folder holds patient data: it gets the runs rules
+                    return gitops.init(repo, body.get("branch") or "main", bool(body.get("first_commit")), body.get("message") or "Initial commit", kind)
+                if op == "ignore_save":
+                    return gitops.write_ignore(repo, body.get("text") if body.get("text") is not None else "")
                 if op == "identity":
                     gitops.set_identity(repo, body.get("name"), body.get("email"), body.get("scope") or "local")
                     return {"ok": True}

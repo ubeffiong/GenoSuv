@@ -245,3 +245,22 @@ def test_the_command_writes_the_page_and_the_key(fx, tmp_path, capsys):
     assert a.f(a) == 0
     assert (tmp_path / "c" / "d.html").exists() and (tmp_path / "c" / "dashboard_id_map.tsv").exists()
     assert json.loads(capsys.readouterr().out)["packs"] == ["lineage"]
+
+
+def test_module_cards_never_show_raw_sample_ids(fx):
+    """Optional-module tables (transmission links, de novo decisions, glycan scans...) name samples: the dashboard shows anonymous labels."""
+    res = fx["results"]
+    ids = [r["sample_id"] for r in C.Results(res).table][:2]
+    d = res / "24_transmission"
+    d.mkdir(exist_ok=True)
+    f = d / "transmission_links.tsv"
+    try:
+        f.write_text("from" + chr(9) + "to" + chr(9) + "support" + chr(10) + ids[0] + chr(9) + ids[1] + chr(9) + "0.9" + chr(10), encoding="utf-8")
+        page = dashboard.build(res, generated=FIXED)
+        panels = pack_of(page)["panels"]
+        card = panels["mod_transmission"] if isinstance(panels, dict) else next(p for p in panels if p["id"] == "mod_transmission")
+        shown = json.dumps(card)
+        assert "S001" in shown or "S0" in shown
+        assert f'"{ids[0]}"' not in shown and f'"{ids[1]}"' not in shown
+    finally:
+        f.unlink(missing_ok=True)

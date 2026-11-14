@@ -57,8 +57,8 @@ def test_git_workflow_through_the_api(tmp_path, monkeypatch):
         R = str(repo)
         q = "?repo=" + urllib.parse.quote(R)
         assert call(base, "/api/git/status" + q)[1]["is_repo"] is False
-        code, r = call(base, "/api/git/op", {"op": "init", "repo": R, "branch": "main"})
-        assert code == 200 and r["initialised"] and r["gitignore_updated"]
+        code, r = call(base, "/api/git/op", {"op": "init", "repo": R, "branch": "main", "kind": "program"})     # (a run folder gets the runs rules by default: see below)
+        assert code == 200 and r["initialised"] and r["gitignore_updated"] and r["kind"] == "program"
         assert call(base, "/api/git/op", {"op": "init", "repo": R})[0] == 400                      # already a repository
         # committing without a name is refused in plain language, then works after saving the identity
         call(base, "/api/git/op", {"op": "stage", "repo": R})
@@ -187,5 +187,50 @@ def test_the_commit_files_and_state_endpoints(tmp_path):
         assert code == 200 and f["files"] == [".gitignore", "a.txt"] or "a.txt" in f["files"]
         assert call(base, f"/api/git/filestate?{q}&path=a.txt")[1]["changed"] is False
         assert call(base, f"/api/git/filestate?{q}&path=../x")[0] == 400
+    finally:
+        srv.shutdown()
+
+
+def test_a_run_folder_gets_the_runs_rules_through_the_api_and_patient_data_never_stages(tmp_path):
+    srv, base = _start(tmp_path)
+    try:
+        repo = tmp_path / "runs" / "run1"
+        for rel, text in {"params_used.json": "{}", "results/stage_plan.tsv": "stage", "consensus/S1.fasta": ">S1", "prepare/metadata.clean.tsv": "x",
+                          "results/11_summary/sample_table.tsv": "x", "reads/a.fastq.gz": "x"}.items():
+            (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+            (repo / rel).write_text(text)
+        R = str(repo)
+        q = "?repo=" + urllib.parse.quote(R)
+        st = call(base, "/api/git/status" + q)[1]
+        assert st["is_repo"] is False and st["kind"] == "runs"
+        code, r = call(base, "/api/git/op", {"op": "init", "repo": R, "branch": "main"})
+        assert code == 200 and r["kind"] == "runs"
+        call(base, "/api/git/op", {"op": "stage", "repo": R})
+        st = call(base, "/api/git/status" + q)[1]
+        assert st["kind"] == "runs" and {f["path"] for f in st["files"] if f["staged"]} == {".gitignore", "params_used.json", "results/stage_plan.tsv"}
+    finally:
+        srv.shutdown()
+
+
+def test_the_ignore_rules_can_be_read_saved_and_checked_through_the_api(tmp_path):
+    srv, base = _start(tmp_path)
+    try:
+        repo = tmp_path / "runs" / "run2"
+        repo.mkdir(parents=True)
+        R = str(repo)
+        q = "?repo=" + urllib.parse.quote(R)
+        assert call(base, "/api/git/op", {"op": "init", "repo": R})[0] == 200
+        code, ig = call(base, "/api/git/ignore" + q)
+        assert code == 200 and ig["kind"] == "runs" and ig["has_block"] and ig["user"] == "" and "GenoSuv runs block" in ig["managed"]
+        code, r = call(base, "/api/git/op", {"op": "ignore_save", "repo": R, "text": "!results/12_surveillance/counts_state.tsv\nscratch/\n"})
+        assert code == 200 and r["saved"] and r["warnings"] == []
+        assert call(base, "/api/git/ignore" + q)[1]["user"].startswith("!results/12_surveillance/counts_state.tsv")
+        code, r = call(base, "/api/git/op", {"op": "ignore_save", "repo": R, "text": "!*.fasta\n"})
+        assert code == 200 and r["warnings"] and "still blocked" in r["warnings"][0]["why"]
+        assert call(base, "/api/git/op", {"op": "ignore_save", "repo": R, "text": "# >>> your rules\n"})[0] == 400
+        assert call(base, "/api/git/op", {"op": "ignore_save", "repo": R, "text": "x" * 70000})[0] == 400
+        assert call(base, "/api/git/ignored" + q + "&path=reads/a.fastq.gz")[1]["ignored"] is True
+        assert call(base, "/api/git/ignored" + q + "&path=params_used.json")[1]["ignored"] is False
+        assert call(base, "/api/git/ignored" + q + "&path=../x")[0] == 400
     finally:
         srv.shutdown()

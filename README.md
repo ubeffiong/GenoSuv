@@ -246,6 +246,12 @@ browse run folders and reports. It is **local-only** (binds 127.0.0.1, same-orig
 served sandboxed) and has **no login**: run folders hold patient-level data, so do not expose it on a network. The
 read-level Nextflow pipeline is still launched from the command line.
 
+**Help.** Every page, step and window has a small **?** icon beside its title that opens a popup (what it is, what you do, what you
+get, what to watch out for). The **Help** button in the top bar (or the `?` key) opens a searchable Help centre. Each generated
+dashboard has the same: a **?** beside every tab title and a **Help** button for the whole page. The text lives in one place,
+`genosuv/data/help_src.json` (handwritten) plus one topic per pipeline step taken from `genosuv/pipeline_steps.py`; after editing
+either run `python tools/gen_help.py`. A test fails if `help.json` is stale or a step has no help.
+
 ## Quick start (pipeline)
 ```bash
 docker build -f containers/Dockerfile -t genosuv:0.1.0 .

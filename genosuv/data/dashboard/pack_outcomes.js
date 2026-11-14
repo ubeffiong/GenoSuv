@@ -58,7 +58,7 @@ GS.renderer('oquant',(el,d,c)=>{
 });
 
 /* ---- schematic: the selection path as boxes with live counts; labelled as a schematic ---- */
-GS.renderer('schematic',(el,d,c)=>{
+GS.renderer('outcome_schematic',(el,d,c)=>{
   H('div',{class:'badge',style:'display:inline-block;margin-bottom:8px;padding:2px 8px;border:1px dashed var(--line);border-radius:6px;font-size:11px;color:var(--ink2)'},el,'SCHEMATIC: an explanation, not data');
   const row=H('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px'},el);
   d.steps.forEach((s,i)=>{const b=H('div',{style:'border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel)'},row);

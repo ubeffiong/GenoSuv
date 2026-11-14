@@ -738,7 +738,7 @@ def p_bias(S):
              {"label": "Is sampled", "text": "People who die early may be sampled late, after a delay, or not at all (survivorship bias in the other direction).", "live": f"{len(dk)} with onset-to-sample date" if dk else None},
              {"label": "Outcome is recorded", "text": "Discharge, transfer and loss to follow-up are recorded unevenly; 'unknown' is not 'survived'.", "live": f"{len(S.unknown)} unknown ({100 * len(S.unknown) / npos:.0f}%)"},
              {"label": "Genome is sequenced", "text": "Only samples with enough virus are sequenced, which favours high viral load.", "live": f"{sum(1 for r in S.known if r['sample_id'] in S.seq)} of {nk} outcome-known sequenced"}]
-    return ok(pid, title, "SCHEMATIC: the boxes are an explanation, not data. The live numbers under them are this run's own counts.", type="schematic", steps=steps, live=live,
+    return ok(pid, title, "SCHEMATIC: the boxes are an explanation, not data. The live numbers under them are this run's own counts.", type="outcome_schematic", steps=steps, live=live,
               table=table_of(["Item", "Value"], [[a, b] for a, b in live]),
               note="Deaths among test-negatives and among never-tested patients are outside this analysis; the associations here describe sequenced test-positives only.")
 

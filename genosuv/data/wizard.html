@@ -323,6 +323,31 @@ details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 
 .badge2.val{background:#17803d22;color:var(--ok)}.badge2.unv{background:#97590022;color:var(--warn)}
 .seg-t{border-collapse:collapse;font-size:13px;margin:4px 0}.seg-t td,.seg-t th{border-bottom:1px solid var(--line);padding:3px 12px 3px 0;text-align:left}
 @media (max-width:640px){.pthcard .row{grid-template-columns:1fr}}
+/* ---- document tabs (adopted from PlasBench's window): commits, changed files, tracked files and reports open as tabs ---- */
+.mtabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);background:var(--card);padding:6px 12px 0;position:sticky;top:0;z-index:5;scrollbar-width:thin}
+.mtabs[hidden]{display:none}
+.mtab{display:flex;align-items:center;gap:6px;max-width:260px;padding:6px 8px 6px 10px;border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;cursor:pointer;font-size:13px;white-space:nowrap;color:var(--mut);flex:none}
+.mtab span{overflow:hidden;text-overflow:ellipsis}.mtab:hover{background:rgba(127,127,127,.1)}
+.mtab.on{background:var(--bg);border-color:var(--line);color:var(--fg);font-weight:600;margin-bottom:-1px}
+.mtab .x{border:0;background:transparent;color:inherit;cursor:pointer;font-size:15px;line-height:1;padding:0 4px;border-radius:4px}.mtab .x:hover{background:rgba(127,127,127,.25)}
+.mtab .ico{width:14px;height:14px;flex:none}
+.docbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 6px}.docbar h2{margin:0;font-size:17px;overflow-wrap:anywhere}
+.docbar .tag{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--mut)}.docbar .tag.ok{color:var(--ok);border-color:var(--ok)}.docbar .tag.warn{color:var(--warn);border-color:var(--warn)}
+.docbar .sp{flex:1}
+.hdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none}.hdot.head{background:var(--brand);box-shadow:0 0 0 3px rgba(91,155,213,.35)}.hdot.pushed{background:var(--ok)}.hdot.local{background:var(--warn)}.hdot.merge{border-radius:2px;background:#8b5cf6}
+.rtag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:0 7px;margin-left:4px;color:var(--mut);font-family:ui-monospace,Consolas,monospace}.rtag.head{color:var(--brand);border-color:var(--brand)}.rtag.tag{color:#8b5cf6;border-color:#8b5cf6}.rtag.remote{opacity:.8}
+.hleg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:0 0 6px}.hleg span{display:inline-flex;gap:5px;align-items:center}
+.diffv{border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:calc(100vh - 260px);background:var(--card)}.diffv table{border-collapse:collapse;width:100%;font:12.5px/1.45 ui-monospace,Consolas,monospace}
+.diffv td{padding:0 8px;white-space:pre-wrap;word-break:break-all;vertical-align:top}.diffv td.n{width:44px;text-align:right;color:var(--mut);user-select:none;white-space:nowrap;border-right:1px solid var(--line)}
+.diffv tr.ad td{background:rgba(46,160,67,.15)}.diffv tr.dl td{background:rgba(248,81,73,.15)}.diffv tr.hk td{background:rgba(91,155,213,.15);color:var(--mut)}.diffv tr.meta td{color:var(--mut)}
+.facts{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;margin:0;font-size:13.5px}.facts dt{color:var(--mut)}.facts dd{margin:0;overflow-wrap:anywhere}
+.cfiles{list-style:none;margin:0;padding:0;font-size:13px}.cfiles li{display:flex;gap:8px;padding:3px 4px;cursor:pointer;border-radius:5px}.cfiles li:hover{background:rgba(127,127,127,.12)}
+.cfiles .st{width:18px;text-align:center;font-weight:700}.cfiles .st.A{color:var(--ok)}.cfiles .st.D{color:var(--bad)}.cfiles .st.M{color:var(--warn)}.cfiles .st.R{color:#8b5cf6}
+.cpatch details{margin-top:10px}.cpatch summary{cursor:pointer;font:600 13px ui-monospace,Consolas,monospace;padding:4px 0}
+.repframe{width:100%;height:calc(100vh - 190px);border:1px solid var(--line);border-radius:8px;background:#fff}
+.tabtable{max-height:calc(100vh - 230px);overflow:auto;border:1px solid var(--line);border-radius:8px}.tabtable table{border-collapse:collapse;font-size:12.5px;width:100%}.tabtable th,.tabtable td{padding:3px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.tabtable th{position:sticky;top:0;background:var(--card)}
+.tabpre{white-space:pre-wrap;overflow:auto;max-height:calc(100vh - 230px);border:1px solid var(--line);border-radius:8px;padding:10px;font:12.5px/1.45 ui-monospace,Consolas,monospace;background:var(--card)}
+.fa{font-size:11px;color:var(--mut);margin-left:6px;cursor:pointer}
 </style></head>
 <body>
 <a class="skiplink" href="#main">Skip to the content</a>
@@ -389,7 +414,7 @@ details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 
  </div>
 </nav>
 <div id="scrim"></div>
-<main id="main" tabindex="-1"><div class="wrap">
+<main id="main" tabindex="-1"><div class="mtabs" id="mtabs" role="tablist" aria-label="Open pages and documents" hidden></div><div class="wrap">
  <div class="card" id="stale" style="display:none;border-color:var(--bad)"><b id="stale_t"></b>
   <p class="mut" id="stale_p" style="margin:6px 0"></p><button id="stale_b">Restart GenoSuv</button> <span class="mut" id="stale_m"></span></div>
  <div class="card" id="wsbanner" style="display:none;border-color:var(--bad)"><b>The working folder is not available</b>
@@ -400,6 +425,7 @@ details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 
   <div id="stepbody"></div>
  </section>
 
+ <section class="view" id="v_doc" hidden></section>
  <section class="view" id="v_runs" hidden>
   <div class="viewhd"><h2>Runs &amp; results</h2></div>
   <p class="mut" style="margin:-4px 0 14px">Every run in your working folder: what happened, what it found, and where its results are.</p>
@@ -855,6 +881,7 @@ function drawRuns(){
      <div class="acts">${rep}
       <a class="ib" href="/files/${e}/" target="_blank" rel="noopener" title="Browse the run's files in a new tab" aria-label="Browse files of ${n}"><svg class="ico"><use href="#i-files"/></svg></a>
       <button class="ib" data-rel="${n}" type="button" title="Show the folder in your file manager" aria-label="Show ${n} in the file manager"><svg class="ico"><use href="#i-folder"/></svg></button>
+      <button class="ib" data-vc="${n}" type="button" title="Version control for this run: tracks its settings and record, never sequences or patient data" aria-label="Version control for ${n}"><svg class="ico"><use href="#i-git"/></svg></button>
       <button class="ib dng" data-del="${n}" type="button" title="Delete this run" aria-label="Delete ${n}"><svg class="ico"><use href="#i-trash"/></svg></button></div></div>`};
   const groups=[];
   rows.forEach(r=>{const g=dayGroup(r.when);
@@ -863,6 +890,8 @@ function drawRuns(){
   box.innerHTML=groups.map(g=>`<div class="rday">${esc(g.day)}<span>${g.items.length}</span></div>`+g.items.map(card).join('')).join('');
   box.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>openReports(b.dataset.rep));
   box.querySelectorAll('[data-rel]').forEach(b=>b.onclick=()=>reveal(b.dataset.rel));
+  box.querySelectorAll('[data-vc]').forEach(b=>b.onclick=async()=>{try{const w=await api('/api/workspace');const sep=/\\/.test(w.path)?'\\':'/';
+    G.repo=w.path.replace(/[\\/]+$/,'')+sep+b.dataset.vc;G.sel.clear();G.tab='changes';await post('/api/git/op',{op:'repo_set',repo:G.repo});panelOpen('p_git');await gitLoad()}catch(e){toast(e.message)}});
   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteRun(b.dataset.del))}
 async function loadRunReports(){
   try{const j=await api('/api/reports');RR.runs=j.runs||[]}catch(e){$('#runs').innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
@@ -952,10 +981,11 @@ const gget=(w,extra={})=>api('/api/git/'+w+'?'+q({repo:G.repo,...extra}));
 const gop=(op,extra={})=>post('/api/git/op',{op,repo:G.repo,...extra});
 function stLetter(f){const c=f.untracked?'?':(f.staged?f.x:f.y);return c==='?'?'Q':c==='R'?'M':c}
 async function gitLoad(quiet){
-  try{G.info=await gget('status');if(!G.repo)G.repo=G.info.repo;gitSummary();if(!$('#p_git').hidden&&!$('#p_git').classList.contains('min')&&!G.busy)gitRender()}
+  const want=G.repo;                                            /* an answer for a repository you have since left must not replace the one on screen */
+  try{const inf=await gget('status');if(want&&G.repo!==want)return;G.info=inf;if(!G.repo)G.repo=G.info.repo;gitSummary();if(!$('#p_git').hidden&&!$('#p_git').classList.contains('min')&&!G.busy)gitRender()}
   catch(e){if(!quiet)$('#pg_body').innerHTML='<div class="wdr bad">'+esc(e.message)+'</div>'}}
 function gitSummary(){const i=G.info;if(!i)return;const n=i.n_files||0;
-  const txt=!i.installed?'Git is not installed':!i.is_repo?'This folder is not tracked by Git yet':`branch ${i.branch||'?'}${i.upstream?` · ${i.ahead} ahead, ${i.behind} behind`:' · no remote tracking'}${n?` · ${n} changed file${n>1?'s':''}`:' · no uncommitted changes'}`;
+  const txt=!i.installed?'Git is not installed':!i.is_repo?'This folder is not tracked by Git yet':`${i.kind==='runs'?'run record · ':''}branch ${i.branch||'?'}${i.upstream?` · ${i.ahead} ahead, ${i.behind} behind`:' · no remote tracking'}${n?` · ${n} changed file${n>1?'s':''}`:' · no uncommitted changes'}`;
   $('#gc_sum').textContent=txt;$('#pg_sum').textContent=i.is_repo?`${i.branch||''}${n?' · '+n+' changed':''}`:'';
   const b=$('#gc_badge');b.style.display=n?'':'none';b.textContent=n}
 function startGitPoll(){clearInterval(G.timer);G.timer=setInterval(()=>{
@@ -964,11 +994,13 @@ function startGitPoll(){clearInterval(G.timer);G.timer=setInterval(()=>{
   gitLoad(true)},8000)}
 function dline(l){const c=l.startsWith('+')&&!l.startsWith('+++')?'d-add':l.startsWith('-')&&!l.startsWith('---')?'d-del':l.startsWith('@@')?'d-hunk':'';return `<div class="${c}">${esc(l)||' '}</div>`}
 function diffHtml(t){return '<div class="diff">'+(t?t.split('\n').map(dline).join(''):'<div>(no differences to show)</div>')+'</div>'}
+/* a tab can be changed while its list is still loading: a late answer must not fail on an element that is gone */
+function gel(sel){return document.querySelector(sel)||{set innerHTML(v){},set textContent(v){},querySelectorAll(){return[]}}}
 function gitRender(){
   const b=$('#pg_body'),i=G.info;if(!i)return;
   const repoBar=`<div class="pick" style="margin-bottom:8px"><input type="text" id="g_repo" value="${esc(G.repo)}"><button class="sec" id="g_browse">Browse…</button><button class="sec" id="g_use">Open</button></div>`;
   if(!i.installed){b.innerHTML=repoBar+`<div class="wdr bad"><b>Git is not installed.</b> <button id="g_inst">Install Git</button></div>`;$('#g_inst').onclick=()=>{SU.sel.add('git');panelOpen('p_setup');loadSetup()};gitBind();return}
-  if(!i.is_repo){b.innerHTML=repoBar+`<div class="wdr"><b>This folder is not tracked by Git yet.</b><p class="mut">Starting tracking creates a hidden .git folder and adds a protective .gitignore, so run data, FASTQ/BAM files, spreadsheets, logs and credentials are never committed by accident.</p>
+  if(!i.is_repo){b.innerHTML=repoBar+`<div class="wdr"><b>This folder is not tracked by Git yet.</b>${i.kind==='runs'?`<p class="mut"><b>A run is tracked as a record.</b> Git keeps its settings (<code>params_used.json</code>), the run state, the stage plan, the tree and signal status tables, and the provenance of public records you fetched. It <b>never</b> keeps heavy files (BAM, SAM, CRAM, VCF, raw signal, anything over a few MB) or anything that can identify a person: FASTA and FASTQ files, alignments and trees (their names are sample IDs), metadata and sample sheets, sample tables, line lists and exports, reports, Nextflow's own reports, <code>work</code> folders or credentials. These are ignored by a protective <code>.gitignore</code>, and a commit that tries to include them is blocked.</p>`:`<p class="mut">Starting tracking creates a hidden .git folder and adds a protective .gitignore, so run data, FASTQ/BAM files, spreadsheets, logs and credentials are never committed by accident.</p>`}
      <label>First branch name</label><input type="text" id="g_branch" value="main" style="max-width:240px">
      <label class="opt" style="margin:8px 0"><input type="checkbox" id="g_first"><span>Also make a first commit of the current files</span></label>
      <button id="g_init">Start tracking with Git</button></div>
@@ -979,8 +1011,8 @@ function gitRender(){
     $('#g_clone').onclick=()=>gitJob('clone',{url:$('#g_url').value.trim(),dest:$('#g_dest').value.trim()});return}
   const staged=i.files.filter(f=>f.staged),uns=i.files.filter(f=>f.unstaged&&!f.untracked),unt=i.files.filter(f=>f.untracked);
   const needId=!i.user.name||!i.user.email;
-  const frow=(f,sec)=>`<div class="fl"><input type="checkbox" data-f="${esc(f.path)}" data-sec="${sec}" ${G.sel.has(sec+':'+f.path)?'checked':''}><span class="st ${stLetter(f)}">${stLetter(f)==='Q'?'?':stLetter(f)}</span><a data-d="${esc(f.path)}" data-staged="${sec==='s'?1:0}">${esc(f.path)}</a></div>`;
-  const tabs=['changes','history','branches','remote'].map(t=>`<button data-tab="${t}" class="${G.tab===t?'on':''}">${{changes:'Changes'+(i.n_files?' ('+i.n_files+')':''),history:'History',branches:'Branches',remote:'Remote'}[t]}</button>`).join('');
+  const frow=(f,sec)=>`<div class="fl"><input type="checkbox" data-f="${esc(f.path)}" data-sec="${sec}" ${G.sel.has(sec+':'+f.path)?'checked':''}><span class="st ${stLetter(f)}">${stLetter(f)==='Q'?'?':stLetter(f)}</span><a data-d="${esc(f.path)}" data-staged="${sec==='s'?1:0}" style="flex:1">${esc(f.path)}</a><span class="fa" data-dt="${esc(f.path)}" data-dts="${sec==='s'?1:0}" title="Open this file's changes in a tab">&#8599; tab</span></div>`;
+  const tabs=['changes','history','files','ignore','branches','remote'].map(t=>`<button data-tab="${t}" class="${G.tab===t?'on':''}">${{changes:'Changes'+(i.n_files?' ('+i.n_files+')':''),history:'History',files:'Files',ignore:'Ignore rules',branches:'Branches',remote:'Remote'}[t]}</button>`).join('');
   let body='';
   if(G.tab==='changes'){
     body=`${needId?`<div class="wdr bad"><b>Git needs to know who you are</b> (written into each commit)<div class="pick" style="margin-top:6px"><input type="text" id="g_name" placeholder="Your name" value="${esc(i.user.name)}"><input type="text" id="g_mail" placeholder="you@example.org" value="${esc(i.user.email)}"></div><button id="g_id" style="margin-top:6px">Save</button></div>`:''}
@@ -995,6 +1027,8 @@ function gitRender(){
      <div id="g_scan"></div><div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap"><button id="g_commit" ${staged.length&&!needId?'':'disabled'}>Commit ${staged.length?staged.length+' staged file'+(staged.length>1?'s':''):''}</button></div>
      <div id="g_override"></div>`}
   if(G.tab==='history')body='<div id="g_hist" class="mut">Loading…</div><div id="g_show"></div>';
+  if(G.tab==='files')body='<div id="g_files" class="mut">Loading…</div>';
+  if(G.tab==='ignore')body='<div id="g_ign" class="mut">Loading…</div>';
   if(G.tab==='branches')body='<div id="g_br" class="mut">Loading…</div>';
   if(G.tab==='remote'){
     const r=i.remotes[0];
@@ -1021,11 +1055,27 @@ function gitRender(){
     $('#g_msg').oninput=e=>G.msg=e.target.value;
     if(staged.length)gget('scan').then(j=>{if(!j.findings.length)return;$('#g_scan').innerHTML='<div class="wdr bad" style="margin-top:6px"><b>Check before committing</b><ul>'+j.findings.map(f=>`<li class="${f.level==='block'?'err':'warn'}"><b>${esc(f.path)}</b>: ${esc(f.why)}</li>`).join('')+'</ul></div>'}).catch(()=>{});
     $('#g_commit').onclick=()=>doCommit('');}
-  if(G.tab==='history')gget('log').then(j=>{$('#g_hist').innerHTML=j.log.map(c=>`<div class="fl"><code>${esc(c.short)}</code><a data-c="${esc(c.short)}" style="flex:1">${esc(c.subject)}</a><span class="mut">${esc(c.author)} · ${esc(c.when)}</span></div>`).join('')||'No commits yet.';
-    $('#g_hist').querySelectorAll('[data-c]').forEach(a=>a.onclick=async()=>{const t=await gget('show',{rev:a.dataset.c});$('#g_show').innerHTML=diffHtml(t.text)})}).catch(e=>$('#g_hist').textContent=e.message);
-  if(G.tab==='branches')gget('branches').then(j=>{$('#g_br').innerHTML=j.branches.map(x=>`<div class="fl"><b style="flex:1">${esc(x.name)}${x.current?' <span class="ok">(current)</span>':''}</b><span class="mut">${esc(x.upstream)}</span>${x.current?'':`<button class="sec" data-co="${esc(x.name)}">Switch</button>`}</div>`).join('')+
+  if(G.tab==='ignore')gget('ignore').then(j=>{
+    const w=ws=>ws.length?`<div class="wdr bad" style="margin:8px 0"><b>Careful</b><ul>${ws.map(x=>`<li>line ${x.line}: <code>${esc(x.rule)}</code> ${esc(x.why)}.</li>`).join('')}</ul></div>`:'';
+    gel('#g_ign').innerHTML=`<div class="mut" style="margin-bottom:8px">${j.kind==='runs'?'This run records only its own settings, so almost everything is ignored by default. Write <code>!path</code> to track one more file (for example <code>!results/12_surveillance/counts_state.tsv</code>), or any ordinary ignore rule. Your rules apply after the default allow-list and <b>before</b> the never-list, so nothing you write can let sequences, patient tables, heavy files or credentials in.':'Your own ignore rules, one per line (<code>#</code> starts a comment). They sit above GenoSuv\'s protective block, which cannot be edited here.'}</div>
+      <label for="g_ign_t"><b>Your rules</b> <span class="mut">(${esc(j.where)})</span></label>
+      <textarea id="g_ign_t" rows="10" spellcheck="false" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:12.5px/1.45 ui-monospace,Consolas,monospace">${esc(j.user)}</textarea>
+      <div id="g_ign_w">${w(j.warnings)}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button id="g_ign_s">Save rules</button><button class="sec" id="g_ign_r">Undo my edits</button></div>
+      <div class="gh2">Is a file ignored?</div><div class="pick"><input type="text" id="g_ign_p" placeholder="path inside this folder, for example reads/S1_R1.fastq.gz"><button class="sec" id="g_ign_c">Check</button></div><div id="g_ign_res" class="mut" style="margin-top:6px"></div>
+      <details style="margin-top:12px"><summary><b>GenoSuv's protective block</b> <span class="mut">(read-only; kept up to date by GenoSuv)</span></summary><pre class="tabpre" style="max-height:340px">${esc(j.managed||'(none yet: it is added when tracking starts)')}</pre></details>`;
+    const t=$('#g_ign_t');if(!t)return;
+    $('#g_ign_s').onclick=async()=>{try{const r=await post('/api/git/op',{op:'ignore_save',repo:G.repo,text:t.value});$('#g_ign_w').innerHTML=w(r.warnings);toast('Rules saved');gitLoad(true)}catch(e){toast(e.message)}};
+    $('#g_ign_r').onclick=()=>{t.value=j.user;toast('Back to the saved rules')};
+    const chk=async()=>{const q=$('#g_ign_p').value.trim();if(!q)return;try{const r=await gget('ignored',{path:q});
+      $('#g_ign_res').innerHTML=r.ignored?`<b>Ignored</b>${r.rule?` by <code>${esc(r.rule)}</code>`:''}${r.source?' ('+esc(r.source)+')':''}: Git will not track it.`:r.rule?`<b>Tracked</b>: <code>${esc(r.rule)}</code> allows it (${esc(r.source)}).`:'<b>Tracked</b>: no rule ignores it.'}catch(e){$('#g_ign_res').textContent=e.message}};
+    $('#g_ign_c').onclick=chk;$('#g_ign_p').onkeydown=e=>{if(e.key==='Enter')chk()}}).catch(e=>gel('#g_ign').textContent=e.message);
+  if(G.tab==='files')gget('files').then(j=>{gel('#g_files').innerHTML=(j.files.length?`<div class="mut" style="margin-bottom:6px">${j.total} file${j.total===1?'':'s'} tracked by Git${j.truncated?' (the first '+j.files.length+' are listed)':''}. Click one to read it in a tab.</div>`+j.files.map(f=>`<div class="fl"><a data-ft="${esc(f)}" style="flex:1">${esc(f)}</a></div>`).join(''):'Nothing is tracked yet: commit some files first.')}).catch(e=>gel('#g_files').textContent=e.message);
+  if(G.tab==='history')gget('log',{n:60}).then(j=>{gel('#g_hist').innerHTML=(j.log.length?HLEG:'')+j.log.map(c=>`<div class="fl" title="${esc(c.author)} <${esc(c.email||'')}> ${esc(c.date||'')}"><i class="hdot ${commitKind(c)}"></i><code>${esc(c.short)}</code><a data-c="${esc(c.short)}" style="flex:1">${esc(c.subject)}${(c.refs||[]).map(rtag).join('')}</a><span class="mut">${esc(c.author)} · ${esc(c.when)}</span><span class="fa" data-ct="${esc(c.hash)}" data-cs="${esc(c.subject)}" data-ch="${esc(c.short)}" title="Open this commit in a tab">&#8599; tab</span></div>`).join('')||'No commits yet.';
+    gel('#g_hist').querySelectorAll('[data-c]').forEach(a=>a.onclick=async()=>{const t=await gget('show',{rev:a.dataset.c});gel('#g_show').innerHTML=diffHtml(t.text)})}).catch(e=>gel('#g_hist').textContent=e.message);
+  if(G.tab==='branches')gget('branches').then(j=>{gel('#g_br').innerHTML=j.branches.map(x=>`<div class="fl"><b style="flex:1">${esc(x.name)}${x.current?' <span class="ok">(current)</span>':''}</b><span class="mut">${esc(x.upstream)}</span>${x.current?'':`<button class="sec" data-co="${esc(x.name)}">Switch</button>`}</div>`).join('')+
     `<div class="pick" style="margin-top:10px"><input type="text" id="g_nb" placeholder="new branch name"><button class="sec" id="g_mkb">Create and switch</button></div>`;
-    $('#g_br').querySelectorAll('[data-co]').forEach(x=>x.onclick=()=>gitAct(()=>gop('checkout',{name:x.dataset.co})));$('#g_mkb').onclick=()=>gitAct(()=>gop('branch_create',{name:$('#g_nb').value}))}).catch(e=>$('#g_br').textContent=e.message);
+    gel('#g_br').querySelectorAll('[data-co]').forEach(x=>x.onclick=()=>gitAct(()=>gop('checkout',{name:x.dataset.co})));$('#g_mkb').onclick=()=>gitAct(()=>gop('branch_create',{name:$('#g_nb').value}))}).catch(e=>gel('#g_br').textContent=e.message);
   if(G.tab==='remote'){
     const set=$('#g_rset');if(set)set.onclick=()=>gitAct(()=>gop('remote_set',{name:'origin',url:$('#g_rurl').value}));
     b.querySelectorAll('[data-rmr]').forEach(x=>x.onclick=()=>{if(confirm('Remove remote '+x.dataset.rmr+'?'))gitAct(()=>gop('remote_remove',{name:x.dataset.rmr}))});
@@ -1033,6 +1083,11 @@ function gitRender(){
     const pu=$('#g_push');if(pu)pu.onclick=()=>{const r=i.remotes[0];if(confirm(`Send ${i.ahead} commit(s) on '${i.branch}' to ${r.url} ?\n\nOnly committed files are sent. Check that nothing private is in them.`))gitJob('push',{confirm:true})};
     const li=$('#g_ghlogin');if(li){li.onclick=()=>gitJob('gh_login');$('#g_ghsetup').onclick=()=>gitJob('gh_setup_git');$('#g_ghcreate').onclick=()=>gitJob('gh_create',{name:$('#g_ghname').value.trim(),visibility:$('#g_ghvis').value})}
     const gi=$('#g_ghinst');if(gi)gi.onclick=e=>{e.preventDefault();SU.sel.add('gh');panelOpen('p_setup');loadSetup()}}}
+document.addEventListener('click',e=>{
+  const d=e.target.closest('[data-dt]'),c=e.target.closest('[data-ct]'),f=e.target.closest('[data-ft]');
+  if(d&&G.repo)openDoc({kind:'diff',path:d.dataset.dt,staged:d.dataset.dts==='1',repo:G.repo});
+  else if(c&&G.repo)openDoc({kind:'commit',rev:c.dataset.ct,subject:c.dataset.cs||'',short:c.dataset.ch||'',repo:G.repo});
+  else if(f&&G.repo)openDoc({kind:'file',path:f.dataset.ft,repo:G.repo})});
 function gitBind(){const r=$('#g_repo');if(!r)return;
   $('#g_browse').onclick=()=>pick('Choose the folder to track','dir',G.repo,p=>{r.value=p;useRepo()});$('#g_use').onclick=useRepo;r.onkeydown=e=>{if(e.key==='Enter')useRepo()}}
 async function useRepo(){const v=$('#g_repo').value.trim();if(!v)return;try{G.repo=v;await post('/api/git/op',{op:'repo_set',repo:v});G.sel.clear();G.tab='changes';await gitLoad()}catch(e){toast(e.message)}}
@@ -1255,10 +1310,109 @@ function subtitle(st,state,iss){
   return st.short}
 
 /* ---------- views and drawer ---------- */
-const VIEWS=['pipeline','runs','setup','bs','git','rep'];
-function showView(v){S.view=v;VIEWS.forEach(n=>{const e=$('#v_'+n);if(e)e.hidden=n!==v});
+/* ---------- document tabs: commits, changed files, tracked files and reports open as tabs next to the page you are on ---------- */
+const MT={tabs:[],active:'page',last:'pipeline'};
+try{const j=JSON.parse(sessionStorage.getItem('gs_tabs')||'[]');if(Array.isArray(j))MT.tabs=j.filter(t=>t&&t.id&&['commit','diff','file','report'].includes(t.kind)).slice(0,20)}catch(e){}
+function mtSave(){try{sessionStorage.setItem('gs_tabs',JSON.stringify(MT.tabs))}catch(e){}}
+function mtKey(t){return t.kind==='commit'?'commit|'+t.repo+'|'+t.rev:t.kind==='diff'?'diff|'+t.repo+'|'+t.path+'|'+(t.staged?1:0):t.kind==='file'?'file|'+(t.repo||'')+'|'+t.path:'report|'+t.path}
+function mtTitle(t){return t.kind==='commit'?(t.short||String(t.rev).slice(0,7))+(t.subject?' '+t.subject:''):t.kind==='diff'?(t.path.split('/').pop())+(t.staged?' (staged)':''):t.kind==='file'?t.path.split(/[\\/]/).pop():(t.name||'report')}
+function mtIcon(t){return t.kind==='commit'||t.kind==='diff'?'#i-git':t.kind==='report'?'#i-doc':/\.(tsv|csv)$/i.test(t.path)?'#i-list':'#i-files'}
+function renderTabs(){const bar=$('#mtabs');if(!bar)return;
+  if(!MT.tabs.length){bar.hidden=true;bar.innerHTML='';return}
+  bar.hidden=false;
+  const pg=document.querySelector('.navitem[data-view="'+MT.last+'"] b'),pgName=pg?pg.textContent:'Page';
+  bar.innerHTML=`<span class="mtab ${MT.active==='page'?'on':''}" data-mt="page" role="tab" tabindex="0" aria-selected="${MT.active==='page'}" title="Back to the page you were on"><svg class="ico"><use href="#i-left"/></svg><span>${esc(pgName)}</span></span>`
+   +MT.tabs.map(t=>`<span class="mtab ${MT.active===t.id?'on':''}" data-mt="${esc(t.id)}" role="tab" tabindex="0" aria-selected="${MT.active===t.id}" title="${esc(mtTitle(t))}"><svg class="ico"><use href="${mtIcon(t)}"/></svg><span>${esc(mtTitle(t))}</span><button class="x" data-mtx="${esc(t.id)}" aria-label="Close ${esc(mtTitle(t))}" title="Close (middle-click)">&times;</button></span>`).join('');
+  const on=bar.querySelector('.mtab.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'nearest'})}
+function openDoc(t){t.id=mtKey(t);
+  if(!MT.tabs.some(x=>x.id===t.id)){const at=MT.tabs.findIndex(x=>x.id===MT.active);MT.tabs.splice(at<0?MT.tabs.length:at+1,0,t);
+    while(MT.tabs.length>20){const j=MT.tabs.findIndex(x=>x.id!==t.id&&x.id!==MT.active);if(j<0)break;MT.tabs.splice(j,1)}}
+  mtSave();mtActivate(t.id)}
+function mtActivate(id){
+  if(id==='page'){MT.active='page';showView(MT.last||'pipeline');return}
+  const t=MT.tabs.find(x=>x.id===id);if(!t){MT.active='page';showView(MT.last||'pipeline');return}
+  MT.active=id;const was=S.view;showView('doc');MT.active=id;renderTabs();renderDoc(t);scrollTo({top:0})}
+function mtClose(id){const i=MT.tabs.findIndex(t=>t.id===id);if(i<0)return;MT.tabs.splice(i,1);mtSave();
+  if(MT.active===id){if(MT.tabs.length)mtActivate((MT.tabs[i]||MT.tabs[i-1]).id);else{MT.active='page';showView(MT.last||'pipeline')}}else renderTabs()}
+document.addEventListener('click',e=>{
+  const x=e.target.closest('[data-mtx]');if(x){e.stopPropagation();return mtClose(x.dataset.mtx)}
+  const t=e.target.closest('#mtabs [data-mt]');if(t)mtActivate(t.dataset.mt)});
+/* files in the working-folder tree open as tabs (Ctrl/Shift/middle-click still opens the browser's own tab); folders and the tab's own links are left alone */
+document.addEventListener('click',e=>{
+  const a=e.target.closest('#tree a[href^="/files/"]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.button!==0)return;
+  const href=a.getAttribute('href');if(href.endsWith('/'))return;
+  e.preventDefault();const path=decodeURIComponent(href.slice(7));openDoc({kind:'report',path,name:path.split('/').pop()})});
+document.addEventListener('auxclick',e=>{const t=e.target.closest('#mtabs [data-mt]');if(t&&e.button===1&&t.dataset.mt!=='page'){e.preventDefault();mtClose(t.dataset.mt)}});
+document.addEventListener('keydown',e=>{const t=e.target.closest&&e.target.closest('#mtabs [data-mt]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();mtActivate(t.dataset.mt)}});
+
+function diffTable(text){
+  if(!text||!text.trim())return '<div class="mut" style="padding:10px">(no textual difference)</div>';
+  let o=1,n=1;const rows=[];
+  for(const l of text.split('\n')){
+    const m=l.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    if(m){o=+m[1];n=+m[2];rows.push(`<tr class="hk"><td class="n"></td><td class="n"></td><td>${esc(l)}</td></tr>`);continue}
+    if(/^(diff --git|index |--- |\+\+\+ |new file|deleted file|similarity|rename |old mode|new mode|Binary|\\ No newline)/.test(l)){rows.push(`<tr class="meta"><td class="n"></td><td class="n"></td><td>${esc(l)}</td></tr>`);continue}
+    if(l.startsWith('+'))rows.push(`<tr class="ad"><td class="n"></td><td class="n">${n++}</td><td>${esc(l)}</td></tr>`);
+    else if(l.startsWith('-'))rows.push(`<tr class="dl"><td class="n">${o++}</td><td class="n"></td><td>${esc(l)}</td></tr>`);
+    else rows.push(`<tr><td class="n">${o++}</td><td class="n">${n++}</td><td>${esc(l)}</td></tr>`)}
+  if(rows.length&&rows[rows.length-1].includes('<td></td></tr>'))rows.pop();
+  return `<div class="diffv"><table>${rows.join('')}</table></div>`}
+const rtag=r=>{const k=/^HEAD/.test(r)?'head':/^tag:/.test(r)?'tag':/\//.test(r)?'remote':'';return `<span class="rtag ${k}">${esc(r.replace(/^HEAD -> /,'').replace(/^tag: /,'tag '))}</span>`};
+const commitKind=c=>c.head?'head':c.merge?'merge':(c.has_remote&&!c.pushed)?'local':c.has_remote?'pushed':'';
+const fmtBytes=n=>n==null?'':n<1024?n+' B':n<1048576?(n/1024).toFixed(0)+' KB':(n/1048576).toFixed(1)+' MB';
+const HLEG='<div class="hleg"><span><i class="hdot head"></i>where you are</span><span><i class="hdot pushed"></i>on the remote</span><span><i class="hdot local"></i>not pushed yet</span><span><i class="hdot merge"></i>merge</span></div>';
+
+async function renderDoc(t){
+  const box=$('#v_doc'),rq='repo='+encodeURIComponent(t.repo||'');
+  box.innerHTML='<div class="mut">Loading…</div>';
+  try{
+    if(t.kind==='file'){
+      const f=await api('/api/git/file?'+rq+'&path='+encodeURIComponent(t.path));
+      let body;
+      if(f.kind==='table'){const sep=/\.csv$/i.test(f.name)?',':'\t';
+        const rows=f.text.split('\n').filter(l=>l.length&&!l.startsWith('#')).map(l=>l.split(sep)),head=rows.shift()||[],shown=rows.slice(0,2000);
+        body=`<div class="tabtable"><table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${shown.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+         <p class="mut" style="font-size:12.5px">${rows.length} row${rows.length===1?'':'s'}${rows.length>shown.length?'; the first '+shown.length+' are shown':''}.</p>`}
+      else body=`<pre class="tabpre">${esc(f.text)}</pre>`;
+      box.innerHTML=`<div class="docbar"><h2>${esc(f.name)}</h2><span class="tag">${esc(fmtBytes(f.size))}${f.truncated?' · first 2 MB shown':''}</span><span class="sp"></span><button class="sec" id="fv_ref">Reload</button><button class="sec" id="fv_close">Close</button></div>
+       <div class="mut mono" style="font-size:12.5px;margin:0 0 8px;overflow-wrap:anywhere">${esc(f.path)}</div>${body}`;
+      $('#fv_ref').onclick=()=>renderDoc(t);$('#fv_close').onclick=()=>mtClose(t.id);return}
+    if(t.kind==='report'){
+      const url='/files/'+t.path.split('/').map(encodeURIComponent).join('/');
+      box.innerHTML=`<div class="docbar"><h2>${esc(t.name)}</h2><span class="tag">report</span><span class="sp"></span><button class="sec" id="rp_reload">Reload</button><a class="mut" href="${url}" target="_blank" rel="noopener" title="Open this report in your web browser">Open in browser</a><button class="sec" id="rp_close">Close</button></div>
+       <div class="mut mono" style="font-size:12.5px;margin:0 0 8px;overflow-wrap:anywhere">${esc(t.path)}</div><iframe class="repframe" id="rp_frame" src="${url}" title="${esc(t.name)}" referrerpolicy="no-referrer"></iframe>`;
+      $('#rp_reload').onclick=()=>{$('#rp_frame').src=url};$('#rp_close').onclick=()=>mtClose(t.id);return}
+    if(t.kind==='diff'){
+      const [d,fs]=await Promise.all([api('/api/git/diff?'+rq+'&path='+encodeURIComponent(t.path)+'&staged='+(t.staged?1:0)),api('/api/git/filestate?'+rq+'&path='+encodeURIComponent(t.path))]);
+      const where=fs.changed?(t.staged?'staged for the next commit':fs.untracked?'new file, not tracked yet':'changed, not staged'):'no longer changed (committed or reverted)';
+      box.innerHTML=`<div class="docbar"><h2>${esc(t.path)}</h2><span class="tag ${t.staged?'ok':'warn'}">${esc(where)}</span><span class="sp"></span>
+        ${fs.changed&&!t.staged?'<button class="sec" id="dv_stage">Stage</button>':''}${fs.changed&&t.staged?'<button class="sec" id="dv_unstage">Unstage</button>':''}<button class="sec" id="dv_ref">Refresh</button><button class="sec" id="dv_close">Close</button></div>
+       <div class="mut" style="font-size:12.5px;margin:0 0 8px;overflow-wrap:anywhere">${esc(t.repo)}</div>${diffTable(d.diff)}`;
+      const swap=async(op,staged)=>{try{await post('/api/git/op',{op,paths:[t.path],repo:t.repo});mtClose(t.id);openDoc({kind:'diff',path:t.path,staged,repo:t.repo});if(S.view==='git')gitLoad()}catch(e){toast(e.message)}};
+      if($('#dv_stage'))$('#dv_stage').onclick=()=>swap('stage',true);if($('#dv_unstage'))$('#dv_unstage').onclick=()=>swap('unstage',false);
+      $('#dv_ref').onclick=()=>renderDoc(t);$('#dv_close').onclick=()=>mtClose(t.id);return}
+    const c=await api('/api/git/commit?'+rq+'&rev='+encodeURIComponent(t.rev));
+    if(!t.subject){t.subject=c.subject;t.short=c.short;mtSave();renderTabs()}
+    const kind=c.parents.length>1?'merge':(!c.pushed?'local':'pushed'),word={merge:'merge commit',local:'not yet pushed',pushed:'pushed'}[kind];
+    const chunks=c.patch.split(/\n(?=diff --git )/).filter(x=>x.trim());
+    box.innerHTML=`<div class="docbar"><h2>${esc(c.subject)}</h2><span class="tag"><i class="hdot ${kind}"></i>&nbsp;${word}</span><span class="sp"></span>
+       <button class="sec" id="cm_copy">Copy ${esc(c.short)}</button><button class="sec" id="cm_close">Close</button></div>
+     <div class="card"><dl class="facts"><dt>Author</dt><dd>${esc(c.author)} &lt;${esc(c.email)}&gt;</dd><dt>Date</dt><dd>${esc(new Date(c.date).toLocaleString())} (${esc(c.when)})</dd>
+       <dt>Commit</dt><dd><code>${esc(c.hash)}</code></dd>
+       <dt>Parent${c.parents.length>1?'s':''}</dt><dd>${c.parents.map(p=>`<a href="#" data-oprev="${esc(p)}"><code>${esc(p.slice(0,7))}</code></a>`).join(' ')||'none (first commit)'}</dd>
+       ${c.refs.length?`<dt>On</dt><dd>${c.refs.map(rtag).join(' ')}</dd>`:''}</dl>
+       ${c.body?`<pre class="tabpre" style="margin-top:10px;max-height:200px">${esc(c.body)}</pre>`:''}</div>
+     <div class="card"><b>${c.files.length} file${c.files.length===1?'':'s'} changed</b><ul class="cfiles" style="margin-top:6px">${c.files.map((f,i)=>`<li data-cfi="${i}" title="${esc(f.from?f.from+' → '+f.path:f.path)}"><span class="st ${esc(f.status)}">${esc(f.status)}</span><code>${esc(f.path)}</code></li>`).join('')}</ul></div>
+     <div class="cpatch">${chunks.map((ch,i)=>{const m=ch.match(/^diff --git a\/(.*?) b\/(.*)$/m);return `<details open id="cfi_${i}"><summary>${esc(m?m[2]:'patch')}</summary>${diffTable(ch)}</details>`}).join('')}</div>`;
+    $('#cm_copy').onclick=()=>copyText(c.hash,'Commit id copied');$('#cm_close').onclick=()=>mtClose(t.id);
+    box.querySelectorAll('[data-oprev]').forEach(a=>a.onclick=e=>{e.preventDefault();openDoc({kind:'commit',rev:a.dataset.oprev,repo:t.repo})});
+    box.querySelectorAll('[data-cfi]').forEach(li=>li.onclick=()=>{const d=$('#cfi_'+li.dataset.cfi);if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})}});
+  }catch(e){box.innerHTML=`<div class="wdr bad"><b>${esc(e.message)}</b></div>`}}
+
+const VIEWS=['pipeline','runs','setup','bs','git','rep','doc'];
+function showView(v){S.view=v;if(v!=='doc'){MT.last=v;MT.active='page'}VIEWS.forEach(n=>{const e=$('#v_'+n);if(e)e.hidden=n!==v});
   document.querySelectorAll('.navitem').forEach(b=>b.setAttribute('aria-current',b.dataset.view===v?'page':'false'));
-  renderSteps();closeDrawer()}
+  renderSteps();closeDrawer();renderTabs()}
 function openDrawer(){document.body.classList.add('nav-open');$('#navtoggle').setAttribute('aria-expanded','true')}
 function closeDrawer(){document.body.classList.remove('nav-open');$('#navtoggle').setAttribute('aria-expanded','false')}
 $('#navtoggle').onclick=()=>document.body.classList.contains('nav-open')?closeDrawer():openDrawer();
@@ -1834,4 +1988,5 @@ $('#rp_run').onchange=e=>{RPT.run=e.target.value;RPT.sel='';loadReportList()};
 $('#rp_exp').onclick=e=>{const w=$('#rp').classList.toggle('wide');e.currentTarget.setAttribute('aria-pressed',String(w));e.currentTarget.textContent=w?'Shrink':'Expand'};
 $('#rp_tl').onclick=e=>{const hide=$('#rp').classList.toggle('nolist');e.currentTarget.setAttribute('aria-pressed',String(!hide))};
 setInterval(()=>{if(document.hidden)return;if(rpOpen())loadReportList(RPT.sel);else rpBadge()},15000);setTimeout(rpBadge,1500);
-</script></body></html>
+</script>
+<!--GENOSUV_HELP--></body></html>

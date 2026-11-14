@@ -972,6 +972,11 @@ def p_qc_fail(S):
 
 
 # ================================================================= optional-module cards
+# columns of module tables that carry sample identity: shown as anonymous labels; lab IDs are never shown
+_ID_COLS = {"sample", "sample_id", "id", "from", "to", "infector", "infectee", "source", "target", "case", "isolate", "contact", "pair_a", "pair_b", "sample_a", "sample_b", "a", "b"}
+_DROP_COLS = {"lab_id", "lab", "epid_number", "case_id", "name", "patient", "phone"}
+
+
 def _module(S, pid, title, folder, setting, tables, texts, cap, step):
     d = S.R.path(folder)
     if not d.is_dir() or not any(d.iterdir()):
@@ -981,8 +986,11 @@ def _module(S, pid, title, folder, setting, tables, texts, cap, step):
         for p in sorted(d.glob(pat))[:3]:
             rows = S.R.tsv(f"{folder}/{p.name}")
             if rows:
-                cols = list(rows[0])[:9]
-                files.append({"name": p.name, "columns": cols, "rows": [[r.get(c, "") for c in cols] for r in rows[:15]], "n_rows": len(rows)})
+                cols = [c for c in rows[0] if c.lower() not in _DROP_COLS][:9]
+                lab = S.R.labels
+                # a module table may name samples (links, decisions, scans): show the anonymous label, never the ID (unless show_ids was chosen)
+                cell = lambda c, v: (lab(v) if str(v) in lab.map else ("S???" if str(v).strip() else "")) if c.lower() in _ID_COLS else v
+                files.append({"name": p.name, "columns": cols, "rows": [[cell(c, r.get(c, "")) for c in cols] for r in rows[:15]], "n_rows": len(rows)})
     cav = []
     for pat in texts:
         for p in sorted(d.glob(pat))[:3]:

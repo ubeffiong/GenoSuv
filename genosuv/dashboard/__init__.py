@@ -73,7 +73,13 @@ def _selected(kind: str) -> list:
 def build(results_dir, kind: str = "lineage", run_dir=None, generated: str | None = None, **opts) -> dict:
     """The page payload: {schema, meta, packs: [pack...]}. `opts`: k, geo_level, show_ids (override params_used.json)."""
     R = Results(results_dir, run_dir, show_ids=opts.pop("show_ids", None), k=opts.pop("k", None), geo_level=opts.pop("geo_level", None))
-    packs = [PACKS[k](R, **opts) for k in _selected(kind)]
+    from . import interp
+    from .interp import provenance
+    provenance.start()                          # remember which files, columns and settings each panel used (for its interpretation card)
+    try:
+        packs = [PACKS[k](R, **opts) for k in _selected(kind)]
+    finally:
+        provenance.stop()
     prof = R.profile
     meta = {
         "run": str(R.params.get("run_id") or R.run.name),
@@ -82,7 +88,8 @@ def build(results_dir, kind: str = "lineage", run_dir=None, generated: str | Non
         "show_ids": R.show_ids, "params_hash": R.params_hash(), "versions": R.versions(), "banner": BANNER,
         "min_depth": int(common.num(R.params.get("min_depth")) or 10),
     }
-    return {"schema": common.SCHEMA, "meta": meta, "packs": packs, "_labels": R.labels}
+    page = {"schema": common.SCHEMA, "meta": meta, "packs": packs, "_labels": R.labels}
+    return interp.attach(page, R)
 
 
 def _page(payload: dict, kinds_: list) -> str:

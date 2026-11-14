@@ -1,0 +1,48 @@
+/* Help icons and the help popup. Uses the page's own colour tokens (see wizard.html :root) with safe fallbacks. Inlined into the page at serve time. */
+.gs-help-btn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;min-width:22px;padding:0;margin:0 0 0 8px;vertical-align:middle;
+  border:1px solid var(--line,#dde1e8);border-radius:50%;background:transparent;color:var(--mut,#5a6577);cursor:pointer;line-height:1;font:inherit}
+.gs-help-btn:hover{color:var(--brand,#14365d);border-color:var(--brand,#14365d);background:transparent}
+.gs-help-btn:focus-visible,.gs-help-open:focus-visible,#gs-help-dlg button:focus-visible,#gs-help-dlg input:focus-visible{outline:2px solid var(--brand,#14365d);outline-offset:2px}
+.gs-help-btn svg,.top .brand .gs-help-btn svg{width:14px;height:14px;color:inherit;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.gs-help-tab{margin:0 0 0 auto;align-self:center}
+/* the top bar is dark in both themes: light strokes there */
+header.top .gs-help-btn{padding:0;gap:0;width:22px;height:22px;max-width:none;display:inline-flex}
+#ch .gs-help-btn{padding:0;width:22px;height:22px;min-width:22px;border-radius:50%;display:inline-flex;margin-left:6px;color:#9fb0c6;border-color:#3a4a5e;background:transparent}
+#ch .gs-help-btn:hover{color:#fff;border-color:#9fb0c6;background:transparent}
+header.top .gs-help-btn,header.top .gs-help-open{color:#d6e0ee;border-color:rgba(255,255,255,.4)}header.top .gs-help-btn:hover,header.top .gs-help-open:hover{color:#fff;border-color:#fff}
+.gs-help-open{display:inline-flex;align-items:center;gap:6px}
+.gs-help-open svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:640px){.gs-help-open .gs-help-lbl{display:none}}
+
+#gs-help-dlg{width:min(680px,96vw);max-height:90vh;padding:0;border:0;border-radius:12px;background:var(--card,#fff);color:var(--fg,#1c2330);box-shadow:0 12px 50px #0007;overflow:hidden}
+#gs-help-dlg[open]{display:flex;flex-direction:column}
+#gs-help-dlg::backdrop{background:#0008}
+#gs-help-dlg .gh-hd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line,#dde1e8);flex:none}
+#gs-help-dlg .gh-hd h2{margin:0;font-size:17px;flex:1;line-height:1.3}
+#gs-help-dlg .gh-grp{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut,#5a6577)}
+#gs-help-dlg .gh-body{padding:14px 18px;overflow:auto;flex:1;min-height:80px;-webkit-overflow-scrolling:touch}
+#gs-help-dlg .gh-ft{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 18px;border-top:1px solid var(--line,#dde1e8);flex:none}
+#gs-help-dlg .gh-ft .gh-st{flex:1;color:var(--mut,#5a6577);font-size:13px;min-width:80px}
+#gs-help-dlg button{font:inherit;border-radius:7px;padding:7px 14px;cursor:pointer;border:1px solid var(--line,#dde1e8);background:transparent;color:var(--fg,#1c2330)}
+#gs-help-dlg button:hover{border-color:var(--brand,#14365d)}
+#gs-help-dlg .gh-x{padding:4px 10px}
+#gs-help-dlg .gh-sum{margin:0 0 10px;font-size:15px;line-height:1.5}
+#gs-help-dlg h3{margin:14px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut,#5a6577)}
+#gs-help-dlg ol,#gs-help-dlg ul{margin:4px 0 4px 20px;padding:0;line-height:1.5}
+#gs-help-dlg li{margin:2px 0}
+#gs-help-dlg .gh-warn{border-left:3px solid var(--warn,#9a6700);padding:2px 0 2px 12px;margin:4px 0}
+#gs-help-dlg .gh-warn ul{margin-left:16px;list-style:disc}
+#gs-help-dlg code{font:12.5px ui-monospace,Consolas,monospace;background:var(--bg,#f6f7f9);border:1px solid var(--line,#dde1e8);border-radius:4px;padding:0 4px}
+#gs-help-dlg .gh-rel{display:flex;gap:6px;flex-wrap:wrap}
+#gs-help-dlg .gh-rel button,#gs-help-dlg .gh-link{padding:3px 10px;font-size:13px}
+#gs-help-dlg .gh-link{border:0;background:none;color:var(--brand,#14365d);text-decoration:underline;padding:0;cursor:pointer}
+#gs-help-dlg input[type=search]{width:100%;padding:9px 10px;border:1px solid var(--line,#dde1e8);border-radius:7px;background:var(--bg,#f6f7f9);color:var(--fg,#1c2330);font:inherit}
+#gs-help-dlg .gh-list{list-style:none;margin:6px 0 0;padding:0}
+#gs-help-dlg .gh-list li{margin:0;border-bottom:1px solid var(--line,#dde1e8)}
+#gs-help-dlg .gh-list button{display:block;width:100%;text-align:left;border:0;border-radius:0;padding:9px 6px}
+#gs-help-dlg .gh-list button:hover{background:var(--bg,#f6f7f9)}
+#gs-help-dlg .gh-list b{display:block;font-size:14px}
+#gs-help-dlg .gh-list span{display:block;color:var(--mut,#5a6577);font-size:12.5px;margin-top:1px}
+#gs-help-dlg .gh-none{color:var(--mut,#5a6577);padding:12px 0}
+@media (max-width:420px){#gs-help-dlg{width:100vw;max-height:100vh;border-radius:0}#gs-help-dlg .gh-hd,#gs-help-dlg .gh-body,#gs-help-dlg .gh-ft{padding-left:12px;padding-right:12px}}
+@media print{.gs-help-btn,.gs-help-open,#gs-help-dlg{display:none!important}}
