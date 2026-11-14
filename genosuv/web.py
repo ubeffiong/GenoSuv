@@ -299,7 +299,19 @@ def job_json(job_id: str, runs: Path) -> dict | None:
             # when a poll succeeds freezes the moment one fails.
             "started": j["started"], "finished": j.get("finished"), "now": time.time(),
             "elapsed": int((j["finished"] if j.get("finished") else time.time()) - j["started"]), "report": rep,
-            "refs": str(refs) if refs.exists() else ""}
+            "refs": str(refs) if refs.exists() else "",
+            # where a "fetch by accession" / "fetch context" job left its files (the page offers them as the input)
+            "fetched": _fetched(run / "fetched"), "context": str(run / "context" / "context.fasta") if (run / "context" / "context.fasta").exists() else ""}
+
+
+def _fetched(d: Path) -> dict:
+    """What `genosuv fetch` wrote into d: {'input': folder, 'metadata': file, 'kind': 'fasta'|'fastq', 'n': samples} or {}."""
+    try:
+        prov = json.loads((d / "fetch.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    sub = "genomes" if prov.get("kind") == "fasta" else "reads"
+    return {"input": str(d / sub), "metadata": str(d / "metadata.tsv"), "kind": prov.get("kind"), "n": len(prov.get("items", [])), "warnings": prov.get("warnings", [])}
 
 
 PAGE_SRC = Path(__file__).parent / "data" / "wizard.html"

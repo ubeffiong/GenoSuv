@@ -193,6 +193,16 @@ def _attention(issues: list) -> dict:
                 [{"type": "list", "items": items}])
 
 
+def _same(a, b) -> bool:
+    """Equal as written, or equal as numbers (a default of 0 and a saved 0.0 are the same setting)."""
+    if str(a) == str(b):
+        return True
+    try:
+        return float(a) == float(b) and not isinstance(a, bool) and not isinstance(b, bool)
+    except (TypeError, ValueError):
+        return False
+
+
 def _settings(run: Path, issues: list) -> dict:
     P = _json(run / "params_used.json")
     if not P:
@@ -205,7 +215,7 @@ def _settings(run: Path, issues: list) -> dict:
     rows, changed = [], 0
     for k, v in P.items():
         d = default.get(k)
-        ch = d is not None and str(v) != str(d)
+        ch = d is not None and not _same(v, d)
         changed += ch
         rows.append([k, v if v != "" else "(blank)", d if d != "" else "(blank)", "changed" if ch else ""])
     rows.sort(key=lambda r: (r[3] == "", r[0]))

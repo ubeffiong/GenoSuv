@@ -27,7 +27,7 @@ packages = ["genosuv"]
 include-package-data = true
 
 [tool.setuptools.package-data]
-genosuv = ["data/*", "data/pathogens/*.json", "data/r/*", "data/dashboard/*"]
+genosuv = ["data/*", "data/pathogens/*.json", "data/r/*", "data/dashboard/*", "data/davt/*", "data/davt/schema/v1/*"]
 
 [tool.setuptools.data-files]
 "share/genosuv/workflows" = ["workflows/main.nf", "workflows/nextflow.config"]

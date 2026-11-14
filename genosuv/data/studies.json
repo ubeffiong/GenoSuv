@@ -1,0 +1,481 @@
+{
+ "version": 1,
+ "about": "Which stages of the pipeline run for a study. Read by genosuv/studies.py (the page and `genosuv plan`) and by workflows/lib/Stages.groovy (the workflow): one file, so they cannot disagree.",
+ "entries": {
+  "reads": {
+   "title": "Sequencing reads or a run folder",
+   "param": "run_dir or fastq_dir"
+  },
+  "genomes": {
+   "title": "Finished genomes (FASTA)",
+   "param": "fasta_dir"
+  },
+  "alignment": {
+   "title": "A ready alignment per segment",
+   "param": "alignment_dir"
+  },
+  "tree": {
+   "title": "A ready tree per segment",
+   "param": "tree_dir"
+  }
+ },
+ "stages": {
+  "qc": {
+   "title": "Genome quality check and reference screen",
+   "group": "genomes",
+   "needs": [],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment"
+   ],
+   "does": "Completeness and ambiguous bases per genome; which reference each genome is closest to. The gate that decides which genomes enter the tree."
+  },
+  "nextclade": {
+   "title": "Nextclade lineage calls",
+   "group": "genomes",
+   "needs": [
+    "qc"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment"
+   ],
+   "requires": "nextclade",
+   "does": "Clade or lineage calls from the pathogen's Nextclade dataset (downloaded for the run) or one you supply.",
+   "flag": "nextclade_auto"
+  },
+  "assays": {
+   "title": "Primer and probe mismatches",
+   "group": "genomes",
+   "needs": [
+    "qc"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment"
+   ],
+   "requires": "assays",
+   "does": "Mismatches of your PCR primers and probes against every genome. Needs an assay table."
+  },
+  "antigen": {
+   "title": "Gene of interest (antigen)",
+   "group": "genomes",
+   "needs": [
+    "qc"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment"
+   ],
+   "requires": "antigen",
+   "does": "Extracts the pathogen's gene of interest, lists substitutions, glycosylation sites and site-wise selection.",
+   "flag": "run_antigen"
+  },
+  "summary": {
+   "title": "Sample table",
+   "group": "genomes",
+   "needs": [
+    "qc"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree"
+   ],
+   "does": "Joins metadata with the genome results into the one sample table the later steps read."
+  },
+  "tree": {
+   "title": "Alignment and maximum-likelihood tree",
+   "group": "phylo",
+   "needs": [
+    "qc"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree"
+   ],
+   "does": "MAFFT alignment and IQ-TREE tree for each segment (skipped for the parts you supply ready-made)."
+  },
+  "clusters": {
+   "title": "SNP-distance clusters",
+   "group": "phylo",
+   "needs": [
+    "tree"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree*"
+   ],
+   "does": "Pairwise SNP distances and clusters from the alignment."
+  },
+  "signal": {
+   "title": "Temporal and spatial signal",
+   "group": "phylo",
+   "needs": [
+    "tree",
+    "summary"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree"
+   ],
+   "does": "Root-to-tip regression and place-on-tree checks: says whether a dated or phylogeographic analysis would mean anything."
+  },
+  "evolution": {
+   "title": "Diversity and recombination",
+   "group": "phylo",
+   "needs": [
+    "tree",
+    "summary"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree*"
+   ],
+   "does": "Nucleotide diversity, Tajima's D, recombination screen, segment discordance."
+  },
+  "conservation": {
+   "title": "Conservation (assay targets)",
+   "group": "phylo",
+   "needs": [
+    "tree"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree*"
+   ],
+   "does": "Site-wise conservation, for choosing PCR targets."
+  },
+  "auspice": {
+   "title": "Nextstrain (Auspice) export",
+   "group": "phylo",
+   "needs": [
+    "tree",
+    "summary"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree*"
+   ],
+   "does": "A file for Nextstrain's viewer."
+  },
+  "treetime": {
+   "title": "Time-scaled tree (TreeTime)",
+   "group": "phylo",
+   "needs": [
+    "tree",
+    "summary",
+    "signal"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree*"
+   ],
+   "flag": "run_treetime",
+   "does": "Dates the tree. Needs collection dates."
+  },
+  "phylogeo": {
+   "title": "Phylogeography",
+   "group": "phylo",
+   "needs": [
+    "tree",
+    "summary"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree"
+   ],
+   "flag": "run_phylogeo",
+   "does": "Movement between places along the tree."
+  },
+  "beast": {
+   "title": "BEAST skygrid",
+   "group": "phylo",
+   "needs": [
+    "tree",
+    "summary"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree*"
+   ],
+   "flag": "run_beast",
+   "does": "Population-size history with dated tips."
+  },
+  "transmission": {
+   "title": "Transmission trees",
+   "group": "phylo",
+   "needs": [
+    "tree",
+    "summary"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree*"
+   ],
+   "flag": "run_transmission",
+   "does": "Who-infected-whom with TransPhylo or outbreaker2."
+  },
+  "read_evidence": {
+   "title": "Negatives audit and within-host variants",
+   "group": "reads",
+   "needs": [
+    "summary"
+   ],
+   "entries": [
+    "reads"
+   ],
+   "does": "Was the virus missed in PCR-negatives? Within-host variants. Needs reads."
+  },
+  "denovo": {
+   "title": "De novo assembly",
+   "group": "reads",
+   "needs": [],
+   "entries": [
+    "reads"
+   ],
+   "flag": "run_denovo",
+   "does": "Assembles reads of divergent samples. Needs reads."
+  },
+  "epitope": {
+   "title": "Epitope and glycosylation prediction",
+   "group": "genomes",
+   "needs": [
+    "antigen"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment"
+   ],
+   "flag": "run_epitope",
+   "does": "MHC binding of the gene of interest."
+  },
+  "forecast": {
+   "title": "Lineage forecast",
+   "group": "outputs",
+   "needs": [
+    "summary"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree"
+   ],
+   "does": "Short-term lineage frequency forecast."
+  },
+  "surveillance": {
+   "title": "Surveillance tables",
+   "group": "outputs",
+   "needs": [
+    "summary"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree"
+   ],
+   "does": "Counts by place, sex, age, outcome and week."
+  },
+  "epi_models": {
+   "title": "Case-count models",
+   "group": "outputs",
+   "needs": [
+    "summary"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree"
+   ],
+   "flag": "run_epi_models",
+   "does": "Rt, nowcast, unusual-week signals, SEIR scenarios from case counts."
+  },
+  "report": {
+   "title": "HTML report",
+   "group": "outputs",
+   "needs": [
+    "summary"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree"
+   ],
+   "does": "The run report."
+  },
+  "export": {
+   "title": "Line-list and public-release exports",
+   "group": "outputs",
+   "needs": [
+    "summary"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree"
+   ],
+   "does": "SORMAS/DHIS2 line list and a privacy-minimised public file."
+  },
+  "dashboard": {
+   "title": "Analytical dashboard",
+   "group": "outputs",
+   "needs": [
+    "summary",
+    "surveillance",
+    "report",
+    "export"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree"
+   ],
+   "flag": "run_dashboard",
+   "flag_default": true,
+   "does": "A single page of the results."
+  },
+  "quarto": {
+   "title": "Quarto report",
+   "group": "outputs",
+   "needs": [
+    "summary",
+    "surveillance",
+    "report",
+    "export"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree"
+   ],
+   "flag": "run_quarto",
+   "does": "Report as HTML or Word."
+  },
+  "submission": {
+   "title": "ENA / Pathoplexus package",
+   "group": "outputs",
+   "needs": [
+    "summary",
+    "surveillance",
+    "report",
+    "export"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment"
+   ],
+   "flag": "run_submission",
+   "does": "Files for the sequence repositories. Needs genomes."
+  }
+ },
+ "studies": {
+  "full": {
+   "title": "Everything",
+   "select": "all",
+   "summary": "Every step the input and the pathogen allow, plus the optional modules you switched on.",
+   "optional": "all"
+  },
+  "phylo": {
+   "title": "Phylogenetics only",
+   "select": [
+    "tree",
+    "clusters",
+    "signal",
+    "evolution",
+    "conservation",
+    "auspice"
+   ],
+   "set": {
+    "tree_min_samples": 3,
+    "require_tree": true
+   },
+   "summary": "Alignment, tree, clusters, signal checks and diversity. Quality check and the sample table are added because the tree needs them; nothing else runs. Switch on TreeTime, phylogeography, BEAST or transmission trees for more.",
+   "optional": [
+    "treetime",
+    "phylogeo",
+    "beast",
+    "transmission"
+   ]
+  },
+  "typing": {
+   "title": "Lineage typing only",
+   "select": [
+    "nextclade"
+   ],
+   "summary": "Genome quality check, reference screen and Nextclade calls."
+  },
+  "genome_qc": {
+   "title": "Genome quality check only",
+   "select": [
+    "qc"
+   ],
+   "summary": "Completeness and ambiguous bases per genome, and the closest reference."
+  },
+  "antigen": {
+   "title": "Gene of interest only",
+   "select": [
+    "antigen"
+   ],
+   "summary": "Substitutions, glycosylation and selection in the pathogen's gene of interest.",
+   "optional": [
+    "epitope"
+   ]
+  },
+  "assays": {
+   "title": "Primer and probe check only",
+   "select": [
+    "assays"
+   ],
+   "summary": "Mismatches of your assays against the genomes."
+  },
+  "surveillance": {
+   "title": "Surveillance tables and reports",
+   "select": [
+    "surveillance",
+    "forecast",
+    "report",
+    "export",
+    "dashboard"
+   ],
+   "summary": "Counts, report, exports and dashboard from the genome results and metadata.",
+   "optional": [
+    "epi_models",
+    "quarto"
+   ]
+  }
+ }
+}

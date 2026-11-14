@@ -165,8 +165,10 @@ process PHYLO_SIGNAL {
     # must be visible as missing, not as an absent finding.
     note () { printf '%s\\t%s\\t%s\\t%s\\n' "\$1" "\$2" "\$3" "\$4" >> phylo_signal_status.tsv; }
 
-    for A in ${alignments}; do
-      SEG=\$(basename \$A .aln.fasta)
+    # segments come from the trees and the alignments (a tree given without an alignment still gets its clock check)
+    SEGS=\$( (for f in ${alignments}; do basename \$f .aln.fasta; done; for f in ${trees}; do basename \$f .treefile; done) | grep -v NO_FILE | sort -u )
+    for SEG in \$SEGS; do
+      A=\$SEG.aln.fasta
       if [ -f \$SEG.treefile ]; then
         if genosuv clock-signal \$SEG.treefile --table ${table} --outdir clock_\$SEG \\
              --date-column ${params.date_column} --permutations ${params.clock_permutations} \\
@@ -177,6 +179,11 @@ process PHYLO_SIGNAL {
         fi
       else
         note "\$SEG" clock-signal NO_TREE "no tree was built for this segment"
+      fi
+      if [ ! -f \$A ]; then
+        note "\$SEG" mantel NO_ALIGNMENT "no alignment was given for this segment"
+        note "\$SEG" onset-intervals NO_ALIGNMENT "no alignment was given for this segment"
+        continue
       fi
       if genosuv mantel \$A --table ${table} --against place --place ${params.geo_level} ${crd} \\
            --permutations ${params.mantel_permutations} --out mantel_\$SEG.json > mantel_\$SEG.log 2>&1; then

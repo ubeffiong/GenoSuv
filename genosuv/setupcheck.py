@@ -137,7 +137,7 @@ def _params(cfg: dict, user_defaults, out: _Findings) -> dict:
 # ---------------------------------------------------------------- input data
 def _resolve_type(cfg: dict, out: _Findings) -> str:
     t = (cfg.get("input_type") or "bcl").strip()
-    if t in ("bcl", "fastq", "fasta"):
+    if t in ("bcl", "fastq", "fasta", "alignment", "tree"):
         return t
     if t == "auto":
         src = (cfg.get("input_path") or cfg.get("run_dir") or "").strip()
@@ -217,6 +217,35 @@ def _bcl_run(cfg: dict, mode: str, out: _Findings) -> dict:
             out.warn("data", "run_not_marked_complete", "RTAComplete.txt is missing: the sequencer may not have finished writing this run.",
                      "Wait for the run to finish, or ignore this if the run was copied without that file.")
     return info
+
+
+def _study_files(cfg: dict, itype: str, out: _Findings) -> dict:
+    """A ready alignment or tree: the same checks the workflow makes, run here so a bad file is found before the run starts."""
+    src = (cfg.get("input_path") or "").strip()
+    if not src:
+        out.err("data", "no_input_path", f"Choose your {itype} file or the folder that holds one per segment.", field="input_path")
+        return {}
+    if not Path(src).exists():
+        out.err("data", "input_missing", f"Not found: {_short(src)}", "Check the path, and that the drive is connected.", field="input_path")
+        return {}
+    import tempfile
+
+    from . import studyio
+    pr = _profile(cfg.get("params") or {})
+    from . import pathogens
+    prev = pathogens._ACTIVE["id"]
+    pathogens.set_active(pr.id)
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            res = studyio.import_study(td, alignment_dir=src if itype == "alignment" else None, tree_dir=src if itype == "tree" else None)
+    except studyio.StudyInputError as e:
+        out.err("data", "study_input", str(e), "Fix the file, or give the genomes instead and let the pipeline align them.", field="input_path")
+        return {"ids": []}
+    finally:
+        pathogens._ACTIVE["id"] = prev
+    for w in res["warnings"][:6]:
+        out.warn("data", "input_warning", str(w))
+    return {"ids": [r["sample"] for r in res["rows"] if r["kind"] == "genomes"], "n": res["samples"]}
 
 
 def _reads_or_genomes(cfg: dict, itype: str, out: _Findings) -> dict:
@@ -468,10 +497,15 @@ def _profile(P: dict):
         return pathogens.load(pathogens.DEFAULT)
 
 
-def _refs(cfg: dict, mode: str, P: dict, out: _Findings):
+def _refs(cfg: dict, mode: str, P: dict, *rest):
+    """rest = ([itype,] findings): the findings collector is last, as _guard expects; the input type is optional (default: a sequencing run)."""
+    out, itype = rest[-1], (rest[0] if len(rest) > 1 else "bcl")
     prof = _profile(P or {})
     refs = (cfg.get("refs") or "").strip()
     if mode == "check":
+        return
+    if not refs and itype in ("fasta", "alignment", "tree"):
+        out.info("refs", "no_refs_ok", "No reference panel: the closest-reference screen is skipped (the tree does not need one). Add a panel to get it.", field="refs")
         return
     if not refs:
         out.err("refs", "no_refs", f"Choose or download a reference panel (the {prof.get('short') if prof.id != 'other' else ''} references the reads are mapped to).".replace("  ", " "), field="refs")
@@ -536,21 +570,21 @@ def _pathogen_notes(cfg: dict, P: dict, itype: str, mode: str, out: _Findings):
         out.info("pathogen", "recombination", f"{prof.name} recombines: one tree can mislead for recombinant genomes.")
     if fl.get("reassortment") and prof.multi_segment:
         out.info("pathogen", "reassortment", f"The segments of {prof.name} reassort: each segment is analysed on its own, and their trees may differ.")
-    if prof.target_regions and itype != "fasta":
+    if prof.target_regions and itype in ("bcl", "fastq"):
         out.info("pathogen", "target_regions", f"Samples that cover only the {' or '.join(r['name'] for r in prof.target_regions)} region are scored as REGION_ONLY, "
                  "not as failed genomes" + (" and typed with the region's Nextclade dataset when Nextclade download is on." if prof.region_datasets() else "."))
-    if str(prof.get("topology") or "").startswith("circular") and itype != "fasta":
+    if str(prof.get("topology") or "").startswith("circular") and itype in ("bcl", "fastq"):
         out.info("pathogen", "circular", f"The {prof.name} genome is circular: reads that span the origin map in two pieces on a linear reference, so the ends have lower depth.")
     if not re.match(r"(?i)^run on real data", prof.status):
         out.info("pathogen", "pathogen_unvalidated", f"{prof.name}: " + prof.status, "Run it on a small public dataset and check the genomes, lineages and tree before relying on results.")
-    if itype != "fasta" and (prof.get("amplicon") or {}).get("typical") and not str(P.get("primer_bed") or "").strip():
+    if itype in ("bcl", "fastq") and (prof.get("amplicon") or {}).get("typical") and not str(P.get("primer_bed") or "").strip():
         out.info("consensus", "amplicon_no_primers", f"{prof.name} is often sequenced with tiled amplicons, but no primer scheme is set. "
                  "If your reads are amplicons, primer-derived bases can hide real variants.", "Set the primer BED in the mapping step, or ignore this for capture or metagenomic libraries.", field="primer_bed")
 
 
 def _primer_bed(cfg: dict, P: dict, itype: str, mode: str, out: _Findings):
     path = str(P.get("primer_bed") or "").strip()
-    if not path or itype == "fasta" or mode == "check":
+    if not path or itype not in ("bcl", "fastq") or mode == "check":
         return
     p = Path(path)
     if not p.is_file():
@@ -589,7 +623,7 @@ def _primer_bed(cfg: dict, P: dict, itype: str, mode: str, out: _Findings):
 
 def _tool_settings(cfg: dict, P: dict, itype: str, mode: str, out: _Findings):
     """Settings that are each valid alone but wrong together. Ranges and lists are already checked per setting."""
-    if itype == "fasta" or mode == "check":
+    if itype not in ("bcl", "fastq") or mode == "check":
         return
     if P.get("fastp_adapters") == "custom" and not str(P.get("fastp_adapter_seq") or "").strip():
         out.err("qc", "adapter_missing", "Adapter trimming is set to 'custom' but no adapter sequence is given.",
@@ -940,7 +974,7 @@ def check(cfg: dict, runs_dir, *, user_defaults=None, running=(), env=None, deep
         _guard("The splitting settings", "demux", _demux, cfg, P, mode, run, out)
         _guard("The disk space", "run", _space, cfg, P, mode, run, runs_dir, out)
     else:
-        man = _guard("The input files", "data", _reads_or_genomes, cfg, itype, out) or {}
+        man = _guard("The input files", "data", _study_files if itype in ("alignment", "tree") else _reads_or_genomes, cfg, itype, out) or {}
         sample_ids = man.get("ids", [])
         if (cfg.get("metadata") or "").strip():
             recs = _guard("The sample table", "sheet", _metadata, cfg, itype, mode, sample_ids, out) or []
@@ -949,7 +983,7 @@ def check(cfg: dict, runs_dir, *, user_defaults=None, running=(), env=None, deep
                 cw = crosswalk.build(sample_ids, recs)
                 if not sum(1 for r in cw["rows"] if r.get("lab_id")):
                     out.warn("sheet", "no_id_match", "None of the sample names match the table's sample-id column: no sample will get its clinical data.", field="metadata")
-    _guard("The reference panel", "refs", _refs, cfg, mode, P, out)
+    _guard("The reference panel", "refs", _refs, cfg, mode, P, itype, out)
     _guard("The pathogen", "pathogen", _pathogen_notes, cfg, P, itype, mode, out)
     _guard("The primer scheme", "consensus", _primer_bed, cfg, P, itype, mode, out)
     _guard("The tool settings", "run", _tool_settings, cfg, P, itype, mode, out)

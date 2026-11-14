@@ -1,0 +1,76 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicContactLinkConcordance.json",
+ "title": "GenomicContactLinkConcordance",
+ "description": "Case-level genomic-versus-contact comparison for pairs. RESERVED: no rows until a contact extract is supplied. Secure side only.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "PairKeyA": {
+   "type": "string",
+   "description": "EpidNumber or anonymous sample label of the first case."
+  },
+  "PairKeyB": {
+   "type": "string",
+   "description": "EpidNumber or anonymous sample label of the second case."
+  },
+  "PairKeyKind": {
+   "type": "string",
+   "description": "What the keys are.",
+   "enum": [
+    "EpidNumber",
+    "CaseId",
+    "SampleRef"
+   ]
+  },
+  "Segment": {
+   "type": "string",
+   "description": "Genome segment the distance comes from."
+  },
+  "SnpDistance": {
+   "type": "integer",
+   "description": "SNP distance between the two genomes."
+  },
+  "DaysApart": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Days between the two collection (or onset) dates."
+  },
+  "ContactLinked": {
+   "type": [
+    "boolean",
+    "null"
+   ],
+   "description": "True when SORMAS records a contact link between the two cases; null when unknown."
+  },
+  "ContactCategory": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Contact category as recorded in SORMAS (placeholder field)."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "PairKeyA",
+  "PairKeyB",
+  "PairKeyKind",
+  "Segment",
+  "SnpDistance",
+  "DaysApart",
+  "ContactLinked",
+  "ContactCategory"
+ ],
+ "additionalProperties": true
+}

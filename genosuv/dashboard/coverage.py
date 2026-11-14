@@ -758,7 +758,7 @@ def p_flags_table(Cv):
     rows = [[g["group"], g["n"]] + [f"{g['flags'][r['id']]} ({g['evidence'][r['id']]})" for r in rules] for g in groups]
     t = Cv.t
     desc = " | ".join(f"{r['label']}: " + r["rule"].format(contact_subs=t["contact_subs"], group_share=t["group_share"], min_identity=t["min_identity"]) for r in rules)
-    return ok(pid, title, cap, type="table", table=table_of(cols, rows), note="Rules: " + desc + ". A flag is a prompt to test in the laboratory; it is not a finding about protection.")
+    return ok(pid, title, cap, type="table", table=table_of(cols, rows), note="Rules: " + desc + ". A flag is a prompt to test in the laboratory; it is not a finding about efficacy.")
 
 
 def p_missing(Cv):

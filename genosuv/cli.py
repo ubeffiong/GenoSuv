@@ -157,7 +157,8 @@ def cmd_tree_input(a):
     it as 'the phylogeny of this run' is the single most dangerous false result this pipeline
     can produce, so it is refused rather than produced."""
     g = _load_all_fasta(a.genomes)
-    refs = read_fasta(a.refs) if a.refs else {}
+    refs = read_fasta(a.refs) if a.refs and Path(a.refs).name != "NO_FILE" else {}
+    ctx = read_fasta(a.context) if getattr(a, "context", None) and Path(a.context).name != "NO_FILE" and Path(a.context).stat().st_size else {}
     out = _out(a)
     status = []
     for seg in pathogens.active().segment_ids:
@@ -176,10 +177,16 @@ def cmd_tree_input(a):
                 ctx = dict(sorted(ctx.items())[:a.max_refs])
             d.update(ctx)
             n_ref = len(ctx)
+        n_ctx = 0
+        if ctx:
+            c_seg = {k: v for k, v in ctx.items() if str(k).upper().endswith("|" + seg)}
+            d.update(c_seg)
+            n_ctx = len(c_seg)
         write_fasta(d, out / f"{seg}.fasta")
-        status.append({"segment": seg, "built": 1, "samples": len(samples), "references": n_ref,
-                       "reason": "context references included (tips marked by a 3-field id)" if n_ref
-                                 else "samples only"})
+        why = "context references included (tips marked by a 3-field id)" if n_ref else "samples only"
+        if n_ctx:
+            why = (why if n_ref else "samples") + f" + {n_ctx} public context genome(s) (never counted as samples)"
+        status.append({"segment": seg, "built": 1, "samples": len(samples), "references": n_ref + n_ctx, "reason": why})
     _w(status, out / "tree_input_status.tsv")
     for r in status:
         print(f"{r['segment']}: samples={r['samples']} refs={r['references']} built={r['built']} - {r['reason']}")
@@ -546,6 +553,7 @@ def main(argv=None):
     s.add_argument("--include-refs", dest="include_refs", action="store_true")
     s.add_argument("--no-include-refs", dest="include_refs", action="store_false")
     s.add_argument("--require-tree", action="store_true", help="exit non-zero if no segment could be built")
+    s.add_argument("--context", help="FASTA of context genomes (ids ACCESSION|context|SEG, from `genosuv context`): always added to the tree, never counted as samples")
     s.set_defaults(f=cmd_tree_input, include_refs=False)
 
     s = sp.add_parser("assays", help="primer/probe mismatch vs genomes")
@@ -747,7 +755,7 @@ def main(argv=None):
     from . import bsapps
     bsapps.register(sp)
     import importlib
-    for _m in ("cli_phylodyn", "cli_denovo", "cli_publish", "cli_epi", "cli_dashboard"):        # optional-module commands, one file each
+    for _m in ("cli_phylodyn", "cli_denovo", "cli_publish", "cli_epi", "cli_dashboard", "cli_study"):        # optional-module commands, one file each
         try:
             importlib.import_module(f"{__package__}.{_m}").register(sp)
         except ModuleNotFoundError as _e:

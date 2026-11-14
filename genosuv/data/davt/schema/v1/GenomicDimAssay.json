@@ -1,0 +1,48 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicDimAssay.json",
+ "title": "GenomicDimAssay",
+ "description": "Oligos of the user's diagnostic assays (identifiers only: never sequences).",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "AssayName": {
+   "type": "string",
+   "description": "Assay name from the user's assay table."
+  },
+  "OligoId": {
+   "type": "string",
+   "description": "Oligo identifier (for example F1, R1, P1)."
+  },
+  "OligoRole": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "F = forward primer, R = reverse primer, P = probe."
+  },
+  "TargetSegment": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Genome segment the oligo targets."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "AssayName",
+  "OligoId",
+  "OligoRole",
+  "TargetSegment"
+ ],
+ "additionalProperties": true
+}

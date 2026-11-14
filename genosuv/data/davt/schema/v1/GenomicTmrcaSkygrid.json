@@ -1,0 +1,84 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicTmrcaSkygrid.json",
+ "title": "GenomicTmrcaSkygrid",
+ "description": "Dated-tree results from BEAST when it was run: root date, clock rate and the skygrid trajectory.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Segment": {
+   "type": "string",
+   "description": "Genome segment."
+  },
+  "Kind": {
+   "type": "string",
+   "description": "tmrca_year, clock_rate or skygrid_popsize.",
+   "enum": [
+    "tmrca_year",
+    "clock_rate",
+    "skygrid_popsize"
+   ]
+  },
+  "TimePoint": {
+   "type": "string",
+   "description": "For skygrid_popsize the epoch (calendar year start); 'ALL' otherwise."
+  },
+  "Estimate": {
+   "type": "number",
+   "description": "Posterior median (calendar year, substitutions/site/year, or effective population size x generation time)."
+  },
+  "Lo95": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Lower 95% highest posterior density bound."
+  },
+  "Hi95": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Upper 95% highest posterior density bound."
+  },
+  "Ess": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Effective sample size of the estimate."
+  },
+  "Converged": {
+   "type": "boolean",
+   "description": "False when ESS is below 200: do not interpret."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Segment",
+  "Kind",
+  "TimePoint",
+  "Estimate",
+  "Lo95",
+  "Hi95",
+  "Ess",
+  "Converged",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

@@ -1,0 +1,66 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicDataQualityChecks.json",
+ "title": "GenomicDataQualityChecks",
+ "description": "Every reconciliation check the exporter ran on this payload.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "CheckId": {
+   "type": "string",
+   "description": "Stable id of the check."
+  },
+  "Description": {
+   "type": "string",
+   "description": "What the check asserts."
+  },
+  "TableName": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Table checked."
+  },
+  "Result": {
+   "type": "string",
+   "description": "pass, fail or skipped.",
+   "enum": [
+    "pass",
+    "fail",
+    "skipped"
+   ]
+  },
+  "Observed": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Observed value (text)."
+  },
+  "Expected": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Expected value or rule (text)."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "CheckId",
+  "Description",
+  "TableName",
+  "Result",
+  "Observed",
+  "Expected"
+ ],
+ "additionalProperties": true
+}

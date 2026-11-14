@@ -25,7 +25,8 @@ PHASES = [
     ("outputs", "Results"),
 ]
 
-ALL = ["bcl", "fastq", "fasta"]
+ALL = ["bcl", "fastq", "fasta", "alignment", "tree"]
+GENOMES = ["bcl", "fastq", "fasta", "alignment"]      # steps that need sequences (a tree given on its own has none)
 READS = ["bcl", "fastq"]
 EVERY_MODE = ["check", "pilot", "full"]
 RUNS = ["pilot", "full"]
@@ -92,7 +93,7 @@ STEPS: list[dict] = [
               "with unresolved variants, are N - never the reference base.",
          needs=["FASTQ reads", "The reference panel"],
          makes=["04_consensus: consensus FASTA, BAM, coverage and mapping statistics"]),
-    dict(id="qcgenome", phase="genomes", title="Genome QC & lineage", optional=False, applies=ALL, modes=RUNS, widget=None, params=[],
+    dict(id="qcgenome", phase="genomes", title="Genome QC & lineage", optional=False, applies=GENOMES, modes=RUNS, widget=None, params=[],
          short="Completeness, PASS/PARTIAL/FAIL, nearest reference",
          does="Scores each genome's completeness per segment and assigns the nearest reference group. A genome that is too incomplete "
               "gets no label at all, and a group label is only called a lineage when the panel carries curated lineages.",
@@ -146,7 +147,7 @@ STEPS: list[dict] = [
               "into the tree, clusters or summary table. Placement works up to roughly 15-20% divergence from the panel.",
          needs=["Cleaned reads and the reference-based consensus", "SPAdes/MEGAHIT (the extras environment)"],
          makes=["25_denovo: decision for every sample, contigs, best contig per segment with length, identity and reference coverage, denovo_genomes.fasta"]),
-    dict(id="epitope", phase="modules", title="Epitope and glycosylation prediction", optional=True, applies=ALL, modes=RUNS, widget=None, params=[],
+    dict(id="epitope", phase="modules", title="Epitope and glycosylation prediction", optional=True, applies=GENOMES, modes=RUNS, widget=None, params=[],
          gate=dict(param="run_epitope", kind="bool"),
          short="Predicted T-cell epitope and sequon changes",
          does="Around every protein change in the gene of interest, predicts MHC class I binding of the reference and the sample peptide (binder loss, gain or "
@@ -167,14 +168,14 @@ STEPS: list[dict] = [
               "are placeholders: set them from local epidemiology.",
          needs=["Collection dates", "For TransPhylo: the time-scaled tree (switch on TreeTime)"],
          makes=["24_transmission: links with support, reproduction number (TransPhylo), caveat file, status table"]),
-    dict(id="assays", phase="modules", title="Diagnostic assay check", optional=True, applies=ALL, modes=RUNS, widget=None,
+    dict(id="assays", phase="modules", title="Diagnostic assay check", optional=True, applies=GENOMES, modes=RUNS, widget=None,
          params=["assays", "offtarget"], gate=dict(param="assays", kind="path"),
          short="Primer/probe mismatches",
          does="Scores primer and probe mismatches against each genome (3' mismatches weigh most) and compares them with Ct values. "
               "A mismatch is a hypothesis about a false negative, not proof.",
          needs=["A table of verified primer/probe sequences", "Optional: non-target genomes to check specificity"],
          makes=["09_assays: mismatch summary per genome and assay"]),
-    dict(id="gpc", phase="modules", title="Gene of interest: mutations, selection & structure", optional=True, applies=ALL, modes=RUNS, widget=None,
+    dict(id="gpc", phase="modules", title="Gene of interest: mutations, selection & structure", optional=True, applies=GENOMES, modes=RUNS, widget=None,
          params=["ref_gpc", "epitopes", "pdb_offset", "pdb_chain", "pdb_model"], gate=dict(param="ref_gpc", kind="path", also=["run_antigen"]),
          short="Mutations, glycosylation, selection",
          does="Extracts the pathogen's gene of interest (GPC for Lassa virus, the spike for SARS-CoV-2, and so on) from every genome, lists substitutions against "
@@ -182,7 +183,7 @@ STEPS: list[dict] = [
               "Epitope overlap needs your curated table.",
          needs=["A reference protein: your own, or the one in the pathogen profile", "Optional: curated epitope table"],
          makes=["10_gpc: mutations, glycosylation, selection tables and structure scripts"]),
-    dict(id="nextclade", phase="modules", title="Nextclade lineage calls", optional=True, applies=ALL, modes=RUNS, widget=None,
+    dict(id="nextclade", phase="modules", title="Nextclade lineage calls", optional=True, applies=GENOMES, modes=RUNS, widget=None,
          params=["nextclade_s", "nextclade_l"], gate=dict(param="nextclade_s", kind="path", also=["nextclade_l", "nextclade_dataset", "nextclade_auto"]),
          short="Authoritative clade assignment",
          does="Runs Nextclade with datasets you supply and uses its calls in the sample table. This is what turns nearest-reference "
@@ -208,7 +209,7 @@ STEPS: list[dict] = [
               "sample are summarised and small counts are masked. Exploratory, not validated; the report says so.",
          needs=["The finished results", "The quarto program (optional: the .qmd is written regardless)"],
          makes=["27_quarto: report.qmd, report.html, report.docx, figures"]),
-    dict(id="submission", phase="outputs", title="Submission package (ENA / Pathoplexus)", optional=True, applies=ALL, modes=RUNS, widget=None, params=[],
+    dict(id="submission", phase="outputs", title="Submission package (ENA / Pathoplexus)", optional=True, applies=GENOMES, modes=RUNS, widget=None, params=[],
          gate=dict(param="run_submission", kind="bool"), short="Files ready for upload (nothing is uploaded)",
          does="Builds one folder per repository from the anonymised public release only: metadata, FASTA of the segments that passed QC, ENA manifests, a "
               "plain-language validation report, a record of what was withheld and the upload steps. It never uploads and never handles credentials.",

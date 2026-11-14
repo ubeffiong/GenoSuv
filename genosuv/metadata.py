@@ -18,11 +18,11 @@ COLUMN_MAP = {
     "lab_id": [r"specimen id", r"^sample[_ ]?id$", r"^lab[_ ]?id$", r"^sample$", r"^sample[ _-]?(name|no|number)$", r"^specimen$", r"^isolate", r"^id$", r"^accession"],
     "age": [r"^age", r"\bage\b"],
     "sex": [r"^gender$", r"^sex$"],
-    "state": [r"^state$"],
+    "state": [r"^state$", r"^province$", r"^region$", r"^admin ?1$"],
     "lga": [r"^lga$"],
     "onset_date": [r"onset"],
     "hosp_date": [r"hospitali[sz]ation"],
-    "collection_date": [r"specimen collection", r"collection date", r"date collected", r"sampling date"],
+    "collection_date": [r"specimen collection", r"collection[ _-]?date", r"date[ _-]?collected", r"sampl(e|ing)[ _-]?date", r"^date$"],
     "ct_gpc": [r"ct.*gpc"],
     "ct_l": [r"ct.*\bl\b.*target", r"ct.*l target"],
     "conc": [r"^conc"],
@@ -102,6 +102,11 @@ def parse_date(v: str, notes: list | None = None, field: str = ""):
             return dt.datetime.strptime(v, fmt).date()
         except ValueError:
             pass
+    mm = re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])", v)
+    if mm:                                              # public sequence records often give only the month: use the middle of it, and say so
+        if notes is not None:
+            notes.append(f"{field or 'date'}: '{raw}' has month precision only; the 15th is used")
+        return dt.date(int(mm.group(1)), int(mm.group(2)), 15)
     if notes is not None:
         notes.append(f"{field or 'date'}: '{raw}' could not be read as a date and is blank in the output")
     return None

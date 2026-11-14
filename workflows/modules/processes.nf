@@ -425,8 +425,14 @@ process GENOME_QC {
     cat ${fastas} > all_consensus.fasta
     genosuv consensus-qc all_consensus.fasta --out consensus_qc.tsv \\
         --passed passed.fasta --segments-out segment_presence.tsv --region-out region_only.fasta
-    genosuv lineage all_consensus.fasta --refs ${refs} --out lineage_screen.tsv \\
-        --consensus-qc consensus_qc.tsv --min-completeness ${params.lineage_min_completeness}
+    if [ "${refs.name}" != 'NO_FILE' ]; then
+        genosuv lineage all_consensus.fasta --refs ${refs} --out lineage_screen.tsv \\
+            --consensus-qc consensus_qc.tsv --min-completeness ${params.lineage_min_completeness}
+    else
+        # no reference panel was given: the closest-reference screen is skipped, and the table says so instead of leaving a gap
+        printf 'genome\\tsegment\\tref_group\\tlineage\\tlabel_source\\tbest_ref\\tcontainment\\trunner_up_group\\tmargin\\tflag\\n' > lineage_screen.tsv
+        echo "NOTE: no reference panel (--refs): the closest-reference screen was skipped" >&2
+    fi
     touch passed.fasta region_only.fasta
     """
 }
@@ -482,6 +488,7 @@ process ALIGN_TREE {
     input:
     path passed
     path refs
+    path context           // public context genomes (ACCESSION|context|SEG) or NO_FILE: always added to the tree, never counted as samples
     output:
     path '*.aln.fasta', emit: alignments, optional: true
     path '*.treefile', optional: true, emit: trees
@@ -494,9 +501,10 @@ process ALIGN_TREE {
         def segs = Pathogen.segmentWords(params, workflow.projectDir)  // the pathogen's segments: S L for Lassa, G for a single-segment virus
     """
     set -euo pipefail
-    genosuv tree-input --genomes ${passed} --refs ${refs} --outdir . \\
+    genosuv tree-input --genomes ${passed} --refs ${refs} --outdir . ${context.name != 'NO_FILE' ? "--context ${context}" : ''} \\
         --min-samples ${params.tree_min_samples} --max-refs ${params.tree_max_refs} \\
-        ${Params.bool(params.include_refs_in_tree, false) ? '--include-refs' : '--no-include-refs'}
+        ${Params.bool(params.include_refs_in_tree, false) ? '--include-refs' : '--no-include-refs'} \\
+        ${Params.flag(params.require_tree, '--require-tree', false)}
     for SEG in ${segs}; do
       [ -s \$SEG.fasta ] || continue
       mafft ${ToolArgs.mafft(params)} --thread ${task.cpus} \$SEG.fasta > \$SEG.aln.fasta

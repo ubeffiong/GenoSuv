@@ -1,0 +1,74 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicDiversityByGroup.json",
+ "title": "GenomicDiversityByGroup",
+ "description": "Nucleotide diversity per group.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Segment": {
+   "type": "string",
+   "description": "Genome segment."
+  },
+  "GroupLabel": {
+   "type": "string",
+   "description": "ALL or group=value as written by the pipeline."
+  },
+  "NGenomes": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Genomes in the group."
+  },
+  "PiPerSite": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Nucleotide diversity per site."
+  },
+  "TajimasD": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Tajima's D (exploratory)."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Segment",
+  "GroupLabel",
+  "NGenomes",
+  "PiPerSite",
+  "TajimasD",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

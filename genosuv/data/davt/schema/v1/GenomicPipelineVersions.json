@@ -1,0 +1,42 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicPipelineVersions.json",
+ "title": "GenomicPipelineVersions",
+ "description": "Software and settings that produced the results.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Component": {
+   "type": "string",
+   "description": "Package, image or setting group."
+  },
+  "Version": {
+   "type": "string",
+   "description": "Version or value."
+  },
+  "Kind": {
+   "type": "string",
+   "description": "package | genosuv | params",
+   "enum": [
+    "package",
+    "genosuv",
+    "params"
+   ]
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Component",
+  "Version",
+  "Kind"
+ ],
+ "additionalProperties": true
+}

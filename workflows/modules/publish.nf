@@ -1,7 +1,7 @@
 // Optional publishing steps: a Quarto report and a one-step ENA / Pathoplexus submission package.
 // Both run LAST (after the results folders exist) and both are allowed to produce nothing: they never fail a run.
 // Neither uploads anything or touches credentials. Container: needs `quarto` for QUARTO_REPORT (see containers/env/publish.yml);
-// SUBMISSION_PACKAGE needs only genosuv itself.
+// SUBMISSION_PACKAGE needs only the GenoSuv package.
 
 // Quote one value for the shell (same rule as processes.nf; that helper is private to its file).
 def shq(Object v) {

@@ -1,0 +1,48 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicDimLab.json",
+ "title": "GenomicDimLab",
+ "description": "The sequencing laboratory that produced this run.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "LabKey": {
+   "type": "string",
+   "description": "Stable key (LAB01 when the name is not shared)."
+  },
+  "LabName": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Laboratory name from the lab_name setting, or a generic label."
+  },
+  "Role": {
+   "type": "string",
+   "description": "Role of the laboratory.",
+   "enum": [
+    "sequencing"
+   ]
+  },
+  "Anonymised": {
+   "type": "boolean",
+   "description": "True when the name was not supplied and a generic label is used."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "LabKey",
+  "LabName",
+  "Role",
+  "Anonymised"
+ ],
+ "additionalProperties": true
+}

@@ -1,0 +1,232 @@
+"""Fetch a chosen isolate by accession: a GenBank genome (MZ123456) or sequencing reads (SRR/ERR/DRR run, or a study/experiment that lists runs).
+
+    genosuv fetch MZ123456.1 OK123456.1            -> <outdir>/genomes/<id>.fasta + <outdir>/metadata.tsv   (use as --fasta_dir / --metadata)
+    genosuv fetch SRR1234567 --max-pairs 200000    -> <outdir>/reads/<id>_R1/_R2.fastq.gz + metadata.tsv    (use as --fastq_dir)
+
+Genomes come from NCBI Nucleotide, reads from ENA's mirror of the same runs (plain HTTP, no tool to install). What the submitter recorded
+(date, place, host, strain, organism) is written to metadata.tsv; `fetch.json` records where everything came from and when.
+The NCBI key (genosuv.ncbi) is used when one is set. Nothing patient-level is fetched: these are public records.
+"""
+from __future__ import annotations
+
+import csv
+import gzip
+import json
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from . import inputs, ncbi
+
+EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
+ENA = "https://www.ebi.ac.uk/ena/portal/api/"
+
+RX_RUN = re.compile(r"^[SED]RR\d{5,}$", re.I)
+RX_READ_GROUP = re.compile(r"^([SED]RX|[SED]RP|PRJ[NED][A-Z]\d+|[SED]RS|SAM[NED]A?\d+)\d*$", re.I)
+RX_NUC = re.compile(r"^(?:[A-Z]{1,2}_?\d{5,8}|[A-Z]{4,6}\d{8,12}|N[CGSTWZM]_\d{6,9})(?:\.\d+)?$", re.I)
+META_COLS = ["sample_id", "collection_date", "country", "state", "host", "strain", "organism", "accession", "source"]
+
+
+class FetchError(ValueError):
+    pass
+
+
+def classify(acc: str) -> str:
+    """'run' (sequencing run), 'group' (study/experiment/biosample listing runs), or 'genome' (GenBank nucleotide record)."""
+    a = (acc or "").strip()
+    if RX_RUN.match(a):
+        return "run"
+    if RX_READ_GROUP.match(a):
+        return "group"
+    if RX_NUC.match(a):
+        return "genome"
+    raise FetchError(f"'{acc}' is not an accession GenoSuv can fetch: use a GenBank nucleotide accession (MZ123456.1) or a sequencing run (SRR1234567, ERR..., DRR...)")
+
+
+def _get(url: str, timeout: int = 120, retries: int = 3) -> str:
+    last = None
+    for i in range(retries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(ncbi.sign(url), headers={"User-Agent": "genosuv"}), timeout=timeout) as r:
+                return r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            if e.code in (400, 404):
+                raise FetchError(f"not found at the archive ({e.code}): {url.split('?')[0].rsplit('/', 1)[-1]}") from e
+            last = e
+        except (urllib.error.URLError, OSError) as e:
+            last = e
+        time.sleep(2 * (i + 1))
+    raise FetchError(f"the archive could not be reached ({type(last).__name__}); try again, or download the file yourself")
+
+
+def _slug(s: str) -> str:
+    return inputs.sanitise_id(s.replace(".", "_"))
+
+
+# ---------------------------------------------------------------- genomes
+def _subname(rec: dict) -> dict:
+    return dict(zip(str(rec.get("subtype", "")).split("|"), str(rec.get("subname", "")).split("|")))
+
+
+def genome_record(acc: str, get=_get) -> dict:
+    """{'fasta', 'meta'} for one GenBank nucleotide accession. Raises FetchError for an unknown accession or an empty sequence."""
+    j = json.loads(get(EUTILS + "esummary.fcgi?db=nuccore&retmode=json&id=" + urllib.parse.quote(acc)))
+    res = j.get("result", {})
+    uids = res.get("uids") or []
+    if not uids:
+        raise FetchError(f"{acc}: no such record at NCBI Nucleotide")
+    r = res[uids[0]]
+    sub = _subname(r)
+    fa = get(EUTILS + "efetch.fcgi?db=nuccore&rettype=fasta&retmode=text&id=" + urllib.parse.quote(r.get("accessionversion") or acc))
+    seq = "".join(x.strip() for x in fa.splitlines() if x and not x.startswith(">")).upper()
+    if not seq:
+        raise FetchError(f"{acc}: NCBI returned no sequence")
+    country, _, place = (sub.get("country") or sub.get("geo_loc_name") or "").partition(":")
+    ver = r.get("accessionversion") or acc
+    return {"seq": seq, "meta": {"sample_id": _slug(ver), "collection_date": sub.get("collection_date", ""), "country": country.strip(),
+                                 "state": place.split(",")[0].strip(), "host": sub.get("host", ""), "strain": sub.get("strain") or sub.get("isolate") or "",
+                                 "organism": r.get("organism", ""), "accession": ver, "source": "NCBI Nucleotide", "taxid": str(r.get("taxid", "")), "length": len(seq)}}
+
+
+# ---------------------------------------------------------------- reads
+def run_files(run: str, get=_get) -> dict:
+    """{'run', 'layout', 'urls': [...], 'sample', 'biosample', 'read_count'} for one sequencing run, from ENA."""
+    q = {"result": "read_run", "query": f'run_accession="{run}"', "fields": "run_accession,fastq_ftp,library_layout,sample_accession,read_count,instrument_platform", "format": "json"}
+    d = json.loads(get(ENA + "search?" + urllib.parse.urlencode(q)) or "[]")
+    if not d:
+        raise FetchError(f"{run}: no such run at ENA (a run that is not public yet cannot be fetched)")
+    r = d[0]
+    urls = [u for u in str(r.get("fastq_ftp", "")).split(";") if u]
+    if not urls:
+        raise FetchError(f"{run}: the archive has no FASTQ files for this run (it may be long-read, restricted, or still processing)")
+    if str(r.get("instrument_platform", "")).upper() in ("OXFORD_NANOPORE", "PACBIO_SMRT"):
+        raise FetchError(f"{run}: this is a long-read run; GenoSuv's read pipeline is built for Illumina short reads")
+    return {"run": run, "layout": r.get("library_layout", ""), "urls": urls, "biosample": r.get("sample_accession", ""), "read_count": int(r.get("read_count") or 0)}
+
+
+def runs_in(group: str, get=_get) -> list:
+    q = {"accession": group, "result": "read_run", "fields": "run_accession,instrument_platform,library_strategy", "format": "json"}
+    d = json.loads(get(ENA + "filereport?" + urllib.parse.urlencode(q)) or "[]")
+    runs = [x["run_accession"] for x in d if x.get("run_accession")]
+    if not runs:
+        raise FetchError(f"{group}: no public sequencing runs were found under this accession")
+    return runs
+
+
+def download_fastq(url: str, dest: Path, max_reads: int = 0, opener=urllib.request.urlopen) -> int:
+    """Write a FASTQ from `url` as gzip; max_reads limits it to the first reads (both files of a pair take the same count, so they stay paired).
+    Returns the number of reads written. Retries a dropped connection."""
+    last = None
+    for i in range(4):
+        try:
+            n = 0
+            with opener("http://" + url if not url.startswith("http") else url, timeout=240) as r, gzip.GzipFile(fileobj=r) as g, gzip.open(dest, "wt") as out:
+                while not max_reads or n < max_reads:
+                    rec = [g.readline() for _ in range(4)]
+                    if not rec[3]:
+                        break
+                    out.write("".join(x.decode("ascii", "replace") for x in rec))
+                    n += 1
+            return n
+        except (OSError, EOFError) as e:
+            last = e
+            time.sleep(3 * (i + 1))
+    raise FetchError(f"could not download {url.rsplit('/', 1)[-1]}: {last}")
+
+
+def biosample(acc: str, get=_get) -> dict:
+    """What the submitter recorded about the sample (host, place, date, strain), from NCBI BioSample; {} when unavailable."""
+    if not acc:
+        return {}
+    try:
+        root = ET.fromstring(get(EUTILS + "efetch.fcgi?db=biosample&retmode=xml&id=" + urllib.parse.quote(acc)))
+    except (FetchError, ET.ParseError):
+        return {}
+    got = {}
+    for a in root.iter("Attribute"):
+        key = (a.get("harmonized_name") or a.get("attribute_name") or "").lower()
+        if (a.text or "").strip():
+            got[key] = a.text.strip()
+    return got
+
+
+# ---------------------------------------------------------------- the command
+def fetch(accessions, outdir, max_pairs: int = 0, pathogen=None, get=_get, opener=urllib.request.urlopen) -> dict:
+    """Fetch the accessions into outdir. All must be genomes or all reads (they feed different inputs). Returns the provenance dict."""
+    accs = [a.strip() for a in accessions if a and a.strip()]
+    if not accs:
+        raise FetchError("give at least one accession")
+    out = Path(outdir)
+    kinds = {classify(a) for a in accs}
+    reads = kinds & {"run", "group"}
+    if reads and "genome" in kinds:
+        raise FetchError("genomes and sequencing runs cannot be fetched together (they feed different inputs): run the command once for each")
+    rows, items, warns = [], [], []
+    seen = set()
+    for sub, pat in (("genomes", "*.fasta"), ("reads", "*.fastq.gz")):     # fetching again into a folder replaces what was there: leftovers would be analysed too
+        for old in (out / sub).glob(pat) if (out / sub).is_dir() else []:
+            old.unlink()
+    if not reads:
+        (out / "genomes").mkdir(parents=True, exist_ok=True)
+        for a in accs:
+            rec = genome_record(a, get)
+            m = rec["meta"]
+            if m["sample_id"] in seen:
+                continue
+            seen.add(m["sample_id"])
+            (out / "genomes" / f"{m['sample_id']}.fasta").write_text(f">{m['sample_id']}\n{rec['seq']}\n", encoding="utf-8", newline="\n")
+            rows.append(m)
+            items.append({"accession": m["accession"], "kind": "genome", "length": m["length"], "organism": m["organism"]})
+            ncbi.pause()
+        kind = "fasta"
+    else:
+        (out / "reads").mkdir(parents=True, exist_ok=True)
+        runs = []
+        for a in accs:
+            runs += runs_in(a, get) if classify(a) == "group" else [a.upper()]
+        for run in dict.fromkeys(runs):
+            info = run_files(run, get)
+            paired = [u for u in info["urls"] if re.search(r"_[12]\.fastq\.gz$", u)]
+            if len(paired) >= 2:
+                u1 = next(u for u in paired if u.endswith("_1.fastq.gz"))
+                u2 = next(u for u in paired if u.endswith("_2.fastq.gz"))
+                n1 = download_fastq(u1, out / "reads" / f"{run}_R1.fastq.gz", max_pairs, opener)
+                n2 = download_fastq(u2, out / "reads" / f"{run}_R2.fastq.gz", max_pairs, opener)
+                if n1 != n2:
+                    raise FetchError(f"{run}: the two read files have different numbers of reads ({n1} and {n2}); the download was cut short, try again")
+                layout = "paired"
+            else:
+                u = next((x for x in info["urls"] if x.endswith(".fastq.gz")), info["urls"][0])
+                n1 = download_fastq(u, out / "reads" / f"{run}_R1.fastq.gz", max_pairs, opener)
+                layout = "single-end"
+            if n1 < 1:
+                raise FetchError(f"{run}: no reads were downloaded")
+            bs = biosample(info["biosample"], get)
+            country, _, place = (bs.get("geo_loc_name") or "").partition(":")
+            m = {"sample_id": _slug(run), "collection_date": bs.get("collection_date", ""), "country": country.strip(), "state": place.split(",")[0].strip(),
+                 "host": bs.get("host", ""), "strain": bs.get("strain") or bs.get("isolate") or "", "organism": bs.get("organism", ""),
+                 "accession": run, "source": "ENA / NCBI BioSample"}
+            rows.append(m)
+            items.append({"accession": run, "kind": "reads", "layout": layout, "reads_downloaded": n1, "reads_in_run": info["read_count"], "biosample": info["biosample"]})
+            if max_pairs and info["read_count"] and n1 < info["read_count"]:
+                warns.append(f"{run}: only the first {n1:,} of {info['read_count']:,} reads were downloaded (--max-pairs); coverage may be lower than the full run would give")
+        kind = "fastq"
+    with open(out / "metadata.tsv", "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=META_COLS, delimiter="\t", extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+    if pathogen is not None:
+        want = str(pathogen.taxonomy.get("organism") or "").lower()
+        for m in rows:
+            org = (m.get("organism") or "").lower()
+            if want and org and want.split()[0] not in org and org.split()[0] not in want:
+                warns.append(f"{m['accession']}: the record says '{m['organism']}', which does not look like {pathogen.name}; check the pathogen you chose")
+    prov = {"fetched": time.strftime("%Y-%m-%d"), "kind": kind, "items": items, "warnings": warns,
+            "source": "NCBI Nucleotide / ENA / BioSample (public records)"}
+    (out / "fetch.json").write_text(json.dumps(prov, indent=1), encoding="utf-8")
+    return {"kind": kind, "n": len(rows), "dir": str(out), "input": str(out / ("genomes" if kind == "fasta" else "reads")), "metadata": str(out / "metadata.tsv"),
+            "warnings": warns, "items": items}

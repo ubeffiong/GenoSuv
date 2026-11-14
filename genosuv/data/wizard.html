@@ -1168,7 +1168,7 @@ const MODES=[
  ['check','Check files only','Validates the sample sheet and metadata and reconciles sample IDs. Takes seconds.'],
  ['pilot','Quick test','Splits only the first tiles of lane 1 (about 0.3% of the run) and runs the whole pipeline. Proves the setup works; too little data for full genomes.'],
  ['full','Full run','Everything, on all the data.']];
-const KIND_LABEL={bcl:'Sequencing run (BCL)',fastq:'FASTQ reads',fasta:'FASTA genomes',mixed:'FASTQ and FASTA together',unknown:'nothing usable'};
+const KIND_LABEL={bcl:'Sequencing run (BCL)',fastq:'FASTQ reads',fasta:'FASTA genomes',alignment:'A ready alignment',tree:'A ready tree',mixed:'FASTQ and FASTA together',unknown:'nothing usable'};
 const METHODS={local:'On this computer',basespace:'Illumina BaseSpace',both:'Both, then compare'};
 const ico=(n,c='')=>`<svg class="ico ${c}"><use href="#i-${n}"/></svg>`;
 
@@ -1182,7 +1182,7 @@ const effOf=p=>p.id in S.cfg.params?S.cfg.params[p.id]:baseOf(p);
 const eff=id=>effOf(pdef(id));
 function setParam(id,val){const p=pdef(id);if(String(val)===String(baseOf(p)))delete S.cfg.params[id];else S.cfg.params[id]=val}
 const fileName=p=>String(p||'').split(/[\\/]/).filter(Boolean).pop()||'';
-function dataKind(){const t=S.cfg.input_type;if(t&&t!=='auto')return t;const k=S.det&&S.det.kind;return(k==='bcl'||k==='fastq'||k==='fasta')?k:null}
+function dataKind(){const t=S.cfg.input_type;if(t&&t!=='auto')return t;const k=S.det&&S.det.kind;return(k==='bcl'||k==='fastq'||k==='fasta'||k==='alignment'||k==='tree')?k:null}
 const modeName=()=>(MODES.find(m=>m[0]===S.cfg.mode)||[0,'this mode'])[1];
 const curPath=()=>{try{return String(eff('pathogen')||'lassa')}catch(e){return 'lassa'}};
 const profile=()=>(S.pathogens||[]).find(p=>p.id===curPath())||{id:'lassa',name:'Lassa virus',segment_ids:['S','L'],segments:[],caveats:[]};
@@ -1399,9 +1399,20 @@ function renderStep(){
 function wDataHtml(){const t=S.cfg.input_type||'auto';
   return `<div class="fld" data-f="run_dir input_path"><label for="rd">Where is your data?</label><div class="ctl"><input type="text" id="rd" value="${esc(S.cfg.input_path||S.cfg.run_dir)}" placeholder="Paste a path, or use Browse"><button class="sec" id="brd" type="button">Folder…</button><button class="sec" id="brf1" type="button">File…</button></div>
    <div class="h">A sequencing run folder (BCL), a folder of FASTQ reads (paired or single-end, .gz or not, any file naming), or FASTA genomes (one file per genome, or many in one file). GenoSuv recognises which it is.</div></div>
-   <div class="fld" data-f="input_type"><label for="itype">Data type</label><select id="itype">${[['auto','Detect automatically'],['bcl','Sequencing run (BCL)'],['fastq','FASTQ reads'],['fasta','FASTA genomes']].map(([v,l])=>`<option value="${v}" ${t===v?'selected':''}>${l}</option>`).join('')}</select></div>
-   <div id="det"></div>`}
+   <div class="fld" data-f="input_type"><label for="itype">Data type</label><select id="itype">${[['auto','Detect automatically'],['bcl','Sequencing run (BCL)'],['fastq','FASTQ reads'],['fasta','FASTA genomes'],['alignment','A ready alignment (start at the tree)'],['tree','A ready tree (start at the tree analyses)']].map(([v,l])=>`<option value="${v}" ${t===v?'selected':''}>${l}</option>`).join('')}</select></div>
+   <div id="det"></div>
+   <details class="more" id="facc"><summary>No data yet? Fetch an isolate by accession</summary>
+    <div class="fld"><label for="fa">Accession(s)</label><div class="ctl"><input type="text" id="fa" placeholder="MZ021680.1  or  SRR1234567" aria-label="Accessions" style="min-width:260px"><input type="number" id="fam" min="0" step="10000" placeholder="max read pairs (reads only)" aria-label="Maximum read pairs" style="max-width:190px"><button class="sec" id="fab" type="button">Fetch</button></div>
+    <div class="h">A GenBank genome (MZ123456.1) or a public Illumina sequencing run (SRR, ERR or DRR); several can be given, but genomes and reads separately. It is downloaded from NCBI / ENA with what the submitter recorded (date, place), and then used as your data. Needs internet; the choice of pathogen above is checked against the record.</div></div>
+    <div class="fld"><label for="cn">Public context genomes for the tree</label><div class="ctl"><input type="number" id="cnn" min="3" max="500" value="50" aria-label="How many" style="max-width:90px"><select id="cns" aria-label="How to choose">${[['closest','Closest in time and place'],['temporal_uniform','Spread over time'],['geographic_weighted','In proportion to country'],['max_diversity','Most diverse']].map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select><button class="sec" id="cnb" type="button">Fetch context</button><span class="mut" id="cnr"></span></div>
+    <div class="h">Published genomes of the same pathogen, chosen near your samples in time and place, so the tree shows where your isolate sits among them. They are shown in the tree but never counted as your samples. Needs internet.</div></div>
+   </details>`}
 function bindData(){
+  $('#fab').onclick=async()=>{const a=$('#fa').value.trim();if(!a)return toast('Type an accession first');
+    try{const j=await post('/api/start',{kind:'fetch_accession',run_name:S.cfg.run_name||'fetch',pathogen:curPath(),accessions:a,max_pairs:Number($('#fam').value||0)});
+      monitor(j.id,{kind:'refs',title:'Fetching '+a,onDone:jj=>{const f=jj.fetched;if(jj.state==='done'&&f&&f.input){S.cfg.input_path=f.input;S.cfg.run_dir='';S.cfg.input_type=f.kind==='fasta'?'fasta':'fastq';S.cfg.metadata=f.metadata;S.det=null;saveDraft();renderMain()}}})}catch(e){toast(e.message)}};
+  $('#cnb').onclick=async()=>{try{const j=await post('/api/start',{kind:'fetch_context',run_name:S.cfg.run_name||'fetch',pathogen:curPath(),metadata:S.cfg.metadata||'',context_n:Number($('#cnn').value||50),context_strategy:$('#cns').value});
+      monitor(j.id,{kind:'refs',title:'Fetching context genomes',onDone:jj=>{if(jj.state==='done'&&jj.context){S.cfg.params=S.cfg.params||{};S.cfg.params.context_fasta=jj.context;saveDraft();const r=$('#cnr');if(r)r.textContent='Context ready; it will be added to the tree'}}})}catch(e){toast(e.message)}};
   $('#itype').onchange=()=>{S.cfg.input_type=$('#itype').value;if($('#rd').value.trim())detect();else{fixMode();saveDraft();renderSteps()}};
   $('#brd').onclick=()=>pick('Choose the folder','dir',$('#rd').value,p=>{$('#rd').value=p;detect()});
   $('#brf1').onclick=()=>pick('Choose a FASTQ or FASTA file','file',$('#rd').value,p=>{$('#rd').value=p;detect()});
@@ -1417,11 +1428,11 @@ async function detect(){const p=$('#rd').value.trim();if(!p)return;const d=$('#d
 function adoptDetection(p){const k=dataKind(),changed=p!==(S.cfg.run_dir||S.cfg.input_path);
   if(changed){S.cfg.samplesheet='';S.cfg.metadata='';S.cfg.metadata_map={};S.mdp=null}
   if(k==='bcl'){S.cfg.run_dir=p;S.cfg.input_path='';if(S.run){if(!S.cfg.samplesheet&&S.run.samplesheet)S.cfg.samplesheet=S.run.samplesheet;if(!S.cfg.metadata&&S.run.metadata)S.cfg.metadata=S.run.metadata}}
-  else if(k==='fastq'||k==='fasta'){S.cfg.input_path=p;S.cfg.run_dir='';S.cfg.samplesheet=''}
+  else if(k==='fastq'||k==='fasta'||k==='alignment'||k==='tree'){S.cfg.input_path=p;S.cfg.run_dir='';S.cfg.samplesheet=''}
   if(!S.nameTouched&&(k==='bcl'||k==='fastq'||k==='fasta'))S.cfg.run_name=fileName(p).replace(/\.[A-Za-z0-9.]+$/,'').replace(/[^A-Za-z0-9 _.-]/g,'_').slice(0,40)||'run'}
 function showDet(){const d=$('#det'),r=S.det;if(!d)return;if(!r){d.innerHTML='';return}
   const k=dataKind();let h='';
-  const ok=k==='bcl'?!!(S.run&&S.run.has_bcl):((k==='fastq'||k==='fasta')&&r.n_samples);
+  const ok=k==='bcl'?!!(S.run&&S.run.has_bcl):((k==='fastq'||k==='fasta'||k==='alignment'||k==='tree')&&r.n_samples);
   const tiles=[];
   h+=`<div class="callout ${ok?'okc':'warnc'}"><b>${esc(KIND_LABEL[r.kind]||r.kind)}${ok?'':k==='bcl'?' — no BCL data in this folder':' — cannot be used as it is'}</b>`;
   if(r.kind==='bcl'){const b=S.run||{};h+=`${b.has_bcl?'BCL data found':'No BCL data found in this folder'} · ${b.lanes?.length||0} lanes${b.clusters?' · '+(b.clusters/1e6).toFixed(0)+' M clusters':''}${(b.notes||[]).map(n=>'<br>'+esc(n)).join('')}`}

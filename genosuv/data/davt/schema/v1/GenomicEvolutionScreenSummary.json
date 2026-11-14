@@ -1,0 +1,70 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicEvolutionScreenSummary.json",
+ "title": "GenomicEvolutionScreenSummary",
+ "description": "Outcome of the reassortment and recombination screens.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Screen": {
+   "type": "string",
+   "description": "Which screen.",
+   "enum": [
+    "reassortment_screen",
+    "recombination_screen"
+   ]
+  },
+  "Result": {
+   "type": "string",
+   "description": "Flag value as written by the screen (for example concordant, flagged, no_evidence)."
+  },
+  "NTested": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Samples or genomes tested by the screen."
+  },
+  "NResult": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Those with this result."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Screen",
+  "Result",
+  "NTested",
+  "NResult",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

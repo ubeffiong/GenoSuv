@@ -1,0 +1,61 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicDimSegment.json",
+ "title": "GenomicDimSegment",
+ "description": "Genome segments of the pathogen profile.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Segment": {
+   "type": "string",
+   "description": "Segment id (S, L for Lassa; G for one-segment pathogens)."
+  },
+  "SegmentName": {
+   "type": "string",
+   "description": "Name of the segment."
+  },
+  "ExpectedLength": {
+   "type": "integer",
+   "description": "Expected length in nucleotides (approximate default)."
+  },
+  "MinLength": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Shortest plausible length."
+  },
+  "MaxLength": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Longest plausible length."
+  },
+  "Genes": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Genes encoded (semicolon separated)."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Segment",
+  "SegmentName",
+  "ExpectedLength",
+  "MinLength",
+  "MaxLength",
+  "Genes"
+ ],
+ "additionalProperties": true
+}

@@ -36,6 +36,31 @@
  "conservation": [
   "--outdir"
  ],
+ "context": [
+  "--focal-metadata",
+  "--n",
+  "--outdir",
+  "--strategy"
+ ],
+ "dashboard": [
+  "--geo-level",
+  "--k",
+  "--kind",
+  "--out",
+  "--run-dir"
+ ],
+ "davt-export": [
+  "--confirm-restricted",
+  "--geo-level",
+  "--k",
+  "--out",
+  "--run-dir",
+  "--tier"
+ ],
+ "davt-push": [
+  "--confirm-restricted",
+  "--send"
+ ],
  "denovo-merge": [
   "--outdir"
  ],
@@ -63,6 +88,11 @@
   "--name",
   "--outdir"
  ],
+ "epi-models": [
+  "--k",
+  "--outdir",
+  "--table"
+ ],
  "epitope-predict": [
   "--outdir",
   "--proteins",
@@ -70,6 +100,9 @@
  ],
  "export": [
   "--geo",
+  "--outdir"
+ ],
+ "fetch-panel": [
   "--outdir"
  ],
  "forecast": [
@@ -87,6 +120,9 @@
   "--out",
   "--outdir",
   "--p"
+ ],
+ "import-study": [
+  "--outdir"
  ],
  "integration-export": [
   "--confirm-internal",
@@ -141,6 +177,7 @@
   "--prefix",
   "--table"
  ],
+ "plan": [],
  "prepare": [
   "--metadata",
   "--outdir",
@@ -207,13 +244,15 @@
   "--table"
  ],
  "tree-input": [
+  "--context",
   "--genomes",
   "--include-refs",
   "--max-refs",
   "--min-samples",
   "--no-include-refs",
   "--outdir",
-  "--refs"
+  "--refs",
+  "--require-tree"
  ],
  "treetime-summary": [
   "--aln",

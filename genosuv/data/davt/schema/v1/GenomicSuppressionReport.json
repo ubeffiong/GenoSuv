@@ -1,0 +1,47 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicSuppressionReport.json",
+ "title": "GenomicSuppressionReport",
+ "description": "What was pooled or withheld, as counts only.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "TableName": {
+   "type": "string",
+   "description": "Table the rule applied to."
+  },
+  "Rule": {
+   "type": "string",
+   "description": "The rule applied."
+  },
+  "NCellsPooled": {
+   "type": "integer",
+   "description": "Cells folded into pooled rows."
+  },
+  "NCellsSuppressed": {
+   "type": "integer",
+   "description": "Cells withheld."
+  },
+  "KAnonymity": {
+   "type": "integer",
+   "description": "Smallest group shown (k)."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "TableName",
+  "Rule",
+  "NCellsPooled",
+  "NCellsSuppressed",
+  "KAnonymity"
+ ],
+ "additionalProperties": true
+}

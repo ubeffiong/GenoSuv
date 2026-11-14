@@ -1,0 +1,77 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicEarlyWarningSignals.json",
+ "title": "GenomicEarlyWarningSignals",
+ "description": "Weeks flagged as unusual by the epi models.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Place": {
+   "type": "string",
+   "description": "All, or a state with enough cases."
+  },
+  "WeekStart": {
+   "type": "string",
+   "description": "First day of the week.",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+  },
+  "Method": {
+   "type": "string",
+   "description": "Detection method (farrington or ears)."
+  },
+  "Observed": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Cases or samples observed."
+  },
+  "UpperLimit": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Upper limit of the expected range."
+  },
+  "Signal": {
+   "type": "boolean",
+   "description": "True when the week exceeded the limit."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Place",
+  "WeekStart",
+  "Method",
+  "Observed",
+  "UpperLimit",
+  "Signal",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

@@ -1,0 +1,72 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicLineageByPeriod.json",
+ "title": "GenomicLineageByPeriod",
+ "description": "Sequenced genomes by month, place and lineage (or nearest-reference group).",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Period": {
+   "type": "string",
+   "description": "Collection month.",
+   "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+  },
+  "Place": {
+   "type": "string",
+   "description": "State (or LGA when the run used LGA detail); 'Other places' when small places were pooled; 'Withheld' when only a withheld row exists."
+  },
+  "Label": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Lineage or nearest-reference group; 'Other' when small categories were pooled."
+  },
+  "LabelIsLineage": {
+   "type": "boolean",
+   "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage."
+  },
+  "NGenomes": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Genomes with this label, place and month."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Period",
+  "Place",
+  "Label",
+  "LabelIsLineage",
+  "NGenomes",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

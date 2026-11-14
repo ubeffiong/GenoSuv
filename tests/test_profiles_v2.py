@@ -397,7 +397,7 @@ def test_the_selection_and_structure_steps_end_cleanly_when_there_is_nothing_to_
     assert "Selection analysis skipped" in text and "selection_SKIPPED.txt" in text
     assert "Structure colouring skipped" in text and "gpc_variation.SKIPPED.txt" in text
     main = (ROOT / "workflows" / "main.nf").read_text(encoding="utf-8")
-    assert "nextclade_auto" in main and "NEXTCLADE_AUTO(ch_fa, GENOME_QC.out.regions)" in main
+    assert "nextclade_auto" in main and "NEXTCLADE_AUTO(ch_fa, ch_regions)" in main
 
 
 # ------------------------------------------------------------------ influenza and HIV-1: references that fit the organism

@@ -1,0 +1,63 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicClusterConcordanceSummary.json",
+ "title": "GenomicClusterConcordanceSummary",
+ "description": "Genomic pairs within a SNP threshold, with and without a recorded contact link. RESERVED: no rows until a contact extract is supplied.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Segment": {
+   "type": "string",
+   "description": "Genome segment the distances come from."
+  },
+  "SnpThreshold": {
+   "type": "integer",
+   "description": "SNP distance at or below which a pair counts as genomically close."
+  },
+  "Stratum": {
+   "type": "string",
+   "description": "Pairs split as: linked_close, close_not_linked, linked_not_close, not_close_not_linked."
+  },
+  "NPairs": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Pairs in the stratum."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Segment",
+  "SnpThreshold",
+  "Stratum",
+  "NPairs",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

@@ -1,0 +1,120 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicCaseResults.json",
+ "title": "GenomicCaseResults",
+ "description": "One row per sequenced sample, keyed to the SORMAS join key. Secure side only.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "CaseKey": {
+   "type": "string",
+   "description": "EpidNumber or CaseId when joinable; otherwise the anonymous sample label."
+  },
+  "CaseKeyKind": {
+   "type": "string",
+   "description": "What CaseKey is.",
+   "enum": [
+    "EpidNumber",
+    "CaseId",
+    "SampleRef"
+   ]
+  },
+  "Joinable": {
+   "type": "boolean",
+   "description": "True when CaseKey is a SORMAS key."
+  },
+  "GenomeStatus": {
+   "type": "string",
+   "description": "PASS, PARTIAL, FAIL, REGION_ONLY or NO_GENOME."
+  },
+  "CompletenessS": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Segment S completeness (Lassa)."
+  },
+  "CompletenessL": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Segment L completeness (Lassa)."
+  },
+  "CompletenessPrimary": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Completeness of the primary segment."
+  },
+  "Lineage": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Curated lineage designation, when the label is one."
+  },
+  "RefGroup": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Nearest-reference group (NOT a lineage)."
+  },
+  "NextcladeClade": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Nextclade clade call."
+  },
+  "ClusterLabel": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Anonymised SNP-cluster label."
+  },
+  "GpcVariants": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Amino-acid changes in the gene of interest (semicolon separated)."
+  },
+  "CollectionMonth": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Collection month (never a full date).",
+   "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "CaseKey",
+  "CaseKeyKind",
+  "Joinable",
+  "GenomeStatus",
+  "CompletenessS",
+  "CompletenessL",
+  "CompletenessPrimary",
+  "Lineage",
+  "RefGroup",
+  "NextcladeClade",
+  "ClusterLabel",
+  "GpcVariants",
+  "CollectionMonth"
+ ],
+ "additionalProperties": true
+}

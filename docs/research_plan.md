@@ -949,3 +949,31 @@ The tools are not in the main image: one image per group (`containers/Dockerfile
 Defect found and fixed: an empty `synonyms` object in a profile crashed MAP_CONSENSUS (HBV, HIV-1).
 
 **Still not validated on real reads:** influenza A, HIV-1, HBV, marburg, rubella, RVFV, chikungunya, B/Yamagata. Their earlier checks use simulated reads of real genomes (Addendum 29). The full test suite passes except the check that wants the Docker image rebuilt.
+
+## Addendum 32 - choosing what runs: studies, ready alignments and trees, example cohorts (2026-11-14)
+
+**Studies.** `--study` picks the question: `full`, `phylo`, `typing`, `genome_qc`, `antigen`, `assays`, `surveillance`; `--stages a,b` runs exactly those; `--skip_stages` drops some. A stage needs other stages (the tree needs the genome quality gate), so prerequisites are added and listed with the reason, never silently. A skipped prerequisite is refused. `genosuv plan` prints the plan without running anything; the run writes it to `stage_plan.tsv`. The rules and data are one file (`genosuv/data/studies.json`) read by `genosuv/studies.py` and `workflows/lib/Stages.groovy`; `tools/smoke_stages.nf` ran 13 cases in Nextflow and both agree.
+
+**Starting points.** Reads, finished genomes (`--fasta_dir`), a ready alignment (`--alignment_dir`, one `<segment>.aln.fasta` per segment) or a ready tree (`--tree_dir`). Inputs are checked by `genosuv import-study` (unequal lengths, repeated names, non-nucleotide characters, a tree whose tips are not in the alignment, a tree with fewer than 3 tips are all refused with the reason). Stages that cannot run for an input say why (a tree alone cannot give clusters or diversity). A reference panel is optional for genome, alignment and tree input; `--refs auto` downloads the pathogen's own reference. `--require_tree true` makes "no tree" an error.
+
+**Example cohort.** `genosuv cohort fetch sars-cov-2-nigeria` downloads public GenBank genomes (spread over time, dated) and a metadata table, with provenance in `cohort.json`. Nothing is bundled.
+
+**Real-data check.** 40 Nigerian SARS-CoV-2 genomes (2020-04 to 2022-09), `--study phylo --run_treetime true`, in Docker: only the tree-based stages ran (no report, surveillance or export), a tree of 40 tips, clock signal TEMPORAL_SIGNAL (r2 0.28, randomisation p 0.01), TreeTime rate 3.9e-4 substitutions per site per year. 31 of the 40 genomes were sampled in one month, so the dated result is weak; treat it as a test that the path works, not as an estimate.
+
+**Limits.** Typing, antigen and other single-analysis studies were exercised by plan tests, not each by a real run. Dates given to the month alone are read as the 15th and flagged.
+
+## Addendum 33 - fetch a chosen isolate by accession, and place it among public genomes (2026-11-14)
+
+Adapted from REACH's contextual-phylogenetics module, cut to GenoSuv's scope (REACH has 93 pipeline kinds and 123 diseases, most of them outside this toolkit: proteomics, metabolomics, scRNA-seq, CRISPR design and so on; none were ported).
+
+**`genosuv fetch <accession>...`** downloads a GenBank genome (MZ123456.1) or a public Illumina run (SRR/ERR/DRR, or a study/experiment that lists runs) with the submitter's date, place, host and strain, and `fetch.json` (provenance). Genomes and reads cannot be mixed in one call; long-read runs, runs with no FASTQ, and unequal read-pair files are refused with the reason; a record of another organism than the chosen pathogen is flagged. `--max-pairs` keeps the first N pairs.
+
+**`genosuv context`** fetches published genomes of the same pathogen, chosen near your samples in time and place (REACH's scoring: temporal closeness, same country, full date, length), with four strategies (closest, temporal_uniform, geographic_weighted, max_diversity), duplicates and genomes over 5 percent ambiguous bases removed, your own accession excluded, and `context.json` with the query, date, every accession and a SHA-256 of the FASTA. In the pipeline: `--context_fasta file` or `--context_auto true`. Context genomes are written as `ACCESSION|context|SEG`: they appear in the tree and its alignment, are never counted as samples, never enter the sample table, and cannot make a tree on their own.
+
+**Page.** The Data step has "Fetch an isolate by accession" and "Fetch context"; both settings are in the settings list.
+
+**Real data.** Fetched MZ021680.1 (GenBank genome) and DRR1229455 (paired run, 20,000 pairs) from the live archives. A search for Nigerian SARS-CoV-2 genomes found 965 candidates, of which only a fraction were usable: 143 of the 168 examined were mostly N and dropped, which is why the pool is searched wide.
+
+**Pipeline run with context.** Nigerian SARS-CoV-2 samples plus 25 fetched public Nigerian genomes (2020 to 2022), `--study phylo --context_fasta ...`, in Docker: a 68-sequence alignment and tree (43 samples + 25 context); the sample table and the clusters held only the 43 samples (no context row); the clock-signal check and TreeTime ran (TreeTime dated 37 tips and filtered the undated context tips). The run had 43 samples, not the 40 intended, because an earlier fetch had left 3 stale genomes in the folder; fetching again now replaces earlier files. The tree step took about 25 minutes (IQ-TREE model search plus 1000 bootstraps on 68 genomes).
+
+**Limits.** Context is chosen by metadata, not by phylogeny, so it can miss the closest relative. For multi-segment pathogens the segments are fetched separately and are not linked to one strain. Influenza strain matching is not done. Outgroup rooting, REACH's saved panels, Nextstrain and GISAID sources, and its frozen datasets were not ported.

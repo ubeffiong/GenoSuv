@@ -41,6 +41,8 @@ HYPHY = "HyPhy (selection on the GPC)"
 REPORT = "Reports and public release"
 PHYLOGEO = "Phylogeography (places on the tree)"
 PATHOGEN = "Pathogen"
+STUDY = "Study (which stages run)"
+SAFE_STAGES = r"^[a-z_,; ]{0,200}$"
 NEXTCLADE = "Nextclade (lineage calling)"
 PRIMERS = "Amplicon primers"
 ANTIGEN = "Gene of interest"
@@ -53,6 +55,11 @@ EPITOPE = "Epitope and glycosylation prediction"
 BEAST = "BEAST (skygrid phylodynamics)"
 TRANSMISSION = "Transmission trees (TransPhylo / outbreaker2)"
 SAFE_PATH = r"^[A-Za-z0-9_./:~+-]{0,200}$"
+
+
+def _study_ids() -> list:
+    from . import studies
+    return studies.study_ids()
 
 
 def _ppx_organisms() -> list:
@@ -76,6 +83,22 @@ TOOL_PARAMS: list[dict] = [
        choices=pathogens.ids()),
     _p("variant", PATHOGEN, "Serotype, subtype or clade", "choice", "", "For pathogens that are several viruses (dengue 1 to 4, poliovirus 1 to 3, RSV A or B, the influenza subtypes, mpox clades): "
        "which one you sequenced. It selects the reference and the Nextclade dataset. Blank = the profile's first variant.", choices=[""] + pathogens.all_variant_ids()),
+    _p("study", STUDY, "What to run", "choice", "full", "The question this run answers. 'full' runs everything the input and pathogen allow; 'phylo' runs only the alignment, "
+       "tree and tree-based analyses (the genome quality check and sample table are added because the tree needs them); the others run one analysis. "
+       "The plan on this page lists exactly what will run and why.", choices=_study_ids()),
+    _p("stages", STUDY, "Run exactly these stages", "text", "", "Optional, overrides the choice above: a comma list such as tree,clusters. Stages they need are added and listed. "
+       "Naming an optional module here (for example treetime) switches it on.", pattern=SAFE_STAGES),
+    _p("skip_stages", STUDY, "Never run these stages", "text", "", "Optional comma list. A stage that something you asked for needs cannot be skipped: the run is refused with the reason.", pattern=SAFE_STAGES),
+    _p("context_fasta", STUDY, "Public context genomes for the tree (FASTA)", "path", "", "A FASTA from `genosuv context` (or the Data step's 'Fetch context'): published genomes of the same pathogen "
+       "that are shown in the tree next to your samples. They are never counted as samples. Leave blank for a tree of your samples only."),
+    _p("context_auto", STUDY, "Fetch the context genomes during the run", "bool", False, "Downloads public genomes of this pathogen near your samples in time and place when the run starts (needs internet), "
+       "instead of using a FASTA you made earlier."),
+    _p("context_n", STUDY, "Context genomes per segment", "int", 50, "How many public genomes to add for each segment.", min=3, max=500, presets=[20, 50, 100, 200]),
+    _p("context_strategy", STUDY, "How context genomes are chosen", "choice", "closest", "Closest in time and place to your samples (the default), spread evenly over time, in proportion to the countries "
+       "present, or the most diverse set.", choices=["closest", "temporal_uniform", "geographic_weighted", "max_diversity"]),
+    _p("context_country", STUDY, "Context genomes only from", "text", "", "Optional comma list of countries. Blank = the countries in your metadata, or anywhere if it has none.", pattern=r"^[A-Za-z ,'.-]{0,120}$"),
+    _p("require_tree", STUDY, "Stop if no tree can be built", "bool", False, "Off: a run with too few genomes for a tree carries on without one (and says so). On: it stops, "
+       "which is what a phylogenetics-only study wants."),
     _p("nextclade_auto", NEXTCLADE, "Download the pathogen's Nextclade dataset for the run", "bool", False, "Uses the dataset names in the pathogen profile (checked against the Nextclade index when "
        "the profile was built) and downloads them inside the run: needs internet. Samples that cover only a target region are typed with that region's dataset. "
        "Ignored when you give a dataset folder yourself."),
@@ -344,7 +367,7 @@ for _title, _ids in _SUBS.items():
 
 # which step each tool group appears on (pipeline_steps.STEPS lists the ids)
 BY_STEP = {
-    "pathogen": ["pathogen", "variant"],
+    "pathogen": ["pathogen", "variant", "study", "stages", "skip_stages", "require_tree", "context_fasta", "context_auto", "context_n", "context_strategy", "context_country"],
     "qc": [p["id"] for p in TOOL_PARAMS if p["tool"] == FASTP],
     "host": ["host_extra"],
     "screen": [p["id"] for p in TOOL_PARAMS if p["tool"] == KRAKEN],

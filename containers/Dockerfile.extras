@@ -15,6 +15,11 @@ RUN MAMBA_EXTRACT_THREADS=1 MAMBA_DOWNLOAD_THREADS=2 micromamba install -y -n ba
  && MAMBA_EXTRACT_THREADS=1 micromamba install -y -n base -c conda-forge "python>=3.10" numpy \
  && micromamba clean -a -y
 ENV PATH=/opt/conda/bin:$PATH
+# conda activation variables (quarto's deno path etc.) for every task shell
+RUN mkdir -p /opt/genosuv && cp /tmp/env/activate_conda.sh /opt/genosuv/activate.sh
+ENV BASH_ENV=/opt/genosuv/activate.sh
+# tasks run as the host user with no home folder: tools such as quarto still need somewhere writable for caches
+ENV HOME=/tmp XDG_CACHE_HOME=/tmp/xdg-cache XDG_DATA_HOME=/tmp/xdg-data XDG_CONFIG_HOME=/tmp/xdg-config
 RUN apt-get update && apt-get install -y --no-install-recommends procps && rm -rf /var/lib/apt/lists/*
 
 COPY pyproject.toml README.md /opt/genosuv/
@@ -25,4 +30,6 @@ RUN pip install --no-deps --no-cache-dir -e /opt/genosuv && genosuv --version
 RUN ["bash", "-c", "if [ \"$GROUP\" = phylodyn ]; then sed -i s/\r$// /tmp/env/install_outbreaker2.sh; bash /tmp/env/install_outbreaker2.sh /opt/conda; fi"]
 RUN ["bash", "-c", "if [ \"$GROUP\" = epitope ]; then MHCFLURRY_DOWNLOADS_DIR=/opt/mhcflurry mhcflurry-downloads fetch models_class1_pan --release 2.3.0; fi"]
 ENV MHCFLURRY_DOWNLOADS_DIR=/opt/mhcflurry
+# (created after every install step, whichever user created them earlier, and open to the host user)
+RUN mkdir -p /tmp/xdg-cache /tmp/xdg-data /tmp/xdg-config && chmod -R 1777 /tmp/xdg-cache /tmp/xdg-data /tmp/xdg-config
 ENTRYPOINT []

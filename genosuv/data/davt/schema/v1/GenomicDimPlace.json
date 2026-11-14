@@ -1,0 +1,75 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicDimPlace.json",
+ "title": "GenomicDimPlace",
+ "description": "Places used in the fact tables, with the exact string used in GenoSuv's data and the name to match in SORMAS.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "PlaceKey": {
+   "type": "string",
+   "description": "Exactly as it appears in the Place column of the fact tables (after trimming and capitalisation)."
+  },
+  "PlaceLevel": {
+   "type": "string",
+   "description": "Detail level of the place.",
+   "enum": [
+    "state",
+    "lga"
+   ]
+  },
+  "ParentState": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "For an LGA, the state it belongs to."
+  },
+  "GeopoliticalZone": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Nigerian geopolitical zone of the state (North-West, North-East, North-Central, South-West, South-East, South-South)."
+  },
+  "SormasName": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "The name to join to SORMAS: the canonical state name (no 'State' suffix; FCT for the Federal Capital Territory), compared case-insensitively after trimming. Null when unmatched or pooled."
+  },
+  "MatchStatus": {
+   "type": "string",
+   "description": "matched = a recognised Nigerian state; unmatched = not recognised, to be mapped by hand; pooled = the 'Other places' pool.",
+   "enum": [
+    "matched",
+    "unmatched",
+    "pooled"
+   ]
+  },
+  "MatchRule": {
+   "type": "string",
+   "description": "Plain-language mapping rule applied."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "PlaceKey",
+  "PlaceLevel",
+  "ParentState",
+  "GeopoliticalZone",
+  "SormasName",
+  "MatchStatus",
+  "MatchRule"
+ ],
+ "additionalProperties": true
+}

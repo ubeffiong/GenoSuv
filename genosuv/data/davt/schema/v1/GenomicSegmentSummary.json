@@ -1,0 +1,85 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicSegmentSummary.json",
+ "title": "GenomicSegmentSummary",
+ "description": "Per segment genome quality. Segments are never collapsed into one number.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Segment": {
+   "type": "string",
+   "description": "Genome segment (S, L for Lassa; G for one-segment pathogens)."
+  },
+  "NGenomes": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Genomes assessed for this segment."
+  },
+  "NPass": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Passing QC."
+  },
+  "NPartial": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Partial."
+  },
+  "NFail": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Failing."
+  },
+  "MedianCompleteness": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Median called share of the expected segment length (0 to 1)."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Segment",
+  "NGenomes",
+  "NPass",
+  "NPartial",
+  "NFail",
+  "MedianCompleteness",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

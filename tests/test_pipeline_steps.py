@@ -46,7 +46,7 @@ def test_every_step_explains_itself():
         for k in ("title", "short", "does", "needs", "makes"):
             assert s[k], f"{s['id']}: {k} is empty"
         assert s["applies"] and s["modes"]
-        assert set(s["applies"]) <= {"bcl", "fastq", "fasta"} and set(s["modes"]) <= {"check", "pilot", "full"}
+        assert set(s["applies"]) <= {"bcl", "fastq", "fasta", "alignment", "tree"} and set(s["modes"]) <= {"check", "pilot", "full"}
         assert s["widget"] in (None, "pathogen", "data", "sheet", "demux", "refs", "review")
 
 

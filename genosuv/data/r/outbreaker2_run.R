@@ -30,7 +30,7 @@ num <- function(k) as.numeric(opt[[k]])
 set.seed(as.integer(opt$seed))
 
 dna <- ape::read.dna(opt$aln, format = "fasta")
-d <- read.delim(opt$dates, stringsAsFactors = FALSE)
+d <- read.delim(opt$dates, stringsAsFactors = FALSE, colClasses = c("character", "numeric"))   # IDs such as 103 must stay text, or they index the alignment by position
 d <- d[d[[1]] %in% rownames(dna), ]
 dna <- dna[d[[1]], ]
 days <- as.integer(d[[2]])

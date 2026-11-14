@@ -1,0 +1,66 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicSampleFunnel.json",
+ "title": "GenomicSampleFunnel",
+ "description": "How many samples reached each stage, by collection month.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Period": {
+   "type": "string",
+   "description": "Collection month.",
+   "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+  },
+  "Stage": {
+   "type": "string",
+   "description": "received = in the sample table; sequenced; genome_pass = passing QC; lineage_assigned = has a lineage or reference group; deposited = in a submission package.",
+   "enum": [
+    "received",
+    "sequenced",
+    "genome_pass",
+    "lineage_assigned",
+    "deposited"
+   ]
+  },
+  "NSamples": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Samples that reached the stage."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Period",
+  "Stage",
+  "NSamples",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

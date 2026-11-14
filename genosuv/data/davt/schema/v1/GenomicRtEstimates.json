@@ -1,0 +1,92 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicRtEstimates.json",
+ "title": "GenomicRtEstimates",
+ "description": "Effective reproduction number from the epi models.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Place": {
+   "type": "string",
+   "description": "All, or a state with enough cases."
+  },
+  "WindowEnd": {
+   "type": "string",
+   "description": "Last day of the estimation window (week-level; never a case date).",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+  },
+  "Rt": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Posterior median."
+  },
+  "RtLo95": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Lower 95% credible bound."
+  },
+  "RtHi95": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Upper 95% credible bound."
+  },
+  "Basis": {
+   "type": "string",
+   "description": "sample_table (sequenced samples only) or case_counts (reported incidence).",
+   "enum": [
+    "sample_table",
+    "case_counts"
+   ]
+  },
+  "Provisional": {
+   "type": [
+    "boolean",
+    "null"
+   ],
+   "description": "True when recent data are still incomplete."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Place",
+  "WindowEnd",
+  "Rt",
+  "RtLo95",
+  "RtHi95",
+  "Basis",
+  "Provisional",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

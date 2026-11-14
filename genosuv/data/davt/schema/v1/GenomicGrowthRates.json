@@ -1,0 +1,103 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicGrowthRates.json",
+ "title": "GenomicGrowthRates",
+ "description": "Growth of each lineage's share over time (logistic regression of the share on collection month).",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Label": {
+   "type": "string",
+   "description": "Lineage or reference group."
+  },
+  "LabelIsLineage": {
+   "type": "boolean",
+   "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage."
+  },
+  "Method": {
+   "type": "string",
+   "description": "Estimation method.",
+   "enum": [
+    "logistic_vs_rest"
+   ]
+  },
+  "GrowthRatePerYear": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Change in the log-odds of the label per year (positive = growing share)."
+  },
+  "Lo95": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Lower 95% Wald bound."
+  },
+  "Hi95": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Upper 95% Wald bound."
+  },
+  "NGenomes": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Genomes of the label used."
+  },
+  "NPeriods": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Months with data."
+  },
+  "MinN": {
+   "type": "integer",
+   "description": "Fewest genomes required before a rate is given (the rule applied)."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Label",
+  "LabelIsLineage",
+  "Method",
+  "GrowthRatePerYear",
+  "Lo95",
+  "Hi95",
+  "NGenomes",
+  "NPeriods",
+  "MinN",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

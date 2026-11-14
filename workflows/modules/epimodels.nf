@@ -1,7 +1,7 @@
 // Optional case-count models (effective reproduction number, nowcast, outbreak signals, SEIR scenario): `genosuv epi-models`.
 // Exploratory and NOT validated on real surveillance data; from the sample table every output says "sequenced samples only, not incidence"
 // and hides counts below k. A case-count file (params.case_counts) is preferred when given. This step never fails a finished run: a part
-// that cannot run says why in epi_models_status.json. Container: needs only genosuv itself (numpy).
+// that cannot run says why in epi_models_status.json. Container: needs only the GenoSuv package (numpy).
 
 // One value quoted for the shell.
 def epiQuote(Object v) {

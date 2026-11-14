@@ -1,0 +1,63 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicDimLineage.json",
+ "title": "GenomicDimLineage",
+ "description": "Labels used in the fact tables and what each one means.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Label": {
+   "type": "string",
+   "description": "Lineage or nearest-reference group, as in the Label columns; 'Other' for the pool."
+  },
+  "LabelKind": {
+   "type": "string",
+   "description": "lineage = curated designation; reference_group = nearest-reference group, NOT a lineage; pooled = small labels pooled.",
+   "enum": [
+    "lineage",
+    "reference_group",
+    "pooled"
+   ]
+  },
+  "IsCuratedLineage": {
+   "type": "boolean",
+   "description": "True only for a curated lineage designation."
+  },
+  "Definition": {
+   "type": "string",
+   "description": "How the label is assigned."
+  },
+  "Source": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Where the label comes from (curated panel, Nextclade, nearest-reference screen)."
+  },
+  "ParentGroup": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Parent group when the label has one, otherwise null."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Label",
+  "LabelKind",
+  "IsCuratedLineage",
+  "Definition",
+  "Source",
+  "ParentGroup"
+ ],
+ "additionalProperties": true
+}

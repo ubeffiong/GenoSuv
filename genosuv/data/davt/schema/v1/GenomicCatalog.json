@@ -1,0 +1,242 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicCatalog.json",
+ "title": "GenomicCatalog",
+ "description": "The analytics catalog: what is possible with GenoSuv output and what is not.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "CatalogVersion": {
+   "type": "string",
+   "description": "Catalog version."
+  },
+  "AnalyticId": {
+   "type": "string",
+   "description": "Stable id of the analytic."
+  },
+  "Title": {
+   "type": "string",
+   "description": "Name of the analytic."
+  },
+  "Domain": {
+   "type": "string",
+   "description": "Surveillance domain."
+  },
+  "Audience": {
+   "type": "string",
+   "description": "Who the analytic is for."
+  },
+  "Tier": {
+   "type": "string",
+   "description": "public | restricted | internal",
+   "enum": [
+    "public",
+    "restricted",
+    "internal"
+   ]
+  },
+  "Status": {
+   "type": "string",
+   "description": "available | needs_sormas | needs_input | future_support | not_possible",
+   "enum": [
+    "available",
+    "needs_sormas",
+    "needs_input",
+    "future_support",
+    "not_possible"
+   ]
+  },
+  "Needs": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "What is missing when the status is not available."
+  },
+  "FutureSupportNeeds": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "For future_support: the SORMAS contact fields expected (PLACEHOLDER names until DAVT confirms the real contact schema)."
+  },
+  "SormasFields": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "SORMAS fields the analytic uses (semicolon separated)."
+  },
+  "DavtTables": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "DAVT tables that carry the analytic (semicolon separated)."
+  },
+  "RefreshCadence": {
+   "type": "string",
+   "description": "How often the analytic changes."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "How to read it."
+  },
+  "SinceVersion": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "First schema version in which it is available."
+  },
+  "Family": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Kind of analytic (composition, coverage, timeliness, epi-model, phylo, quality, lab, outcome, genomic, assay, molecular, seasonality, contact, ops, governance, not-possible)."
+  },
+  "Question": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "The decision or question the analytic supports."
+  },
+  "Definition": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Definition in words or notation."
+  },
+  "Grain": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Grain of the data the analytic uses."
+  },
+  "RequiredTables": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "DAVT tables it needs (semicolon separated)."
+  },
+  "RequiredColumns": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Table.Column pairs it needs (semicolon separated)."
+  },
+  "MinimumN": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Minimum numbers before it is shown."
+  },
+  "StatisticalMethod": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Method used."
+  },
+  "Assumptions": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Assumptions the reading depends on."
+  },
+  "KnownBiases": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Known biases."
+  },
+  "DisclosureRules": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Disclosure rules that apply."
+  },
+  "RecommendedVisual": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Suggested visual."
+  },
+  "OwnerRole": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Role that owns the analytic."
+  },
+  "QaChecks": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Checks to run before publishing (separated by ' | ')."
+  },
+  "Pitfalls": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Ways it is commonly misread (separated by ' | ')."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "CatalogVersion",
+  "AnalyticId",
+  "Title",
+  "Domain",
+  "Audience",
+  "Tier",
+  "Status",
+  "Needs",
+  "FutureSupportNeeds",
+  "SormasFields",
+  "DavtTables",
+  "RefreshCadence",
+  "Caveat",
+  "SinceVersion",
+  "Family",
+  "Question",
+  "Definition",
+  "Grain",
+  "RequiredTables",
+  "RequiredColumns",
+  "MinimumN",
+  "StatisticalMethod",
+  "Assumptions",
+  "KnownBiases",
+  "DisclosureRules",
+  "RecommendedVisual",
+  "OwnerRole",
+  "QaChecks",
+  "Pitfalls"
+ ],
+ "additionalProperties": true
+}

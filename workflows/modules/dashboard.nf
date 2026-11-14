@@ -1,6 +1,6 @@
 // The analytical dashboard: one self-contained HTML file (no network) built from the published results folder, plus the RESTRICTED id map.
 // It runs last, may produce nothing and never fails a finished run. `kind` = lineage | assays | all (a comma list is also accepted).
-// Container: needs only genosuv itself (python + numpy).
+// Container: needs only the GenoSuv package (python + numpy).
 
 def dashQuote(Object v) {
     "'" + v.toString().replace("'", "'\"'\"'") + "'"

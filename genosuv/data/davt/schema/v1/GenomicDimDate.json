@@ -1,0 +1,81 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicDimDate.json",
+ "title": "GenomicDimDate",
+ "description": "One row per calendar day covering the data, with every week, month and season definition the fact tables use.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "DateKey": {
+   "type": "string",
+   "description": "Calendar day.",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+  },
+  "Year": {
+   "type": "integer",
+   "description": "Calendar year."
+  },
+  "Quarter": {
+   "type": "string",
+   "description": "YYYY-Qn."
+  },
+  "Month": {
+   "type": "string",
+   "description": "YYYY-MM (the Period of month-level fact tables).",
+   "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+  },
+  "IsoWeek": {
+   "type": "string",
+   "description": "ISO-8601 week, Monday start, written YYYY-Www (the IsoWeek of week-level fact tables)."
+  },
+  "IsoWeekStart": {
+   "type": "string",
+   "description": "Monday of the ISO week.",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+  },
+  "EpiWeekSun": {
+   "type": "string",
+   "description": "Sunday-start epidemiological week (MMWR / WHO style), written YYYY-SWww; week 1 is the first week with at least four days in the year. SORMAS and NCDC reports must be matched to whichever definition they use."
+  },
+  "EpiWeekSunStart": {
+   "type": "string",
+   "description": "Sunday of the Sunday-start week.",
+   "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+  },
+  "DayOfWeekIso": {
+   "type": "integer",
+   "description": "1 = Monday ... 7 = Sunday."
+  },
+  "SeasonFlag": {
+   "type": "boolean",
+   "description": "True when the month is in the assumed high-transmission season (the dashboard_season_months setting, default December to March). An assumption, not a finding."
+  },
+  "InDataRange": {
+   "type": "boolean",
+   "description": "True from the first to the last collection month in the data."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "DateKey",
+  "Year",
+  "Quarter",
+  "Month",
+  "IsoWeek",
+  "IsoWeekStart",
+  "EpiWeekSun",
+  "EpiWeekSunStart",
+  "DayOfWeekIso",
+  "SeasonFlag",
+  "InDataRange"
+ ],
+ "additionalProperties": true
+}

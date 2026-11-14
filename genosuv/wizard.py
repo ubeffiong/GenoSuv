@@ -146,6 +146,18 @@ def browse(path: str | None) -> dict:
 def detect_files(path: str, kind: str = "auto", metadata_path: str | None = None) -> dict:
     """What the page shows after the user picks FASTQ/FASTA data: kind, layout, samples (capped), warnings, id changes, metadata mapping."""
     from . import inputs, metadata
+    if kind in ("alignment", "tree"):                       # a ready alignment or tree: check it the way the run will, and list what it holds
+        from . import studyio
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            try:
+                res = studyio.import_study(td, alignment_dir=path if kind == "alignment" else None, tree_dir=path if kind == "tree" else None)
+            except studyio.StudyInputError as e:
+                return {"kind": kind, "layout": kind, "n_samples": 0, "samples": [], "warnings": [str(e)], "n_warnings": 1, "id_changes": [], "n_files": 0, "bytes": 0, "ignored": [], "path": str(path)}
+        rows = [{"id": r["sample"], "info": f"{r['segment']}: {r['length'] or ''} {r['note']}".strip(), "files": 1} for r in res["rows"]]
+        return {"kind": kind, "layout": kind, "n_samples": res["samples"], "samples": rows, "warnings": res["warnings"][:40], "n_warnings": len(res["warnings"]),
+                "id_changes": [], "n_files": len(rows), "bytes": 0, "ignored": [], "path": str(path),
+                **({"metadata": metadata_preview(metadata_path)} if metadata_path else {})}
     man = inputs.detect_input(path, kind=kind, peek=True)
     pub = inputs.public(man)
     rows = []
@@ -289,6 +301,9 @@ def nextflow_script(cfg: dict, run: Path) -> str:
         input_args = ["--fastq_dir", w(cfg["fastq_dir"]), "--samplesheet", w(ss), "--metadata", w(cfg["metadata"])]
     elif itype == "fastq":
         input_args = ["--fastq_dir", w(run / "reads"), "--prepared_dir", w(run / "prepare")]
+    elif itype in ("alignment", "tree"):
+        # a ready alignment or tree: the workflow checks it itself; the optional table is read in whatever layout it has
+        input_args = [f"--{itype}_dir", w(cfg["input_path"])] + (["--metadata", w(cfg["metadata"])] if cfg.get("metadata") else [])
     else:
         input_args = ["--fasta_dir", w(run / "consensus"), "--prepared_dir", w(run / "prepare")]
     P0 = cfg.get("_P") or validate_params(cfg.get("params"), cfg.get("_user_defaults"))
@@ -304,7 +319,7 @@ def nextflow_script(cfg: dict, run: Path) -> str:
         mode = envinfo.effective_mode()
     parts = ["nextflow", "run", w(REPO / "workflows" / "main.nf"), "-profile", "local" if mode == "conda" else "docker", "-ansi-log", "false", "$NF_RESUME",
              "-w", workdir, "--outdir", w(run / "results"),
-             "--run_id", re.sub(r"\W+", "_", run.name), *input_args, "--lasv_refs", w(refs)]
+             "--run_id", re.sub(r"\W+", "_", run.name), *input_args, *(["--lasv_refs", w(refs)] if refs else [])]
     parts += nf_args(cfg.get("_P") or validate_params(cfg.get("params"), cfg.get("_user_defaults")), w)
     q = " ".join(p if p.startswith(("$HOME", "$NF_RESUME")) else shlex.quote(p) for p in parts)
     guard = image_guard(w, not cfg.get("fresh")) if mode != "conda" else f'NF_RESUME="{"" if cfg.get("fresh") else "-resume"}"\n'
@@ -573,6 +588,22 @@ def _plan_files(cfg: dict, run: Path, kind: str, itype: str) -> list[dict]:
     if not src:
         raise ValueError("choose your FASTQ files or FASTA genomes")
     steps = []
+    if itype in ("alignment", "tree"):
+        chk = ["import-study", "--outdir", run / "study_check", f"--{itype}-dir", src]
+        if cfg.get("metadata"):
+            chk += ["--metadata", cfg["metadata"]]
+        steps.append(genosuv_step(f"Check your {itype} (nothing is run yet)", *chk))
+        if kind == "prepare":
+            return steps
+        if kind != "all":
+            raise ValueError("use 'all' or 'prepare' for alignment or tree input")
+        if shutil.which("wsl") or not IS_WIN:
+            from . import workspace
+            workspace.ensure_pipeline_ok(run)
+        sh = run / "run_pipeline.sh"
+        sh.write_bytes(nextflow_script(dict(cfg), run).encode())
+        steps.append({"title": "Run the analysis pipeline (Nextflow)", "argv": wrap_bash(sh), "progress": None})
+        return steps
     iargs = ["ingest", "--input", src, "--outdir", run, "--type", itype]
     if cfg.get("metadata"):
         iargs += ["--metadata", cfg["metadata"]]
@@ -585,7 +616,7 @@ def _plan_files(cfg: dict, run: Path, kind: str, itype: str) -> list[dict]:
         return steps
     if kind != "all":
         raise ValueError("use 'all' or 'prepare' for FASTQ/FASTA input")
-    if not cfg.get("refs"):
+    if not cfg.get("refs") and itype == "fastq":
         raise ValueError("choose or download a reference panel first")
     steps.append(genosuv_step("Check and stage your " + ("reads" if itype == "fastq" else "genomes"), *iargs))
     if shutil.which("wsl") or not IS_WIN:
@@ -636,7 +667,7 @@ def session_base(folder_name: str) -> str:
 
 
 def build_plan(cfg: dict, runs_dir: Path, run: Path | None = None) -> tuple[Path, list[dict]]:
-    """cfg: kind (prepare|demux|all|setup_nextflow|build_image|fetch_refs), run_dir, samplesheet, metadata, run_name, mode, refs.
+    """cfg: kind (prepare|demux|all|setup_nextflow|build_image|fetch_refs|fetch_accession|fetch_context), run_dir, samplesheet, metadata, run_name, mode, refs.
 
     `run` is the session folder to write into; without it the plan uses runs_dir/<run_name>,
     which is what the tests and any direct caller expect."""
@@ -660,6 +691,27 @@ def build_plan(cfg: dict, runs_dir: Path, run: Path | None = None) -> tuple[Path
         if not exe:
             raise ValueError("BaseSpace CLI (bs) not found")
         return run, [{"title": "Sign in to BaseSpace (a browser window opens)", "argv": [*exe, "auth"], "progress": None}]
+    if kind in ("fetch_accession", "fetch_context"):
+        from . import pathogens
+        prof = pathogens.load(str(cfg.get("pathogen") or pathogens.DEFAULT))
+        dest = run / ("fetched" if kind == "fetch_accession" else "context")
+        if kind == "fetch_accession":
+            accs = [a for a in re.split(r"[\s,;]+", str(cfg.get("accessions") or "")) if a]
+            if not accs or len(accs) > 50 or not all(re.fullmatch(r"[A-Za-z0-9_.]{4,20}", a) for a in accs):
+                raise ValueError("give one or more accessions (GenBank genomes such as MZ123456.1, or sequencing runs such as SRR1234567), separated by spaces or commas")
+            mp = int(cfg.get("max_pairs") or 0)
+            return run, [{"title": "Fetch " + (accs[0] if len(accs) == 1 else f"{len(accs)} accessions") + " from NCBI / ENA",
+                          "argv": [sys.executable, "-m", "genosuv", "--pathogen", prof.id, "fetch", *accs, "--outdir", str(dest), *(["--max-pairs", str(mp)] if mp > 0 else [])],
+                          "progress": None}]
+        n = max(3, min(int(cfg.get("context_n") or 50), 500))
+        argv = [sys.executable, "-m", "genosuv", "--pathogen", prof.id, "context", "--outdir", str(dest), "--n", str(n),
+                "--strategy", str(cfg.get("context_strategy") or "closest")]
+        if cfg.get("metadata") and Path(cfg["metadata"]).is_file():
+            argv += ["--focal-metadata", cfg["metadata"]]
+        for c in re.split(r"[;,]", str(cfg.get("context_country") or "")):
+            if re.fullmatch(r"[A-Za-z .'-]{2,60}", c.strip()):
+                argv += ["--country", c.strip()]
+        return run, [{"title": "Fetch public context genomes from NCBI", "argv": argv, "progress": None}]
     if kind == "fetch_refs":
         refs = run / "refs"
         from . import pathogens
@@ -680,7 +732,7 @@ def build_plan(cfg: dict, runs_dir: Path, run: Path | None = None) -> tuple[Path
     cfg = dict(cfg, _P=P)
     (run / "params_used.json").write_text(json.dumps(P, indent=1), encoding="utf-8")   # provenance: what this run was set to
     itype = cfg.get("input_type") or "bcl"
-    if itype in ("fastq", "fasta"):
+    if itype in ("fastq", "fasta", "alignment", "tree"):
         return run, _plan_files(cfg, run, kind, itype)
     ss, md = cfg.get("samplesheet", ""), cfg.get("metadata", "")
     if not (ss and md):
