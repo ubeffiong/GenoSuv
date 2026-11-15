@@ -175,6 +175,18 @@ class ToolArgs {
     static String hyphyMethods(Map p) { pick(p.hyphy_methods, ['fel meme', 'fel', 'meme'], 'fel meme', 'hyphy_methods') }
     static String hyphyP(Map p)       { dec(p.hyphy_pvalue, 0.1, 0.001, 0.5, 'hyphy_pvalue').toPlainString() }
 
+    // ---------------------------------------------------------------- genome QC and lineage screen (processes.nf: GENOME_QC)
+    // qc_pass_frac / qc_partial_frac left blank = the pathogen profile's own cut-offs (nothing is passed).
+    static String genomeQc(Map p) {
+        BigDecimal pf = dec(p.qc_pass_frac, null, 0.1, 1.0, 'qc_pass_frac')
+        BigDecimal qf = dec(p.qc_partial_frac, null, 0.0, 1.0, 'qc_partial_frac')
+        if (pf != null && qf != null && qf > pf) throw new IllegalArgumentException("qc_partial_frac (${qf}) cannot be higher than qc_pass_frac (${pf})" as String)
+        (pf != null ? "--pass-frac ${pf.toPlainString()} " : '') + (qf != null ? "--partial-frac ${qf.toPlainString()}" : '')
+    }
+    static String lineage(Map p) {
+        "--k ${num(p.lineage_k, 13, 7, 21, 'lineage_k')} --min-completeness ${dec(p.lineage_min_completeness, 0.7, 0.0, 1.0, 'lineage_min_completeness').toPlainString()}"
+    }
+
     // ---------------------------------------------------------------- de novo assembly (assembly.nf: DENOVO)
     static String denovo(Map p) {
         String when = pick(p.denovo_when, ['divergent', 'all', 'never'], 'divergent', 'denovo_when')
@@ -183,7 +195,8 @@ class ToolArgs {
         BigDecimal mm  = dec(p.denovo_min_mapped, 0.2, 0.0, 1.0, 'denovo_min_mapped')
         int ml = num(p.denovo_min_contig, 500, 100, 5000, 'denovo_min_contig')
         BigDecimal cov = dec(p.denovo_min_cover, 0.5, 0.1, 1.0, 'denovo_min_cover')
-        "--when ${when} --assembler ${asm} --min-completeness ${mc.toPlainString()} --min-mapped ${mm.toPlainString()} --min-contig ${ml} --min-cover ${cov.toPlainString()}"
+        int tmo = num(p.denovo_timeout_min, 60, 0, 1440, 'denovo_timeout_min')
+        "--timeout-min ${tmo} --when ${when} --assembler ${asm} --min-completeness ${mc.toPlainString()} --min-mapped ${mm.toPlainString()} --min-contig ${ml} --min-cover ${cov.toPlainString()}"
     }
 
     // ---------------------------------------------------------------- epitope and glycosylation (assembly.nf: EPITOPE)

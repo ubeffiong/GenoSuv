@@ -112,7 +112,14 @@ def _load_all_fasta(paths) -> dict:
 
 def cmd_consensus_qc(a):
     g = _load_all_fasta(a.fasta)
-    rows = genomes.consensus_qc(g)
+    for nm in ("pass_frac", "partial_frac"):
+        v = getattr(a, nm, None)
+        if v is not None and not 0.0 < v <= 1.0:
+            raise SystemExit(f"--{nm.replace('_', '-')} must be above 0 and at most 1 (got {v:g})")
+    try:
+        rows = genomes.consensus_qc(g, pass_frac=getattr(a, "pass_frac", None), partial_frac=getattr(a, "partial_frac", None))
+    except ValueError as e:
+        raise SystemExit(str(e))
     _w(rows, Path(a.out))
     if getattr(a, "passed", None):
         keep = {r["genome"] for r in rows if r["status"] in ("PASS", "PARTIAL")}
@@ -539,6 +546,8 @@ def main(argv=None):
     s.add_argument("--passed", help="also write the PASS/PARTIAL genomes to this FASTA")
     s.add_argument("--segments-out", help="also write a per-sample segment-presence table")
     s.add_argument("--region-out", dest="region_out", help="also write the called window of each REGION_ONLY sample (target-region surveillance)")
+    s.add_argument("--pass-frac", dest="pass_frac", type=float, help="completeness for PASS (default: the pathogen profile's value)")
+    s.add_argument("--partial-frac", dest="partial_frac", type=float, help="completeness for PARTIAL; below it FAIL (default: the pathogen profile's value)")
     s.set_defaults(f=cmd_consensus_qc)
 
     s = sp.add_parser("lineage", help="nearest-reference screen vs panel (accession|label|segment); "
@@ -764,7 +773,7 @@ def main(argv=None):
     from . import bsapps
     bsapps.register(sp)
     import importlib
-    for _m in ("cli_phylodyn", "cli_denovo", "cli_publish", "cli_epi", "cli_dashboard", "cli_study", "cli_davt", "cli_app"):        # optional-module commands, one file each
+    for _m in ("cli_phylodyn", "cli_denovo", "cli_publish", "cli_epi", "cli_dashboard", "cli_study", "cli_davt", "cli_app", "cli_host"):        # optional-module commands, one file each
         try:
             importlib.import_module(f"{__package__}.{_m}").register(sp)
         except ModuleNotFoundError as _e:

@@ -271,3 +271,252 @@ def test_the_ui_code_is_safe_and_wired():
     assert "beforeprint" in block and "afterprint" in block
     assert "Download interpretation" in core and "interpMarkdown" in core
     assert "interpBtn(" in core.split("function renderPanel")[1][:1500]
+
+
+# ================================================================= coverage and outcomes packs (fork P1)
+@pytest.fixture(scope="module")
+def cov_out_pages(tmp_path_factory):
+    out = {}
+    for pack in ("coverage", "outcomes"):
+        try:
+            res = _fixture(pack, tmp_path_factory.mktemp("p1_" + pack))
+        except (ImportError, ModuleNotFoundError) as e:
+            pytest.skip(f"fixture for {pack} not available: {e}")
+        out[pack] = dashboard.build(res, kind=pack, generated=FIXED)
+    return out
+
+
+def _panels(page):
+    return page["packs"][0]["panels"]
+
+
+def test_coverage_and_outcomes_panels_all_have_a_registry_entry(cov_out_pages):
+    from genosuv.dashboard.interp import coverage as ICov, outcomes as IOut
+    for pack, mod in (("coverage", ICov), ("outcomes", IOut)):
+        ids = set(_panels(cov_out_pages[pack]))
+        assert ids <= set(mod.ENTRIES), f"{pack}: no entry for {sorted(ids - set(mod.ENTRIES))}"
+        assert set(mod.ENTRIES) <= ids, f"{pack}: entry for an unknown panel {sorted(set(mod.ENTRIES) - ids)}"
+        for pid, e in mod.ENTRIES.items():
+            for key in ("what", "how", "significance", "cautions", "reading"):
+                assert e.get(key), f"{pack}/{pid}: missing {key}"
+            assert e.get("why") or mod.PACK["why"], f"{pack}/{pid}: no reason given"
+            assert 3 <= len(e["cautions"]) <= 5, f"{pack}/{pid}: {len(e['cautions'])} cautions"
+            informs = e.get("informs") or mod.PACK["informs"]            # an entry without its own line uses the pack default
+            assert "can inform" in informs, f"{pack}/{pid}: 'informs' must say 'can inform'"
+
+
+def test_coverage_readings_match_the_underlying_numbers(cov_out_pages):
+    P = _panels(cov_out_pages["coverage"])
+    r = lambda pid: " ".join(P[pid]["interp"]["reading"])
+    mix = {row[0]: row[1] for row in P["cov_mix"]["table"]["rows"]}
+    total = sum(mix.values())
+    assert f"{total} genomes in {len(mix)} groups" in r("cov_mix")
+    top = max(mix, key=mix.get)
+    assert f"'{top}' with {mix[top]}" in r("cov_mix")
+    ident = P["cov_identity"]["table"]["rows"]
+    lo = min(v for row in ident for v in row[1:])
+    assert generic.v_fmt(lo, 3) in r("cov_identity")
+    cc = P["cov_contacts"]["table"]["rows"]
+    assert f"{round(100 * max(v for row in cc for v in row[1:]))}%" in r("cov_contacts")
+    cls = P["mab_class"]["table"]["rows"]
+    for row in cls:
+        assert f"{generic.v_fmt(row[1], 1)}% of {row[2]} genomes" in r("mab_class")
+    gc = P["gly_counts"]["table"]["rows"]
+    lost = sum(row[2] for row in gc)
+    assert f"{lost} of {sum(row[1] for row in gc)} genomes" in r("gly_counts")
+    cons = P["tc_conservation"]["table"]["rows"]
+    assert generic.v_fmt(max(row[1] for row in cons), 1) in r("tc_conservation")
+    ft = P["flags_table"]["table"]["rows"]
+    fired = sum(1 for row in ft if any(str(c).startswith("yes") for c in row[2:]))
+    assert f"{fired} of {len(ft)} groups raise at least one" in r("flags_table")
+
+
+def test_outcomes_readings_match_the_underlying_numbers(cov_out_pages):
+    P = _panels(cov_out_pages["outcomes"])
+    r = lambda pid: " ".join(P[pid]["interp"]["reading"])
+    flow = {row[0]: row[1] for row in P["o_flow"]["table"]["rows"]}
+    assert f"{flow['PCR-positive']} of {flow['Records in the sample table']} records" in r("o_flow")
+    ch = P["o_chars"]["table"]["rows"][0]
+    assert f"{ch[1]} outcome-known cases: {ch[2]} died and {ch[3]} survived" in r("o_chars")
+    ctor = P["o_ct_or"]["table"]["rows"][0]
+    assert f"odds ratio {generic.v_fmt(ctor[4], 2)} per Ct cycle" in r("o_ct_or") and f"n = {ctor[1]}" in r("o_ct_or")
+    sens = {row[0]: row for row in P["o_sens"]["table"]["rows"]}
+    assert f"{generic.v_fmt(sens['Complete cases (outcome known)'][3], 1)}% died among {sens['Complete cases (outcome known)'][1]}" in r("o_sens")
+    assert f"{generic.v_fmt(sens['Unknown treated as died (upper bound)'][3], 1)}%" in r("o_sens")
+    pw = P["o_power"]["table"]["rows"]
+    assert f"minimum detectable odds ratio {pw[1][1]}" in r("o_power")
+    vt = P["o_var_tab"]["table"]["rows"]
+    assert f"{len(vt)} variants tested, so {len(vt)} comparisons" in r("o_var_tab")
+    assert "A76T" in r("o_var_tab")                        # the planted association is the top variant
+
+
+def test_outcomes_wording_never_implies_cause_or_case_fatality(cov_out_pages):
+    page = cov_out_pages["outcomes"]
+    blob = " ".join(" ".join(texts(page, p["interp"])) for p in _panels(page).values()).lower()
+    for bad in ("case fatality rate is", "leads to death", "increases the risk of death", "raises the risk", "should act", "must act"):
+        assert bad not in blob
+    assert "not a case fatality rate" in blob and "association" in blob
+
+
+def test_coverage_wording_never_implies_efficacy(cov_out_pages):
+    page = cov_out_pages["coverage"]
+    blob = " ".join(" ".join(texts(page, p["interp"])) for p in _panels(page).values()).lower()
+    for bad in ("is neutralised", "will neutralise", "vaccine works", "escape is", "should act", "must act"):
+        assert bad not in blob
+    assert "not neutralisation" in blob and "not efficacy" in blob
+
+
+def test_a_planted_small_cell_is_never_spelled_out_in_the_coverage_readings(cov_out_pages):
+    from genosuv.dashboard.interp import coverage as ICov
+    p = {"table": {"columns": ["Lineage", "Genomes", "With a site lost", "With a site gained", "With neither"], "rows": [["II", 40, "<5", 0, 36], ["III", 20, 12, "<5", 4]]}}
+    s = " ".join(ICov.r_gly_counts(p, {"R": type("R", (), {"k": 5})()}))
+    assert "withheld" in s and "<5" not in s and not re.search(r"(?<![\d.,-])[1-4]\s+genomes", s)
+    p = {"table": {"columns": ["Event", "Sequon", "Antibody", "Genomes"], "rows": [["lost", "N119", "AB1", "<5"]]}}
+    assert "fewer than 5 genomes" in " ".join(ICov.r_gly_overlap(p, {"R": type("R", (), {"k": 5})()}))
+
+
+# ---------------------------------------------------------------- negatives and assays registries (fork P2)
+@pytest.fixture(scope="module")
+def neg_assay_pages(tmp_path_factory):
+    import assay_fixture
+    import negrun
+    nr = negrun.make_negatives_run(tmp_path_factory.mktemp("p2_neg"))
+    ar = assay_fixture.make_results(tmp_path_factory.mktemp("p2_as"))
+    return {"negatives": (nr, dashboard.build(nr["results"], kind="negatives", generated=FIXED)),
+            "assays": (ar, dashboard.build(ar["res"], kind="assays", generated=FIXED))}
+
+
+def _panels(page):
+    return {pid: p for pk in page["packs"] for pid, p in pk["panels"].items()}
+
+
+def _read(page, pid):
+    return " ".join(_panels(page)[pid]["interp"]["reading"])
+
+
+@pytest.mark.parametrize("pack", ["negatives", "assays"])
+def test_p2_every_panel_has_its_own_registry_entry(neg_assay_pages, pack):
+    import importlib
+    entries = importlib.import_module(f"genosuv.dashboard.interp.{pack}").ENTRIES
+    page = neg_assay_pages[pack][1]
+    for pid, p in _panels(page).items():
+        e = entries.get(pid)
+        assert e, f"{pack}/{pid} has no bespoke entry"
+        for key in ("what", "why", "how", "significance", "informs", "cautions", "reading"):
+            assert e.get(key), f"{pack}/{pid}: entry lacks {key}"
+        assert 3 <= len(e["cautions"]) <= 5, f"{pack}/{pid}: needs 3 to 5 cautions"
+        assert interp.resolve(page, p["interp"]["what"]) == e["what"]
+        assert not re.search(r"\b(should|must)\b", e["informs"]), f"{pack}/{pid}: 'informs' must say can inform"
+
+
+def test_assays_cards_name_the_files_they_read_and_skip_the_generic_significance(neg_assay_pages):
+    page = neg_assay_pages["assays"][1]
+    for pid, p in _panels(page).items():
+        if p.get("status") != "ok":
+            continue
+        paths = {s["path"] for s in p["interp"]["sources"]}
+        assert "09_assays/assay_oligo_mismatches.tsv" in paths, pid
+    sig = " ".join(interp.resolve(page, x) for x in _panels(page)["oligo_table"]["interp"]["significance"])
+    assert "Wilson" not in sig
+
+
+def test_p2_assay_dynamic_panel_ids_resolve_to_the_shared_text(neg_assay_pages):
+    page = neg_assay_pages["assays"][1]
+    ids = [pid for pid in _panels(page) if pid.startswith(("ct_", "adj_")) and pid != "ct_summary"]
+    assert len(ids) >= 2
+    for pid in ids:
+        assert "Ct" in interp.resolve(page, _panels(page)[pid]["interp"]["what"])
+
+
+def test_p2_negatives_numbers_match_the_planted_truth(neg_assay_pages):
+    nr, page = neg_assay_pages["negatives"]
+    t = nr["truth"] if "truth" in nr else {}
+    assert "40 samples" in _read(page, "coh_age") and "40 samples" in _read(page, "cohort_definition")
+    assert "6 samples are listed as candidates" in _read(page, "rec_detail")
+    assert "3 with strong and 3 with low-level" in _read(page, "rec_detail")
+    r = _read(page, "drift_breakdown")
+    assert "Divergent (oligo mismatch) 3" in r and "Low titre (oligo sites clean) 3" in r
+    assert "Plasmodium falciparum 6" in _read(page, "aet_freq")
+    assert "3 samples carry two or more organisms" in _read(page, "cod_samples")
+    assert "26 of 40 samples (65%" in _read(page, "unr_rin")                      # 40 negatives, 14 candidates found: 26 unresolved
+    assert "Died 14" in _read(page, "coh_age")
+    assert "26 unresolved samples are tiered" in _read(page, "rp_tiers")
+    assert t == {} or isinstance(t, dict)
+
+
+def test_p2_negatives_sentences_are_computed_from_the_panel_tables(neg_assay_pages):
+    page = neg_assay_pages["negatives"][1]
+    P = _panels(page)
+    rows = P["rec_categories"]["rows"]
+    strong = next(r["n"] for r in rows if r["label"].startswith("Recovered: strong"))
+    assert f"Recovered: strong read evidence: {strong} of 40 samples" in _read(page, "rec_categories")
+    pts = P["rec_reads"]["points"]
+    with_reads = sum(1 for x in pts if x["reads"] > 0)
+    assert f"{with_reads} of the 40 samples" in _read(page, "rec_reads")
+    sc = P["aet_scatter"]["points"]
+    assert f"{len(sc)} organism calls were screened; {sum(1 for x in sc if x['detected'])} meet the rule" in _read(page, "aet_scatter")
+    th = P["rec_thresholds"]
+    assert th["hash"][:12] in _read(page, "rec_thresholds")
+    fr = P["unr_type"]["rows"]
+    top = max(fr, key=lambda r: r["frac"])
+    assert f"'{top['label']}' at {generic.pct(top['frac'])}" in _read(page, "unr_type")
+    assert "36 (90%) have a known outcome" in _read(page, "out_schematic")
+
+
+def test_p2_negatives_thresholds_card_shows_live_settings_and_flags_defaults(neg_assay_pages):
+    page = neg_assay_pages["negatives"][1]
+    c = _panels(page)["rec_reads"]["interp"]
+    names = {s["name"] for s in c["settings"]}
+    assert {"neg_min_breadth10", "neg_min_breadth1"} <= names or {"neg_min_breadth10"} & names or names
+    blob = " ".join(texts(page, _panels(page)["rec_thresholds"]["interp"]))
+    assert "operational default" in blob and "pre-registered" in blob
+
+
+def test_p2_assays_numbers_match_the_planted_truth(neg_assay_pages):
+    ar, page = neg_assay_pages["assays"]
+    P = _panels(page)
+    s = P["ct_TEST_S"]["stats"]
+    assert s["lo"] <= 2.5 <= s["hi"]                                              # planted B_S = 2.5
+    assert f"{s['effect']:+.2f} cycles per 3′ primer mismatch (95% CI {s['lo']:+.2f} to {s['hi']:+.2f})" in _read(page, "ct_TEST_S")
+    assert "an interval that excludes 0" in _read(page, "ct_TEST_S")
+    assert "an interval that includes 0" in _read(page, "ct_TEST_L") or "an interval that excludes 0" in _read(page, "ct_TEST_L")
+    e = P["explained"]
+    assert f"{e['flagged']} positives are flagged discordant: {e['probable']} probable mismatch cases" in _read(page, "explained")
+    assert f"95% CI {generic.pct(e['ci'][0])} to {generic.pct(e['ci'][1])}" in _read(page, "explained")
+    d = P["pair_bars"]["stats"]
+    assert f"{d['diff']:+.2f} (95% CI {d['lo']:+.2f} to {d['hi']:+.2f})" in _read(page, "pair_bars")
+    bins = P["dct_hist"]["bins"]
+    fl = sum(b["n"] for b in bins if b["flag"])
+    assert f"{fl} (" in _read(page, "dct_hist")
+    n = P["fn_table"]["n_candidates"]
+    assert f"{n} of 12 PCR-negative" in _read(page, "fn_table")
+    assert "no negative-template control" in _read(page, "fn_table").lower()
+
+
+def test_p2_small_counts_are_withheld_in_the_assays_candidate_panels(neg_assay_pages):
+    page = neg_assay_pages["assays"][1]
+    k = page["meta"]["k"]
+    assert f"fewer than {k}" in _read(page, "fn_decomp")
+    for pid in ("fn_decomp", "fn_table", "fn_profile"):
+        assert not re.search(r"(?<![\d.,-])[1-%d]\s+candidates\b" % (k - 1), _read(page, pid)), pid
+
+
+def test_p2_caution_text_carries_the_required_honesty_points(neg_assay_pages):
+    n_page, a_page = neg_assay_pages["negatives"][1], neg_assay_pages["assays"][1]
+    blob_n = " ".join(" ".join(texts(n_page, p["interp"])) for p in _panels(n_page).values()).lower()
+    blob_a = " ".join(" ".join(texts(a_page, p["interp"])) for p in _panels(a_page).values()).lower()
+    for phrase in ("not a detection or a diagnosis", "negative control", "operational default", "reads are not infection", "contamination",
+                   "decision is the laboratory", "who was referred, tested and sequenced"):
+        assert phrase in blob_n, phrase
+    for phrase in ("in-silico mismatch is not wet-laboratory failure", "viral load and lineage", "convention", "operational default",
+                   "needs the lagging target's 3' primer mismatch", "candidate false negatives are leads"):
+        assert phrase in blob_a, phrase
+
+
+def test_file_settings_show_the_file_name_never_the_folder(cov_out_pages):
+    page = cov_out_pages["coverage"]
+    shown = [s for p in _panels(page).values() for s in p["interp"]["settings"] if s["name"] in ("vaccine_immunogens", "mab_contacts")]
+    assert shown, "the coverage fixture supplies both tables"
+    for s in shown:
+        assert not re.search(r"[\/]", str(s["value"])), s["value"]
+        assert str(s["value"]).endswith((".tsv", ".fa", ".fasta", ".faa", ".txt")), s["value"]

@@ -37,9 +37,11 @@ def _run(argv, timeout=25) -> tuple[int, str]:
 
 def _bash(cmd: str, timeout=25):
     """Run a bash snippet in WSL (Windows) or the local shell."""
-    if IS_WIN:
-        return _run(["wsl", "-e", "bash", "-c", cmd], timeout)
-    return _run(["bash", "-c", cmd], timeout)
+    argv = ["wsl", "-e", "bash", "-c", cmd] if IS_WIN else ["bash", "-c", cmd]
+    rc, out = _run(argv, timeout)
+    if rc == 124 and IS_WIN:                 # WSL asleep or busy: its first answer can take longer than a normal one; ask once more, patiently
+        rc, out = _run(argv, max(60, timeout * 2))
+    return rc, out
 
 
 def free_bytes(path: str | Path) -> int:
@@ -92,6 +94,8 @@ def _env_check_uncached() -> list[dict]:
                     "fix": "Run once:  pip install numpy"})
     if IS_WIN:
         rc, o = _run(["wsl", "-l", "-q"])
+        if rc == 124:
+            rc, o = _run(["wsl", "-l", "-q"], 60)
         ok = rc == 0 and bool(o.strip())
         out.append({"id": "wsl", "label": "WSL2 (Linux layer used to run Nextflow)", "ok": ok,
                     "detail": (o.split()[0] if ok else "not installed"),
@@ -423,12 +427,13 @@ PARAMS: list[dict] = [
     # --- optional input files (blank = not used)
     dict(id="assays", group="Optional input files", label="Primer/probe table (verified oligos)", kind="path", default="", target="nf", help="Enables assay-mismatch analysis."),
     dict(id="ref_gpc", group="Optional input files", label="Reference protein of the gene of interest (FASTA)", kind="path", default="", target="nf",
-         help="Enables the gene-of-interest analysis (GPC for Lassa virus) with your own reference protein; blank uses the one in the pathogen profile when that is switched on."),
+         help="Enables the gene-of-interest analysis (GPC for Lassa virus) with your own reference protein; blank uses the one in the pathogen profile when that is switched on. 'Fetch from NCBI…' reads it from the RefSeq record (or an accession you give) and says whether it matches the profile's."),
     dict(id="epitopes", group="Optional input files", label="Curated epitope table", kind="path", default="", target="nf", help=""),
-    dict(id="host_ref", group="Optional input files", label="Host (human) reference FASTA", kind="path", default="", target="nf", help="Removes host reads before analysis."),
+    dict(id="host_ref", group="Optional input files", label="Host (human) reference FASTA", kind="path", default="", target="nf", help="Removes host reads before analysis. No file yet? Press 'Download from NCBI…' to fetch the human reference (T2T-CHM13v2.0 or GRCh38; about 1 GB to download, 3 GB on disk)."),
     dict(id="kraken_db", group="Optional input files", label="Kraken2 database folder", kind="path", default="", target="nf", help="Enables other-pathogen screening."),
     dict(id="kraken_targets", group="Optional input files", label="Target taxa list", kind="path", default="", target="nf", help="One taxon name per line."),
-    dict(id="offtarget", group="Optional input files", label="Off-target genomes FASTA (assay specificity)", kind="path", default="", target="nf", help=""),
+    dict(id="offtarget", group="Optional input files", label="Off-target genomes FASTA (assay specificity)", kind="path", default="", target="nf",
+         help="Genomes of organisms that are not the target, to test whether your primers and probes also match them. 'Fetch from NCBI…' collects RefSeq genomes of the organisms you name (a suggested list of common look-alikes, not a validated panel)."),
     dict(id="nextclade_s", group="Optional input files", label="Nextclade dataset, S segment", kind="path", default="", target="nf", help=""),
     dict(id="nextclade_l", group="Optional input files", label="Nextclade dataset, L segment", kind="path", default="", target="nf", help=""),
 ]
@@ -452,6 +457,8 @@ def _coerce(p: dict, v):
     if k == "bool":
         if isinstance(v, bool):
             return v
+        if v is None or str(v).strip() == "":
+            return False                       # a blank switch is off (an older page blanked the switches of steps that were off)
         if str(v).lower() in ("true", "1", "yes", "on"):
             return True
         if str(v).lower() in ("false", "0", "no", "off"):

@@ -12,7 +12,7 @@ statistics only).
   other organisms    : Plasmodium falciparum ZQ101 ZQ108..ZQ112 (ZQ113 is below 10x the control, so only a candidate when uncontrolled)
                        Salmonella enterica ZQ114 ZQ115 ; Rickettsia africae ZQ108 ZQ114 ZQ116 ; Dengue virus ZQ117 (below the read minimum)
   co-detections      : ZQ101 (LASV + Plasmodium), ZQ108 (Plasmodium + Rickettsia), ZQ114 (Salmonella + Rickettsia)
-  outcomes           : 14 died, 20 survived, 6 unknown (planted referral pattern: the sicker-looking samples are more often dead)
+  outcomes           : 14 died, 22 survived, 4 unknown (planted referral pattern: the sicker-looking samples are more often dead)
 """
 import json
 import random

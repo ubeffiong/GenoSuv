@@ -420,20 +420,31 @@ def info(repo: str | Path) -> dict:
 
 def log(repo, n: int = 30) -> list[dict]:
     """Recent commits, newest first, with what the history view colours and shows on hover (after PlasBench's version):
-    head (the commit you are on), pushed (on a remote) or local only, merge commits, and branch/tag labels."""
-    fmt = "%H%x09%h%x09%s%x09%an%x09%ae%x09%ar%x09%aI%x09%P%x09%D"
-    p = run(repo, "log", f"-{max(1, min(int(n), 500))}", f"--format={fmt}", check=False)
+    head (the commit you are on), pushed (on a remote) or local only, merge commits, and branch/tag labels. Also each commit's message body and
+    how much it changed (files, lines added, lines removed) for the hover text."""
+    fmt = "%x1e%H%x1f%h%x1f%s%x1f%an%x1f%ae%x1f%ar%x1f%aI%x1f%P%x1f%D%x1f%b"
+    p = run(repo, "log", f"-{max(1, min(int(n), 500))}", "--shortstat", f"--format={fmt}", check=False)
     local = set(run(repo, "rev-list", "HEAD", "--not", "--remotes", check=False).stdout.split())
     has_remote = bool(run(repo, "remote", check=False).stdout.strip())
     head = run(repo, "rev-parse", "HEAD", check=False).stdout.strip()
+    stat_rx = re.compile(r"(\d+) files? changed(?:, (\d+) insertions?\(\+\))?(?:, (\d+) deletions?\(-\))?")
     rows = []
-    for line in p.stdout.splitlines():
-        h, s, subj, a, mail, w, iso, parents, refs = (line.split("\t") + [""] * 9)[:9]
+    for rec in p.stdout.split("\x1e"):
+        if not rec.strip():
+            continue
+        h, s, subj, a, mail, w, iso, parents, refs, tail = (rec.split("\x1f") + [""] * 10)[:10]
+        m = None
+        for m in stat_rx.finditer(tail):                      # the shortstat line follows the message: take the last one, then cut it off the message
+            pass
+        body = (tail[:m.start()] if m else tail).strip()
+        if len(body) > 700:
+            body = body[:700].rstrip() + "…"
         par = parents.split()
-        rows.append({"hash": h, "short": s, "subject": subj, "author": a, "email": mail, "when": w, "date": iso,
-                     "parents": par, "merge": len(par) > 1, "head": h == head,
+        rows.append({"hash": h.strip(), "short": s, "subject": subj, "author": a, "email": mail, "when": w, "date": iso,
+                     "parents": par, "merge": len(par) > 1, "head": h.strip() == head,
                      "refs": [r.strip() for r in refs.split(",") if r.strip()],
-                     "pushed": has_remote and h not in local, "has_remote": has_remote})
+                     "pushed": has_remote and h.strip() not in local, "has_remote": has_remote,
+                     "body": body, "files": int(m.group(1)) if m else None, "added": int(m.group(2) or 0) if m else None, "deleted": int(m.group(3) or 0) if m else None})
     return rows
 
 

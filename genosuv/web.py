@@ -37,10 +37,31 @@ MAX_API_BODY = 4 * 1024 * 1024        # an API call is a small JSON document, ne
 # is refused (403). _restart() hands it over through this variable; it is consumed here so it is
 # not inherited by the jobs this process starts.
 SESSION_TOKEN = os.environ.pop("GENOSUV_RESTART_TOKEN", "") or secrets.token_urlsafe(24)
+FILE_LINK_TTL = 900     # seconds a signed file link stays valid
+
+
+def file_sig(path: str, exp: int) -> str:
+    """Signature that lets ONE file be opened without the session cookie until `exp`. A sandboxed frame (the dashboard runs scripts with no access to
+    this app) counts as another site, so the browser sends it no cookie; it carries this instead. It names the exact path, so it opens nothing else."""
+    import hashlib
+    import hmac
+    return hmac.new(SESSION_TOKEN.encode(), f"{path}|{exp}".encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+
+
+def file_link_ok(path: str, query: dict) -> bool:
+    v = (query.get("v") or [""])[0]
+    exp, _, sig = v.partition(".")
+    return bool(path.startswith("/files/") and exp.isdigit() and int(exp) > time.time() and sig and secrets.compare_digest(sig, file_sig(path, int(exp))))
 # Serving run files (patient-level) with a strict CSP: SVG and XML are served same-origin, so
 # a crafted file could otherwise script against this origin.
 FILE_CSP = ("default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; "
             "sandbox allow-same-origin; frame-ancestors 'self'")   # 'self': the page shows reports in its own panel
+# The analytical dashboard is interactive (its own inline script draws the charts), so it needs scripts. They run in an opaque origin
+# (sandbox WITHOUT allow-same-origin): the page cannot read this app's session, call its API or reach the run's other files, and
+# default-src 'none' means it cannot make any network request. Downloads (CSV/PNG export) and print dialogs are allowed.
+DASH_CSP = ("default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+            "sandbox allow-scripts allow-downloads allow-modals; frame-ancestors 'self'")
+DASH_META = b"script-src 'unsafe-inline'; img-src data: blob:"      # in the dashboard template's own policy (genosuv/data/dashboard/template.html)
 # Per-workflow reports a run can hold: (path relative to the run folder, workflow it belongs to, title, kind).
 # Only files that exist are offered. html opens in the viewer frame; the rest as plain text.
 REPORT_CATALOGUE = [
@@ -59,8 +80,23 @@ REPORT_CATALOGUE = [
     ("results/assay_summary.tsv", "Assays", "Diagnostic assay summary", "text"),
     ("results/gpc_summary.tsv", "GPC", "GPC summary", "text"),
     ("results/sample_table.tsv", "Results", "Sample table", "text"),
+    ("results/dashboard.html", "Results", "Analytical dashboard", "html"),
     ("results/genosuv_report.html", "Results", "Pipeline report", "html"),
     ("genosuv_report.html", "Results", "Pipeline report", "html"),
+    ("results/27_quarto/report.html", "Results", "Editable report (Quarto)", "html"),
+    ("results/25_denovo/denovo_summary.tsv", "Genome QC", "De novo assembly summary", "text"),
+    ("results/25_denovo/denovo_decisions.tsv", "Genome QC", "De novo assembly decisions", "text"),
+    ("results/23_beast/beast_status.tsv", "Evolution", "BEAST skygrid status", "text"),
+    ("results/24_transmission/transmission_status.tsv", "Evolution", "Transmission trees status", "text"),
+    ("results/26_epitopes/epitope_status.txt", "GPC", "Epitope prediction status", "text"),
+    ("results/26_epitopes/glyco_scan.tsv", "GPC", "Glycosylation sequon scan", "text"),
+    ("results/29_epi_models/rt.tsv", "Case-count models", "Effective reproduction number (Rt)", "text"),
+    ("results/29_epi_models/nowcast.tsv", "Case-count models", "Nowcast of recent weeks", "text"),
+    ("results/29_epi_models/anomalies.tsv", "Case-count models", "Unusual weeks", "text"),
+    ("results/29_epi_models/seir_scenarios.tsv", "Case-count models", "SEIR scenarios", "text"),
+    ("results/29_epi_models/caveats.txt", "Case-count models", "Caveats of the case-count models", "text"),
+    ("results/28_submission/validation_report.tsv", "Submission", "Submission validation report", "text"),
+    ("results/davt/CHANGELOG.tsv", "DAVT", "DAVT payload changelog", "text"),
     ("results/pipeline_info/report.html", "Run", "Nextflow execution report", "html"),
 ]
 
@@ -73,8 +109,41 @@ def run_reports(run: Path) -> list[dict]:
         if f.is_file() and (wf, title) not in seen:
             seen.add((wf, title))
             st = f.stat()
-            out.append({"path": rel, "workflow": wf, "title": title, "kind": kind, "bytes": st.st_size, "modified": int(st.st_mtime)})
+            out.append({"path": rel, "workflow": wf, "title": title, "kind": kind, "bytes": st.st_size, "modified": int(st.st_mtime),
+                        "interactive": rel.endswith("dashboard.html")})        # the dashboard's own scripts run (isolated, see DASH_CSP); other reports stay inert
     return out
+
+
+def is_dashboard_page(data: bytes) -> bool:
+    """True for a page GenoSuv's own dashboard writer produced (it carries the writer's exact content policy in its first bytes). Only such a page may run scripts."""
+    return data[:3000].lstrip().lower().startswith(b"<!doctype html") and DASH_META in data[:3000]
+
+
+INPUT_STEPS = ("pathogen", "data", "sheet")      # the three steps whose answers define a run; they are fixed when the run is created
+FREE_KEYS = ("params", "mode", "kind", "run_name", "fresh", "use_run", "resume", "refs")   # what may still change between creating a run and starting it
+RECENT_STARTS: dict = {}     # setup fingerprint -> (job id, run name, time): a repeated request for the same thing is the same run, not a second one
+DUP_WINDOW = 20              # seconds: a second identical request this soon after the first is a double click
+
+
+def start_fingerprint(body: dict) -> str:
+    import hashlib
+    return hashlib.sha1(json.dumps(body, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+
+
+def recent_start(key: str):
+    """(job id, run name) of an identical start that is still running or began within DUP_WINDOW seconds, else None."""
+    with LOCK:
+        hit = RECENT_STARTS.get(key)
+        if hit and (JOBS.get(hit[0], {}).get("state") == "running" or time.time() - hit[2] < DUP_WINDOW):
+            return hit[0], hit[1]
+    return None
+
+
+def remember_start(key: str, jid: str, run: str) -> None:
+    with LOCK:
+        RECENT_STARTS[key] = (jid, run, time.time())
+        for k in [k for k, v in RECENT_STARTS.items() if time.time() - v[2] > 3600 and JOBS.get(v[0], {}).get("state") != "running"]:
+            RECENT_STARTS.pop(k, None)
 
 
 NAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
@@ -83,7 +152,7 @@ SLOG = None   # SessionLog of the active working folder (None while it is unavai
 TERM = None   # PowerShell terminal rooted in the working folder (None while unavailable)
 ALLOW_TERMINAL = True   # set False when the server listens on a non-loopback address
 WS = None     # workspace.Workspace: the active working folder
-API_LEVEL = 16   # bump whenever an endpoint the page depends on is added; the page refuses to pretend an older server works
+API_LEVEL = 25   # bump whenever an endpoint the page depends on is added, AND the 'genosuv-need-api' meta in data/wizard.html: the page asks for it, so a page newer than its server is caught
 PAGE = b""      # wizard.html, read ONCE per server process so the page and the API code always come from the same version
 BUILD = ""
 SERVER_ARGV: list[str] = []
@@ -218,45 +287,98 @@ def _finish(job_id: str, job: dict):
             pass
 
 
+def exit_meaning(rc: int) -> str:
+    """What an exit code usually means, in words (the number alone tells a user nothing)."""
+    if rc in (137, -9):
+        return "the program was killed, usually because it ran out of memory (raise the memory limit of Docker or WSL, or run a smaller test)"
+    if rc in (143, -15):
+        return "the program was terminated"
+    if rc == 124:
+        return "the program timed out"
+    if rc == 127:
+        return "a program the step needs was not found (see Set up this computer)"
+    if rc == 126:
+        return "a program could not be run (permission)"
+    if rc < 0:
+        return f"the program was stopped by signal {-rc}"
+    if rc == 2:
+        return "the command was given settings it does not accept"
+    return "the step reported a failure"
+
+
+def _fail(job: dict, rec: dict | None, title: str, why: str, tail_from: int | None = None):
+    """Record a failed run IN THE LOG, where the console shows it: a run must never stop without saying why (errors in red, last output repeated
+    so the reason is at the bottom, not only somewhere above)."""
+    if rec is not None and rec.get("finished") is None:
+        rec["finished"] = time.time()
+    job["state"] = "failed"
+    tail = [x for x in (job["log"][tail_from or 0:] if tail_from is not None else job["log"]).splitlines() if x.strip()][-6:]
+    job["log"] += f'\nERROR: step "{title}" {why}\n'
+    if tail:
+        job["log"] += "ERROR: the last lines of output were:\n" + "\n".join("    " + x[:240] for x in tail) + "\n"
+    job["log"] += "ERROR: the run has stopped. The first line marked ERROR above is usually the cause; nothing after it was run.\n"
+
+
 def run_job(job_id: str, steps: list[dict], cwd: Path):
-    """Run steps one after another in a background thread, streaming output into the job log."""
+    """Run steps one after another in a background thread, streaming output into the job log.
+
+    Whatever goes wrong - a program that fails, one that cannot start, a bug in this function - ends with the job marked failed and an ERROR in
+    the log (the console shows it in red). A thread that died silently used to leave the run 'in progress' for ever."""
     job = JOBS[job_id]
-    job["steps"] = [s["title"] for s in steps]
-    for n, st in enumerate(steps, 1):
-        job.update(step_no=n, step=st["title"], progress_file=st.get("progress"))
-        job["log"] += "\n=== " + st["title"] + " ===\n$ " + " ".join(map(str, st["argv"]))[:300] + "\n"
-        rec = {"title": st["title"], "started": time.time(), "finished": None, "rc": None}
-        job.setdefault("steps_done", []).append(rec)
-        try:
-            proc = subprocess.Popen([str(x) for x in st["argv"]], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                    text=True, encoding="utf-8", errors="replace", env=_env(),
-                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                                    # own session/process group on POSIX: Cancel signals the group, and
-                                    # without this the job shares the SERVER's group and Cancel would
-                                    # signal the server itself
-                                    start_new_session=(os.name != "nt"))
+    title, rec = "", None
+    try:
+        job["steps"] = [s["title"] for s in steps]
+        for n, st in enumerate(steps, 1):
+            title = st["title"]
+            job.update(step_no=n, step=title, progress_file=st.get("progress"))
+            job["log"] += "\n=== " + title + " ===\n$ " + " ".join(map(str, st["argv"]))[:300] + "\n"
+            mark = len(job["log"])
+            rec = {"title": title, "started": time.time(), "finished": None, "rc": None}
+            job.setdefault("steps_done", []).append(rec)
+            try:
+                proc = subprocess.Popen([str(x) for x in st["argv"]], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                        text=True, encoding="utf-8", errors="replace", env=_env(),
+                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                                        # own session/process group on POSIX: Cancel signals the group, and
+                                        # without this the job shares the SERVER's group and Cancel would
+                                        # signal the server itself
+                                        start_new_session=(os.name != "nt"))
+            except Exception as e:  # noqa: BLE001
+                rec.update(rc=-1)
+                _fail(job, rec, title, f"could not start: {type(e).__name__}: {e}", mark)
+                return
             job["proc"] = proc
-            for line in proc.stdout:
-                job["log"] += line.replace("\x00", "")
-                if len(job["log"]) > 400000:
-                    job["log"] = job["log"][-200000:]
-            rc = proc.wait()
+            try:
+                for line in proc.stdout:
+                    job["log"] += line.replace("\x00", "")
+                    if len(job["log"]) > 400000:
+                        cut = len(job["log"]) - 200000
+                        job["log"] = job["log"][-200000:]
+                        mark = max(0, mark - cut)
+                rc = proc.wait()
+            except Exception as e:  # noqa: BLE001
+                rec.update(rc=-1)
+                _fail(job, rec, title, f"stopped while its output was being read: {type(e).__name__}: {e}", mark)
+                return
             rec.update(finished=time.time(), rc=rc)
+            if job.get("cancel"):
+                job["state"] = "failed"
+                job["log"] += "\nWARNING: cancelled by you. The run was stopped; nothing after this step was run.\n"
+                return
+            if rc != 0:
+                _fail(job, rec, title, f"stopped with exit code {rc}: {exit_meaning(rc)}", mark)
+                return
+        job["state"] = "done"
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        _fail(job, rec, title or "(starting)", f"stopped because GenoSuv itself hit a problem: {type(e).__name__}: {e}")
+        job["log"] += "\n" + traceback.format_exc() + "\n"
+    finally:
+        try:
+            _finish(job_id, job)
         except Exception as e:  # noqa: BLE001
-            rec.update(finished=time.time(), rc=-1)
-            job["state"] = "failed"; job["log"] += "\n[" + type(e).__name__ + ": " + str(e) + "]\n"
-            _finish(job_id, job)
-            return
-        if job.get("cancel"):
-            job["state"] = "failed"; job["log"] += "\n[cancelled]\n"
-            _finish(job_id, job)
-            return
-        if rc != 0:
-            job["state"] = "failed"; job["log"] += "\n[step exited with code " + str(rc) + "]\n"
-            _finish(job_id, job)
-            return
-    job["state"] = "done"
-    _finish(job_id, job)
+            job["log"] += f"\nERROR: the run's record could not be saved: {type(e).__name__}: {e}\n"
+            job["state"] = job["state"] if job["state"] != "running" else "failed"
 
 
 def start_job(label: str, steps, run_dir: Path, cwd: Path, cfg: dict | None = None) -> str:
@@ -293,7 +415,12 @@ def job_json(job_id: str, runs: Path) -> dict | None:
     run = runs / j["run"]
     rep = next((n for n in ("results/genosuv_report.html", "genosuv_report.html", "prepare/prepare_report.html") if (run / n).exists()), "")
     refs = run / "refs" / "lasv_refs.fasta"
-    return {"label": j["label"], "state": j["state"], "log": j["log"][-30000:], "run": j["run"], "step": j["step"],
+    try:
+        from . import nftrack
+        tasks = nftrack.progress(run)                      # per-process task counts: the left panel's spinners and ticks follow these
+    except Exception:  # noqa: BLE001
+        tasks = {}
+    return {"label": j["label"], "state": j["state"], "log": j["log"][-30000:], "run": j["run"], "step": j["step"], "tasks": tasks,
             "step_no": j["step_no"], "steps": len(j["steps"]), "progress": prog,
             # `started` lets the page tick the clock itself: an elapsed figure that only moves
             # when a poll succeeds freezes the moment one fails.
@@ -508,7 +635,10 @@ def make_handler(root: Path, workdir: str | None = None, use_config: bool = Fals
                     if k == self.cookie_name():
                         tok = v
                         break
-            return secrets.compare_digest(tok or "", SESSION_TOKEN)
+            if tok and secrets.compare_digest(tok, SESSION_TOKEN):
+                return True
+            u = urlparse(self.path)
+            return file_link_ok(unquote(u.path), parse_qs(u.query))                # a signed link to this one file
 
         def host_ok(self) -> bool:
             """Refuse requests whose Host header is not a loopback name (DNS-rebinding protection)."""
@@ -614,7 +744,7 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(data)))
                 self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header("Content-Security-Policy", FILE_CSP)
+                self.send_header("Content-Security-Policy", DASH_CSP if (target.name == "dashboard.html" and is_dashboard_page(data)) else FILE_CSP)
                 self.end_headers()
                 self.wfile.write(data)
                 return
@@ -741,6 +871,36 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 if not run.is_dir():
                     return self.jsend(404, {"error": "unknown run"})
                 return self.jsend(200, sessionreport.write(run, SLOG.dir if SLOG else None))
+            if path == "/api/filelink":                         # a signed link to one run file, for a sandboxed frame
+                rel = (q.get("path") or [""])[0].strip("/")
+                f = self.runs / rel
+                if not rel or not paths.inside(f, self.runs) or not f.is_file():
+                    return self.jsend(404, {"error": "no such file in the working folder"})
+                exp = int(time.time()) + FILE_LINK_TTL
+                url = "/files/" + "/".join(quote(x) for x in rel.split("/"))
+                return self.jsend(200, {"url": f"{url}?v={exp}.{file_sig('/files/' + rel, exp)}", "expires": exp})
+            if path == "/api/viewers":
+                from . import viewers
+                return self.jsend(200, {"tools": viewers.status(), "allowed": ALLOW_TERMINAL})
+            if path == "/api/run_outputs":                        # one run's outputs by pipeline step, for the Run tab
+                from . import runoutputs
+                name = wizard.run_name({"run_name": (q.get("run") or [""])[0]})
+                run = self.runs / name
+                if not paths.inside(run, self.runs) or not run.is_dir():
+                    return self.jsend(404, {"error": "unknown run"})
+                return self.jsend(200, runoutputs.outputs(run))
+            if path == "/api/run/cfg":                          # a run's saved setup, so the page can show (and lock) the inputs it was created with
+                name = wizard.run_name({"run_name": (q.get("run") or [""])[0]})
+                run = self.runs / name
+                st = wizard.read_state(run) if paths.inside(run, self.runs) and run.is_dir() else None
+                if not st or not st.get("cfg"):
+                    return self.jsend(404, {"error": "that run has no saved setup"})
+                return self.jsend(200, {"run": name, "state": st.get("state") or "-", "cfg": {k: v for k, v in st["cfg"].items() if not k.startswith("_")}})
+            if path == "/api/runs/duplicates":
+                from . import runtidy
+                with LOCK:
+                    running = {v["run"] for v in JOBS.values() if v["state"] == "running"}
+                return self.jsend(200, runtidy.duplicates(self.runs, running))
             if path == "/api/run_reports":
                 name = wizard.run_name({"run_name": (q.get("run") or [""])[0]})
                 run = self.runs / name
@@ -755,8 +915,20 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                     out.append({"name": d.name, "state": st.get("state") or ("prepared" if (d / "prepare").exists() else "-"),
                                 "problems": sm.get("problems"), "warnings": sm.get("warnings"), "verdict": sm.get("verdict"),
                                 "has_report": (d / "session_report.html").exists(), "reports": len(run_reports(d)),
+                                "dashboard": (d / "results" / "dashboard.html").is_file(), "has_results": (d / "results" / "11_summary").is_dir(),
+                                "dashboard_when": int((d / "results" / "dashboard.html").stat().st_mtime) if (d / "results" / "dashboard.html").is_file() else 0,
                                 "when": int(max((x.stat().st_mtime for x in (d / "run_state.json", d / "results") if x.exists()), default=d.stat().st_mtime))})
                 return self.jsend(200, {"runs": out})
+            if path == "/api/fetch/search":
+                from . import fetchacc, pathogens
+                try:
+                    prof = pathogens.load((q.get("pathogen") or [pathogens.DEFAULT])[0])
+                    return self.jsend(200, fetchacc.search(prof, (q.get("kind") or ["genome"])[0], (q.get("country") or [""])[0], (q.get("since") or [""])[0],
+                                                           (q.get("until") or [""])[0], int((q.get("limit") or ["15"])[0] or 15)))
+                except (fetchacc.FetchError, pathogens.ProfileError, ValueError) as e:
+                    return self.jsend(400, {"error": str(e)})
+                except Exception as e:  # noqa: BLE001
+                    return self.jsend(502, {"error": f"the archive could not be searched ({type(e).__name__}); try again in a moment"})
             if path == "/api/fetch/preview":
                 from . import fetchacc, pathogens
                 try:
@@ -766,6 +938,21 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                     return self.jsend(400, {"error": str(e)})
                 except Exception as e:  # noqa: BLE001
                     return self.jsend(502, {"error": f"the archive could not be asked ({type(e).__name__})"})
+            if path == "/api/fetchref":
+                from . import fetchref, pathogens
+                try:
+                    prof = pathogens.load((q.get("pathogen") or [pathogens.DEFAULT])[0])
+                except pathogens.ProfileError as e:
+                    return self.jsend(400, {"error": str(e)})
+                a = prof.antigen or {}
+                return self.jsend(200, {"dest": str(self.runs / "references"), "organisms": fetchref.SUGGESTED_OFFTARGETS, "pathogen": prof.name,
+                                        "antigen": {"product": a.get("product", ""), "gene": a.get("gene", ""), "from": a.get("derived_from", ""), "length": a.get("protein_length", 0)}})
+            if path == "/api/hostref":
+                from . import hostref
+                ref = self.runs / "references"
+                have = {k: str(ref / (v["stem"] + ".fna")) for k, v in hostref.HOSTS.items()
+                        if (ref / (v["stem"] + ".fna")).is_file() and (ref / (v["stem"] + ".fna.verified")).is_file()}
+                return self.jsend(200, {"options": hostref.options(), "dest": str(ref), "have": have})
             if path == "/api/ncbi":
                 from . import ncbi
                 return self.jsend(200, ncbi.status())                  # whether a key is set and where from: never the key
@@ -781,6 +968,7 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                     i = gitops.info(repo)
                     i["gh_logged_in"] = gitops.gh_logged_in() if i.get("gh") else False
                     i["default_repo"] = str(installer.REPO)
+                    i["project"] = str(WS.path)             # the page compares it with the project directory it knows: a change of project means a different repository
                     return self.jsend(200, i)
                 if what == "log":
                     return self.jsend(200, {"log": gitops.log(repo, int((q.get("n") or ["40"])[0]))})
@@ -1071,6 +1259,10 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 workspace.remember(p)
                 old = str(WS.path)
                 WS = workspace.Workspace(p, "saved")
+                cfg = workspace.load_config()               # the Git repository follows the project directory: forget one that belongs to the old project
+                if cfg.get("git_repo") and not paths.inside(cfg["git_repo"], p):
+                    cfg.pop("git_repo", None)
+                    workspace.save_config(cfg)
                 _activate()
                 if SLOG:
                     SLOG.event("workspace_changed", previous=old, now=str(p))
@@ -1138,15 +1330,56 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 if SLOG:
                     SLOG.event("run_deleted", run=name, files=files, bytes=size)
                 return self.jsend(200, {"deleted": name, "files": files, "bytes": size})
+            if path == "/api/run/create":
+                # A new run begins with its inputs: pathogen, data, sample sheet and metadata. They are checked now, and the run's folder is made with them
+                # saved. Nothing is started. They cannot change afterwards: a different pathogen or data means a different run.
+                from . import setupcheck, tool_params
+                body = dict(body, kind="all")
+                body.pop("use_run", None)
+                fp = "create|" + start_fingerprint(body)
+                dup = recent_start(fp)
+                if dup:
+                    return self.jsend(200, {"run": dup[1], "duplicate": True})
+                running = [v["run"] for v in JOBS.values() if v["state"] == "running"]
+                chk = dict(body, mode=body.get("mode") or "pilot", _user_defaults=self.user_defaults())
+                # only the three input steps are judged here, and they do not depend on this computer's tools: no machine probe, so creating is quick
+                findings = [f for f in setupcheck.check(chk, self.runs, user_defaults=self.user_defaults(), running=running, env=None) if f.get("step") in INPUT_STEPS]
+                if any(f["level"] == "error" for f in findings):
+                    raise setupcheck.SetupError(findings)
+                run = wizard.session_dir(self.runs, body)
+                cfg = {k: v for k, v in body.items() if not k.startswith("_")}
+                wizard.write_state(run, {"state": "created", "kind": "all", "cfg": cfg, "created": time.time(), "history": []})
+                if SLOG:
+                    SLOG.event("run_created", run=run.name)
+                remember_start(fp, "", run.name)
+                return self.jsend(200, {"run": run.name, "session": run.name, "findings": [f for f in findings if f["level"] != "error"]})
             if path == "/api/start":
                 resume_dir = None
-                if body.get("resume"):                  # re-run a failed/interrupted run with its saved settings
+                if body.get("use_run"):                   # start a run that was created from its inputs: they are taken from what was saved, not from this request
+                    from . import tool_params
+                    name = wizard.run_name({"run_name": str(body["use_run"])})
+                    d = self.runs / name
+                    st = wizard.read_state(d) if paths.inside(d, self.runs) and d.is_dir() else None
+                    if not st or st.get("state") != "created" or not st.get("cfg"):
+                        raise ValueError("that run was already started (or does not exist): use New run to set up another")
+                    saved = st["cfg"]
+                    sp = dict(saved.get("params") or {})
+                    locked = {k: v for k, v in saved.items() if k not in FREE_KEYS}
+                    params = {k: v for k, v in (body.get("params") or {}).items() if k not in tool_params.BY_STEP["pathogen"]}
+                    params.update({k: sp[k] for k in tool_params.BY_STEP["pathogen"] if k in sp})
+                    body = dict({k: v for k, v in body.items() if k in FREE_KEYS and k != "use_run"}, **locked, params=params, run_name=saved.get("run_name", ""))
+                    resume_dir = d
+                if body.get("resume") and resume_dir is None:                  # re-run a failed/interrupted run with its saved settings
                     resume_dir = self.runs / wizard.run_name({"run_name": body["resume"]})
                     st = wizard.read_state(resume_dir)
                     if not st or not st.get("cfg"):
                         raise ValueError("no saved settings for that run")
                     # Resuming continues in the folder the run started in; it is not a new session.
                     body = dict(st["cfg"], fresh=bool(body.get("fresh")))
+                fp = start_fingerprint(body)
+                dup = recent_start(fp)
+                if dup:                                  # a double click, or Start pressed again for something already running: show that run, make no second one
+                    return self.jsend(200, {"id": dup[0], "run": dup[1], "session": dup[1], "resumed": bool(resume_dir), "duplicate": True})
                 nm = wizard.run_name(body)
                 if any(v["state"] == "running" and v["run"] == nm for v in JOBS.values()):   # before any file is touched
                     raise ValueError(f"'{nm}' already has a run in progress. Wait for it, cancel it, "
@@ -1172,6 +1405,7 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 run, steps = wizard.build_plan(body, self.runs, run=run)
                 jid = start_job(f"{body.get('kind')} {run.name}", steps, run, root,
                                 cfg=self.saved_cfg(body, run))
+                remember_start(fp, jid, run.name)
                 return self.jsend(200, {"id": jid, "run": run.name, "session": run.name,
                                         "resumed": bool(resume_dir)})
             if path.startswith("/api/cancel/"):
@@ -1204,6 +1438,96 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 home.mkdir(exist_ok=True)
                 jid = start_job("install " + ", ".join(body.get("ids") or []), plan["steps"], home, root)
                 return self.jsend(200, {"id": jid, "skipped": plan["skipped"], "needs_restart": plan["needs_restart"]})
+            if path == "/api/viewers/install":
+                from . import viewers
+                tool = str(body.get("tool") or "")
+                if tool not in viewers.TOOLS or "windows" not in viewers.TOOLS[tool] and not viewers.TOOLS[tool].get(viewers.platform_key()):
+                    raise ValueError("that tool cannot be installed automatically: use the publisher's download page")
+                with LOCK:
+                    if any(v["state"] == "running" and v["label"] == "install viewer " + tool for v in JOBS.values()):
+                        raise ValueError("it is already being installed: wait for it to finish")
+                home = workspace.home_dir() / "viewers"
+                home.mkdir(parents=True, exist_ok=True)
+                step = {"title": "Install " + viewers.TOOLS[tool]["label"], "argv": [sys.executable, "-m", "genosuv", "install-viewer", "--tool", tool]}
+                return self.jsend(200, {"id": start_job("install viewer " + tool, [step], home, root), "tool": tool})
+            if path == "/api/viewers/open":
+                from . import viewers
+                if not ALLOW_TERMINAL:
+                    raise ValueError("opening programs is only allowed when the server runs on this computer alone (it is listening on a network address)")
+                tool = str(body.get("tool") or "")
+                name = wizard.run_name({"run_name": str(body.get("run") or "")})
+                rel = str(body.get("path") or "")
+                run = self.runs / name
+                f = (run / rel)
+                if tool not in viewers.TOOLS or not paths.inside(f, run) or not f.is_file():
+                    raise ValueError("choose an existing file of a run, and a known tool")
+                if tool not in viewers.tools_for(f.name):
+                    raise ValueError(f"{viewers.TOOLS[tool]['label']} does not open this kind of file")
+                pid = viewers.launch(tool, f)
+                if SLOG:
+                    SLOG.event("viewer_opened", tool=tool, run=name, file=f.name)
+                return self.jsend(200, {"opened": True, "tool": viewers.TOOLS[tool]["label"], "pid": pid})
+            if path == "/api/dashboard/build":                    # (re)build the analytical dashboard of a finished run: a job, like any other
+                name = wizard.run_name({"run_name": str(body.get("run") or "")})
+                run = self.runs / name
+                res = run / "results"
+                if not paths.inside(run, self.runs) or not (res / "11_summary").is_dir():
+                    raise ValueError("that run has no results yet: finish a run first")
+                with LOCK:
+                    if any(v["state"] == "running" and v["run"] == name for v in JOBS.values()):
+                        raise ValueError(f"'{name}' has a job in progress: wait for it to finish")
+                kinds = "all"
+                pj = run / "params_used.json"
+                try:
+                    kinds = str(json.loads(pj.read_text(encoding="utf-8")).get("dashboard_kinds") or "all") if pj.is_file() else "all"
+                except (OSError, ValueError):
+                    pass
+                if not re.fullmatch(r"[a-z, ]{1,60}", kinds):
+                    kinds = "all"
+                step = {"title": "Build the analytical dashboard", "argv": [sys.executable, "-m", "genosuv", "dashboard", str(res), "--kind", kinds.replace(" ", "")]}
+                return self.jsend(200, {"id": start_job("dashboard " + name, [step], run, root), "run": name})
+            if path == "/api/hostref":
+                from . import hostref
+                which = str(body.get("which") or "t2t")
+                if which not in hostref.HOSTS:
+                    raise ValueError("choose one of: " + ", ".join(hostref.HOSTS))
+                dest = Path(str(body.get("dest") or "").strip() or (self.runs / "references"))
+                if not dest.is_absolute():
+                    raise ValueError("the folder must be a full path, for example D:\\GenoSuvData\\references")
+                with LOCK:
+                    if any(v["state"] == "running" and v["label"].startswith("host reference") for v in JOBS.values()):
+                        raise ValueError("a host reference is already downloading: wait for it to finish")
+                dest.mkdir(parents=True, exist_ok=True)
+                step = {"title": "Download the human reference from NCBI", "argv": [sys.executable, "-m", "genosuv", "fetch-host", "--which", which, "--dest", str(dest)]}
+                jid = start_job("host reference " + which, [step], dest, root)
+                return self.jsend(200, {"id": jid, "dest": str(dest)})
+            if path == "/api/fetchref":
+                from . import fetchref, pathogens
+                what = str(body.get("what") or "")
+                if what not in ("protein", "offtarget"):
+                    raise ValueError("choose what to fetch: protein or offtarget")
+                dest = Path(str(body.get("dest") or "").strip() or (self.runs / "references"))
+                if not dest.is_absolute():
+                    raise ValueError("the folder must be a full path, for example D:\\GenoSuvData\\references")
+                argv = [sys.executable, "-m", "genosuv", "fetch-ref", "--what", what, "--dest", str(dest)]
+                if what == "protein":
+                    acc = str(body.get("accession") or "").strip()
+                    if acc and not re.fullmatch(r"[A-Za-z0-9_.]{4,30}", acc):
+                        raise ValueError("an accession has letters, digits, '_' and '.' only, for example NP_694870.1")
+                    pid = str(body.get("pathogen") or pathogens.DEFAULT)
+                    pathogens.load(pid)
+                    argv += ["--pathogen", pid] + (["--accession", acc] if acc else [])
+                else:
+                    orgs = [o.strip() for o in str(body.get("organisms") or "").replace("\n", ";").split(";") if o.strip()]
+                    if len(orgs) > 30 or any(not re.fullmatch(r"[A-Za-z0-9 ._()/:'-]{3,120}", o) for o in orgs):
+                        raise ValueError("give up to 30 plain organism names, separated by ';' or new lines")
+                    argv += ["--organisms", ";".join(orgs)] if orgs else []
+                with LOCK:
+                    if any(v["state"] == "running" and v["label"].startswith("reference " + what) for v in JOBS.values()):
+                        raise ValueError("this is already being fetched: wait for it to finish")
+                dest.mkdir(parents=True, exist_ok=True)
+                jid = start_job("reference " + what, [{"title": "Fetch from NCBI: " + what, "argv": argv}], dest, root)
+                return self.jsend(200, {"id": jid, "dest": str(dest)})
             if path == "/api/bs/op":
                 return self.jsend(200, self.bs_op(body))
             if path == "/api/git/op":

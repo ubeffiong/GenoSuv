@@ -420,14 +420,16 @@ process GENOME_QC {
     script:
     // QC thresholds and the completeness gate live in genosuv.genomes, not in this file:
     // duplicating them in inline Python is how the two drift apart.
+    def qcArgs = ToolArgs.genomeQc(params)
+    def linArgs = ToolArgs.lineage(params)
     """
     set -euo pipefail
     cat ${fastas} > all_consensus.fasta
     genosuv consensus-qc all_consensus.fasta --out consensus_qc.tsv \\
-        --passed passed.fasta --segments-out segment_presence.tsv --region-out region_only.fasta
+        --passed passed.fasta --segments-out segment_presence.tsv --region-out region_only.fasta ${qcArgs}
     if [ "${refs.name}" != 'NO_FILE' ]; then
         genosuv lineage all_consensus.fasta --refs ${refs} --out lineage_screen.tsv \\
-            --consensus-qc consensus_qc.tsv --min-completeness ${params.lineage_min_completeness}
+            --consensus-qc consensus_qc.tsv ${linArgs}
     else
         # no reference panel was given: the closest-reference screen is skipped, and the table says so instead of leaving a gap
         printf 'genome\\tsegment\\tref_group\\tlineage\\tlabel_source\\tbest_ref\\tcontainment\\trunner_up_group\\tmargin\\tflag\\n' > lineage_screen.tsv

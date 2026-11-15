@@ -241,10 +241,35 @@ Reference panel: `tools/fetch_lasv_panel.py` (NCBI download + `tools/build_lasv_
 genosuv serve            # http://127.0.0.1:8765/  (python -m genosuv serve also works)
 ```
 
-Upload a SampleSheet, metadata workbook and optional RunInfo.xml to run `prepare`, or run the synthetic demo end to end;
-browse run folders and reports. It is **local-only** (binds 127.0.0.1, same-origin POSTs, path-traversal guarded, reports
-served sandboxed) and has **no login**: run folders hold patient-level data, so do not expose it on a network. The
-read-level Nextflow pipeline is still launched from the command line.
+The whole workflow runs from the page; nothing needs the command line. It is **local-only** (binds 127.0.0.1, same-origin POSTs, path-traversal guarded,
+reports served sandboxed) and has **no login**: run folders hold patient-level data, so do not expose it on a network.
+
+**How a run begins.** **New run** opens a pop-up that asks for three things: the **pathogen**, the **data** (a sequencing run folder, FASTQ reads or FASTA
+genomes) and the **sample sheet and metadata**. When you finish, the run is *created*: its folder is made with those answers saved, the pop-up goes, and you
+carry on with the rest of the workflow in the left panel. Those three answers define the run and its workflow, so they are fixed once it exists (the three steps
+show them read-only). For different inputs, start another run. Start only ever starts the created run, and a repeated click or request for the same thing is one
+run, not two.
+
+**Layout.** *Left:* the workflow, with one spinner on the step that is working and a tick on each step that finished, taken from the pipeline's own task log (so
+two steps are never shown running together; a step that failed is the one that failed). *Middle (the workspace):* Overview and Dashboard tabs, then every page,
+step, report, diff or file you open as its own tab; it scrolls by itself, and the tab strip scrolls sideways only. *Right (the project panel):* **Study folder**
+(the current study on top, earlier studies below, each closed until opened), **Run** (each tool that ran, its report as a tab, its files) and **Git**.
+
+**Current study.** Click a run in *Runs & results* (after a confirmation) to make it the current study; the Study folder, Run tab, Dashboard and Git panel follow
+it. Nothing is moved on disk. **Tidy up** lists older runs that repeat a newer one (same settings, often a double click) for you to choose from; runs with results
+or reads are never ticked for you, and deleting asks you to type the run's name.
+
+**Dashboard tab.** The analytics of the current study (or the latest finished run), built automatically for a finished run. It runs its own scripts in an isolated
+frame with no network and no access to the rest of the app.
+
+**Open results in other programs.** In the Run tab, a file offers **Open with…**: alignments in AliView, trees in FigTree or TreeViewer (IGV for BAM/VCF is a
+manual download). A missing tool is installed from the same menu: downloaded from its publisher, checked against a pinned SHA-256, unpacked into your own folder,
+no administrator rights, nothing registered with Windows. FigTree needs Java. Windows only for now.
+
+**Reference files from NCBI.** The host (human) reference, the gene-of-interest protein and off-target genomes each have a **Fetch/Download from NCBI** button
+beside their field; each says what it fetched and checks what it can (checksum, or identity with the protein the profile already carries).
+
+**Engine.** *How the analysis tools run* (Review & run) is **auto**, **docker** or **conda**; conda needs no Docker.
 
 **Help.** Every page, step and window has a small **?** icon beside its title that opens a popup (what it is, what you do, what you
 get, what to watch out for). The **Help** button in the top bar (or the `?` key) opens a searchable Help centre. Each generated

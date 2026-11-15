@@ -361,6 +361,21 @@ ZONES = {
     "South-East": ["Abia", "Anambra", "Ebonyi", "Enugu", "Imo"],
     "South-South": ["Akwa Ibom", "Bayelsa", "Cross River", "Delta", "Edo", "Rivers"],
 }
+# State capitals (latitude, longitude), rounded to 0.01 degree: where each state's symbol is drawn on the map. Not a centroid and not a sample location.
+CAPITALS = {
+    "Abia": (5.53, 7.49), "Adamawa": (9.21, 12.48), "Akwa Ibom": (5.04, 7.91), "Anambra": (6.21, 7.07), "Bauchi": (10.31, 9.84), "Bayelsa": (4.92, 6.27),
+    "Benue": (7.73, 8.54), "Borno": (11.83, 13.15), "Cross River": (4.95, 8.32), "Delta": (6.20, 6.73), "Ebonyi": (6.32, 8.11), "Edo": (6.34, 5.62),
+    "Ekiti": (7.62, 5.22), "Enugu": (6.46, 7.55), "FCT": (9.06, 7.49), "Gombe": (10.29, 11.17), "Imo": (5.48, 7.03), "Jigawa": (11.76, 9.34),
+    "Kaduna": (10.52, 7.44), "Kano": (12.00, 8.52), "Katsina": (12.99, 7.60), "Kebbi": (12.45, 4.20), "Kogi": (7.80, 6.74), "Kwara": (8.50, 4.55),
+    "Lagos": (6.60, 3.35), "Nasarawa": (8.49, 8.52), "Niger": (9.61, 6.56), "Ogun": (7.15, 3.35), "Ondo": (7.25, 5.20), "Osun": (7.77, 4.56),
+    "Oyo": (7.38, 3.90), "Plateau": (9.90, 8.86), "Rivers": (4.82, 7.03), "Sokoto": (13.06, 5.24), "Taraba": (8.89, 11.36), "Yobe": (11.75, 11.96),
+    "Zamfara": (12.16, 6.66),
+}
+# Simplified national outline (longitude, latitude), about 0.3 degree accuracy: context for the map only, not a boundary.
+NG_OUTLINE = [(2.69, 6.37), (2.72, 7.0), (2.73, 8.0), (3.1, 8.9), (3.6, 9.95), (3.6, 10.3), (3.8, 10.7), (3.6, 11.7), (4.1, 13.0), (4.25, 13.5), (5.5, 13.85),
+              (6.3, 13.65), (7.4, 13.1), (8.1, 13.3), (9.0, 12.85), (10.0, 13.25), (11.0, 13.38), (12.3, 13.1), (13.1, 13.55), (13.63, 13.7), (14.17, 12.4),
+              (14.2, 12.0), (13.95, 11.25), (13.3, 10.4), (13.25, 9.95), (12.9, 9.4), (12.7, 8.7), (12.2, 8.4), (11.8, 7.3), (11.1, 6.45), (10.6, 7.05),
+              (9.8, 6.65), (9.4, 6.3), (8.8, 5.55), (8.55, 4.6), (8.0, 4.5), (7.1, 4.4), (6.2, 4.28), (5.4, 5.1), (5.0, 5.8), (4.4, 6.3), (3.4, 6.4), (2.69, 6.37)]
 _ALIASES = {"abuja": "FCT", "federal capital territory": "FCT", "fct abuja": "FCT", "fct-abuja": "FCT", "akwaibom": "Akwa Ibom", "cross-river": "Cross River"}
 _STATE_INDEX = {s.lower(): s for zs in ZONES.values() for s in zs}
 

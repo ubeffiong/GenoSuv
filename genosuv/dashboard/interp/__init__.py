@@ -30,6 +30,7 @@ Every sentence is built from the panel's own numbers; nothing here estimates, an
 from __future__ import annotations
 
 import importlib
+import json
 import re
 
 from . import generic, provenance
@@ -37,6 +38,14 @@ from . import generic, provenance
 CARD_VERSION = "1.0"
 REQUIRED = ("what", "why", "how", "reading", "significance", "informs", "cautions")
 _SKIP_SETTINGS = {"run_id", "pathogen", "salt", "salt_file"}
+_UNITS = r"(?:genomes?|samples?|records?|pairs?|tips|cases)"
+
+
+def safe_text(text: str, k: int) -> str:
+    """No sentence may name a count between 1 and k-1 next to a unit ('3 genomes', '4 of 74 genomes'): a small cell is withheld, never spelled out."""
+    t = re.sub(r"(?<![\d.,/-])([1-9]\d?)(\s+of\s+[\d,]+)?(\s+(?:flagged\s+|screen\s+|close\s+|dated\s+)?" + _UNITS + r")\b",
+               lambda m: f"fewer than {k}{m.group(2) or ''}{m.group(3)}" if int(m.group(1)) < k else m.group(0), str(text))
+    return t
 
 
 # ---------------------------------------------------------------- registries
@@ -78,7 +87,10 @@ def _settings(R, names) -> list:
         default = spec.get("default")
         value = default if given is None else given
         help_text = str(spec.get("help") or "")
-        out.append({"name": n, "label": spec.get("label") or n, "value": value if not isinstance(value, bool) else ("on" if value else "off"),
+        shown = "(blank)" if value in ("", None) else value
+        if isinstance(shown, str) and re.search(r"[\\/]", shown):      # a file setting: show the file name, never the folder (it can hold a user name)
+            shown = re.split(r"[\\/]", shown.rstrip("\\/"))[-1] or "(blank)"
+        out.append({"name": n, "label": spec.get("label") or n, "value": shown if not isinstance(shown, bool) else ("on" if shown else "off"),
                     "is_default": given is None or str(given).lower() == str(default).lower(),
                     "note": "operational default, not validated" if re.search(r"operational|not validated", help_text, re.I) else ""})
     return out
@@ -122,26 +134,38 @@ def _reading(panel: dict, ctx: dict, entry: dict) -> list:
     return a["sentences"][:4] or ["This panel has no table to summarise."]
 
 
-def _card(pack: dict, tab: dict, panel: dict, R, entry: dict, pack_def: dict) -> dict:
+def _card(pack: dict, tab: dict, panel: dict, R, entry: dict, pack_def: dict, first: bool = False) -> dict:
     ctx = {"pack": pack, "tab": tab, "R": R}
     st = panel.get("status")
     typ = panel.get("type") or ""
-    reading = _reading(panel, ctx, entry)
+    reading = [safe_text(x, R.k) for x in _reading(panel, ctx, entry)]
     shape = ctx.get("shape") or generic.analyse(panel.get("table") or {})["shape"] if st == "ok" else ""
     what = entry.get("what") or _first_sentence(panel.get("caption")) or str(panel.get("title") or panel.get("id"))
     why = entry.get("why") or pack_def.get("why") or f"It is part of the '{tab.get('title')}' page of the '{pack.get('title')}' dashboard."
     how = _as_list(entry.get("how"))
     if not how:
         how = [generic.TYPE_HOW.get(typ) or generic.TYPE_HOW.get(shape) or "Computed from the result files listed under 'Where the data come from'; the Table button shows the exact numbers drawn."]
-    sig = _as_list(entry.get("significance")) + [s for s in generic.SIGNIFICANCE.get(shape, []) if s not in _as_list(entry.get("significance"))]
+    own = _as_list(entry.get("significance"))
+    skip_generic = bool(own) and entry.get("own_significance", pack_def.get("own_significance", False))     # a pack whose entries state their own statistics opts out of the shape-based text
+    sig = own + ([] if skip_generic else [s for s in generic.SIGNIFICANCE.get(shape, []) if s not in own])
     if st == "insufficient":
         sig = [f"With {panel.get('n')} record(s) and a minimum of {panel.get('minimum')}, no value is shown: an estimate from so few would mostly reflect chance."] + sig
     if st == "not_assessed":
         sig = ["Nothing can be read from this panel until its inputs exist; the absence of a result is not a negative finding."]
+    if not sig:
+        sig = ["This panel explains or lists rather than estimates: there is no statistic to interpret beyond the numbers and text shown."]
     informs = entry.get("informs") or pack_def.get("informs") or "It can inform discussion of the pattern shown; one panel is not a basis for action by itself."
     cautions = _as_list(entry.get("cautions")) or list(pack_def.get("cautions") or generic.GENERIC_CAUTIONS)
     prov = panel.get("_prov") or {}
-    names = list(prov.get("params", [])) + _as_list(entry.get("settings")) + ["k_anonymity"] * (st == "ok")
+    if not prov.get("files"):                      # a pack that does not record provenance names the result files its builder reads
+        fixed = _as_list(entry.get("sources")) or _as_list(pack_def.get("sources"))
+        if fixed:
+            prov = dict(prov, files=[{"path": p, "found": True, "kind": "file"} for p in fixed])
+    declared = _as_list(entry.get("settings"))
+    recorded = list(prov.get("params", []))
+    if first and declared:                         # the first panel also received every setting read while the pack was set up: trust only what its entry declares
+        recorded = []
+    names = recorded + declared + ["k_anonymity"] * (st == "ok")
     card = {"what": what, "why": why, "how": how, "sources": _sources(prov), "columns": prov.get("columns", []),
             "settings": _settings(R, names), "reading": reading, "significance": sig, "informs": informs, "cautions": cautions}
     if st != "ok":
@@ -160,9 +184,9 @@ def attach(page: dict, R) -> dict:
     for pack in page.get("packs", []):
         entries, pack_def = _registry(pack["id"])
         tab_of = {pid: t for t in pack.get("tabs", []) for pid in t.get("panels", [])}
-        for pid, panel in pack.get("panels", {}).items():
+        for n, (pid, panel) in enumerate(pack.get("panels", {}).items()):
             tab = tab_of.get(pid, {"title": ""})
-            panel["interp"] = _card(pack, tab, panel, R, entries.get(pid, {}), pack_def)
+            panel["interp"] = _card(pack, tab, panel, R, entries.get(pid, {}), pack_def, first=(n == 0))
             panel.pop("_prov", None)
             cards.append(panel["interp"])
         for pid, panel in pack.get("panels", {}).items():          # `also_from`: built from the same data as another panel (e.g. a tanglegram from the trees)
@@ -204,6 +228,37 @@ def _intern(cards: list) -> list:
                 else:
                     c_[k][i] = idx[s]
     return shared
+
+
+def compact(payload: dict) -> dict:
+    """For the written page only: each distinct source / setting record that several cards share is stored once in `interp_objs`; cards hold its index.
+    Returns a new payload (the built one keeps plain records, so Python readers and the markdown export are unchanged)."""
+    cards = [pn["interp"] for pk in payload.get("packs", []) for pn in pk.get("panels", {}).values() if isinstance(pn.get("interp"), dict)]
+    if not cards:
+        return payload
+    counts: dict = {}
+    keyed = lambda o: json.dumps(o, sort_keys=True, ensure_ascii=False, default=str)
+    for c in cards:
+        for f in ("sources", "settings"):
+            for o in c.get(f, []):
+                if isinstance(o, dict):
+                    counts[keyed(o)] = counts.get(keyed(o), 0) + 1
+    shared = sorted(k for k, n in counts.items() if n >= 2)
+    idx = {k: i for i, k in enumerate(shared)}
+    out = dict(payload, packs=[])
+    for pk in payload["packs"]:
+        pk2 = dict(pk, panels={})
+        for pid, pn in pk["panels"].items():
+            c = pn.get("interp")
+            if isinstance(c, dict):
+                c = dict(c)
+                for f in ("sources", "settings"):
+                    c[f] = [idx[keyed(o)] if isinstance(o, dict) and keyed(o) in idx else o for o in c.get(f, [])]
+                pn = dict(pn, interp=c)
+            pk2["panels"][pid] = pn
+        out["packs"].append(pk2)
+    out["interp_objs"] = [json.loads(k) for k in shared]
+    return out
 
 
 def resolve(page: dict, v):

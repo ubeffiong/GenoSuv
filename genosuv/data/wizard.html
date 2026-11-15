@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="genosuv-build" content="__BUILD__"><meta name="genosuv-api" content="__API__">
+<meta name="genosuv-build" content="__BUILD__"><meta name="genosuv-api" content="__API__"><meta name="genosuv-need-api" content="25">
 <title>GenoSuv</title>
 <style>
 :root{--bg:#f6f7f9;--fg:#1c2330;--card:#fff;--line:#dde1e8;--brand:#14365d;--ok:#1b7a3a;--bad:#b3261e;--warn:#9a6700;--mut:#5a6577}
@@ -38,7 +38,8 @@ label{display:block;font-weight:600;font-size:13px;margin:12px 0 4px}
 input[type=text]{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
 .pick{display:flex;gap:6px}.pick input{flex:1}
 .opt{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:6px 0;display:flex;gap:10px;cursor:pointer}
-.opt input{margin-top:3px}pre{background:#0f1722;color:#d8e1ee;padding:10px;border-radius:6px;overflow:auto;max-height:260px;font-size:12px;margin:8px 0 0;white-space:pre-wrap}
+.opt input{margin-top:3px}.lg-err{color:#ff6b6b;font-weight:600}.lg-warn{color:#f4c542}.lg-step{color:#7cc4ff;font-weight:700}.lg-ok{color:#58c27d}
+pre{background:#0f1722;color:#d8e1ee;padding:10px;border-radius:6px;overflow:auto;max-height:260px;font-size:12px;margin:8px 0 0;white-space:pre-wrap}
 .bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--brand);width:0;transition:width .5s}
 .list{border:1px solid var(--line);border-radius:8px;max-height:300px;overflow:auto}.list div{padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--line);font-size:14px}
 .list div:hover{background:var(--bg)}table{width:100%;border-collapse:collapse}td{padding:5px 8px;border-bottom:1px solid var(--line);font-size:13px}
@@ -177,7 +178,7 @@ input[type=text]:focus,input[type=number]:focus,select:focus{border-color:var(--
 #scrim{display:none}
 
 /* main */
-.app>main{padding:22px 28px 40px;min-width:0}.wrap{max-width:1080px;margin:0 auto}
+.app>main{--mpx:28px;--mpy:22px;padding:var(--mpy) var(--mpx) 40px;min-width:0}.wrap{max-width:1080px;margin:0 auto}
 .view[hidden]{display:none}
 .sh{margin-bottom:14px}.sh .crumb{font-size:12.5px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .sh h2{margin:4px 0 6px;font-size:24px;line-height:1.2;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -215,6 +216,9 @@ details.more{border:1px solid var(--line);border-radius:10px;margin-top:12px;bac
 .statebadge{display:inline-flex;align-items:center;gap:6px;font-weight:650}.statebadge:before{content:"";width:10px;height:10px;border-radius:50%;background:var(--mut)}
 .statebadge.running:before{background:var(--accent);animation:pulse 1.2s infinite}.statebadge.done:before{background:var(--ok)}.statebadge.failed:before{background:var(--bad)}
 @keyframes pulse{50%{opacity:.35}}
+button.wait{position:relative;padding-left:30px;cursor:progress;opacity:.85}button.wait:before{content:"";position:absolute;left:10px;top:50%;width:12px;height:12px;margin-top:-7px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+button:active:not(:disabled){transform:translateY(1px)}
+@media (prefers-reduced-motion:reduce){button.wait:before{animation:none}}
 /* Console header: a running job shows a small animator, not a sentence. The step name moves to
    the title/aria-label, so it is still available on hover and to a screen reader. */
 #cst{display:inline-flex;align-items:center}
@@ -229,7 +233,7 @@ details.more{border:1px solid var(--line);border-radius:10px;margin-top:12px;bac
 #toast{z-index:80}
 
 /* narrow screens: the workflow panel becomes a drawer */
-@media (max-width:1100px){.cols{grid-template-columns:1fr}.app>main{padding:18px 18px 40px}}
+@media (max-width:1100px){.cols{grid-template-columns:1fr}.app>main{--mpx:18px;--mpy:18px;padding:var(--mpy) var(--mpx) 40px}}
 @media (max-width:980px){
  :root{--sidew:min(86vw,340px)}
  .app{grid-template-columns:minmax(0,1fr)}
@@ -237,9 +241,10 @@ details.more{border:1px solid var(--line);border-radius:10px;margin-top:12px;bac
  .side{position:fixed;left:0;top:var(--hdr);bottom:var(--cons,34px);height:auto;width:var(--sidew);transform:translateX(-102%);transition:transform .2s ease;box-shadow:0 0 40px #0006;z-index:60}
  body.nav-open .side{transform:none}
  body.nav-open #scrim{display:block;position:fixed;inset:var(--hdr) 0 0 0;background:#0007;z-index:55}
- .app>main{padding:14px 12px 36px}.sh h2{font-size:20px}.card{padding:14px 14px}
+ .app>main{--mpx:12px;--mpy:14px;padding:var(--mpy) var(--mpx) 36px}.sh h2{font-size:20px}.card{padding:14px 14px}
  .top button{max-width:52vw}
 }
+@media (max-width:640px){.top .brand h1,.top .brand .gs-help-btn,.top .brand [data-help],.top .brand + .gs-help-btn{display:none}.top{gap:6px;padding:0 8px}.top #wd{min-width:0;flex:1 1 auto;max-width:none}.top #wdt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}      /* a phone: the brand word gives way to the working folder */
 @media (max-width:520px){.top #ver,.top #popout{display:none}.modes{grid-template-columns:1fr}.snav button{flex:1;justify-content:center}}
 @media print{.side,.top,#cons{display:none}.app{display:block}}
 
@@ -249,6 +254,94 @@ details.more{border:1px solid var(--line);border-radius:10px;margin-top:12px;bac
 .rp{position:fixed;top:0;right:0;bottom:0;width:min(940px,96vw);z-index:71;background:var(--card);color:var(--fg);box-shadow:-8px 0 30px #0004;display:flex;flex-direction:column;transform:translateX(102%);transition:transform .22s ease;visibility:hidden}
 .rp.open{transform:none;visibility:visible}.rp.wide{width:100vw}
 @media (prefers-reduced-motion:reduce){.rp{transition:none}}
+#stephead h2:focus,#stephead h2:focus-visible{outline:none}
+/* Run tab: compact, one row per step */
+.rnhead{display:flex;gap:6px;align-items:center;margin:0 0 6px}.rnhead select{flex:1;min-width:0;padding:4px 6px;font-size:12.5px}.rnhead .ib{height:28px;min-width:28px;padding:0 6px}
+.rnstate{font-size:11px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--accent-soft);color:var(--fg);white-space:nowrap}.rnstate.ok{background:#d7efe0;color:#14532d}.rnstate.bad{background:#f8d7da;color:#7f1d1d}.rnstate.warn{background:#fdecc8;color:#7a4b00}
+.rnlive{display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;font-size:12px}.rnlive span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rnlive .sec{padding:2px 8px;font-size:12px}
+.rnlist{font-size:12.5px}.rnstep{border-bottom:1px solid var(--line)}.rnrow{display:flex;align-items:center;gap:4px}
+.rnh{flex:1;min-width:0;display:flex;align-items:center;gap:4px;text-align:left;background:transparent;color:var(--fg);border:0;padding:5px 2px;cursor:pointer;font:inherit}
+.rnh .c{width:13px;height:13px;color:var(--mut);flex:none}.rnt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.rnt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rnt small{color:var(--mut);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rnh .cnt{flex:none;min-width:20px;text-align:center;font-size:11px;color:var(--mut);background:var(--accent-soft);border-radius:9px;padding:0 6px}
+.rnrep{height:24px;min-width:26px;padding:0 5px}.rnrep .ico{width:14px;height:14px}
+.rnfiles{padding:0 0 4px 17px}.rnf{display:flex;align-items:center;gap:4px;padding:1px 0}.rnf .k{width:13px;height:13px;color:var(--mut);flex:none}.rnn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.rnf .sz{font-size:10.5px;flex:none}
+.rnf .ib{height:22px;min-width:22px;padding:0 4px}.rnf .ib .ico{width:13px;height:13px}
+.vmenu{position:fixed;z-index:210;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0005;padding:8px 10px;font-size:12.5px}
+.vmh{margin:0 0 6px;overflow-wrap:anywhere}.vmi{display:flex;flex-direction:column;gap:3px;padding:6px 0;border-top:1px solid var(--line)}.vmi .sec,.vmi button{align-self:flex-start}
+/* compact Runs & results: one row per run, icon actions */
+.newrun{display:inline-flex;align-items:center;gap:6px;background:var(--accent);color:#fff;border:1px solid var(--accent);border-radius:8px;padding:6px 14px;font-weight:600;font-size:13.5px;cursor:pointer}.newrun:hover{filter:brightness(1.08)}.newrun .ico{width:15px;height:15px;fill:currentColor;stroke:none}
+.viewhd{margin-bottom:6px}.viewhd h2{font-size:21px}.viewhd .ninfo{align-self:center}
+.rtool{margin:0 0 6px;gap:8px}.rtool .find input{padding-top:5px;padding-bottom:5px}
+#runs,#resl{display:block}.rgrp{margin:10px 0 4px}.rday{margin:8px 0 2px;font-size:11px}
+.rrow{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:5px 8px;border-bottom:1px solid var(--line);background:var(--card)}
+.rrow:hover{background:var(--accent-soft)}.rrow.attn{border-left:3px solid var(--warn)}
+.rrow .st{width:9px;height:9px;border-radius:50%;background:var(--mut)}.rrow .st.ok{background:var(--ok)}.rrow .st.bad{background:var(--bad)}.rrow .st.warn{background:var(--warn)}.rrow .st.info{background:var(--accent)}
+.rmain{min-width:0}.rmain .ttl{display:flex;align-items:baseline;gap:8px;min-width:0}.rmain .nm{font-weight:650;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rmain .sub{font-size:11.5px;color:var(--mut);display:flex;gap:2px 10px;flex-wrap:wrap;line-height:1.35}.rmain .sub .e{color:var(--bad)}.rmain .sub .w{color:var(--warn)}.rmain .sub .g{color:var(--ok)}
+.racts{display:flex;gap:3px;align-items:center}.ib.sm{height:26px;min-width:26px;padding:0 5px}.ib.sm .ico{width:14px;height:14px}.ib.sm.txt{padding:0 9px;gap:5px}
+.ib.pri{background:var(--accent);border-color:var(--accent);color:#fff}.ib.dng:hover{background:#f8d7da;border-color:var(--bad);color:var(--bad)}
+@media (max-width:640px){.rrow{grid-template-columns:10px minmax(0,1fr)}.racts{grid-column:1/-1;flex-wrap:wrap}}
+.rmain[data-cur]{cursor:pointer;border-radius:6px;outline-offset:2px}.rmain[data-cur]:hover .nm{text-decoration:underline}.rmain[data-cur]:focus-visible{outline:2px solid var(--accent)}
+.rrow.cur{border-left:3px solid var(--accent);background:var(--accent-soft)}.curpill{font-size:10.5px;font-weight:700;padding:0 7px;border-radius:9px;background:var(--accent);color:#fff;align-self:center}
+#rn_tidy .cnt{background:var(--bad);color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:4px}
+/* New run pop-up */
+.nrdlg{border:1px solid var(--line);border-radius:12px;padding:0;width:min(1060px,96vw);max-height:92vh;background:var(--bg);color:var(--fg);box-shadow:0 20px 60px #0007}.nrdlg[open]{display:flex;flex-direction:column}.nrdlg::backdrop{background:#000a}
+.nrh{padding:14px 18px 6px;display:flex;flex-direction:column;gap:2px}.nrh h3{margin:0;font-size:19px}
+.nrsteps{display:flex;gap:6px;list-style:none;margin:0;padding:6px 18px 8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.nrsteps li{display:flex;align-items:center;gap:7px;padding:4px 12px 4px 5px;border:1px solid var(--line);border-radius:18px;font-size:13px;color:var(--mut)}
+.nrsteps .n{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;background:var(--accent-soft);font-size:12px;font-weight:700}.nrsteps .n .ico{width:12px;height:12px;stroke-width:3}
+.nrsteps li.on{border-color:var(--accent);color:var(--fg);font-weight:600}.nrsteps li.on .n{background:var(--accent);color:#fff}.nrsteps li.done .n{background:var(--ok);color:#fff}
+.nrbody{flex:1;min-height:0;overflow:auto;padding:12px 18px}.nrbody:focus,.nrbody:focus-visible,.nrdlg:focus{outline:none}.nrbody .view{display:block}.nrbody .snav{display:none}
+.nrf{display:flex;align-items:center;gap:8px;padding:10px 18px;border-top:1px solid var(--line);background:var(--card);border-radius:0 0 12px 12px}
+.lockcard dl{margin:8px 0}.lkr{display:flex;gap:10px;padding:3px 0;border-bottom:1px solid var(--line)}.lkr dt{width:120px;color:var(--mut);font-size:13px;flex:none}.lkr dd{margin:0;font-weight:600;overflow-wrap:anywhere}.lockh{font-size:14px}
+/* confirmation pop-up */
+.cfdlg{border:1px solid var(--line);border-radius:12px;padding:0;width:min(480px,94vw);background:var(--card);color:var(--fg);box-shadow:0 20px 60px #0007}.cfdlg::backdrop{background:#000a}
+.cfform{padding:16px 18px 14px;margin:0}.cfh{display:flex;align-items:center;gap:10px}.cfh h3{margin:0;font-size:16px}
+.cfi{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#fdecc8;color:#7a4b00;font-size:18px}.cfi .ico{width:17px;height:17px}
+.cfdlg.danger .cfi{background:#f8d7da;color:var(--bad)}.cfdlg.info .cfi{background:var(--accent-soft);color:var(--accent)}
+.cfb{margin:10px 0 0;font-size:13.5px;line-height:1.5}.cfb p{margin:0 0 6px}.cff{margin:4px 0 8px 18px;padding:0}.cfn{color:var(--mut);font-size:12.5px;margin:6px 0 0}
+.cft{display:block;margin:12px 0 4px;font-size:12.5px}.cfb input{width:100%}
+.cfc{margin:8px 0;max-height:34vh;overflow:auto;border:1px solid var(--line);border-radius:8px}.cfci{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-bottom:1px solid var(--line);cursor:pointer;margin:0}.cfci:last-child{border-bottom:0}
+.cfci input{margin-top:3px;width:auto}.cfci b{display:block;font-size:12.5px;overflow-wrap:anywhere}.cfci small{display:block;color:var(--mut);font-size:11.5px}.cfci.warn{background:#fff4f4}.cfci.warn small{color:var(--bad)}
+.cfa{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.cfok.danger{background:var(--bad);border-color:var(--bad);color:#fff}.cfok:disabled{opacity:.45;cursor:not-allowed}
+/* Dashboard tab */
+.dshead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}.dsrun{display:flex;align-items:center;gap:6px;margin:0;font-size:13px}.dsrun select{width:auto;max-width:46vw;padding:5px 8px}
+.dsframe{width:100%;height:calc(100vh - var(--hdr) - var(--cons,34px) - 170px);min-height:420px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+/* icon-only Git tabs (Changes, History, Files, Ignore rules, Branches, Remote) */
+.tabs button.itab{display:inline-flex;align-items:center;gap:5px;padding:7px 12px}.tabs button.itab .ico{width:18px;height:18px}
+.tcnt{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font:700 11px/18px Arial,sans-serif;text-align:center}
+/* wide screens: the page itself does not scroll. The workspace (the middle) has its own scroll bar; the left menu and the right panel sit outside it and run the full height of the screen;
+   the console sits under the workspace only, as wide as the workspace. */
+@media screen and (min-width:981px){html,body{height:100%;overflow:hidden}body{padding-bottom:0}
+ .app{height:calc(100vh - var(--hdr));min-height:0}
+ .app>main{height:calc(100vh - var(--hdr) - var(--cons,34px));align-self:start;overflow-y:auto;overflow-x:hidden;min-height:0;scroll-padding-top:12px;overscroll-behavior:contain}
+ .app>.side,.app>.dw{position:static;height:100%;min-height:0}      /* .app> raises the weight over the .dw rule that comes later in the file */
+ #cons{left:var(--sidew);right:0}body.dw-open #cons{right:var(--sidew)}}
+/* info icon for long notes (see foldNotes): the full text appears as a tooltip on hover, keyboard focus or tap */
+.ninfo{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;margin:0 0 0 2px;border:1px solid var(--line);border-radius:50%;background:var(--accent-soft);color:var(--accent);font:700 12px/1 Georgia,serif;cursor:help;vertical-align:text-bottom}
+.ninfo:hover,.ninfo:focus-visible{background:var(--accent);color:#fff;outline:none}
+#ntip{white-space:pre-line;position:fixed;z-index:200;max-width:calc(100vw - 24px);padding:10px 12px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0005;font-size:13px;line-height:1.5;font-weight:400;pointer-events:none;overflow-wrap:anywhere}
+#ntip[hidden]{display:none}
+/* workspace panel: docked on the right, the same width as the left menu (as the PlasBench viewer docks its tabbed panel beside the stage); three tabs: study folder, run, git.
+   Closed, the page returns to two columns. On narrow screens it slides in over the page from the right, like the left menu. */
+.dw{position:sticky;top:var(--hdr);height:calc(100vh - var(--hdr) - var(--cons,34px));background:var(--side);border-left:1px solid var(--line);display:flex;flex-direction:column;z-index:30;min-width:0}
+.app{grid-template-columns:var(--sidew) minmax(0,1fr) var(--sidew)}
+body:not(.dw-open) .app{grid-template-columns:var(--sidew) minmax(0,1fr)}body:not(.dw-open) .dw{display:none}
+.dw .pick{flex-wrap:wrap}.dw .dw-b{overflow-x:hidden}.dw .dw-b table{max-width:100%}
+.dw .rp-h{padding:10px 12px}.dw .rp-h h2{font-size:15px}
+.dw .dw-tabs{display:flex;gap:3px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--bg)}
+.dw .dw-tabs button{border:1px solid transparent;background:transparent;color:var(--fg);border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.dw .dw-tabs button:hover{background:var(--accent-soft)}.dw .dw-tabs button[aria-selected=true]{background:var(--accent);color:#fff}
+.dw .dw-b{flex:1;min-height:0;overflow:auto;padding:12px 14px}.dw .dw-pane[hidden]{display:none}
+.dw .ph{display:none}.dw .panel{margin:0;box-shadow:none;border:0}
+.dw .dw-run .rowl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)}
+#dw_open[aria-expanded=true]{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.55)}.top .iconbtn{padding:6px 9px;min-width:36px;justify-content:center}
+.ovl .ovr{display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}.ovr .num{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent-soft);display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.ovr.ok .num,.ovr.done .num{background:var(--ok);color:#fff}.ovr.failed .num{background:var(--bad);color:#fff}.ovr.attn .num{background:var(--warn);color:#fff}
+@media (max-width:980px){.dw{position:fixed;right:0;top:var(--hdr);bottom:var(--cons,34px);height:auto;width:var(--sidew);transform:translateX(102%);visibility:hidden;transition:transform .2s ease;box-shadow:0 0 40px #0006;z-index:60}
+ body.dw-open .dw{transform:none;visibility:visible;display:flex}body:not(.dw-open) .dw{display:flex}
+ .app,body:not(.dw-open) .app{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.dw{transition:none}}
 .rp-h{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .rp-h h2{margin:0;font-size:16px}.rp-h select{width:auto;max-width:42vw;padding:5px 8px}.rp-h .sp{flex:1}
 .rp-h button,.rp-tb button,.rp-tb a{background:transparent;color:var(--fg);border:1px solid var(--line);padding:5px 10px;border-radius:8px;font-size:13px;text-decoration:none;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
@@ -324,11 +417,11 @@ details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 
 .seg-t{border-collapse:collapse;font-size:13px;margin:4px 0}.seg-t td,.seg-t th{border-bottom:1px solid var(--line);padding:3px 12px 3px 0;text-align:left}
 @media (max-width:640px){.pthcard .row{grid-template-columns:1fr}}
 /* ---- document tabs (adopted from PlasBench's window): commits, changed files, tracked files and reports open as tabs ---- */
-.mtabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);background:var(--card);padding:6px 12px 0;position:sticky;top:0;z-index:5;scrollbar-width:thin}
+.mtabs{display:flex;gap:2px;overflow-x:auto;overflow-y:hidden;box-shadow:inset 0 -1px 0 var(--line);background:var(--card);margin:calc(-1*var(--mpy,22px)) calc(-1*var(--mpx,28px)) 16px;padding:6px var(--mpx,28px) 0;position:sticky;top:calc(-1*var(--mpy,22px));z-index:5;scrollbar-width:thin;align-items:flex-end}      /* scrolls left-right only, when many tabs are open; the rule under the tabs is drawn inside the bar, so nothing sticks out below and no vertical scroll appears */
 .mtabs[hidden]{display:none}
 .mtab{display:flex;align-items:center;gap:6px;max-width:260px;padding:6px 8px 6px 10px;border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;cursor:pointer;font-size:13px;white-space:nowrap;color:var(--mut);flex:none}
 .mtab span{overflow:hidden;text-overflow:ellipsis}.mtab:hover{background:rgba(127,127,127,.1)}
-.mtab.on{background:var(--bg);border-color:var(--line);color:var(--fg);font-weight:600;margin-bottom:-1px}
+.mtab.on{background:var(--bg);border-color:var(--line);color:var(--fg);font-weight:600}
 .mtab .x{border:0;background:transparent;color:inherit;cursor:pointer;font-size:15px;line-height:1;padding:0 4px;border-radius:4px}.mtab .x:hover{background:rgba(127,127,127,.25)}
 .mtab .ico{width:14px;height:14px;flex:none}
 .docbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 6px}.docbar h2{margin:0;font-size:17px;overflow-wrap:anywhere}
@@ -336,7 +429,29 @@ details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 
 .docbar .sp{flex:1}
 .hdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none}.hdot.head{background:var(--brand);box-shadow:0 0 0 3px rgba(91,155,213,.35)}.hdot.pushed{background:var(--ok)}.hdot.local{background:var(--warn)}.hdot.merge{border-radius:2px;background:#8b5cf6}
 .rtag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:0 7px;margin-left:4px;color:var(--mut);font-family:ui-monospace,Consolas,monospace}.rtag.head{color:var(--brand);border-color:var(--brand)}.rtag.tag{color:#8b5cf6;border-color:#8b5cf6}.rtag.remote{opacity:.8}
-.hleg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:0 0 6px}.hleg span{display:inline-flex;gap:5px;align-items:center}
+.hleg{display:flex;gap:12px;align-items:center;flex:none;padding:7px 4px 2px;border-top:1px solid var(--line);margin-top:4px}.hleg .hdot{width:12px;height:12px;cursor:help}.hleg .hdot:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Git panel: two containers, one above the other. Above: changes, files, ignore rules, branches, remote. Below: the history, with the colour key fixed at its foot. */
+.gproj{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin:0 0 6px;font-size:12.5px}.gproj b{font-weight:600;overflow-wrap:anywhere}
+.gproj{display:flex;gap:6px;align-items:center;margin:0 0 4px;font-size:12px;min-width:0}.gproj .ico{width:15px;height:15px;color:var(--mut);cursor:help;flex:none}.gpath{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.gbarrow{display:flex;align-items:center;gap:8px;margin:0 0 4px;border-bottom:1px solid var(--line)}.gbarrow .tabs{margin:0;border:0;flex:none}.gstat{margin-left:auto;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.dw .gtop{font-size:12.5px}.dw .fl{padding:3px 0;gap:6px}.dw .gh2{margin:8px 0 3px;font-size:11.5px}.dw .gbarrow .tabs button.itab{padding:5px 8px}
+.dw #dw_git .panel .pb{padding:6px 8px}.dw .gtop textarea{font-size:12.5px}.dw .gtop .wdr{padding:8px 10px;margin:6px 0}
+.gsplit{display:flex;flex-direction:column;gap:0;height:calc(100vh - 250px);min-height:440px}
+.gtop{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}      /* its own scroll bar */
+.gdiv{flex:none;height:10px;margin:2px 0;cursor:row-resize;touch-action:none;position:relative;border-radius:4px}
+.gdiv:before{content:"";position:absolute;left:0;right:0;top:4px;height:2px;background:var(--line)}
+.gdiv:after{content:"";position:absolute;left:50%;top:2px;width:34px;height:6px;margin-left:-17px;border-radius:3px;background:var(--mut);opacity:.55}
+.gdiv:hover:before,.gdiv:focus-visible:before{background:var(--accent)}.gdiv:hover:after,.gdiv:focus-visible:after{background:var(--accent);opacity:1}.gdiv:focus-visible{outline:none}
+body.g-resizing{cursor:row-resize;user-select:none}
+.gbot{min-height:0;display:flex;flex-direction:column}      /* the rest of the height; the history list inside has its own scroll bar */
+.gbh{display:flex;align-items:center;gap:6px;flex:none;padding-bottom:4px;font-size:13px}.gbh .ico{width:16px;height:16px}
+.gscroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+/* in the project panel the Git view fills the panel exactly, so only the two sections scroll, each on its own */
+.dw-b.git,.dw-b.folder{overflow:hidden;display:flex;flex-direction:column}.dw-b.git #dw_git,.dw-b.folder #dw_folder{flex:1;min-height:0;display:flex;flex-direction:column}
+.dw-b.git #dw_git .panel{flex:1;min-height:0;display:flex;flex-direction:column;margin:0}.dw-b.git #dw_git .pb{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+.dw-b.git .gsplit,.dw-b.folder .gsplit{flex:1;height:auto;min-height:0}
+.sthead{display:flex;align-items:center;gap:8px;margin:0 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line);font-size:13px;min-width:0}.sthead .ico{width:16px;height:16px;flex:none;color:var(--accent)}
+.stname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.stree{font-size:12.5px}.stree .tn{padding:1px 0}.dw .gbot .gbh{padding-top:0}
 .diffv{border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:calc(100vh - 260px);background:var(--card)}.diffv table{border-collapse:collapse;width:100%;font:12.5px/1.45 ui-monospace,Consolas,monospace}
 .diffv td{padding:0 8px;white-space:pre-wrap;word-break:break-all;vertical-align:top}.diffv td.n{width:44px;text-align:right;color:var(--mut);user-select:none;white-space:nowrap;border-right:1px solid var(--line)}
 .diffv tr.ad td{background:rgba(46,160,67,.15)}.diffv tr.dl td{background:rgba(248,81,73,.15)}.diffv tr.hk td{background:rgba(91,155,213,.15);color:var(--mut)}.diffv tr.meta td{color:var(--mut)}
@@ -373,6 +488,16 @@ details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 
  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.5-7.97A6 6 0 0 1 18 9.5 4.5 4.5 0 0 1 17.5 18z"/></symbol>
  <symbol id="i-git" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="9" r="2"/><path d="M6 7v10M18 11c0 4-6 3-12 6"/></symbol>
  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+ <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></symbol>
+ <symbol id="i-drawer" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+ <symbol id="i-changes" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 14h6M12 11v6"/></symbol>
+ <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 4v4h4M12 7v5l3 2"/></symbol>
+ <symbol id="i-ignore" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c5 0 8.5 4 9.5 6a14 14 0 0 1-3.2 3.9M6.6 7.7A14 14 0 0 0 2.5 12c1 2 4.5 6 9.5 6a9.7 9.7 0 0 0 4-.9M9.9 10a3 3 0 0 0 4.1 4.1"/></symbol>
+ <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.5v9M18 10.5c0 5-7 4-12 6.5"/></symbol>
+ <symbol id="i-remote" viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.7-9.95A6 6 0 0 1 18 9a4.5 4.5 0 0 1 0 9zM12 16v-6M9 12.5l3-3 3 3"/></symbol>
+ <symbol id="i-stageall" viewBox="0 0 24 24"><path d="M3 6h12M3 12h8M3 18h8M17 12v8M13 16h8"/></symbol>
+ <symbol id="i-stagesel" viewBox="0 0 24 24"><path d="M5 4h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM7.5 9.5l2 2 3.5-4M16 18h5M18.5 15.5v5"/></symbol>
+ <symbol id="i-unstagesel" viewBox="0 0 24 24"><path d="M5 4h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM7.5 9.5l2 2 3.5-4M16 18h5"/></symbol>
  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
@@ -383,6 +508,7 @@ details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 
  <div class="brand"><svg class="ico" style="stroke-width:1.8"><use href="#i-dna"/></svg><h1>GenoSuv</h1><span class="tag">genomic surveillance</span></div>
  <span class="sp"></span>
  <button id="wd" title="Working folder: where run data is stored. Click to change."><svg class="ico"><use href="#i-folder"/></svg><span id="wdt">…</span></button>
+ <button id="dw_open" class="iconbtn" type="button" title="Show or hide the project panel (study folder, run, Git)" aria-label="Show or hide the project panel" aria-expanded="false" aria-controls="dw"><svg class="ico"><use href="#i-drawer"/></svg></button>
  <button id="rp_open" title="View the reports for a run" aria-haspopup="dialog"><svg class="ico"><use href="#i-doc"/></svg><span>Reports</span><span class="cnt" id="rp_n"></span></button>
  <button id="hreload" title="Reload the app from the server, ignoring anything the browser has cached" aria-label="Reload the app"><svg class="ico"><use href="#i-refresh"/></svg></button>
  <span id="ver"></span>
@@ -394,6 +520,7 @@ details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 
   <div class="navgrp">
    <div class="navhd">Workspace</div>
    <button class="navitem" id="nv_runs" data-view="runs"><svg class="ico"><use href="#i-list"/></svg><span class="nt"><b>Runs &amp; results</b><small id="runs_sum">Your runs and files</small></span></button>
+   <button class="navitem" id="nv_dash" data-view="dash"><svg class="ico"><use href="#i-chart"/></svg><span class="nt"><b>Dashboard</b><small id="dash_sum">Analytics of a finished run</small></span></button>
    <button class="navitem" id="sc_open" data-view="setup"><svg class="ico"><use href="#i-tool"/></svg><span class="nt"><b>Set up this computer</b><small id="sc_sum">Checking what is installed…</small></span></button>
    <button class="navitem" id="bc_open" data-view="bs"><svg class="ico"><use href="#i-cloud"/></svg><span class="nt"><b>Illumina BaseSpace</b><small id="bc_sum">Checking…</small></span></button>
    <button class="navitem" id="gc_open" data-view="git"><svg class="ico"><use href="#i-git"/></svg><span class="nt"><b>Version control</b><small id="gc_sum">Not opened yet</small></span><span class="badge" id="gc_badge" style="display:none" title="Changed files not yet committed"></span></button>
@@ -414,26 +541,39 @@ details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 
  </div>
 </nav>
 <div id="scrim"></div>
-<main id="main" tabindex="-1"><div class="mtabs" id="mtabs" role="tablist" aria-label="Open pages and documents" hidden></div><div class="wrap">
+<main id="main" tabindex="-1"><div class="mtabs" id="mtabs" role="tablist" aria-label="Workspace: the pages, steps and documents you have open" title="Workspace" hidden></div><div class="wrap">
  <div class="card" id="stale" style="display:none;border-color:var(--bad)"><b id="stale_t"></b>
   <p class="mut" id="stale_p" style="margin:6px 0"></p><button id="stale_b">Restart GenoSuv</button> <span class="mut" id="stale_m"></span></div>
  <div class="card" id="wsbanner" style="display:none;border-color:var(--bad)"><b>The working folder is not available</b>
   <p class="mut" id="wsb_p" style="margin:6px 0"></p><button id="wsb_r">Retry</button> <button class="sec" id="wsb_c">Choose another folder</button> <span class="mut" id="wsb_m"></span></div>
 
- <section class="view" id="v_pipeline">
+ <section class="view" id="v_overview">
+  <div id="ov_body"><div class="mut">Loading…</div></div>
+ </section>
+ <section class="view" id="v_dash" hidden>
+  <div class="dshead"><b>Analytical dashboard</b>
+   <label class="dsrun">Run <select id="ds_run" aria-label="Run to show"></select></label>
+   <button class="sec" id="ds_build" type="button">Build</button>
+   <a id="ds_open" class="ib" target="_blank" rel="noopener" title="Open it full-screen in its own browser tab" aria-label="Open in a new browser tab" hidden><svg class="ico"><use href="#i-open"/></svg></a>
+   <span class="mut" id="ds_msg" role="status" aria-live="polite"></span></div>
+  <div id="ds_body"><div class="mut">Looking for runs…</div></div>
+ </section>
+ <section class="view" id="v_pipeline" hidden>
   <div id="stephead"></div>
   <div id="stepbody"></div>
  </section>
 
  <section class="view" id="v_doc" hidden></section>
  <section class="view" id="v_runs" hidden>
-  <div class="viewhd"><h2>Runs &amp; results</h2></div>
-  <p class="mut" style="margin:-4px 0 14px">Every run in your working folder: what happened, what it found, and where its results are.</p>
+  <div class="viewhd"><h2>Runs &amp; results</h2><span class="sp"></span>
+   <button class="newrun" id="rn_new" type="button" title="Set up and start a new run"><svg class="ico"><use href="#i-play"/></svg>New run</button></div>
   <div class="rtool">
    <div class="find"><svg class="ico"><use href="#i-search"/></svg><input type="text" id="rfind" placeholder="Find a run" aria-label="Find a run"></div>
+   <span class="chip" id="rcur" title="The study that the Study folder, Run tab, Dashboard and Git panel follow. Click a run below to change it."></span>
    <span class="chip" title="Runs and results are stored in this folder"><svg class="ico" style="width:14px;height:14px"><use href="#i-folder"/></svg><span id="rwd" style="max-width:36ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">…</span></span>
-   <button class="ib" id="wdc" type="button" title="Change the working folder" aria-label="Change the working folder">Change folder</button>
+   <button class="ib" id="wdc" type="button" title="Change the working folder" aria-label="Change the working folder"><svg class="ico"><use href="#i-folder"/></svg></button>
    <span style="flex:1"></span>
+   <button class="ib" id="rn_tidy" type="button" title="Older runs that repeat a newer one (same settings): choose which to remove" aria-label="Tidy up repeated runs" hidden><svg class="ico"><use href="#i-trash"/></svg>Tidy up<span class="cnt"></span></button>
    <button class="ib" id="rref" type="button" title="Refresh the list" aria-label="Refresh the list"><svg class="ico"><use href="#i-refresh"/></svg></button>
   </div>
   <div id="rescard" style="display:none"><div class="rgrp">Needs attention</div><div class="mut" style="margin:-2px 0 8px;font-size:13px">These runs stopped before they finished (an error, a cancel, or a restart). Resume continues from the last saved point; finished work is not redone.</div><div class="rlist" id="resl"></div></div>
@@ -474,8 +614,25 @@ details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 
 
  <p class="mut footnote">Local use only. This page is protected by a session key that changes every time the server starts, not by a login: anyone holding the link can read this computer's run data, which is patient-level. Do not expose this port on a network, and do not paste the link into a chat or a ticket.</p>
 </div></main>
+<aside id="dw" class="dw" role="complementary" aria-label="Project panel: study folder, run and Git">
+ <div class="dw-tabs" id="dw_tabs" role="tablist" aria-label="Workspace views">
+  <button type="button" role="tab" id="dwt_folder" data-t="folder" aria-controls="dw_folder" aria-selected="true">Study folder</button>
+  <button type="button" role="tab" id="dwt_run" data-t="run" aria-controls="dw_run" aria-selected="false" tabindex="-1">Run</button>
+  <button type="button" role="tab" id="dwt_git" data-t="git" aria-controls="dw_git" aria-selected="false" tabindex="-1">Git</button></div>
+ <div class="dw-b">
+  <div class="dw-pane" id="dw_folder" role="tabpanel" aria-labelledby="dwt_folder" tabindex="0"></div>
+  <div class="dw-pane dw-run" id="dw_run" role="tabpanel" aria-labelledby="dwt_run" tabindex="0" hidden></div>
+  <div class="dw-pane" id="dw_git" role="tabpanel" aria-labelledby="dwt_git" tabindex="0" hidden></div></div>
+</aside>
 </div>
 
+<dialog id="nrdlg" class="nrdlg" aria-labelledby="nr_t">
+ <div class="nrh"><h3 id="nr_t">New run</h3><span class="mut">Answer three things. When you finish, the run is created and you carry on in the left panel.</span></div>
+ <ol class="nrsteps" id="nr_steps" aria-label="Steps of the new run"></ol>
+ <div class="nrbody" id="nr_body"></div>
+ <div class="nrf"><button class="sec" id="nr_cancel" type="button">Cancel</button><span style="flex:1"></span><span class="mut" id="nr_msg" role="status" aria-live="polite"></span>
+  <button class="sec" id="nr_back" type="button">Back</button><button id="nr_next" type="button">Next</button></div>
+</dialog>
 <dialog id="wdlg" style="width:min(640px,96vw)">
  <div class="dh"><b>Working folder</b><button class="sec" id="wdx">Cancel</button></div>
  <div class="db">
@@ -513,10 +670,11 @@ details.tool[open]>summary:before{transform:rotate(45deg)}.tool .tb{padding:2px 
   <div id="tin"><select id="tsh" title="Which shell the command runs in"></select><span class="pr" id="tpr"></span><input id="tcmd" type="text" spellcheck="false" autocomplete="off"
     placeholder="a command to run in the working folder, e.g.  genosuv readiness .\\prepare\\metadata.clean.tsv --outdir .\\checks" aria-label="Command to run in the working folder">
    <button id="trun" title="Run (Enter)">Run</button></div></div></div>
+<!--GENOSUV_HELP-->
 <script>
 const $=s=>document.querySelector(s);
-const MY_BUILD=document.querySelector('meta[name=genosuv-build]').content,NEED_API=parseInt(document.querySelector('meta[name=genosuv-api]').content)||0;
-const STALE_MSG='This window is connected to an older GenoSuv server that was started before an update, so some parts will not work.';
+const MY_BUILD=document.querySelector('meta[name=genosuv-build]').content,NEED_API=parseInt(document.querySelector('meta[name=genosuv-need-api]').content)||0;      /* what THIS page needs, fixed in its own source: the server reloads the page file when it changes but loads its code once, so a page can be newer than its server */
+const STALE_MSG='The page was updated, but the GenoSuv server behind it was started before the update and still runs the older code, so some parts will not work.';
 function showStale(title,text,canRestart){const s=$('#stale');if(!s)return;s.style.display='block';$('#stale_t').textContent=title;$('#stale_p').textContent=text;
   const b=$('#stale_b');b.style.display=canRestart?'':'none';b.onclick=restartServer}
 async function restartServer(){const m=$('#stale_m');m.textContent='Restarting…';
@@ -525,18 +683,18 @@ async function restartServer(){const m=$('#stale_m');m.textContent='Restarting�
   let down=false;for(let i=0;i<90;i++){await new Promise(r=>setTimeout(r,1000));try{const j=await fetch('/api/runs').then(r=>r.json());if(down||(j.build&&j.build!==MY_BUILD)){location.reload();return}}catch(e){down=true}}
   m.textContent='The server did not come back. Start GenoSuv again from the command line.'}
 const api=async(p,o)=>{const r=await fetch(p,o);const j=await r.json().catch(()=>({error:'bad response'}));
-  if(!r.ok){if(r.status===404&&j.error==='unknown endpoint'){showStale('This GenoSuv server is out of date',STALE_MSG+' Close this window and start GenoSuv again (genosuv serve).',false);throw new Error('The GenoSuv server is older than this page. Close this window and start GenoSuv again.')}
+  if(!r.ok){if(r.status===404&&j.error==='unknown endpoint'){showStale('This GenoSuv server is out of date',STALE_MSG+' Press Restart to bring it up to date (not possible while a run is in progress: wait for it or cancel it first).',true);throw new Error('The GenoSuv server is older than this page. Close this window and start GenoSuv again.')}
     if(r.status===403&&/session (key|token)/i.test(j.error||'')){const m='This page belongs to an earlier GenoSuv session: the server was restarted, which changes the access key. Nothing is lost (runs resume from their saved state). Close this page and open the current link printed by "genosuv serve" (or use the GenoSuv window), then press Resume again.';showStale('This page is out of date',m,false);throw new Error(m)}
     const er=new Error(j.error||r.status);er.findings=j.findings;throw er}return j};
 const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const gb=b=>b>=1e9?(b/1e9).toFixed(0)+' GB':(b/1e6).toFixed(0)+' MB';
-const S={view:'pipeline',step:'data',schema:null,saved:{},det:null,run:null,env:null,ei:null,job:null,jobj:null,timer:null,mon:null,live:null,showMon:false,
+const S={view:'overview',step:'data',schema:null,saved:{},det:null,run:null,env:null,ei:null,job:null,jobj:null,timer:null,mon:null,live:null,showMon:false,
   clock:null,clockOffset:null,pollFails:0,pollMsg:'',lastSig:'',lastAdvance:0,
   nameTouched:false,on:{},stash:{},cfg:{mode:'pilot',refs:'',samplesheet:'',metadata:'',run_dir:'',input_path:'',input_type:'auto',run_name:'',metadata_map:{},params:{}}};
 async function loadRuns(){
   try{const j=await api('/api/runs');$('#ver').textContent='v'+j.version;
-   if((j.api_level||0)<NEED_API)showStale('This GenoSuv server is out of date',STALE_MSG+' Close this window and start GenoSuv again (genosuv serve).',false);
+   if((j.api_level||0)<NEED_API)showStale('This GenoSuv server is out of date',STALE_MSG+' Press Restart to bring it up to date (not possible while a run is in progress: wait for it or cancel it first).',true);
    else if(j.build&&j.build!==MY_BUILD)showStale('GenoSuv was updated','The server now runs a newer version than this page. Reload to use it.',false),$('#stale_b').style.display='',$('#stale_b').textContent='Reload',$('#stale_b').onclick=()=>location.reload();
    RR.names=j.runs.map(r=>r.name);
   }catch(e){$('#runs').innerHTML='<div class="err">'+esc(e.message)+'</div>'}
@@ -551,21 +709,162 @@ async function reveal(rel){try{await post('/api/reveal',{rel:rel||''});toast('Op
 async function loadResumable(){
   try{const j=await api('/api/resumable'),c=$('#rescard');c.style.display=j.runs.length?'block':'none';RR.stopped=new Set(j.runs.map(r=>r.name));
    const why={failed:'stopped with an error',cancelled:'was cancelled',interrupted:'was interrupted (server or PC restarted)'};
-   $('#resl').innerHTML=j.runs.map(r=>`<div class="rcard attn"><span class="st warn"></span>${runTitle(r.name)}
-     <div class="sub"><span>${esc(r.kind==='all'?(r.mode==='full'?'Full run':'Quick test'):r.kind)}</span><span>${why[r.state]||esc(r.state)}${r.step?' during "'+esc(r.step)+'"':''}</span>${r.when?`<span>${new Date(r.when*1000).toLocaleString()}</span>`:''}</div>
-     <div class="acts"><button class="ib pri" data-res="${esc(r.name)}" type="button" title="Continue from the last saved point" aria-label="Resume ${esc(r.name)}"><svg class="ico"><use href="#i-play"/></svg>Resume</button>
-      <button class="ib" data-fresh="${esc(r.name)}" type="button" title="Ignore saved progress and start over" aria-label="Start ${esc(r.name)} over"><svg class="ico"><use href="#i-play2"/></svg>Start over</button>
-      <button class="ib dng" data-del="${esc(r.name)}" type="button" title="Delete this run folder and everything in it" aria-label="Delete ${esc(r.name)}"><svg class="ico"><use href="#i-trash"/></svg></button></div></div>`).join('');
+   $('#resl').innerHTML=j.runs.map(r=>`<div class="rrow attn"><span class="st warn"></span>
+     <div class="rmain" data-cur="${esc(r.name)}" role="button" tabindex="0" title="Click to make this the current study">${runTitle(r.name)}<div class="sub"><span>${esc(r.kind==='all'?(r.mode==='full'?'Full run':'Quick test'):r.kind)}</span><span>${why[r.state]||esc(r.state)}${r.step?' during "'+esc(r.step)+'"':''}</span>${r.when?`<span>${new Date(r.when*1000).toLocaleString()}</span>`:''}</div></div>
+     <div class="racts"><button class="ib sm pri txt" data-res="${esc(r.name)}" type="button" title="Continue from the last saved point" aria-label="Resume ${esc(r.name)}"><svg class="ico"><use href="#i-play"/></svg>Resume</button>
+      <button class="ib sm" data-fresh="${esc(r.name)}" type="button" title="Ignore saved progress and start over" aria-label="Start ${esc(r.name)} over"><svg class="ico"><use href="#i-play2"/></svg></button>
+      <button class="ib sm dng" data-del="${esc(r.name)}" type="button" title="Delete this run folder and everything in it" aria-label="Delete ${esc(r.name)}"><svg class="ico"><use href="#i-trash"/></svg></button></div></div>`).join('');
    $('#resl').querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>resumeRun(b.dataset.res,false));
-   $('#resl').querySelectorAll('[data-fresh]').forEach(b=>b.onclick=()=>{if(confirm('Start over? Saved progress for this run (finished tiles and pipeline results) will be ignored.'))resumeRun(b.dataset.fresh,true)});
+   $('#resl').querySelectorAll('[data-fresh]').forEach(b=>b.onclick=async()=>{if(await askConfirm({title:'Start this run over?',tone:'warn',body:'Saved progress for this run (finished tiles and pipeline results) will be ignored, and the run starts again from the beginning.',ok:'Start over'}))resumeRun(b.dataset.fresh,true)});
    $('#resl').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteRun(b.dataset.del))
   }catch(e){}}
 
 /* Deleting a run removes results that may be the only copy of them, so the confirmation
    names the run and says plainly that it cannot be undone. The server refuses a run that is
    still going and records what it removed in the session log. */
+/* ---------- confirmation pop-up: says what will happen and what it touches; an irreversible action asks you to type the name ---------- */
+function askConfirm(o){return new Promise(res=>{
+  const old=document.getElementById('cfdlg');if(old)old.remove();
+  const tone=o.tone||'warn',d=document.createElement('dialog');d.id='cfdlg';d.className='cfdlg '+tone;d.setAttribute('aria-labelledby','cf_t');d.setAttribute('aria-describedby','cf_b');
+  const glyph=tone==='danger'?'<svg class="ico"><use href="#i-trash"/></svg>':tone==='info'?'<svg class="ico"><use href="#i-check"/></svg>':'<b>!</b>';
+  d.innerHTML=`<form method="dialog" class="cfform" onsubmit="return false"><div class="cfh"><span class="cfi">${glyph}</span><h3 id="cf_t">${esc(o.title)}</h3></div>
+    <div class="cfb" id="cf_b">${o.html||('<p>'+esc(o.body||'')+'</p>')}${o.facts&&o.facts.length?`<ul class="cff">${o.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}${o.note?`<p class="cfn">${esc(o.note)}</p>`:''}
+    ${o.choices?`<div class="cfc" role="group" aria-label="Choose what to include">${o.choices.map((c,i)=>`<label class="cfci${c.warn?' warn':''}"><input type="checkbox" data-ci="${i}" ${c.checked?'checked':''}><span><b>${esc(c.label)}</b><small>${esc(c.sub||'')}</small></span></label>`).join('')}</div>`:''}
+    ${(o.type||o.typeIf)?`<div id="cf_tw" ${o.typeIf?'hidden':''}><label class="cft" for="cf_in">Type <b>${esc(o.type||o.typeIf)}</b> to confirm</label><input id="cf_in" type="text" autocomplete="off" spellcheck="false"></div>`:''}</div>
+    <div class="cfa"><button type="button" class="sec" id="cf_no">${esc(o.cancel||'Cancel')}</button><button type="button" id="cf_ok" class="cfok ${tone==='danger'?'danger':''}" ${o.type?'disabled':''}>${esc(o.ok||'Confirm')}</button></div></form>`;
+  document.body.appendChild(d);
+  const from=document.activeElement;let done=false;
+  const end=v=>{if(done)return;done=true;try{d.close()}catch(e){}d.remove();if(from&&from.focus&&document.contains(from))from.focus();res(v)};
+  d.querySelector('#cf_no').onclick=()=>end(false);d.querySelector('#cf_ok').onclick=()=>end(true);
+  d.addEventListener('cancel',e=>{e.preventDefault();end(false)});            /* Esc */
+  d.addEventListener('click',e=>{if(e.target===d)end(false)});                /* the dimmed area outside the box */
+  const inp=d.querySelector('#cf_in'),ok=d.querySelector('#cf_ok'),need=o.type||o.typeIf;
+  const sync=()=>{if(o.choices){o.selected=[...d.querySelectorAll('[data-ci]')].filter(x=>x.checked).map(x=>+x.dataset.ci)}
+    if(o.typeIf){const risky=(o.selected||[]).some(i=>o.choices[i].warn);d.querySelector('#cf_tw').hidden=!risky;ok.disabled=(o.selected||[]).length===0||(risky&&inp.value.trim()!==o.typeIf)}
+    else if(o.choices)ok.disabled=(o.selected||[]).length===0;
+    else if(o.type)ok.disabled=inp.value.trim()!==o.type};
+  d.querySelectorAll('[data-ci]').forEach(x=>x.onchange=sync);
+  if(inp){inp.oninput=sync;inp.onkeydown=e=>{if(e.key==='Enter'&&!ok.disabled){e.preventDefault();end(true)}}}
+  if(o.choices||o.typeIf)sync();
+  d.showModal();
+  (inp||d.querySelector(tone==='danger'?'#cf_no':'#cf_ok')).focus()})}      /* a destructive action starts with Cancel focused */
+/* ---------- the current study: the run that the Study folder, Run tab, Dashboard and Git panel follow ----------
+   Chosen by clicking a run (after a confirmation), or set by starting or resuming a run. Remembered per working folder. Nothing on disk is changed. */
+const curKey=()=>'gs_cur:'+((S.ws&&S.ws.path)||'');
+function curStudyName(){if(S.runName)return S.runName;const r=(RR.runs||[]).slice().sort((a,b)=>(b.when||0)-(a.when||0))[0];return r?r.name:''}
+function curLoad(){try{return localStorage.getItem(curKey())||''}catch(e){return ''}}
+function curSave(n){try{localStorage.setItem(curKey(),n)}catch(e){}}
+async function setCurrentStudy(name,quiet){
+  S.runName=name;curSave(name);RN.run=name;RN.open.clear();DS.manual=false;DS.sel='';
+  try{if(S.ws&&S.ws.path){const sep=/\\/.test(S.ws.path)?'\\':'/';G.repo=S.ws.path.replace(/[\\/]+$/,'')+sep+name;G.sel.clear();G.tab='changes';G.showHtml='';G.info=null;
+    await post('/api/git/op',{op:'repo_set',repo:G.repo});
+    if(!$('#v_git').hidden||(dwIsOpen()&&DW.tab==='git'))gitLoad()}}catch(e){}           /* the Git panel follows the study's own record */
+  drawRuns();
+  if(dwIsOpen()){if(DW.tab==='folder')renderStudy();else if(DW.tab==='run')dwRun()}
+  if(S.view==='dash')renderDash();
+  if(!quiet)toast('Current study: '+name)}
+async function pickStudy(name){
+  if(name===curStudyName()){toast('That is already the current study');return}
+  const ok=await askConfirm({title:'Make this the current study?',tone:'info',html:`<p>Make <b>${esc(name)}</b> the current study?</p>`,
+    facts:['The Study folder shows its files at the top','The Run tab opens on its outputs','The Dashboard analyses its results','The Git panel tracks its record'],
+    note:'Nothing is moved or changed on disk. The study you are leaving stays in the list under Previous studies.',ok:'Make current study'});
+  if(ok)setCurrentStudy(name)}
+document.addEventListener('click',e=>{const c=e.target.closest('[data-cur]');if(c&&!e.target.closest('a,button'))pickStudy(c.dataset.cur)});
+document.addEventListener('keydown',e=>{const c=e.target.closest&&e.target.closest('[data-cur]');if(c&&e.target===c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickStudy(c.dataset.cur)}});
+/* ---------- Tidy up: older runs that repeat a newer one (same settings). Only a suggestion: you choose, and nothing is deleted without your confirmation. ---------- */
+const TIDY={n:0,groups:[]};
+async function loadTidy(){try{const j=await api('/api/runs/duplicates');TIDY.groups=j.groups||[];TIDY.n=j.extras||0}catch(e){TIDY.groups=[];TIDY.n=0}
+  const b=$('#rn_tidy');if(b){b.hidden=!TIDY.n;b.querySelector('.cnt').textContent=TIDY.n}}
+async function tidyUp(){
+  await loadTidy();if(!TIDY.n){toast('No repeated runs found');return}
+  const items=[],kindName=r=>r.kind==='prepare'?'Check of the files':r.kind==='all'?(r.mode==='pilot'?'Quick test':r.mode==='full'?'Full run':'Run'):(r.kind||'Run');
+  TIDY.groups.forEach(g=>g.extras.forEach(r=>items.push({name:r.name,label:r.name,warn:r.has_results||r.has_reads,
+    sub:`${kindName(r)} · ${r.when?new Date(r.when*1000).toLocaleString():''} · same settings as ${g.keep.name}${r.has_results||r.has_reads?' · HAS '+(r.has_results?'RESULTS':'READS')+(r.has_results&&r.has_reads?' AND READS':''):' · only a quick check, nothing else in it'}`,
+    checked:!(r.has_results||r.has_reads)})));
+  const o={title:'Tidy up repeated runs',tone:'danger',html:`<p><b>${items.length}</b> older run${items.length===1?'':'s'} repeat${items.length===1?'s':''} a newer one started with the same settings (often a double click). The newest of each is always kept.</p>`,
+    note:'Ticked by default: repeats that hold only a quick check. A repeat with results or reads is not ticked: tick it only if you are sure the newer run has everything you need. Deleting cannot be undone.',
+    choices:items,typeIf:'delete',ok:'Delete the ticked runs'};
+  if(!(await askConfirm(o)))return;
+  const picked=(o.selected||[]).map(i=>items[i].name);let done=0,failed=[];
+  for(const n of picked){try{await post('/api/run/delete',{run:n,confirm:true});done++}catch(e){failed.push(n+': '+e.message)}}
+  toast(failed.length?`Deleted ${done}; ${failed.length} could not be deleted (${failed[0]})`:`Deleted ${done} repeated run${done===1?'':'s'}`);
+  loadRuns();loadTree();loadTidy()}
+/* ---------- New run: a run begins with its inputs, in a pop-up: pathogen, data, sample sheet and metadata. Finishing creates the run; the pop-up goes and the
+   rest of the workflow continues in the left panel. Those three answers define the run and its workflow, so they are fixed once it exists. ---------- */
+const NR={open:false,i:0,steps:['pathogen','data','sheet'],backup:null,home:null,after:null};
+S.lockedRun='';S.runState='';
+function hasRun(){return !!S.lockedRun&&S.runName===S.lockedRun}
+const baseName=p=>String(p||'').replace(/[\\/]+$/,'').split(/[\\/]/).pop();
+async function redetect(){const p=(S.cfg.input_path||S.cfg.run_dir||'').trim();if(!p)return;const t=S.cfg.input_type||'auto';
+  try{S.det=await api('/api/inputs/detect?path='+encodeURIComponent(p)+'&type='+encodeURIComponent(t));S.run=null;
+    if(S.det.kind==='bcl'||t==='bcl'){try{S.run=await api('/api/detect?path='+encodeURIComponent(p))}catch(e){}}}catch(e){S.det=null}}
+async function restoreRunInputs(name,quiet){
+  try{const j=await api('/api/run/cfg?run='+encodeURIComponent(name)),c=j.cfg||{};
+    S.cfg={...S.cfg,...c,params:{...S.cfg.params,...(c.params||{})}};S.lockedRun=name;S.runState=j.state;S.runName=name;
+    if(!S.det)await redetect();
+    if(!quiet){fixMode();renderMain()}}catch(e){if(S.lockedRun===name){S.lockedRun='';S.runState=''}}}
+function nrOpen(keep){
+  if(NR.open)return;
+  NR.backup=JSON.stringify(S.cfg);NR.bk={det:S.det,run:S.run,touched:S.nameTouched,vf:S.vf,step:S.step,view:S.view};
+  if(!keep){S.cfg={...S.cfg,input_type:'auto',input_path:'',run_dir:'',samplesheet:'',metadata:'',metadata_map:{},run_name:''};S.det=null;S.run=null;S.nameTouched=false;S.vf=null}
+  NR.open=true;
+  const v=$('#v_pipeline');NR.home=v.parentElement;NR.nextSib=v.nextElementSibling;$('#nr_body').appendChild(v);v.hidden=false;
+  const d=$('#nrdlg');if(!d.open)d.showModal();
+  $('#nr_msg').textContent='';nrGo(0)}
+function nrChrome(){
+  $('#nr_steps').innerHTML=NR.steps.map((id,i)=>{const st=stepById(id)||{title:id};
+    return `<li class="${i===NR.i?'on':''}${i<NR.i?' done':''}"><span class="n">${i<NR.i?ico('check'):i+1}</span>${esc(st.title)}</li>`}).join('');
+  $('#nr_back').disabled=NR.i===0;$('#nr_next').textContent=NR.i===NR.steps.length-1?'Create run':'Next'}
+function nrGo(i){NR.i=Math.max(0,Math.min(NR.steps.length-1,i));S.step=NR.steps[NR.i];S.showMon=false;renderMain();nrChrome();$('#nr_msg').textContent='';const b=$('#nr_body');if(b)b.scrollTop=0}
+function nrRestoreDom(){const v=$('#v_pipeline');if(NR.home&&v.parentElement!==NR.home)NR.home.insertBefore(v,NR.nextSib||null);v.hidden=S.view!=='pipeline'}
+function nrClose(created){
+  const d=$('#nrdlg');try{d.close()}catch(e){}
+  NR.open=false;nrRestoreDom();
+  if(!created&&NR.backup){S.cfg=JSON.parse(NR.backup);S.det=NR.bk.det;S.run=NR.bk.run;S.nameTouched=NR.bk.touched;S.vf=NR.bk.vf;S.step=NR.bk.step}
+  NR.backup=null;if(!created){showView(S.view||'overview');renderSteps()}}
+async function nrNext(){const id=NR.steps[NR.i],m=$('#nr_msg'),nx=$('#nr_next');if(nx.disabled)return;
+  nx.disabled=true;m.className='mut';m.textContent='Checking…';
+  try{
+    if(NR.i<NR.steps.length-1){                       /* between steps only what is already known is checked, so Next is instant; the full check runs when the run is created */
+      const bad=issues().filter(x=>x.step===id);
+      if(bad.length){m.className='err';m.textContent=bad[0].text;paintValidation();return}
+      nrGo(NR.i+1);return}
+    await nrCreate()}                                  /* the server checks the three inputs itself when it creates the run, and answers with what is wrong */
+  finally{nx.disabled=false}}
+async function nrCreate(){const m=$('#nr_msg');
+  const bad=issues().filter(x=>NR.steps.includes(x.step));
+  if(bad.length){const i=NR.steps.indexOf(bad[0].step);nrGo(i);m.className='err';m.textContent=bad[0].text;paintValidation();return}
+  m.className='mut';m.textContent='Creating the run…';
+  let j;try{j=await post('/api/run/create',{...S.cfg,params:buildParams()})}
+  catch(e){m.className='err';m.textContent=e.message;if(e.findings){S.vf=e.findings;paintValidation()}return}
+  S.lockedRun=j.run;S.runState='created';
+  nrClose(true);
+  await setCurrentStudy(j.run,true);
+  loadRuns();
+  const k=PIPE.steps.indexOf(stepById('sheet')),nx=PIPE.steps.slice(k+1).find(s=>applicable(s)&&inMode(s));
+  toast(j.duplicate?'That run already exists: continuing with it':'Run created: '+j.run);
+  gotoStep((nx||stepById('run')).id)}
+/* the three input steps, once outside the pop-up, show what the run was created with: fixed */
+function lockedHtml(st){
+  if(!hasRun())return `<div class="callout infoc"><b>No run yet.</b>A run starts with its inputs: the pathogen, the data, and the sample sheet and metadata. Press the New run button and answer them in the pop-up. The run is created when you finish, and the rest of the workflow opens here.</div><p><button id="lk_new" type="button">New run</button></p>`;
+  const c=S.cfg,k=dataKind(),row=(a,b)=>`<div class="lkr"><dt>${esc(a)}</dt><dd>${esc(b||'—')}</dd></div>`;
+  let rows='';
+  if(st.widget==='pathogen')rows=row('Pathogen',profile().name)+(c.params&&c.params.variant?row('Variant',c.params.variant):'');
+  else if(st.widget==='data')rows=row('Kind of data',KIND_LABEL[k]||k||'')+row('Folder',baseName(c.input_path||c.run_dir))+(S.det&&S.det.n_samples?row('Samples',String(S.det.n_samples)):'');
+  else rows=row('Sample sheet',baseName(c.samplesheet)||'not used')+row('Metadata',baseName(c.metadata)||'none');
+  return `<div class="card lockcard"><div class="lockh"><b>Fixed for run ${esc(S.runName)}</b></div><dl>${rows}</dl><div class="mut">These answers define the run and its workflow, so they cannot be changed here. For different inputs, start a new run.</div>
+    <p><button class="sec" id="lk_same" type="button">New run with the same inputs</button> <button class="sec" id="lk_new" type="button">New run</button></p></div>`}
+document.addEventListener('click',e=>{const a=e.target.closest('#lk_new,#lk_same,#ov_new');if(a)nrOpen(a.id==='lk_same')});
+document.addEventListener('DOMContentLoaded',()=>{});
+$('#nr_back').onclick=()=>nrGo(NR.i-1);$('#nr_next').onclick=nrNext;$('#nr_cancel').onclick=()=>nrClose(false);
+$('#nrdlg').addEventListener('cancel',e=>{e.preventDefault();nrClose(false)});
 async function deleteRun(name){
-  if(!confirm(`Delete "${name}" and everything in it?\n\nThis removes the run folder from the working folder: its reads, results and reports. It cannot be undone.`))return;
+  let facts=[];
+  try{const d=await api('/api/run_outputs?run='+encodeURIComponent(name));const n=d.steps.reduce((a,s)=>a+s.n_files,0),by=d.steps.reduce((a,s)=>a+s.bytes,0);
+    if(d.steps.length)facts=[`${d.steps.length} pipeline step${d.steps.length===1?'':'s'} with outputs`,`about ${n} file${n===1?'':'s'}, ${sz(by)} of results`]}catch(e){}
+  const ok=await askConfirm({title:'Delete this run?',tone:'danger',html:`<p>You are about to delete <b>${esc(name)}</b> from the working folder.</p>`,facts,
+    note:'This removes the whole run folder: its reads, results and reports. They may be the only copy. It cannot be undone, and nothing goes to the recycle bin.',type:name,ok:'Delete run'});
+  if(!ok)return;
   try{const r=await post('/api/run/delete',{run:name,confirm:true});
     toast(`Deleted ${r.deleted} (${r.files} file${r.files===1?'':'s'})`);
     loadRuns();loadTree();if(typeof loadReports==='function')loadReports()}
@@ -576,9 +875,9 @@ async function deleteRun(name){
    would land the user on "Forbidden" instead of the app. A run in progress is unaffected -
    it belongs to the server, not to this page - but say so, because a reload mid-run looks
    alarming. */
-$('#hreload').onclick=()=>{
+$('#hreload').onclick=async()=>{
   if(S.job&&S.jobj&&S.jobj.state==='running'&&
-     !confirm('Reload the app?\n\nThe run keeps going on this computer; this only reloads the page.'))return;
+     !(await askConfirm({title:'Reload the app?',tone:'info',body:'The run keeps going on this computer; this only reloads the page.',ok:'Reload'})))return;
   try{localStorage.removeItem(DRAFT_KEY+'.scratch')}catch(e){}
   const u=new URL(location.href);
   u.searchParams.set('r',Date.now().toString(36));
@@ -606,7 +905,8 @@ $('#ps').onclick=()=>{pickCb($('#pp').value);$('#pick').close()};
 const gbs=b=>b==null?'unknown':b>=1e12?(b/1e12).toFixed(1)+' TB':(b/1e9).toFixed(0)+' GB';
 const shortp=p=>p.length>46?p.slice(0,18)+'…'+p.slice(-26):p;
 async function loadWs(){
-  try{const w=await api('/api/workspace');S.ws=w;
+  try{const w=await api('/api/workspace');const was=S.ws&&S.ws.path;S.ws=w;
+   if(was&&w.path&&was!==w.path){gitProjectChanged();S.runName='';DS.sel='';DS.manual=false;DS.tried=new Set();DS.runs=[];RN.run='';RN.data=null}      /* the project directory changed: the Git repository is another one now */
    $('#wdt').textContent=shortp(w.path);$('#wd').title='Working folder: '+w.path+' ('+w.kind_label+'). Click to change.';
    $('#wsinfo').textContent=w.available?`${w.kind_label} · ${gbs(w.free)} free`+(w.source==='default'?' · default location (change it to store data on another drive)':''):'NOT AVAILABLE';
    const bn=$('#wsbanner');bn.style.display=w.available?'none':'block';
@@ -657,6 +957,7 @@ let cTab='live',cJob='',cOpen=true,cExpanded=false;
 const consBase=()=>Math.max(140,Math.round(innerHeight*.25));
 function consIcons(open){const set=(id,ic,t)=>{const b=$(id);if(!b)return;b.innerHTML='<svg class="ico"><use href="#'+ic+'"/></svg>';b.title=t;b.setAttribute('aria-label',t)};
   set('#cx',cExpanded?'i-shrink':'i-expand',cExpanded?'Make the console shorter':'Make the console taller');set('#chide',open?'i-down':'i-up',open?'Hide the console':'Show the console')}
+function mainTop(){const m=document.getElementById('main');if(m)m.scrollTop=0;scrollTo({top:0})}      /* the workspace scrolls, not the window */
 function setCons(h){document.documentElement.style.setProperty('--cons',h+'px')}
 function toggleCons(open,h){cOpen=open;setCons(open?(h||(cExpanded?Math.round(innerHeight*.6):consBase())):34);consIcons(open)}
 addEventListener('resize',()=>{if(cOpen&&!cExpanded&&!drag)setCons(consBase())});
@@ -714,6 +1015,17 @@ function sessLine(e){
 }
 
 /* ---- terminal ---- */
+/* ---- colour for consoles: errors red, warnings yellow, step headings blue (a line is judged on its own words, so '0 errors' stays plain) ---- */
+const LOG_ERR=/(\bERROR\b|\bFATAL\b|\bCRITICAL\b|Traceback \(most recent|\b\w*Error\b|\b\w*Exception\b|Caused by|command not found|No such file or directory|Permission denied|Segmentation fault|\bFAILED\b|\bfailed\b|^\[exit [1-9]|^\[step exited|^\[cancel)/;
+const LOG_ZERO=/\b(0|no|zero) (errors?|failed|failures?|warnings?)\b|without errors?|errors?: ?0\b/i;
+const LOG_WARN=/\bWARN(ING)?\b|\bwarnings?:|\bdeprecated\b|\bnot ready\b/i;
+function logClass(l){
+  if(/^=== .* ===\s*$/.test(l))return 'lg-step';
+  if(LOG_ZERO.test(l)&&!/\bERROR\b/.test(l))return '';
+  if(LOG_ERR.test(l))return 'lg-err';
+  if(LOG_WARN.test(l))return 'lg-warn';
+  return ''}
+function logHtml(text){return String(text==null?'':text).split('\n').map(l=>{const c=logClass(l),e=esc(l);return c?`<span class="${c}">${e}</span>`:e}).join('\n')}
 let termBuf='',termHist=[],termAt=-1;
 async function termState(){
   try{
@@ -725,15 +1037,15 @@ async function termState(){
     $('#tcmd').disabled=!st.enabled;$('#trun').disabled=!st.enabled;
     termHist=st.history||[];termAt=termHist.length;
     if(!st.enabled)termBuf=termBuf||('Terminal unavailable: '+(st.note||''));
-    $('#cb').textContent=termBuf||`${st.shell||'shell'} in ${st.root||''}\nCommands run here are recorded in the session log.`;
-  }catch(e){$('#cb').textContent='Terminal unavailable: '+e.message}
+    $('#cb').innerHTML=logHtml(termBuf||`${st.shell||'shell'} in ${st.root||''}\nCommands run here are recorded in the session log.`);
+  }catch(e){$('#cb').innerHTML=`<span class="lg-err">${esc('ERROR: terminal unavailable: '+e.message)}</span>`}
 }
 async function termRun(){
   const inp=$('#tcmd'),cmd=inp.value.trim();
   if(!cmd)return;
   const prompt=$('#tpr').textContent;
   termBuf+=(termBuf?'\n':'')+prompt+' '+cmd+'\n';
-  $('#cb').textContent=termBuf;$('#cb').scrollTop=$('#cb').scrollHeight;
+  $('#cb').innerHTML=logHtml(termBuf);$('#cb').scrollTop=$('#cb').scrollHeight;
   inp.value='';inp.disabled=true;$('#trun').disabled=true;
   try{
     const r=await post('/api/terminal/run',{command:cmd});
@@ -742,7 +1054,7 @@ async function termRun(){
     if(r.prompt)$('#tpr').textContent=r.prompt;
   }catch(e){termBuf+=''+e.message+'\n'}
   termHist.push(cmd);termAt=termHist.length;
-  $('#cb').textContent=termBuf;$('#cb').scrollTop=$('#cb').scrollHeight;
+  $('#cb').innerHTML=logHtml(termBuf);$('#cb').scrollTop=$('#cb').scrollHeight;
   inp.disabled=false;$('#trun').disabled=false;inp.focus();
 }
 
@@ -765,11 +1077,11 @@ async function pollCons(){
      const sel=$('#cj');sel.innerHTML=j.jobs.map(x=>`<option value="${esc(x.id)}">${esc(x.label)} (${x.state})</option>`).join('')||'<option>no runs yet</option>';
      if(j.job)sel.value=j.job;
      window._cRun=j.run||'';window._cState=j.state||'';setConsState(j);
-     b.textContent=j.text||'No runs yet in this session. Start one from the setup window; its live output appears here.';
+     b.innerHTML=logHtml(j.text||'No runs yet in this session. Start one from the setup window; its live output appears here.');
      if(j.state==='running'&&!cOpen&&!window._autoOpened){window._autoOpened=true;toggleCons(true)}}
    else if(cTab==='sess'){const j=await api('/api/sessions?limit=300');setConsState(null,'session '+j.session);
-     b.textContent=j.events.map(sessLine).join('\n')||'Nothing has happened in this session yet.'}
-   if(atEnd)b.scrollTop=b.scrollHeight}catch(e){}}
+     b.innerHTML=logHtml(j.events.map(sessLine).join('\n')||'Nothing has happened in this session yet.')}
+   if(atEnd)b.scrollTop=b.scrollHeight}catch(e){b.innerHTML=`<span class="lg-err">${esc('ERROR: the console could not be updated: '+e.message+' (is GenoSuv still running? A run keeps going without the window)')}</span>`}}
 /* Poll only when this tab is visible and something is actually running: a hidden tab used
    to ask the server for the console every 2 s for as long as the window stayed open. */
 let cIdle=0;
@@ -778,7 +1090,7 @@ $('#tsh').onchange=async()=>{
   try{const st=await post('/api/terminal/cd',{shell:$('#tsh').value});
       $('#tpr').textContent=st.prompt||'';
       termBuf+=(termBuf?'\n':'')+`[switched to ${st.shell_label}]\n`;
-      $('#cb').textContent=termBuf;$('#tcmd').focus()}
+      $('#cb').innerHTML=logHtml(termBuf);$('#tcmd').focus()}
   catch(e){toast(e.message)}
 };
 $('#tcmd').addEventListener('keydown',ev=>{
@@ -823,7 +1135,7 @@ $('#pr_refresh').onclick=refreshReport;
 $('#pr_copy').onclick=()=>RP.rep?copyText(summaryText(RP.rep),'Report summary copied'):0;
 panelInit('p_rep',()=>clearInterval(RP.timer));
 const RR={names:[],stopped:new Set(),runs:[]};
-const RSTATE={done:['ok','Finished'],running:['info','Running'],failed:['bad','Failed'],cancelled:['warn','Cancelled'],interrupted:['warn','Interrupted'],prepared:['info','Prepared'],'-':['','No results yet']};
+const RSTATE={created:['info','Set up, not started'],done:['ok','Finished'],running:['info','Running'],failed:['bad','Failed'],cancelled:['warn','Cancelled'],interrupted:['warn','Interrupted'],prepared:['info','Prepared'],'-':['','No results yet']};
 /* A session folder is "<run name>_<YYYYmmdd-HHMMSS>". Shown whole it truncates to
    "261031_Lassa_fever_NS5003..._2..." - the part that identifies the session is the first
    thing to be cut. Split it: the run's own name is the title, the moment is a chip. */
@@ -865,40 +1177,41 @@ function runTitle(name){
 function drawRuns(){
   const box=$('#runs'),q=($('#rfind').value||'').trim().toLowerCase();
   const rows=RR.runs.filter(r=>!q||r.name.toLowerCase().includes(q)).slice().sort((x,y)=>(y.when||0)-(x.when||0)||x.name.localeCompare(y.name));
+  const cn=curStudyName(),rc=$('#rcur');if(rc)rc.textContent=cn?'Current study: '+cn:'No current study';
   $('#rghd').textContent='Your runs'+(RR.runs.length?` (${q?rows.length+' of ':''}${RR.runs.length})`:'');
   if(!RR.runs.length){box.innerHTML='<div class="rempty"><b>No runs yet</b>Set up a pipeline and press Start. Each run gets its own folder here, with its reports and results.</div>';return}
   if(!rows.length){box.innerHTML='<div class="rempty"><b>No run matches “'+esc(q)+'”</b>Clear the search to see all runs.</div>';return}
   /* Runs pile up fast, and a flat list of near-identical names is unreadable. Group them by
      the day they ran, newest first: "Today" is almost always what the user came for. */
+  const ib=(attrs,icon,title,extra='')=>`<button class="ib sm${extra}" ${attrs} type="button" title="${title}" aria-label="${title}"><svg class="ico"><use href="#${icon}"/></svg></button>`;
   const card=r=>{const [cls,lab]=RSTATE[r.state]||['',r.state],e=encodeURIComponent(r.name),n=esc(r.name);
     const f=[r.problems?`<span class="e">${r.problems} problem${r.problems===1?'':'s'}</span>`:'',r.warnings?`<span class="w">${r.warnings} warning${r.warnings===1?'':'s'}</span>`:'',
-      r.verdict?`<span>comparison ${esc(r.verdict)}</span>`:'',!r.problems&&!r.warnings&&!r.verdict&&r.has_report?'<span class="g">no problems found</span>':''].join('');
-    const rep=r.has_report||r.reports
-      ? `<button class="ib pri" data-rep="${n}" type="button" title="View this run's reports" aria-label="View reports of ${n}"><svg class="ico"><use href="#i-doc"/></svg>Reports</button>`
-      : `<span class="mut" style="font-size:12.5px;align-self:center">No report</span>`;
-    return `<div class="rcard"><span class="st ${cls}" title="${esc(lab)}"></span>${runTitle(r.name)}
-     <div class="sub"><span>${esc(r.state==='-'&&r.reports?'Results available':lab)}</span>${r.when?`<span title="${esc(new Date(r.when*1000).toLocaleString())}">${esc(relTime(r.when))}</span>`:''}${r.reports?`<span>${r.reports} report${r.reports===1?'':'s'}</span>`:''}${f}</div>
-     <div class="acts">${rep}
-      <a class="ib" href="/files/${e}/" target="_blank" rel="noopener" title="Browse the run's files in a new tab" aria-label="Browse files of ${n}"><svg class="ico"><use href="#i-files"/></svg></a>
-      <button class="ib" data-rel="${n}" type="button" title="Show the folder in your file manager" aria-label="Show ${n} in the file manager"><svg class="ico"><use href="#i-folder"/></svg></button>
-      <button class="ib" data-vc="${n}" type="button" title="Version control for this run: tracks its settings and record, never sequences or patient data" aria-label="Version control for ${n}"><svg class="ico"><use href="#i-git"/></svg></button>
-      <button class="ib dng" data-del="${n}" type="button" title="Delete this run" aria-label="Delete ${n}"><svg class="ico"><use href="#i-trash"/></svg></button></div></div>`};
+      r.verdict?`<span>comparison ${esc(r.verdict)}</span>`:'',!r.problems&&!r.warnings&&!r.verdict&&r.has_report?'<span class="g">no problems</span>':''].join('');
+    const isCur=r.name===curStudyName();
+    return `<div class="rrow${isCur?' cur':''}"><span class="st ${cls}" title="${esc(lab)}"></span>
+     <div class="rmain" data-cur="${n}" role="button" tabindex="0" title="${isCur?'This is the current study':'Click to make this the current study'}" ${isCur?'aria-current="true"':''}>${runTitle(r.name)}<div class="sub">${isCur?'<span class="curpill">Current study</span>':''}<span>${esc(r.state==='-'&&r.reports?'Results available':lab)}</span>${r.when?`<span title="${esc(new Date(r.when*1000).toLocaleString())}">${esc(relTime(r.when))}</span>`:''}${r.reports?`<span>${r.reports} report${r.reports===1?'':'s'}</span>`:''}${f}</div></div>
+     <div class="racts">${ib(`data-outs="${n}"`,'i-tool','Outputs by step, with the tools that made them')}${r.has_report||r.reports?ib(`data-rep="${n}"`,'i-doc','Reports of this run',' pri'):''}${r.dashboard||r.has_results?ib(`data-dash="${n}"`,'i-chart','Analytical dashboard of this run'):''}
+      <a class="ib sm" href="/files/${e}/" target="_blank" rel="noopener" title="Browse the run's files in a new tab" aria-label="Browse files of ${n}"><svg class="ico"><use href="#i-files"/></svg></a>${ib(`data-rel="${n}"`,'i-folder','Show the folder in your file manager')}${ib(`data-vc="${n}"`,'i-git','Version control: tracks the run\'s settings and record, never sequences or patient data')}${ib(`data-del="${n}"`,'i-trash','Delete this run',' dng')}</div></div>`};
   const groups=[];
   rows.forEach(r=>{const g=dayGroup(r.when);
     if(!groups.length||groups[groups.length-1].day!==g)groups.push({day:g,items:[]});
     groups[groups.length-1].items.push(r)});
   box.innerHTML=groups.map(g=>`<div class="rday">${esc(g.day)}<span>${g.items.length}</span></div>`+g.items.map(card).join('')).join('');
   box.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>openReports(b.dataset.rep));
+  box.querySelectorAll('[data-dash]').forEach(b=>b.onclick=()=>{DS.sel=b.dataset.dash;DS.manual=true;showView('dash')});
   box.querySelectorAll('[data-rel]').forEach(b=>b.onclick=()=>reveal(b.dataset.rel));
   box.querySelectorAll('[data-vc]').forEach(b=>b.onclick=async()=>{try{const w=await api('/api/workspace');const sep=/\\/.test(w.path)?'\\':'/';
-    G.repo=w.path.replace(/[\\/]+$/,'')+sep+b.dataset.vc;G.sel.clear();G.tab='changes';await post('/api/git/op',{op:'repo_set',repo:G.repo});panelOpen('p_git');await gitLoad()}catch(e){toast(e.message)}});
+    G.repo=w.path.replace(/[\\/]+$/,'')+sep+b.dataset.vc;G.sel.clear();G.tab='changes';G.showHtml='';await post('/api/git/op',{op:'repo_set',repo:G.repo});panelOpen('p_git');await gitLoad()}catch(e){toast(e.message)}});
   box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteRun(b.dataset.del))}
 async function loadRunReports(){
   try{const j=await api('/api/reports');RR.runs=j.runs||[]}catch(e){$('#runs').innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
   await loadResumable();
   RR.runs=RR.runs.filter(r=>!RR.stopped.has(r.name));              /* stopped runs are shown above, once */
+  if(!S.runName){const c=curLoad();if(c&&(RR.runs.some(r=>r.name===c)||RR.stopped.has(c))){S.runName=c;if(PIPE.steps.length)restoreRunInputs(c)}}      /* the current study of last time, if it is still there */
   try{const w=await api('/api/workspace');$('#rwd').textContent=w.path||'';$('#rwd').parentElement.title=w.path||''}catch(e){}
-  drawRuns();$('#runs_sum').textContent=(RR.runs.length+RR.stopped.size)?`${RR.runs.length+RR.stopped.size} run${RR.runs.length+RR.stopped.size===1?'':'s'}`:'Your runs and files'}
+  loadTidy();drawRuns();$('#runs_sum').textContent=(RR.runs.length+RR.stopped.size)?`${RR.runs.length+RR.stopped.size} run${RR.runs.length+RR.stopped.size===1?'':'s'}`:'Your runs and files'}
+$('#rn_new').onclick=()=>nrOpen();      /* a new run starts with the pop-up */
+$('#rn_tidy').onclick=tidyUp;      /* a new run starts at the Data step */
 $('#rfind').oninput=drawRuns;$('#rref').onclick=()=>{loadRuns();loadTree()};
 loadRunReports();
 
@@ -933,7 +1246,7 @@ async function wslUi(){const w=$('#wslcard');if(!w)return;let m;try{m=await api(
    <div class="mut" id="wc_msg">File: ${esc(m.path)} · your other lines and comments are kept; a backup is made before each change.</div>`;
   $('#wc_save').onclick=async()=>{try{const r=await post('/api/wslconfig',{values:{memory:$('#wc_mem').value,processors:$('#wc_cpu').value,swap:$('#wc_swap').value,autoMemoryReclaim:$('#wc_rec').value}});
     $('#wc_msg').innerHTML=r.changed?'<span class="ok">Saved.</span> It takes effect after WSL restarts (button on the right). Do this when no run is in progress.':'Nothing changed.'}catch(e){$('#wc_msg').innerHTML='<span class="err">'+esc(e.message)+'</span>'}};
-  $('#wc_restart').onclick=async()=>{if(!confirm('Restart WSL now? This stops anything running inside it (including the Docker engine). Do not do this during a run.'))return;
+  $('#wc_restart').onclick=async()=>{if(!(await askConfirm({title:'Restart WSL now?',tone:'danger',body:'This stops everything running inside WSL, including the Docker engine and any pipeline run that uses it.',note:(S.job&&S.jobj&&S.jobj.state==='running')?'A run is in progress: restarting now would stop it.':'Do not do this during a run.',ok:'Restart WSL'})))return;
     try{await post('/api/wslconfig/shutdown',{});$('#wc_msg').innerHTML='<span class="ok">WSL was stopped; it starts again the next time it is needed, with the new limits.</span>'}catch(e){$('#wc_msg').innerHTML='<span class="err">'+esc(e.message)+'</span>'}}}
 function renderSetup(){
   const b=$('#ps_body');if(!b||!SU.items.length)return;const lab=id=>(SU.items.find(i=>i.id===id)||{}).label||id;
@@ -960,7 +1273,7 @@ function renderSetup(){
 function showSetupJob(j){const el=$('#su_job');if(!el)return;SU.last=j;
   const skipped=(SU.skipped||[]).filter(s=>s.reason!=='already installed');
   el.innerHTML=`<div class="card" style="margin:0"><b>${esc(j.label||'Installation')}</b> — <span class="${j.state==='done'?'ok':j.state==='failed'?'err':''}">${j.state}</span> <span class="mut">${j.elapsed||0}s · ${esc(j.step||'')}</span>
-   <div class="bar"><i style="width:${j.state==='done'?100:j.state==='failed'?100:30}%"></i></div><pre style="max-height:200px">${esc((j.log||'').split('\n').slice(-25).join('\n'))}</pre>
+   <div class="bar"><i style="width:${j.state==='done'?100:j.state==='failed'?100:30}%"></i></div><pre style="max-height:200px">${logHtml((j.log||'').split('\n').slice(-25).join('\n'))}</pre>
    ${SU.restart?'<div class="wdr bad"><b>Restart your computer now.</b> WSL/Docker finish installing after a restart. Then open GenoSuv and press <b>Install selected</b> again: the remaining steps continue automatically.</div>':''}
    ${skipped.length?'<div class="mut" style="margin-top:6px">Not done in this run:<ul>'+skipped.map(s=>`<li><b>${esc((SU.items.find(i=>i.id===s.id)||{}).label||s.id)}</b>: ${esc(s.reason)}</li>`).join('')+'</ul></div>':''}</div>`}
 async function installSetup(ids){
@@ -975,15 +1288,40 @@ panelInit('p_setup');
 loadSetup();
 
 /* ===================== Git (with track changes) ===================== */
-const G={repo:'',info:null,tab:'changes',sel:new Set(),diff:null,timer:null,msg:'',override:false,detail:''};
+const G={split:(()=>{try{const v=+localStorage.getItem('gs_gsplit');return v>=15&&v<=85?v:50}catch(e){return 50}})(),dragging:false,repo:'',info:null,tab:'changes',sel:new Set(),diff:null,timer:null,msg:'',override:false,detail:''};
 const q=o=>Object.entries(o).filter(([k,v])=>v!==''&&v!=null).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
 const gget=(w,extra={})=>api('/api/git/'+w+'?'+q({repo:G.repo,...extra}));
 const gop=(op,extra={})=>post('/api/git/op',{op,repo:G.repo,...extra});
 function stLetter(f){const c=f.untracked?'?':(f.staged?f.x:f.y);return c==='?'?'Q':c==='R'?'M':c}
 async function gitLoad(quiet){
   const want=G.repo;                                            /* an answer for a repository you have since left must not replace the one on screen */
-  try{const inf=await gget('status');if(want&&G.repo!==want)return;G.info=inf;if(!G.repo)G.repo=G.info.repo;gitSummary();if(!$('#p_git').hidden&&!$('#p_git').classList.contains('min')&&!G.busy)gitRender()}
+  try{const inf=await gget('status');if(want&&G.repo!==want)return;if(inf.project&&S.ws&&S.ws.path&&inf.project!==S.ws.path){S.ws.path=inf.project;loadWs();gitProjectChanged();return}      /* another window changed the project: follow it */
+  G.info=inf;if(!G.repo)G.repo=G.info.repo;gitSummary();if(!$('#p_git').hidden&&!$('#p_git').classList.contains('min')&&!G.busy&&!G.dragging)gitRender()}
   catch(e){if(!quiet)$('#pg_body').innerHTML='<div class="wdr bad">'+esc(e.message)+'</div>'}}
+/* The Git repository is tied to the project directory (the working folder). When that changes, nothing of the old repository may stay on screen. */
+function gitProjectChanged(){clearInterval(G.timer);G.repo='';G.info=null;G.sel.clear();G.tab='changes';G.showHtml='';G.msg='';G.detail='';
+  $('#gc_sum').textContent='Not opened yet';$('#pg_sum').textContent='';const bd=$('#gc_badge');if(bd)bd.style.display='none';
+  MT.tabs=MT.tabs.filter(t=>!['commit','diff','file'].includes(t.kind));mtSave();      /* commit, diff and file tabs of the old repository are closed */
+  if(MT.active!=='page'&&!MT.tabs.some(t=>t.id===MT.active))showView('overview');else renderTabs();
+  const gitVisible=!$('#v_git').hidden||(dwIsOpen()&&DW.tab==='git');
+  if(gitVisible){$('#pg_body').innerHTML='<div class="mut">The project directory changed: loading its Git repository…</div>';gitLoad();startGitPoll()}}
+/* the divider between an upper and a lower section (Git, Study folder): drag it, or use the arrow keys; double-click resets. The position is remembered per panel. */
+function splitLoad(key,def){try{const v=+localStorage.getItem(key);return v>=15&&v<=85?v:def}catch(e){return def}}
+function setSplit(P,st,p,save){st.split=Math.round(Math.max(15,Math.min(85,p))*10)/10;const t=$('#'+P+'_top'),d=$('#'+P+'_div'),bt=$('#'+P+'_bot');
+  if(t)t.style.flex=st.split+' 1 0';if(bt)bt.style.flex=(100-st.split)+' 1 0';if(d)d.setAttribute('aria-valuenow',String(Math.round(st.split)));
+  if(save){try{localStorage.setItem('gs_'+P+'split',String(st.split))}catch(e){}}}
+function bindSplit(P,st,def){const d=$('#'+P+'_div'),box=$('#'+P+'_split');if(!d||!box)return;
+  d.onpointerdown=e=>{e.preventDefault();st.dragging=true;d.setPointerCapture(e.pointerId);document.body.classList.add('g-resizing')};
+  d.onpointermove=e=>{if(!st.dragging)return;const r=box.getBoundingClientRect();setSplit(P,st,100*(e.clientY-r.top)/r.height,false)};
+  const end=()=>{if(!st.dragging)return;st.dragging=false;document.body.classList.remove('g-resizing');setSplit(P,st,st.split,true)};
+  d.onpointerup=end;d.onpointercancel=end;d.ondblclick=()=>setSplit(P,st,def,true);
+  d.onkeydown=e=>{const k={ArrowUp:-5,ArrowDown:5,PageUp:-15,PageDown:15}[e.key];if(k){e.preventDefault();setSplit(P,st,st.split+k,true)}else if(e.key==='Home'){e.preventDefault();setSplit(P,st,15,true)}else if(e.key==='End'){e.preventDefault();setSplit(P,st,85,true)}}}
+function splitBind(){bindSplit('g',G,50)}
+/* the hover text of a history row: the whole message, who and when, and how much it changed (lines added and removed) */
+function commitTip(c){const L=[c.subject];if(c.body)L.push('',c.body);
+  L.push('',`${c.author}${c.email?' <'+c.email+'>':''} · ${c.when||''}${c.date?' ('+c.date+')':''}`);
+  if(c.files!=null)L.push(`${c.files} file${c.files===1?'':'s'} changed · +${c.added||0} added · −${c.deleted||0} removed`);else if(c.merge)L.push('merge commit');
+  return L.join('\n')}
 function gitSummary(){const i=G.info;if(!i)return;const n=i.n_files||0;
   const txt=!i.installed?'Git is not installed':!i.is_repo?'This folder is not tracked by Git yet':`${i.kind==='runs'?'run record · ':''}branch ${i.branch||'?'}${i.upstream?` · ${i.ahead} ahead, ${i.behind} behind`:' · no remote tracking'}${n?` · ${n} changed file${n>1?'s':''}`:' · no uncommitted changes'}`;
   $('#gc_sum').textContent=txt;$('#pg_sum').textContent=i.is_repo?`${i.branch||''}${n?' · '+n+' changed':''}`:'';
@@ -998,7 +1336,8 @@ function diffHtml(t){return '<div class="diff">'+(t?t.split('\n').map(dline).joi
 function gel(sel){return document.querySelector(sel)||{set innerHTML(v){},set textContent(v){},querySelectorAll(){return[]}}}
 function gitRender(){
   const b=$('#pg_body'),i=G.info;if(!i)return;
-  const repoBar=`<div class="pick" style="margin-bottom:8px"><input type="text" id="g_repo" value="${esc(G.repo)}"><button class="sec" id="g_browse">Browse…</button><button class="sec" id="g_use">Open</button></div>`;
+  const projTip='Project directory: '+(S.ws?S.ws.path:'')+'. The repository is tied to it: change the project directory (top bar) and this switches with it.';
+  const repoBar=`<div class="gproj"><svg class="ico" data-tip="${esc(projTip)}" tabindex="0" role="img" aria-label="Project directory"><use href="#i-folder"/></svg><span class="mut gpath">${esc(S.ws?S.ws.path:'')}</span></div>`;
   if(!i.installed){b.innerHTML=repoBar+`<div class="wdr bad"><b>Git is not installed.</b> <button id="g_inst">Install Git</button></div>`;$('#g_inst').onclick=()=>{SU.sel.add('git');panelOpen('p_setup');loadSetup()};gitBind();return}
   if(!i.is_repo){b.innerHTML=repoBar+`<div class="wdr"><b>This folder is not tracked by Git yet.</b>${i.kind==='runs'?`<p class="mut"><b>A run is tracked as a record.</b> Git keeps its settings (<code>params_used.json</code>), the run state, the stage plan, the tree and signal status tables, and the provenance of public records you fetched. It <b>never</b> keeps heavy files (BAM, SAM, CRAM, VCF, raw signal, anything over a few MB) or anything that can identify a person: FASTA and FASTQ files, alignments and trees (their names are sample IDs), metadata and sample sheets, sample tables, line lists and exports, reports, Nextflow's own reports, <code>work</code> folders or credentials. These are ignored by a protective <code>.gitignore</code>, and a commit that tries to include them is blocked.</p>`:`<p class="mut">Starting tracking creates a hidden .git folder and adds a protective .gitignore, so run data, FASTQ/BAM files, spreadsheets, logs and credentials are never committed by accident.</p>`}
      <label>First branch name</label><input type="text" id="g_branch" value="main" style="max-width:240px">
@@ -1012,11 +1351,15 @@ function gitRender(){
   const staged=i.files.filter(f=>f.staged),uns=i.files.filter(f=>f.unstaged&&!f.untracked),unt=i.files.filter(f=>f.untracked);
   const needId=!i.user.name||!i.user.email;
   const frow=(f,sec)=>`<div class="fl"><input type="checkbox" data-f="${esc(f.path)}" data-sec="${sec}" ${G.sel.has(sec+':'+f.path)?'checked':''}><span class="st ${stLetter(f)}">${stLetter(f)==='Q'?'?':stLetter(f)}</span><a data-d="${esc(f.path)}" data-staged="${sec==='s'?1:0}" style="flex:1">${esc(f.path)}</a><span class="fa" data-dt="${esc(f.path)}" data-dts="${sec==='s'?1:0}" title="Open this file's changes in a tab">&#8599; tab</span></div>`;
-  const tabs=['changes','history','files','ignore','branches','remote'].map(t=>`<button data-tab="${t}" class="${G.tab===t?'on':''}">${{changes:'Changes'+(i.n_files?' ('+i.n_files+')':''),history:'History',files:'Files',ignore:'Ignore rules',branches:'Branches',remote:'Remote'}[t]}</button>`).join('');
+  /* icon tabs: the name is the hover text and the screen-reader label; the number of changed files stays visible beside the Changes icon */
+  const TAB_ICON={changes:'i-changes',files:'i-files',ignore:'i-ignore',branches:'i-branch',remote:'i-remote'};
+  const TAB_NAME={changes:'Changes'+(i.n_files?' ('+i.n_files+')':''),files:'Files',ignore:'Ignore rules',branches:'Branches',remote:'Remote'};
+  const tabs=Object.keys(TAB_ICON).map(t=>`<button type="button" data-tab="${t}" class="itab ${G.tab===t?'on':''}" title="${TAB_NAME[t]}" aria-label="${TAB_NAME[t]}" aria-pressed="${G.tab===t}"><svg class="ico"><use href="#${TAB_ICON[t]}"/></svg>${t==='changes'&&i.n_files?`<span class="tcnt">${i.n_files}</span>`:''}</button>`).join('');
+  if(!TAB_ICON[G.tab])G.tab='changes';              /* History moved out of the tabs into its own container below */
   let body='';
   if(G.tab==='changes'){
     body=`${needId?`<div class="wdr bad"><b>Git needs to know who you are</b> (written into each commit)<div class="pick" style="margin-top:6px"><input type="text" id="g_name" placeholder="Your name" value="${esc(i.user.name)}"><input type="text" id="g_mail" placeholder="you@example.org" value="${esc(i.user.email)}"></div><button id="g_id" style="margin-top:6px">Save</button></div>`:''}
-     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px"><button class="sec" id="g_stall">Stage all</button><button class="sec" id="g_stsel">Stage selected</button><button class="sec" id="g_unsel">Unstage selected</button><button class="sec" id="g_ref">Refresh</button></div>
+     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px"><button class="ib" type="button" id="g_stall" title="Stage all" aria-label="Stage all"><svg class="ico"><use href="#i-stageall"/></svg></button><button class="ib" type="button" id="g_stsel" title="Stage selected" aria-label="Stage selected"><svg class="ico"><use href="#i-stagesel"/></svg></button><button class="ib" type="button" id="g_unsel" title="Unstage selected" aria-label="Unstage selected"><svg class="ico"><use href="#i-unstagesel"/></svg></button><button class="ib" type="button" id="g_ref" title="Refresh" aria-label="Refresh"><svg class="ico"><use href="#i-refresh"/></svg></button></div>
      ${i.state?`<div class="wdr bad">A ${esc(i.state)} is in progress: finish it on the command line.</div>`:''}
      ${!i.files.length?'<div class="mut">No changes: everything is committed.</div>':''}
      ${staged.length?'<div class="gh2">Staged (will be in the next commit)</div>'+staged.map(f=>frow(f,'s')).join(''):''}
@@ -1026,7 +1369,6 @@ function gitRender(){
      <div class="gh2">Commit</div><textarea id="g_msg" rows="2" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit" placeholder="Describe what changed">${esc(G.msg)}</textarea>
      <div id="g_scan"></div><div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap"><button id="g_commit" ${staged.length&&!needId?'':'disabled'}>Commit ${staged.length?staged.length+' staged file'+(staged.length>1?'s':''):''}</button></div>
      <div id="g_override"></div>`}
-  if(G.tab==='history')body='<div id="g_hist" class="mut">Loading…</div><div id="g_show"></div>';
   if(G.tab==='files')body='<div id="g_files" class="mut">Loading…</div>';
   if(G.tab==='ignore')body='<div id="g_ign" class="mut">Loading…</div>';
   if(G.tab==='branches')body='<div id="g_br" class="mut">Loading…</div>';
@@ -1041,8 +1383,11 @@ function gitRender(){
       <div class="pick"><input type="text" id="g_ghname" placeholder="new repository name"><select id="g_ghvis" style="padding:6px"><option value="private">private</option><option value="public">public</option></select><button class="sec" id="g_ghcreate">Create on GitHub</button></div>
       <div class="mut">Creates the repository and adds it as the remote 'origin'; then press Push.</div>`
       :`<div class="mut">GitHub CLI is not installed. <a href="#" id="g_ghinst">Install it</a> to sign in and create repositories here, or paste an address above.</div>`}`}
-  b.innerHTML=repoBar+`<div class="tabs">${tabs}</div>`+body;
-  gitBind();
+  const nCh=i.n_files||0,stat=`${esc(i.branch||'?')}${i.upstream?` · ${i.ahead}↑ ${i.behind}↓`:''} · ${nCh?nCh+' changed':'clean'}`;
+  b.innerHTML=`<div class="gsplit" id="g_split"><div class="gtop" id="g_top" style="flex:${G.split} 1 0"><div class="gbarrow"><div class="tabs">${tabs}</div><span class="gstat" data-tip="${esc(projTip)}" tabindex="0">${i.kind==='runs'?'run record · ':''}${stat}</span></div>${body}</div>`+
+    `<div class="gdiv" id="g_div" role="separator" aria-orientation="horizontal" aria-valuemin="15" aria-valuemax="85" aria-valuenow="${G.split}" tabindex="0" title="Drag up or down to resize; double-click to reset" aria-label="Resize the sections: drag, or press the up and down arrow keys"></div>`+
+    `<div class="gbot" id="g_bot" style="flex:${100-G.split} 1 0"><div class="gbh"><svg class="ico"><use href="#i-history"/></svg><b>History</b></div><div class="gscroll"><div id="g_hist" class="mut">Loading…</div><div id="g_show"></div></div>${HLEG}</div></div>`;
+  gitBind();splitBind();
   b.querySelectorAll('[data-tab]').forEach(t=>t.onclick=()=>{G.tab=t.dataset.tab;gitRender()});
   if(G.tab==='changes'){
     b.querySelectorAll('[data-f]').forEach(c=>c.onchange=()=>{const k=c.dataset.sec+':'+c.dataset.f;c.checked?G.sel.add(k):G.sel.delete(k)});
@@ -1071,16 +1416,17 @@ function gitRender(){
       $('#g_ign_res').innerHTML=r.ignored?`<b>Ignored</b>${r.rule?` by <code>${esc(r.rule)}</code>`:''}${r.source?' ('+esc(r.source)+')':''}: Git will not track it.`:r.rule?`<b>Tracked</b>: <code>${esc(r.rule)}</code> allows it (${esc(r.source)}).`:'<b>Tracked</b>: no rule ignores it.'}catch(e){$('#g_ign_res').textContent=e.message}};
     $('#g_ign_c').onclick=chk;$('#g_ign_p').onkeydown=e=>{if(e.key==='Enter')chk()}}).catch(e=>gel('#g_ign').textContent=e.message);
   if(G.tab==='files')gget('files').then(j=>{gel('#g_files').innerHTML=(j.files.length?`<div class="mut" style="margin-bottom:6px">${j.total} file${j.total===1?'':'s'} tracked by Git${j.truncated?' (the first '+j.files.length+' are listed)':''}. Click one to read it in a tab.</div>`+j.files.map(f=>`<div class="fl"><a data-ft="${esc(f)}" style="flex:1">${esc(f)}</a></div>`).join(''):'Nothing is tracked yet: commit some files first.')}).catch(e=>gel('#g_files').textContent=e.message);
-  if(G.tab==='history')gget('log',{n:60}).then(j=>{gel('#g_hist').innerHTML=(j.log.length?HLEG:'')+j.log.map(c=>`<div class="fl" title="${esc(c.author)} <${esc(c.email||'')}> ${esc(c.date||'')}"><i class="hdot ${commitKind(c)}"></i><code>${esc(c.short)}</code><a data-c="${esc(c.short)}" style="flex:1">${esc(c.subject)}${(c.refs||[]).map(rtag).join('')}</a><span class="mut">${esc(c.author)} · ${esc(c.when)}</span><span class="fa" data-ct="${esc(c.hash)}" data-cs="${esc(c.subject)}" data-ch="${esc(c.short)}" title="Open this commit in a tab">&#8599; tab</span></div>`).join('')||'No commits yet.';
-    gel('#g_hist').querySelectorAll('[data-c]').forEach(a=>a.onclick=async()=>{const t=await gget('show',{rev:a.dataset.c});gel('#g_show').innerHTML=diffHtml(t.text)})}).catch(e=>gel('#g_hist').textContent=e.message);
+  gget('log',{n:60}).then(j=>{gel('#g_hist').innerHTML=j.log.map(c=>`<div class="fl" data-tip="${esc(commitTip(c))}"><i class="hdot ${commitKind(c)}"></i><code>${esc(c.short)}</code><a data-c="${esc(c.short)}" style="flex:1">${esc(c.subject)}${(c.refs||[]).map(rtag).join('')}</a><span class="fa" data-ct="${esc(c.hash)}" data-cs="${esc(c.subject)}" data-ch="${esc(c.short)}" title="Open this commit in a tab">&#8599; tab</span></div>`).join('')||'No commits yet.';
+    if(G.showHtml)gel('#g_show').innerHTML=G.showHtml;
+    gel('#g_hist').querySelectorAll('[data-c]').forEach(a=>a.onclick=async()=>{const t=await gget('show',{rev:a.dataset.c});G.showHtml=diffHtml(t.text);gel('#g_show').innerHTML=G.showHtml})}).catch(e=>gel('#g_hist').textContent=e.message);
   if(G.tab==='branches')gget('branches').then(j=>{gel('#g_br').innerHTML=j.branches.map(x=>`<div class="fl"><b style="flex:1">${esc(x.name)}${x.current?' <span class="ok">(current)</span>':''}</b><span class="mut">${esc(x.upstream)}</span>${x.current?'':`<button class="sec" data-co="${esc(x.name)}">Switch</button>`}</div>`).join('')+
     `<div class="pick" style="margin-top:10px"><input type="text" id="g_nb" placeholder="new branch name"><button class="sec" id="g_mkb">Create and switch</button></div>`;
     gel('#g_br').querySelectorAll('[data-co]').forEach(x=>x.onclick=()=>gitAct(()=>gop('checkout',{name:x.dataset.co})));$('#g_mkb').onclick=()=>gitAct(()=>gop('branch_create',{name:$('#g_nb').value}))}).catch(e=>gel('#g_br').textContent=e.message);
   if(G.tab==='remote'){
     const set=$('#g_rset');if(set)set.onclick=()=>gitAct(()=>gop('remote_set',{name:'origin',url:$('#g_rurl').value}));
-    b.querySelectorAll('[data-rmr]').forEach(x=>x.onclick=()=>{if(confirm('Remove remote '+x.dataset.rmr+'?'))gitAct(()=>gop('remote_remove',{name:x.dataset.rmr}))});
+    b.querySelectorAll('[data-rmr]').forEach(x=>x.onclick=async()=>{if(await askConfirm({title:'Remove this remote?',tone:'warn',html:`<p>The remote <b>${esc(x.dataset.rmr)}</b> will be removed from this repository.</p>`,note:'The repository and its commits are not changed.',ok:'Remove remote'}))gitAct(()=>gop('remote_remove',{name:x.dataset.rmr}))});
     ['fetch','pull'].forEach(o=>{const e=$('#g_'+o);if(e)e.onclick=()=>gitJob(o)});
-    const pu=$('#g_push');if(pu)pu.onclick=()=>{const r=i.remotes[0];if(confirm(`Send ${i.ahead} commit(s) on '${i.branch}' to ${r.url} ?\n\nOnly committed files are sent. Check that nothing private is in them.`))gitJob('push',{confirm:true})};
+    const pu=$('#g_push');if(pu)pu.onclick=async()=>{const r=i.remotes[0];if(await askConfirm({title:'Send commits to the remote?',tone:'warn',html:`<p>Send <b>${i.ahead}</b> commit${i.ahead===1?'':'s'} on branch <b>${esc(i.branch)}</b> to <b>${esc(r.url)}</b>?</p>`,note:'Only committed files are sent. Check that nothing private is in them.',ok:'Send commits'}))gitJob('push',{confirm:true})};
     const li=$('#g_ghlogin');if(li){li.onclick=()=>gitJob('gh_login');$('#g_ghsetup').onclick=()=>gitJob('gh_setup_git');$('#g_ghcreate').onclick=()=>gitJob('gh_create',{name:$('#g_ghname').value.trim(),visibility:$('#g_ghvis').value})}
     const gi=$('#g_ghinst');if(gi)gi.onclick=e=>{e.preventDefault();SU.sel.add('gh');panelOpen('p_setup');loadSetup()}}}
 document.addEventListener('click',e=>{
@@ -1088,9 +1434,7 @@ document.addEventListener('click',e=>{
   if(d&&G.repo)openDoc({kind:'diff',path:d.dataset.dt,staged:d.dataset.dts==='1',repo:G.repo});
   else if(c&&G.repo)openDoc({kind:'commit',rev:c.dataset.ct,subject:c.dataset.cs||'',short:c.dataset.ch||'',repo:G.repo});
   else if(f&&G.repo)openDoc({kind:'file',path:f.dataset.ft,repo:G.repo})});
-function gitBind(){const r=$('#g_repo');if(!r)return;
-  $('#g_browse').onclick=()=>pick('Choose the folder to track','dir',G.repo,p=>{r.value=p;useRepo()});$('#g_use').onclick=useRepo;r.onkeydown=e=>{if(e.key==='Enter')useRepo()}}
-async function useRepo(){const v=$('#g_repo').value.trim();if(!v)return;try{G.repo=v;await post('/api/git/op',{op:'repo_set',repo:v});G.sel.clear();G.tab='changes';await gitLoad()}catch(e){toast(e.message)}}
+function gitBind(){}      /* nothing to bind: the repository follows the project directory, there is no folder field */
 async function gitAct(fn){G.busy=true;try{await fn();G.busy=false;await gitLoad()}catch(e){G.busy=false;toast(e.message);$('#g_override')&&showOverrideIfNeeded(e.message)}}
 function showOverrideIfNeeded(m){const o=$('#g_override');if(!o||!/blocked to protect/.test(m))return;const sentence='I UNDERSTAND THIS MAY EXPOSE PATIENT DATA OR SECRETS';
   o.innerHTML=`<div class="wdr bad" style="margin-top:8px"><b>Commit blocked</b><div>${esc(m)}</div><p class="mut">The safe choice is to unstage those files. To commit them anyway, type this sentence exactly:</p><code>${sentence}</code>
@@ -1168,7 +1512,7 @@ async function bsRun(b){
     <button class="sec" data-bsact="open_license">Open the license page</button>${st.appsession_id?'<button class="sec warn2" id="bs_abort">Abort the running session</button>':''}</div>`;
   bindActs($('#bs_rs'));
   $('#bs_resume').onclick=async()=>{try{const r=await post('/api/start',{resume:BS.run,fresh:false});showConsole();toast('Resumed: continuing from the last finished step');watchJob(r.id,null,()=>bsRender())}catch(e){toast(e.message)}};
-  const ab=$('#bs_abort');if(ab)ab.onclick=async()=>{if(!confirm('Abort session '+st.appsession_id+'? It stops for good and no further credits are used.'))return;try{await post('/api/bs/op',{op:'abort',id:st.appsession_id,confirm:true});toast('Aborted');bsRender()}catch(e){toast(e.message)}}}
+  const ab=$('#bs_abort');if(ab)ab.onclick=async()=>{if(!(await askConfirm({title:'Abort this BaseSpace session?',tone:'danger',html:`<p>Session <b>${esc(String(st.appsession_id))}</b> stops for good.</p>`,note:'No further credits are used. It cannot be restarted.',ok:'Abort session'})))return;try{await post('/api/bs/op',{op:'abort',id:st.appsession_id,confirm:true});toast('Aborted');bsRender()}catch(e){toast(e.message)}}}
 /* ---- tab 3: any app, and FASTQ upload */
 async function bsApps(b){
   b.innerHTML=`<div class="pick"><input type="text" id="ba_term" placeholder="search apps: metagenomics, BCL Convert, 16S, FASTQ…" value="${esc(BS.term||'')}"><button class="sec" id="ba_go">Search</button></div><div id="ba_list" style="margin-top:8px"></div><div id="ba_form"></div>
@@ -1209,7 +1553,7 @@ async function bsAcct(b){
      ${kind==='appsession'?`<button class="sec" data-dg="${esc(r.id)}">Diagnose</button>${/running|pending|queued/i.test(r.state)?`<button class="sec warn2" data-ab="${esc(r.id)}">Abort</button>`:''}`:''}<button class="sec" data-tr="${esc(kind)}|${esc(r.id)}">Trash</button></span></div>`).join(''):'<div class="mut">none</div>'}`;
   $('#bx_body').className='';$('#bx_body').innerHTML=tbl('App sessions',A.sessions,'appsession')+tbl('Runs',A.runs,'run')+tbl('Projects',A.projects,'project');
   $('#bx_body').querySelectorAll('[data-dg]').forEach(x=>x.onclick=()=>bsDiagnose(x.dataset.dg));
-  $('#bx_body').querySelectorAll('[data-ab]').forEach(x=>x.onclick=async()=>{if(!confirm('Abort session '+x.dataset.ab+'? It stops for good and no further credits are used.'))return;try{await post('/api/bs/op',{op:'abort',id:x.dataset.ab,confirm:true});toast('Aborted');bsAcct(b)}catch(e){toast(e.message)}});
+  $('#bx_body').querySelectorAll('[data-ab]').forEach(x=>x.onclick=async()=>{if(!(await askConfirm({title:'Abort this BaseSpace session?',tone:'danger',html:`<p>Session <b>${esc(x.dataset.ab)}</b> stops for good.</p>`,note:'No further credits are used. It cannot be restarted.',ok:'Abort session'})))return;try{await post('/api/bs/op',{op:'abort',id:x.dataset.ab,confirm:true});toast('Aborted');bsAcct(b)}catch(e){toast(e.message)}});
   $('#bx_body').querySelectorAll('[data-tr]').forEach(x=>x.onclick=async()=>{const [k,id]=x.dataset.tr.split('|');const t=prompt(`Move this ${k} to the BaseSpace trash (you can restore it there).\nType its id to confirm: ${id}`);if(t===null)return;
     try{await post('/api/bs/op',{op:'trash',kind:k,id,confirm:t});toast('Moved to the trash');bsAcct(b)}catch(e){toast(e.message)}})}
 async function bsDiagnose(id){BS.tab='acct';bsTabs();if(!$('#bx_diag'))await bsAcct($('#pb_body'));const el=$('#bx_diag');el.innerHTML='<div class="mut" style="margin-top:10px">Reading the session and its log files…</div>';el.scrollIntoView({behavior:'smooth'});
@@ -1264,8 +1608,8 @@ function fixMode(){const k=dataKind();if(k&&k!=='bcl'&&S.cfg.mode==='pilot')S.cf
 /* what still has to be done before this can start */
 /* what blocks a start: the server's findings (the same checks /api/start enforces), or quick local ones until they arrive */
 function issues(){
-  if(S.vf)return S.vf.filter(f=>f.level==='error').map(f=>({step:f.step,text:f.message,field:f.field,fix:f.fix,code:f.code}));
-  return localIssues()}
+  const all=S.vf?S.vf.filter(f=>f.level==='error').map(f=>({step:f.step,text:f.message,field:f.field,fix:f.fix,code:f.code})):localIssues();
+  return (!hasRun()&&!NR.open)?all.filter(x=>!NR.steps.includes(x.step)):all}      /* with no run yet, the three input steps are not "errors": they are answered in the pop-up */
 const stepFindings=id=>(S.vf||[]).filter(f=>f.step===id);
 const warnCount=id=>stepFindings(id).filter(f=>f.level==='warning').length;
 function localIssues(){const out=[],k=dataKind(),add=(step,text)=>out.push({step,text});
@@ -1280,7 +1624,8 @@ function localIssues(){const out=[],k=dataKind(),add=(step,text)=>out.push({step
   PIPE.steps.filter(s=>s.optional&&applicable(s)&&inMode(s)&&isOn(s)&&s.gate.kind==='path'&&!pathSet(s)).forEach(s=>add(s.id,'Choose the file for this step, or switch it off.'));
   return out}
 function stepState(st,iss){
-  if(S.live&&S.live[st.id])return S.live[st.id];
+  if(NR.steps.includes(st.id)&&!NR.open)return hasRun()?'ok':'ready';          /* the inputs belong to the run: answered when it is created, fixed afterwards */
+  if(S.live&&S.live[st.id]&&(!S.jobj||!S.jobj.run||!S.runName||S.jobj.run===S.runName))return S.live[st.id];      /* only the run being watched is the current study's */
   if(!applicable(st))return 'na';if(!inMode(st))return 'skip';
   if(st.optional&&!isOn(st))return 'off';
   if((iss||issues()).some(i=>i.step===st.id))return 'attn';
@@ -1292,11 +1637,17 @@ function stepState(st,iss){
   if(st.optional)return 'ok';
   return 'ready'}
 function subtitle(st,state,iss){
+  if(NR.steps.includes(st.id)&&!NR.open&&!hasRun())return 'Chosen when you create the run';
   if(state==='na')return naWhy(st);
   if(state==='skip')return 'Not part of “'+modeName()+'”';
   if(state==='off')return 'Off · optional';
   if(state==='warn')return warnCount(st.id)+' warning'+(warnCount(st.id)===1?'':'s')+' · see details'
-  if(state==='running')return 'Running…';if(state==='done')return 'Done';if(state==='failed')return 'Failed';
+  if(state==='running'||state==='done'||state==='failed'){const a=(S.jobj&&S.jobj.tasks)?stepTasks(st,S.jobj.tasks):null;
+    if(a&&a.seen){const all=a.sub+a.cached;
+      if(state==='running')return `Running · ${a.done+a.failed} of ${a.sub} tasks`;
+      if(state==='failed')return `Failed · ${a.failed} task${a.failed===1?'':'s'} failed`;
+      return `Done · ${all} task${all===1?'':'s'}${a.cached?` (${a.cached} reused)`:''}`}
+    return state==='running'?'Running…':state==='done'?'Done':'Failed'}
   const mine=iss.find(i=>i.step===st.id);if(mine)return mine.text;
   switch(st.id){
    case 'data':if(!S.det)return 'Not chosen';return dataKind()==='bcl'?(KIND_LABEL.bcl+(S.run&&S.run.lanes?' · '+S.run.lanes.length+' lanes':'')):(KIND_LABEL[dataKind()]||'')+' · '+(S.det.n_samples??0)+' samples';
@@ -1311,38 +1662,46 @@ function subtitle(st,state,iss){
 
 /* ---------- views and drawer ---------- */
 /* ---------- document tabs: commits, changed files, tracked files and reports open as tabs next to the page you are on ---------- */
+/* The first tab, Overview, is the workflow itself (data, steps, run progress) and cannot be closed. Every other page (runs, set-up, BaseSpace, ...) and every document opens as a tab beside it. */
 const MT={tabs:[],active:'page',last:'pipeline'};
-try{const j=JSON.parse(sessionStorage.getItem('gs_tabs')||'[]');if(Array.isArray(j))MT.tabs=j.filter(t=>t&&t.id&&['commit','diff','file','report'].includes(t.kind)).slice(0,20)}catch(e){}
+const PAGE_TABS={dash:['Dashboard','#i-chart'],runs:['Runs & results','#i-list'],setup:['Set up this computer','#i-tool'],bs:['Illumina BaseSpace','#i-cloud'],git:['Version control','#i-git'],rep:['Run report','#i-doc']};
+try{const j=JSON.parse(sessionStorage.getItem('gs_tabs')||'[]');if(Array.isArray(j))MT.tabs=j.filter(t=>t&&t.id&&(['commit','diff','file','report'].includes(t.kind)||(t.kind==='page'&&PAGE_TABS[t.view]))).slice(0,20)}catch(e){}
+if(!MT.tabs.some(t=>t.id==='page|dash'))MT.tabs.unshift({kind:'page',view:'dash',id:'page|dash'});      /* the Dashboard tab is always there, next to Overview */
 function mtSave(){try{sessionStorage.setItem('gs_tabs',JSON.stringify(MT.tabs))}catch(e){}}
-function mtKey(t){return t.kind==='commit'?'commit|'+t.repo+'|'+t.rev:t.kind==='diff'?'diff|'+t.repo+'|'+t.path+'|'+(t.staged?1:0):t.kind==='file'?'file|'+(t.repo||'')+'|'+t.path:'report|'+t.path}
-function mtTitle(t){return t.kind==='commit'?(t.short||String(t.rev).slice(0,7))+(t.subject?' '+t.subject:''):t.kind==='diff'?(t.path.split('/').pop())+(t.staged?' (staged)':''):t.kind==='file'?t.path.split(/[\\/]/).pop():(t.name||'report')}
-function mtIcon(t){return t.kind==='commit'||t.kind==='diff'?'#i-git':t.kind==='report'?'#i-doc':/\.(tsv|csv)$/i.test(t.path)?'#i-list':'#i-files'}
+function mtKey(t){if(t.kind==='page')return 'page|'+t.view;if(t.kind==='step')return 'step|'+t.step;if(t.kind==='monitor')return 'monitor';return t.kind==='commit'?'commit|'+t.repo+'|'+t.rev:t.kind==='diff'?'diff|'+t.repo+'|'+t.path+'|'+(t.staged?1:0):t.kind==='file'?'file|'+(t.repo||'')+'|'+t.path:'report|'+t.path}
+function mtTitle(t){if(t.kind==='page')return PAGE_TABS[t.view][0];if(t.kind==='monitor')return 'In progress';if(t.kind==='step'){const s=stepById(t.step);return s?s.title:t.step}return t.kind==='commit'?(t.short||String(t.rev).slice(0,7))+(t.subject?' '+t.subject:''):t.kind==='diff'?(t.path.split('/').pop())+(t.staged?' (staged)':''):t.kind==='file'?t.path.split(/[\\/]/).pop():(t.name||'report')}
+function mtIcon(t){if(t.kind==='page')return PAGE_TABS[t.view][1];if(t.kind==='monitor')return '#i-refresh';if(t.kind==='step')return '#i-tool';return t.kind==='commit'||t.kind==='diff'?'#i-git':t.kind==='report'?'#i-doc':/\.(tsv|csv)$/i.test(t.path)?'#i-list':'#i-files'}
 function renderTabs(){const bar=$('#mtabs');if(!bar)return;
-  if(!MT.tabs.length){bar.hidden=true;bar.innerHTML='';return}
   bar.hidden=false;
-  const pg=document.querySelector('.navitem[data-view="'+MT.last+'"] b'),pgName=pg?pg.textContent:'Page';
-  bar.innerHTML=`<span class="mtab ${MT.active==='page'?'on':''}" data-mt="page" role="tab" tabindex="0" aria-selected="${MT.active==='page'}" title="Back to the page you were on"><svg class="ico"><use href="#i-left"/></svg><span>${esc(pgName)}</span></span>`
-   +MT.tabs.map(t=>`<span class="mtab ${MT.active===t.id?'on':''}" data-mt="${esc(t.id)}" role="tab" tabindex="0" aria-selected="${MT.active===t.id}" title="${esc(mtTitle(t))}"><svg class="ico"><use href="${mtIcon(t)}"/></svg><span>${esc(mtTitle(t))}</span><button class="x" data-mtx="${esc(t.id)}" aria-label="Close ${esc(mtTitle(t))}" title="Close (middle-click)">&times;</button></span>`).join('');
+  bar.innerHTML=`<span class="mtab ${MT.active==='page'?'on':''}" data-mt="page" role="tab" tabindex="0" aria-selected="${MT.active==='page'}" title="Overview: the workflow, its steps and the progress of a run"><svg class="ico"><use href="#i-list"/></svg><span>Overview</span></span>`
+   +[...MT.tabs.filter(t=>t.id==='page|dash'),...MT.tabs.filter(t=>t.id!=='page|dash')].map(t=>`<span class="mtab ${MT.active===t.id?'on':''}" data-mt="${esc(t.id)}" role="tab" tabindex="0" aria-selected="${MT.active===t.id}" title="${t.id==='page|dash'?'Dashboard: the analytics of a finished run':esc(mtTitle(t))}"><svg class="ico"><use href="${mtIcon(t)}"/></svg><span>${esc(mtTitle(t))}</span>${t.id==='page|dash'?'':`<button class="x" data-mtx="${esc(t.id)}" aria-label="Close ${esc(mtTitle(t))}" title="Close (middle-click)">&times;</button>`}</span>`).join('');
   const on=bar.querySelector('.mtab.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest',inline:'nearest'})}
 function openDoc(t){t.id=mtKey(t);
+  if(typeof dwIsOpen==='function'&&dwIsOpen()&&innerWidth<=980)dwClose();      /* on a narrow window the panel slides over the page and would hide the tab just opened */
   if(!MT.tabs.some(x=>x.id===t.id)){const at=MT.tabs.findIndex(x=>x.id===MT.active);MT.tabs.splice(at<0?MT.tabs.length:at+1,0,t);
     while(MT.tabs.length>20){const j=MT.tabs.findIndex(x=>x.id!==t.id&&x.id!==MT.active);if(j<0)break;MT.tabs.splice(j,1)}}
   mtSave();mtActivate(t.id)}
 function mtActivate(id){
-  if(id==='page'){MT.active='page';showView(MT.last||'pipeline');return}
-  const t=MT.tabs.find(x=>x.id===id);if(!t){MT.active='page';showView(MT.last||'pipeline');return}
-  MT.active=id;const was=S.view;showView('doc');MT.active=id;renderTabs();renderDoc(t);scrollTo({top:0})}
-function mtClose(id){const i=MT.tabs.findIndex(t=>t.id===id);if(i<0)return;MT.tabs.splice(i,1);mtSave();
-  if(MT.active===id){if(MT.tabs.length)mtActivate((MT.tabs[i]||MT.tabs[i-1]).id);else{MT.active='page';showView(MT.last||'pipeline')}}else renderTabs()}
+  if(id==='page'){showView('overview');return}
+  const t=MT.tabs.find(x=>x.id===id);if(!t){showView('overview');return}
+  if(t.kind==='page'){showView(t.view);mainTop();return}
+  if(t.kind==='step'){gotoStep(t.step);return}
+  if(t.kind==='monitor'){if(!S.job){mtClose('monitor');return}S.showMon=true;showView('pipeline');renderMain();mainTop();return}
+  MT.active=id;const was=S.view;showView('doc');MT.active=id;renderTabs();renderDoc(t);mainTop()}
+function mtClose(id){if(id==='page|dash')return;const i=MT.tabs.findIndex(t=>t.id===id);if(i<0)return;MT.tabs.splice(i,1);mtSave();
+  if(MT.active===id){if(MT.tabs.length)mtActivate((MT.tabs[i]||MT.tabs[i-1]).id);else showView('overview')}else renderTabs()}
+function mtEnsure(t){t.id=mtKey(t);if(MT.tabs.some(x=>x.id===t.id))return;
+  const at=MT.tabs.findIndex(x=>x.id===MT.active);MT.tabs.splice(at<0?MT.tabs.length:at+1,0,t);mtSave()}
+function mtPageTab(v){if(PAGE_TABS[v])mtEnsure({kind:'page',view:v})}
 document.addEventListener('click',e=>{
   const x=e.target.closest('[data-mtx]');if(x){e.stopPropagation();return mtClose(x.dataset.mtx)}
   const t=e.target.closest('#mtabs [data-mt]');if(t)mtActivate(t.dataset.mt)});
 /* files in the working-folder tree open as tabs (Ctrl/Shift/middle-click still opens the browser's own tab); folders and the tab's own links are left alone */
 document.addEventListener('click',e=>{
-  const a=e.target.closest('#tree a[href^="/files/"]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.button!==0)return;
+  const a=e.target.closest('#tree a[href^="/files/"],.stree a[href^="/files/"]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.button!==0)return;
   const href=a.getAttribute('href');if(href.endsWith('/'))return;
   e.preventDefault();const path=decodeURIComponent(href.slice(7));openDoc({kind:'report',path,name:path.split('/').pop()})});
-document.addEventListener('auxclick',e=>{const t=e.target.closest('#mtabs [data-mt]');if(t&&e.button===1&&t.dataset.mt!=='page'){e.preventDefault();mtClose(t.dataset.mt)}});
+document.addEventListener('auxclick',e=>{const t=e.target.closest('#mtabs [data-mt]');if(t&&e.button===1&&t.dataset.mt!=='page'&&t.dataset.mt!=='page|dash'){e.preventDefault();mtClose(t.dataset.mt)}});
 document.addEventListener('keydown',e=>{const t=e.target.closest&&e.target.closest('#mtabs [data-mt]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();mtActivate(t.dataset.mt)}});
 
 function diffTable(text){
@@ -1360,7 +1719,8 @@ function diffTable(text){
 const rtag=r=>{const k=/^HEAD/.test(r)?'head':/^tag:/.test(r)?'tag':/\//.test(r)?'remote':'';return `<span class="rtag ${k}">${esc(r.replace(/^HEAD -> /,'').replace(/^tag: /,'tag '))}</span>`};
 const commitKind=c=>c.head?'head':c.merge?'merge':(c.has_remote&&!c.pushed)?'local':c.has_remote?'pushed':'';
 const fmtBytes=n=>n==null?'':n<1024?n+' B':n<1048576?(n/1024).toFixed(0)+' KB':(n/1048576).toFixed(1)+' MB';
-const HLEG='<div class="hleg"><span><i class="hdot head"></i>where you are</span><span><i class="hdot pushed"></i>on the remote</span><span><i class="hdot local"></i>not pushed yet</span><span><i class="hdot merge"></i>merge</span></div>';
+const HLEG_ITEMS=[['head','Where you are'],['pushed','On the remote'],['local','Not pushed yet'],['merge','Merge']];
+const HLEG='<div class="hleg" role="group" aria-label="Colour key">'+HLEG_ITEMS.map(([k,t])=>`<i class="hdot ${k}" tabindex="0" role="img" aria-label="${t}" data-tip="${t}"></i>`).join('')+'</div>';
 
 async function renderDoc(t){
   const box=$('#v_doc'),rq='repo='+encodeURIComponent(t.repo||'');
@@ -1409,20 +1769,116 @@ async function renderDoc(t){
     box.querySelectorAll('[data-cfi]').forEach(li=>li.onclick=()=>{const d=$('#cfi_'+li.dataset.cfi);if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})}});
   }catch(e){box.innerHTML=`<div class="wdr bad"><b>${esc(e.message)}</b></div>`}}
 
-const VIEWS=['pipeline','runs','setup','bs','git','rep','doc'];
-function showView(v){S.view=v;if(v!=='doc'){MT.last=v;MT.active='page'}VIEWS.forEach(n=>{const e=$('#v_'+n);if(e)e.hidden=n!==v});
+const VIEWS=['overview','dash','pipeline','runs','setup','bs','git','rep','doc'];
+function showView(v){S.view=v;if(v!=='doc'){MT.last=v;
+    if(v==='overview')MT.active='page';
+    else if(v==='pipeline'){const t=(S.showMon&&S.job)?{kind:'monitor'}:{kind:'step',step:S.step};mtEnsure(t);MT.active=t.id}
+    else{mtPageTab(v);MT.active='page|'+v}}VIEWS.forEach(n=>{const e=$('#v_'+n);if(e)e.hidden=n!==v});
   document.querySelectorAll('.navitem').forEach(b=>b.setAttribute('aria-current',b.dataset.view===v?'page':'false'));
-  renderSteps();closeDrawer();renderTabs()}
+  renderSteps();closeDrawer();renderTabs();if(v==='dash')renderDash()}
 function openDrawer(){document.body.classList.add('nav-open');$('#navtoggle').setAttribute('aria-expanded','true')}
 function closeDrawer(){document.body.classList.remove('nav-open');$('#navtoggle').setAttribute('aria-expanded','false')}
 $('#navtoggle').onclick=()=>document.body.classList.contains('nav-open')?closeDrawer():openDrawer();
 $('#scrim').onclick=closeDrawer;
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.body.classList.contains('rp-open'))closeReports();else closeDrawer()}});
 addEventListener('resize',()=>{if(innerWidth>980)closeDrawer()});
-function panelOpen(id){const v={p_setup:'setup',p_bs:'bs',p_git:'git',p_rep:'rep'}[id]||'pipeline';const p=$('#'+id);if(p){p.hidden=false;p.classList.remove('min')}showView(v);scrollTo({top:0})}
+function panelOpen(id){if(id==='p_git'){dwOpen('git');return}
+  const v={p_setup:'setup',p_bs:'bs',p_git:'git',p_rep:'rep'}[id]||'pipeline';const p=$('#'+id);if(p){p.hidden=false;p.classList.remove('min')}showView(v);mainTop()}
+/* ===================== workspace drawer: study folder | run | git ===================== */
+const DW={tab:'folder',home:{},from:null};
+function dwMove(node,to){if(!node||!to)return;if(!DW.home[node.id])DW.home[node.id]=node.parentElement;to.appendChild(node)}
+function dwRestore(){Object.entries(DW.home).forEach(([id,par])=>{const n=document.getElementById(id);if(n&&par)par.appendChild(n)})}
+function dwIsOpen(){return document.body.classList.contains('dw-open')}
+function dwRemember(on){try{localStorage.setItem('gs_dw',on?'1':'0')}catch(e){}}
+function dwTab(t,focus){DW.tab=t;
+  document.querySelectorAll('#dw_tabs [role=tab]').forEach(b=>{const on=b.dataset.t===t;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;if(on&&focus)b.focus()});
+  ['folder','run','git'].forEach(n=>{$('#dw_'+n).hidden=n!==t});
+  document.querySelector('#dw .dw-b').classList.toggle('git',t==='git');document.querySelector('#dw .dw-b').classList.toggle('folder',t==='folder');
+  if(t==='folder')renderStudy();
+  if(t==='run')dwRun();
+  if(t==='git'){const p=$('#p_git');dwMove(p,$('#dw_git'));p.hidden=false;p.classList.remove('min');gitLoad();startGitPoll()}}
+function dwOpen(t,quiet){DW.from=document.activeElement;$('#dw_open').setAttribute('aria-expanded','true');document.body.classList.add('dw-open');dwRemember(true);
+  dwTab(t||DW.tab);if(!quiet)$('#dwt_'+DW.tab).focus()}
+function dwClose(){$('#dw_open').setAttribute('aria-expanded','false');document.body.classList.remove('dw-open');dwRemember(false);
+  dwRestore();const f=DW.from;DW.from=null;if(f&&f.focus&&document.contains(f))f.focus()}
+/* ---------- Run tab: the tools that ran and what each produced, by pipeline step. A step's report opens as a tab in the workspace; a file can also be
+   opened in a program outside the workflow (AliView for an alignment, FigTree or TreeViewer for a tree), installed from here when it is missing. ---------- */
+const RN={run:'',runs:[],data:null,tools:null,open:new Set()};
+const KIND_ICON={report:'i-doc',table:'i-list',text:'i-doc',sequence:'i-dna',tree:'i-git',bam:'i-files',vcf:'i-files',file:'i-files'};
+function rnTab(path,name){if(innerWidth<=980)dwClose();openDoc({kind:'report',path:RN.run+'/'+path,name})}
+async function dwRun(keep){
+  const b=$('#dw_run');
+  if(!keep){b.innerHTML='<div class="mut">Loading…</div>';
+    try{RN.runs=((await api('/api/reports')).runs||[]).slice().sort((x,y)=>(y.when||0)-(x.when||0))}catch(e){b.innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
+    if(!RN.runs.some(r=>r.name===RN.run))RN.run=(S.runName&&RN.runs.some(r=>r.name===S.runName))?S.runName:((RN.runs[0]||{}).name||'')}
+  const cur=RN.runs.find(r=>r.name===RN.run),[cls,lab]=cur?(RSTATE[cur.state]||['',cur.state]):['',''];
+  const live=S.job&&S.jobj&&S.jobj.state==='running';
+  b.innerHTML=`<div class="rnhead"><select id="rn_run" aria-label="Run">${RN.runs.map(r=>`<option value="${esc(r.name)}" ${r.name===RN.run?'selected':''}>${esc(r.name)}</option>`).join('')}</select>
+    ${cur?`<span class="rnstate ${cls}" title="State of this run">${esc(lab)}</span>`:''}
+    <button class="ib" id="rn_dash" type="button" title="Open this run's dashboard" aria-label="Open this run's dashboard"><svg class="ico"><use href="#i-chart"/></svg></button>
+    <button class="ib" id="rn_ref" type="button" title="Refresh" aria-label="Refresh"><svg class="ico"><use href="#i-refresh"/></svg></button></div>
+    ${live?`<div class="rnlive"><i class="spin"></i><span>${esc(S.jobj.step||'Running')}</span><button class="sec" id="rn_prog" type="button">Progress</button></div>`:''}
+    <div id="rn_list" class="rnlist"><div class="mut">${RN.run?'Loading the outputs…':'No runs yet: start one and its outputs appear here.'}</div></div>`;
+  const sel=$('#rn_run');sel.onchange=()=>{RN.run=sel.value;RN.open.clear();dwRun(true)};
+  $('#rn_ref').onclick=()=>dwRun();
+  $('#rn_dash').onclick=()=>{if(!RN.run)return;DS.sel=RN.run;DS.manual=true;if(innerWidth<=980)dwClose();showView('dash')};
+  const pg=$('#rn_prog');if(pg)pg.onclick=()=>{if(innerWidth<=980)dwClose();S.showMon=!!S.job;showView('pipeline');renderMain()};
+  if(!RN.run)return;
+  try{const [d,t]=await Promise.all([api('/api/run_outputs?run='+encodeURIComponent(RN.run)),RN.tools?Promise.resolve(null):api('/api/viewers')]);
+    if(RN.run!==sel.value)return;RN.data=d;if(t)RN.tools=t.tools;rnList()}
+  catch(e){const l=$('#rn_list');if(l)l.innerHTML='<div class="err">'+esc(e.message)+'</div>'}}
+function rnList(){const l=$('#rn_list'),d=RN.data;if(!l||!d)return;
+  if(!d.steps.length){l.innerHTML='<div class="mut">This run has no outputs yet.</div>';return}
+  const fileRow=f=>`<div class="rnf" data-path="${esc(f.path)}"><svg class="ico k"><use href="#${KIND_ICON[f.kind]||'i-files'}"/></svg><span class="rnn" title="${esc(f.path)}">${esc(f.name)}</span><span class="mut sz">${sz(f.bytes)}</span>`+
+    `${f.tab?`<button class="ib" data-act="tab" data-path="${esc(f.path)}" data-name="${esc(f.name)}" type="button" title="Open in a tab" aria-label="Open ${esc(f.name)} in a tab"><svg class="ico"><use href="#i-open"/></svg></button>`:''}`+
+    `${f.viewers.length?`<button class="ib" data-act="with" data-path="${esc(f.path)}" data-name="${esc(f.name)}" type="button" title="Open with another program" aria-label="Open ${esc(f.name)} with another program" aria-haspopup="menu"><svg class="ico"><use href="#i-tool"/></svg></button>`:''}</div>`;
+  l.innerHTML=d.steps.map(s=>{const open=RN.open.has(s.id);
+    return `<div class="rnstep${open?' open':''}" data-id="${esc(s.id)}"><div class="rnrow"><button class="rnh" data-act="tog" data-id="${esc(s.id)}" type="button" aria-expanded="${open}"><svg class="ico c"><use href="#i-${open?'down':'right'}"/></svg><span class="rnt"><b>${esc(s.title)}</b>${s.program?`<small>${esc(s.program)}</small>`:''}</span><span class="cnt">${s.n_files}</span></button>`+
+      `${s.primary?`<button class="ib rnrep" data-act="tab" data-path="${esc(s.primary.path)}" data-name="${esc(s.primary.name)}" type="button" title="Open ${esc(s.primary.name)} in a tab" aria-label="Report of ${esc(s.title)}"><svg class="ico"><use href="#i-doc"/></svg></button>`:''}</div>`+
+      `${open?`<div class="rnfiles">${s.files.map(fileRow).join('')}${s.more?`<div class="mut" style="padding:3px 4px">… ${s.more} more: see the Study folder tab.</div>`:''}</div>`:''}</div>`}).join('')}
+document.addEventListener('click',e=>{
+  const a=e.target.closest('#rn_list [data-act]');if(!a){if(!e.target.closest('#vmenu'))vmClose();return}
+  if(a.dataset.act==='tog'){const id=a.dataset.id;RN.open.has(id)?RN.open.delete(id):RN.open.add(id);rnList();return}
+  if(a.dataset.act==='tab'){rnTab(a.dataset.path,a.dataset.name);return}
+  if(a.dataset.act==='with'){vmOpen(a,a.dataset.path,a.dataset.name)}});
+/* the "open with another program" menu */
+const JAVA_URL='https://adoptium.net/temurin/releases/';      /* a link to click, not something the page loads */
+function vmClose(){const m=$('#vmenu');if(m)m.remove()}
+function vmOpen(btn,path,name){vmClose();const f=(RN.data.steps.flatMap(s=>s.files).find(x=>x.path===path))||{viewers:[]},tools=(RN.tools||[]).filter(t=>f.viewers.includes(t.id));
+  const m=document.createElement('div');m.id='vmenu';m.setAttribute('role','menu');m.className='vmenu';document.body.appendChild(m);
+  const draw=()=>{m.innerHTML=`<div class="vmh">Open <b>${esc(name)}</b> with</div>`+(tools.length?tools.map(t=>{
+      const ready=RN.tools.find(x=>x.id===t.id)||t;
+      if(ready.installed)return `<div class="vmi"><button class="sec" data-vm="open" data-tool="${t.id}" role="menuitem" type="button">Open in ${esc(t.label)}</button><span class="mut">${esc(t.what)}</span></div>`;
+      if(!ready.can_install)return `<div class="vmi"><span><b>${esc(t.label)}</b> is not installed.</span><span class="mut">${esc(ready.manual||'Download it from the publisher.')}</span><a href="${esc(t.home)}" target="_blank" rel="noopener">Open ${esc(t.label)}'s download page</a></div>`;
+      if(!ready.needs_ok)return `<div class="vmi"><span><b>${esc(t.label)}</b> needs Java, which was not found on this computer.</span><a href="${JAVA_URL}" target="_blank" rel="noopener">Get Java (Eclipse Temurin)</a><span class="mut">Install Java, then come back here.</span></div>`;
+      return `<div class="vmi"><button data-vm="install" data-tool="${t.id}" role="menuitem" type="button">Install ${esc(t.label)}</button><span class="mut">${ready.size_mb} MB, checked against a known checksum, kept in your own folder. No administrator rights.</span><span class="mut vmst" data-st="${t.id}"></span></div>`}).join(''):'<div class="mut">No program is set up for this file.</div>');
+    m.querySelectorAll('[data-vm=open]').forEach(x=>x.onclick=()=>vmDo(x.dataset.tool,path,m));
+    m.querySelectorAll('[data-vm=install]').forEach(x=>x.onclick=()=>vmInstall(x,x.dataset.tool,path,m,draw))};
+  draw();const r=btn.getBoundingClientRect(),w=Math.min(320,innerWidth-16);m.style.width=w+'px';m.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+'px';
+  const hgt=m.offsetHeight;m.style.top=Math.max(8,(r.bottom+hgt+8>innerHeight)?r.top-hgt-6:r.bottom+6)+'px'}
+async function vmDo(tool,path,m){const st=m.querySelector('.vmh');try{const j=await post('/api/viewers/open',{tool,run:RN.run,path});toast('Opened in '+j.tool);vmClose()}catch(e){st.insertAdjacentHTML('afterend','<div class="err" style="padding:4px 0">'+esc(e.message)+'</div>')}}
+async function vmInstall(btn,tool,path,m,redraw){btn.disabled=true;btn.classList.add('wait');const st=m.querySelector('[data-st="'+tool+'"]');st.textContent='Starting…';
+  let j;try{j=await post('/api/viewers/install',{tool})}catch(e){btn.disabled=false;btn.classList.remove('wait');st.className='err';st.textContent=e.message;return}
+  watchJob(j.id,x=>{const l=String(x.log||'').trim().split('\n').filter(Boolean);st.textContent=l.length?l[l.length-1]:'Installing…'},async x=>{btn.classList.remove('wait');
+    if(x.state==='done'){try{RN.tools=(await api('/api/viewers')).tools}catch(e){}if(!document.getElementById('vmenu'))return;redraw();toast('Installed');await vmDo(tool,path,m)}
+    else{btn.disabled=false;st.className='err';st.textContent=(String(x.log||'').split('\n').filter(l=>/^ERROR|stopped/.test(l)).pop()||'The install did not finish.').replace(/^ERROR:\s*/,'')}})}
+addEventListener('keydown',e=>{if(e.key==='Escape')vmClose()});
+document.addEventListener('click',e=>{const o=e.target.closest('[data-outs]');if(o){RN.run=o.dataset.outs;RN.open.clear();dwOpen('run')}});      /* a run card's Outputs button: that run in the Run tab */
+$('#dw_open').onclick=()=>dwIsOpen()?dwClose():dwOpen();
+$('#dw_tabs').addEventListener('click',e=>{const b=e.target.closest('[role=tab]');if(b)dwTab(b.dataset.t)});
+$('#dw_tabs').addEventListener('keydown',e=>{const T=['folder','run','git'],i=T.indexOf(DW.tab);
+  const j=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:e.key==='Home'?0:e.key==='End'?T.length-1:-1;if(j<0)return;e.preventDefault();dwTab(T[(j+T.length)%T.length],true)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&innerWidth<=980&&dwIsOpen()&&!document.body.classList.contains('rp-open')&&!document.querySelector('dialog[open]'))dwClose()});     /* docked on wide windows (Esc does nothing); a slide-over on narrow ones */
+{let want=null;try{want=localStorage.getItem('gs_dw')}catch(e){}
+ if(want===null)want=innerWidth>=1400?'1':'0';      /* first visit: open when there is room beside the page */
+ if(want==='1'&&innerWidth>980)dwOpen('folder',true)}
 document.querySelectorAll('.navitem').forEach(b=>{if(b.id==='nv_runs')b.onclick=()=>{showView('runs');loadRuns();loadTree()}});
 $('#nv_runs').dataset.view='runs';
-function gotoStep(id){S.view='pipeline';S.step=id;S.showMon=false;S._reveal=true;showView('pipeline');renderMain();scrollTo({top:0});
+$('#nv_dash').onclick=()=>showView('dash');
+function gotoStep(id){
+  if(NR.open){const i=NR.steps.indexOf(id);if(i>=0)nrGo(i);else if(NR.i===NR.steps.length-1)nrNext();return}           /* inside the pop-up there are only its three steps */
+  if(!hasRun()&&!NR.steps.includes(id)){nrOpen();return}                                                              /* the rest of the workflow belongs to a created run */
+S.view='pipeline';S.step=id;S.showMon=false;S._reveal=true;showView('pipeline');renderMain();mainTop();
   const h=$('#stephead h2');if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true})}}
 
 /* ---------- the workflow panel ---------- */
@@ -1446,10 +1902,92 @@ function renderSteps(){
     b.disabled=b.dataset.mode==='pilot'&&!!dataKind()&&dataKind()!=='bcl'});
   const runs=PIPE.steps.filter(s=>s.id!=='run'&&applicable(s)&&inMode(s)&&isOn(s)).length,off=PIPE.steps.filter(s=>s.optional&&applicable(s)&&inMode(s)&&!isOn(s)).length;
 const nW=(S.vf||[]).filter(f=>f.level==='warning').length;
-  $('#sb_sum').innerHTML=S.vbusy&&!running?`<span class="vstate"><i class="spin"></i>Checking your setup…</span>`:running?`<b>Run in progress.</b> ${esc(S.jobj.step||'')}`:iss.length?`<b>${runs}</b> steps will run${off?`, ${off} optional off`:''} · <span style="color:var(--bad)">${iss.length} error${iss.length===1?'':'s'}</span>${nW?` · <span style="color:var(--warn)">${nW} warning${nW===1?'':'s'}</span>`:''}`:`<b>${runs}</b> steps will run${off?`, ${off} optional off`:''} · <span style="color:var(--ok)">${S.vf?'checks passed':'ready'}</span>${nW?` · <span style="color:var(--warn)">${nW} warning${nW===1?'':'s'}</span>`:''}`;
-  $('#sb_lbl').textContent=running?'View progress':S.cfg.mode==='check'?'Check my files':S.cfg.mode==='pilot'?'Start quick test':'Start full run';
-  const rs=$('#runs_sum');if(rs&&!rs.dataset.set)rs.textContent='Your runs and files'}
+  if(!hasRun()&&!running){$('#sb_sum').innerHTML='<b>No run yet.</b> New run asks for the pathogen, the data and the sample sheet.'}
+  else $('#sb_sum').innerHTML=S.vbusy&&!running?`<span class="vstate"><i class="spin"></i>Checking your setup…</span>`:running?`<b>Run in progress.</b> ${esc(S.jobj.step||'')}`:iss.length?`<b>${runs}</b> steps will run${off?`, ${off} optional off`:''} · <span style="color:var(--bad)">${iss.length} error${iss.length===1?'':'s'}</span>${nW?` · <span style="color:var(--warn)">${nW} warning${nW===1?'':'s'}</span>`:''}`:`<b>${runs}</b> steps will run${off?`, ${off} optional off`:''} · <span style="color:var(--ok)">${S.vf?'checks passed':'ready'}</span>${nW?` · <span style="color:var(--warn)">${nW} warning${nW===1?'':'s'}</span>`:''}`;
+  $('#sb_lbl').textContent=running?'View progress':(!hasRun()||S.runState!=='created')?'New run':S.cfg.mode==='check'?'Check my files':S.cfg.mode==='pilot'?'Start quick test':'Start full run';
+  const rs=$('#runs_sum');if(rs&&!rs.dataset.set)rs.textContent='Your runs and files';
+  if(S.view==='overview')renderOverview()}
+/* ---------- Study folder tab: the current study on top (open), the earlier studies below (each closed) ---------- */
+const ST={split:splitLoad('gs_stsplit',40),dragging:false};
+async function currentStudy(){
+  let runs=[];try{runs=((await api('/api/reports')).runs||[]).slice().sort((a,b)=>(b.when||0)-(a.when||0))}catch(e){}
+  const names=runs.map(r=>r.name);
+  return {runs:names,cur:(S.runName&&names.includes(S.runName))?S.runName:(names[0]||'')}}
+async function renderStudy(){const box=$('#dw_folder');if(!box)return;
+  const info=await currentStudy(),cur=info.cur;
+  box.innerHTML=`<div class="gsplit stsplit" id="st_split">
+    <div class="gtop" id="st_top" style="flex:${ST.split} 1 0">
+      <div class="sthead"><svg class="ico"><use href="#i-folder"/></svg><b class="stname" title="${esc(cur||'')}">${cur?esc(cur):'Working folder'}</b>${cur?'<span class="curpill">current</span>':'<span class="mut">no study yet</span>'}
+        <span style="flex:1"></span><button class="ib" id="st_ref" type="button" title="Refresh" aria-label="Refresh"><svg class="ico"><use href="#i-refresh"/></svg></button></div>
+      <div class="stree" id="st_cur"><div class="mut">Loading…</div></div></div>
+    <div class="gdiv" id="st_div" role="separator" aria-orientation="horizontal" aria-valuemin="15" aria-valuemax="85" aria-valuenow="${Math.round(ST.split)}" tabindex="0" title="Drag up or down to resize; double-click to reset" aria-label="Resize the sections: drag, or press the up and down arrow keys"></div>
+    <div class="gbot" id="st_bot" style="flex:${100-ST.split} 1 0"><div class="gbh"><svg class="ico"><use href="#i-files"/></svg><b>Previous studies</b><span class="mut">${Math.max(0,info.runs.length-(cur?1:0))}</span></div>
+      <div class="gscroll"><div class="stree" id="st_prev"><div class="mut">Loading…</div></div></div></div></div>`;
+  bindSplit('st',ST,40);
+  $('#st_ref').onclick=()=>renderStudy();
+  await treeLevel(cur,$('#st_cur'));                                    /* the current study: its contents are shown, its subfolders closed */
+  await treeLevel('',$('#st_prev'));                                    /* every study at the top level, each closed until opened */
+  if(cur)$('#st_prev').querySelectorAll(':scope > .tn > .tg[data-rel]').forEach(t=>{if(t.dataset.rel===cur)t.parentElement.remove()});      /* the current one is the top section, not repeated here */
+  if(!$('#st_prev').querySelector('.tn'))$('#st_prev').innerHTML='<div class="mut">No earlier studies.</div>'}
+/* ---------- Dashboard tab: the analytics of a finished run, shown inside the workspace ---------- */
+const DS={runs:[],sel:'',busy:false,manual:false,tried:new Set(),why:''};
+/* Which run the dashboard shows: the current study (the run of this session, else the newest run in the working folder) when it has results;
+   otherwise the newest run that has results. Looked up again every time the tab opens, so it always follows the current folder. A run you pick yourself stays picked. */
+function dashPick(all){
+  const withRes=all.filter(r=>r.has_results||r.dashboard),names=all.map(r=>r.name);
+  const cur=(S.runName&&names.includes(S.runName))?S.runName:(names[0]||'');       /* `all` is newest first */
+  DS.cur=cur;
+  if(DS.manual&&withRes.some(r=>r.name===DS.sel))return;
+  const c=withRes.find(r=>r.name===cur);
+  if(c){DS.sel=c.name;DS.why='current study'}
+  else if(withRes.length){const done=withRes.filter(r=>r.state==='done');const best=(done.length?done:withRes)[0];DS.sel=best.name;DS.why=cur?`latest finished run (the current study ${cur} has no results yet)`:'latest finished run'}
+  else{DS.sel='';DS.why=''}}
+async function renderDash(keep){
+  const sel=$('#ds_run'),body=$('#ds_body'),msg=$('#ds_msg');if(!sel)return;
+  if(!keep){let all=[];try{all=((await api('/api/reports')).runs||[]).slice().sort((a,b)=>(b.when||0)-(a.when||0))}catch(e){body.innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
+    DS.all=all;DS.runs=all.filter(r=>r.has_results||r.dashboard);dashPick(all)}
+  if(!DS.runs.length){sel.innerHTML='';$('#ds_build').hidden=true;$('#ds_open').hidden=true;const ds0=$('#dash_sum');if(ds0)ds0.textContent='No finished run yet';
+    const cs=(DS.all||[]).find(r=>r.name===DS.cur),st=cs?(RSTATE[cs.state]||['',cs.state])[1]:'';
+    body.innerHTML=`<div class="callout infoc"><b>No finished run in this working folder yet.</b> ${cs?`The current study, <b>${esc(DS.cur)}</b>, is “${esc(st)}” and has no results to analyse yet. `:''}When a run finishes, its dashboard is built here automatically: lineage and diversity, coverage, negatives, assays, evolution, outcomes and phylodynamics.</div>
+      <p><button id="ds_new" type="button">Start a new run</button></p>`;
+    const nb=$('#ds_new');if(nb)nb.onclick=()=>nrOpen();return}
+  if(!DS.runs.some(r=>r.name===DS.sel))dashPick(DS.all||DS.runs);
+  sel.innerHTML=DS.runs.map(r=>`<option value="${esc(r.name)}" ${r.name===DS.sel?'selected':''}>${esc(r.name)}${r.name===DS.cur?' (current)':''} — ${r.dashboard?'ready':'not built yet'}</option>`).join('');
+  sel.onchange=()=>{DS.sel=sel.value;DS.manual=true;DS.why='chosen by you';renderDash(true)};
+  const r=DS.runs.find(x=>x.name===DS.sel),url='/files/'+encodeURIComponent(r.name)+'/results/dashboard.html';
+  $('#ds_build').hidden=false;$('#ds_build').textContent=r.dashboard?'Rebuild':'Build';$('#ds_build').disabled=DS.busy;
+  $('#ds_open').hidden=!r.dashboard;if(r.dashboard)$('#ds_open').href=url;
+  if(!DS.busy)msg.textContent=DS.why?'Showing '+DS.why+'.':'';
+  const ds=$('#dash_sum');if(ds)ds.textContent=r.dashboard?'Ready: '+r.name:'Building…';
+  if(r.dashboard){
+    let src=url;try{src=(await api('/api/filelink?path='+encodeURIComponent(r.name+'/results/dashboard.html'))).url+'&c='+(r.dashboard_when||0)}catch(e){body.innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
+    body.innerHTML=`<iframe class="dsframe" title="Analytical dashboard of ${esc(r.name)}" sandbox="allow-scripts allow-downloads allow-modals" src="${src}" referrerpolicy="no-referrer"></iframe>`;return}      /* a sandboxed frame sends no cookie: it carries a link signed for this one file */
+  body.innerHTML=`<div class="callout infoc"><b>Building the dashboard of ${esc(r.name)}…</b> It reads this run's results and writes one page (about a minute). Nothing is sent anywhere.</div>`;
+  if(!DS.busy&&!DS.tried.has(r.name)){DS.tried.add(r.name);$('#ds_build').click()}}      /* a finished run without a dashboard gets one, once; a failure is shown and Build retries */
+$('#ds_build').onclick=async()=>{const run=DS.sel;if(!run||DS.busy)return;DS.busy=true;const b=$('#ds_build'),m=$('#ds_msg');b.disabled=true;b.classList.add('wait');m.className='mut';m.textContent='Starting…';
+  let j;try{j=await post('/api/dashboard/build',{run})}catch(e){DS.busy=false;b.disabled=false;b.classList.remove('wait');m.className='err';m.textContent=e.message;return}
+  watchJob(j.id,x=>{const l=String(x.log||'').trim().split('\n').filter(Boolean);m.textContent=l.length?l[l.length-1]:'Building…'},x=>{DS.busy=false;b.classList.remove('wait');
+    if(x.state==='done'){m.className='ok';m.textContent='Built.';DS.tried.delete(run);renderDash()}else{b.disabled=false;m.className='err';m.textContent=(String(x.log||'').split('\n').filter(l=>/ERROR|Error|stopped/.test(l)).pop()||'The dashboard could not be built.')}})};
+/* ---------- Overview: the workflow at a glance; each step opens as its own tab in the workspace ---------- */
+function renderOverview(){const b=$('#ov_body');if(!b||!PIPE.steps.length)return;
+  const iss=issues(),running=S.jobj&&S.jobj.state==='running';let h='',last='';
+  const nOn=PIPE.steps.filter(s=>s.id!=='run'&&applicable(s)&&inMode(s)&&isOn(s)).length;
+  const run=running?`<b>Run in progress.</b> ${esc(S.jobj.step||'')} <button class="sec" id="ov_prog" type="button">Open “In progress”</button>`
+    :S.job?`A run is open in this session. <button class="sec" id="ov_prog" type="button">Open “In progress”</button>`:'No run is in progress.';
+  if(!hasRun())h+=`<div class="card" style="margin-bottom:12px"><b>No run yet.</b> A run starts with its inputs: pathogen, data, and sample sheet and metadata.<p style="margin:8px 0 0"><button id="ov_new" type="button">New run</button></p></div>`;
+  const showCounts=hasRun()||running;
+  h+=`<div class="sh"><h2>Overview</h2><p class="mut">The whole workflow on one page. Open a step to work on it: it opens as a tab beside this one, so you can keep several open and come back. Pages from the left menu, and Git files from the project panel, open as tabs too.</p></div>
+    ${showCounts?`<div class="card" style="margin-bottom:14px"><b>${nOn}</b> step${nOn===1?'':'s'} will run${iss.length?` · <span style="color:var(--bad)">${iss.length} error${iss.length===1?'':'s'} to fix</span>`:S.vf?' · <span style="color:var(--ok)">checks passed</span>':''}<div style="margin-top:6px">${run}</div></div>`:''}`;
+  PIPE.steps.forEach((st,i)=>{
+    if(st.phase!==last){if(last)h+='</div>';last=st.phase;h+=`<h3 style="margin:16px 0 6px;font-size:14px">${esc(phaseTitle(st.phase))}</h3><div class="ovl">`}
+    const state=stepState(st,iss),icon=(state==='ok'||state==='done')?ico('check'):state==='attn'?'!':state==='failed'?'×':String(i+1),open=MT.tabs.some(t=>t.id==='step|'+st.id);
+    h+=`<div class="rowl ovr ${state}"><span class="num">${icon}</span><span style="flex:1;min-width:0"><b>${esc(st.title)}</b>${st.optional&&!isOn(st)?' <span class="mut">(optional, off)</span>':''}<br><small class="mut">${esc(subtitle(st,state,iss))}</small></span><button class="sec" data-ovgo="${st.id}" type="button">${open?'Go to tab':'Open'}</button></div>`});
+  if(last)h+='</div>';
+  b.innerHTML=h;
+  b.querySelectorAll('[data-ovgo]').forEach(x=>x.onclick=()=>gotoStep(x.dataset.ovgo));
+  const p=$('#ov_prog');if(p)p.onclick=()=>{S.showMon=true;showView('pipeline');renderMain()}}
 $('#sb_start').onclick=async()=>{if(S.jobj&&S.jobj.state==='running'){S.showMon=true;S.view='pipeline';showView('pipeline');renderMain();return}
+  if(!hasRun()||S.runState!=='created'){nrOpen(hasRun());return}
   await validateNow();const iss=issues();if(iss.length){toast(iss[0].text);gotoStep(iss[0].step);return}startRun()};
 document.querySelectorAll('#modeseg [data-mode]').forEach(b=>b.onclick=()=>{S.cfg.mode=b.dataset.mode;fixMode();saveDraft();renderSteps();if(S.view==='pipeline'&&!S.showMon)renderMain()});
 
@@ -1487,7 +2025,7 @@ function fieldHtml(p){
   if(p.kind==='multi')inp=msHtml(p,v);
   else if(p.kind==='choice')inp=`<select id="${id}" data-p="${p.id}">${p.choices.map(c=>`<option ${String(v)===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
   else if(p.kind==='int'||p.kind==='float')inp=`<input type="number" id="${id}" data-p="${p.id}" value="${esc(v)}" min="${p.min}" max="${p.max}" step="${p.kind==='int'?1:'any'}"${p.presets?` list="dl_${p.id}"`:''}>${presetList(p)}`;
-  else if(p.kind==='path')inp=`<input type="text" id="${id}" data-p="${p.id}" value="${esc(v)}" placeholder="not set"><button class="sec" type="button" data-b="${p.id}">Browse…</button>${p.id==='context_fasta'?'<button class="sec" type="button" id="ctxfetch">Fetch from NCBI…</button>':''}`;
+  else if(p.kind==='path')inp=`<input type="text" id="${id}" data-p="${p.id}" value="${esc(v)}" placeholder="not set"><button class="sec" type="button" data-b="${p.id}">Browse…</button>${p.id==='context_fasta'?'<button class="sec" type="button" id="ctxfetch">Fetch from NCBI…</button>':''}${p.id==='host_ref'?'<button class="sec" type="button" id="hostfetch" title="Download the human reference genome from NCBI">Download from NCBI…</button>':''}${p.id==='ref_gpc'||p.id==='offtarget'?`<button class="sec" type="button" data-nfetch="${p.id}" title="Fetch this file from NCBI">Fetch from NCBI…</button>`:''}`;
   else inp=`<input type="text" id="${id}" data-p="${p.id}" value="${esc(v)}"${p.presets?` list="dl_${p.id}"`:''} ${p.kind==='text'&&p.pattern?'spellcheck="false" autocomplete="off"':''}>${presetList(p)}`;
   return `<div class="fld${chg?' chg':''}" data-f="${p.id}"><label for="${id}">${esc(p.label)}</label><div class="ctl">${inp}${rst}</div>${p.help||rangeNote(p)?`<div class="h">${esc(p.help||'')}${rangeNote(p)}</div>`:''}</div>`}
 function fieldsHtml(ids,{groups=true}={}){
@@ -1503,6 +2041,8 @@ function fieldsHtml(ids,{groups=true}={}){
 function bindFields(root){
   msBind(root);
   const cf=root.querySelector('#ctxfetch');if(cf)cf.onclick=()=>ctxPanel(cf);
+  const hf=root.querySelector('#hostfetch');if(hf)hf.onclick=()=>hostPanel(hf);
+  root.querySelectorAll('[data-nfetch]').forEach(b=>b.onclick=()=>refPanel(b,b.dataset.nfetch))
   root.querySelectorAll('[data-p]').forEach(el=>{const p=pdef(el.dataset.p);if(p.kind==='multi')return;
     el.onchange=()=>{setParam(p.id,p.kind==='bool'?el.checked:el.value);const chg=p.id in S.cfg.params;el.closest('.fld').classList.toggle('chg',chg);
       saveDraft();renderSteps();const d=el.closest('details.tool');if(d){const n=[...d.querySelectorAll('.fld.chg')].length,s=d.querySelector('summary');let b=s.querySelector('.chgn');
@@ -1530,6 +2070,80 @@ function ctxPanel(btn){const host=btn.closest('.fld');let pnl=host.querySelector
     setParam('context_n',Number(pnl.querySelector('#cf_n').value||50));setParam('context_strategy',pnl.querySelector('#cf_s').value);setParam('context_window',pnl.querySelector('#cf_w').value);setParam('context_since',a);setParam('context_until',b);saveDraft();
     try{const j=await post('/api/start',{kind:'fetch_context',run_name:S.cfg.run_name||'fetch',pathogen:curPath(),metadata:S.cfg.metadata||'',params:buildParams()});
       monitor(j.id,{kind:'refs',title:'Fetching context genomes from NCBI',onDone:jj=>{if(jj.state==='done'&&jj.context){setParam('context_fasta',jj.context);saveDraft();renderMain()}}})}catch(e){toast(e.message)}}}
+
+/* host (human) reference: download it from NCBI, verify it, and fill in the field. Shown inline under the field, with live progress. */
+async function hostPanel(btn){const host=btn.closest('.fld');let pnl=host.querySelector('.fetchpanel');if(pnl){pnl.remove();return}
+  pnl=document.createElement('div');pnl.className='fetchpanel';pnl.innerHTML='<div class="mut">Asking the server…</div>';host.appendChild(pnl);
+  let info;try{info=await api('/api/hostref')}catch(e){pnl.innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
+  pnl.innerHTML=`<b>Download the human reference genome from NCBI</b>
+   <div class="h">Used to find and remove human reads. About 1 GB to download and 3 GB on disk; it takes some minutes. The file is checked against NCBI's own checksum, unpacked, and then this field is filled in. Only a public reference is downloaded; no sample data is sent. Needs internet.</div>
+   <div class="row"><label for="hf_w">Reference</label><select id="hf_w">${info.options.map(o=>`<option value="${esc(o.id)}">${esc(o.label)} · ${esc(o.accession)}${info.have[o.id]?' · already downloaded':''}</option>`).join('')}</select></div>
+   <div class="row"><label for="hf_d">Keep it in</label><input type="text" id="hf_d" value="${esc(info.dest)}" style="flex:1"></div>
+   <div class="row"><button type="button" id="hf_go">Download now</button><button type="button" class="sec" id="hf_x">Close</button><span class="mut" id="hf_r" role="status" aria-live="polite"></span></div>`;
+  const r=pnl.querySelector('#hf_r'),go=pnl.querySelector('#hf_go');
+  pnl.querySelector('#hf_x').onclick=()=>pnl.remove();
+  go.onclick=async()=>{go.disabled=true;go.classList.add('wait');r.className='mut';r.textContent='Starting…';
+    let j;try{j=await post('/api/hostref',{which:pnl.querySelector('#hf_w').value,dest:pnl.querySelector('#hf_d').value.trim()})}catch(e){go.disabled=false;go.classList.remove('wait');r.className='err';r.textContent=e.message;return}
+    const last=t=>(String(t||'').trim().split('\n').filter(Boolean).pop()||'').replace(/^\s+/,'');
+    watchJob(j.id,x=>{r.textContent=last(x.log)||'Working…'},x=>{go.disabled=false;go.classList.remove('wait');
+      const m=String(x.log||'').match(/^HOST_REF=(.+)$/m);
+      if(x.state==='done'&&m){setParam('host_ref',m[1].trim());saveDraft();r.className='ok';r.textContent='Done: the field now points to the downloaded file.';renderSteps();const f=document.querySelector('[data-p="host_ref"]');if(f){f.value=m[1].trim();const fl=f.closest('.fld');if(fl)fl.classList.add('chg')}toast('Human reference ready')}
+      else{r.className='err';r.textContent=(String(x.log||'').split('\n').filter(l=>/ERROR|WARNING|stopped/.test(l)).pop()||'The download did not finish.').replace(/^(ERROR|WARNING):\s*/,'')}})}}
+
+/* reference protein (ref_gpc) and off-target genomes (offtarget): fetched from NCBI by a background job; the field is filled in when it finishes */
+async function refPanel(btn,field){const host=btn.closest('.fld');let pnl=host.querySelector('.fetchpanel');if(pnl){pnl.remove();return}
+  const what=field==='ref_gpc'?'protein':'offtarget';
+  pnl=document.createElement('div');pnl.className='fetchpanel';pnl.innerHTML='<div class="mut">Asking the server…</div>';host.appendChild(pnl);
+  let info;try{info=await api('/api/fetchref?pathogen='+encodeURIComponent(curPath()))}catch(e){pnl.innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
+  pnl.innerHTML=what==='protein'
+   ?`<b>Fetch the reference protein from NCBI</b>
+     <div class="h">${info.antigen.product?`The gene of interest for ${esc(info.pathogen)} is the ${esc(info.antigen.product)}. Left blank, GenoSuv reads the protein products of the genome record ${esc(info.antigen.from)} at NCBI and takes the matching one; the result says whether it is identical to the protein GenoSuv already carries.`:`${esc(info.pathogen)} has no gene of interest in its profile: give a protein accession.`} Or enter an accession yourself (a protein such as NP_694870.1, or a genome record to read it from). Needs internet.</div>
+     <div class="row"><label for="rf_a">Accession (optional)</label><input type="text" id="rf_a" placeholder="NP_694870.1" style="max-width:220px" spellcheck="false" autocomplete="off"></div>`
+   :`<b>Fetch genomes of other organisms from NCBI (off-target)</b>
+     <div class="h">RefSeq genomes of the organisms below are fetched into one FASTA, so the assay check can test whether your primers and probes also match something that is not the target. The list is a suggestion of common look-alikes, not a validated panel: edit it to suit your assay. One name per line. Needs internet.</div>
+     <div class="row" style="align-items:flex-start"><label for="rf_o">Organisms</label><textarea id="rf_o" rows="7" style="flex:1;min-width:260px" spellcheck="false">${esc(info.organisms.join('\n'))}</textarea></div>`;
+  pnl.insertAdjacentHTML('beforeend',`<div class="row"><label for="rf_d">Keep it in</label><input type="text" id="rf_d" value="${esc(info.dest)}" style="flex:1"></div>
+   <div class="row"><button type="button" id="rf_go">Fetch now</button><button type="button" class="sec" id="rf_x">Close</button><span class="mut" id="rf_r" role="status" aria-live="polite"></span></div>`);
+  const r=pnl.querySelector('#rf_r'),go=pnl.querySelector('#rf_go');
+  pnl.querySelector('#rf_x').onclick=()=>pnl.remove();
+  go.onclick=async()=>{go.disabled=true;go.classList.add('wait');r.className='mut';r.textContent='Starting…';
+    const body={what,dest:pnl.querySelector('#rf_d').value.trim()};
+    if(what==='protein'){body.accession=pnl.querySelector('#rf_a').value.trim();body.pathogen=curPath()}else body.organisms=pnl.querySelector('#rf_o').value;
+    let j;try{j=await post('/api/fetchref',body)}catch(e){go.disabled=false;go.classList.remove('wait');r.className='err';r.textContent=e.message;return}
+    watchJob(j.id,x=>{const l=String(x.log||'').trim().split('\n').filter(Boolean);r.textContent=l.length?l[l.length-1]:'Working…'},x=>{go.disabled=false;go.classList.remove('wait');
+      const log=String(x.log||''),m=log.match(/^FETCHED_FILE=(.+)$/m);
+      if(x.state==='done'&&m){setParam(field,m[1].trim());saveDraft();renderSteps();const f=$('#f_'+field);if(f){f.value=m[1].trim();const fl=f.closest('.fld');if(fl)fl.classList.add('chg')}
+        const note=(log.match(/^NOTE: (.+)$/m)||log.match(/^WARNING: (.+)$/m)||[])[1];r.className='ok';r.textContent='Done: the field now points to the fetched file.'+(note?' '+note:'');toast('Fetched from NCBI')}
+      else{r.className='err';r.textContent=(log.split('\n').filter(l=>/^ERROR|WARNING|stopped/.test(l)).pop()||'The fetch did not finish.').replace(/^(ERROR|WARNING):\s*/,'')}})}}
+
+/* ---------- long notes become an info icon: the first short sentence stays, the full text is a hover / focus / tap tooltip ----------
+   Applies to explanatory notes (class mut or h) longer than NOTE_MIN characters, wherever they are drawn (also those built later). It leaves alone:
+   errors, warnings and validation messages (callouts, .fmsg), the security footnote, and any note that holds a link, button, field, list or table. */
+const NOTE_MIN=170;
+const NOTE_SKIP='.callout,.fmsg,.fm,.footnote,.err,#ntip,#stale,#wsbanner,dialog,.ninfo-host,[data-nofold]';      /* alerts and banners always stay in full */
+function noteLead(t){const m=t.match(/^(.{12,120}?[.!?])(\s|$)/);return m?m[1]:''}
+function foldNotes(root){(root||document).querySelectorAll('.mut,.h').forEach(el=>{
+  if(el.dataset.folded||el.closest(NOTE_SKIP)||el.querySelector('a,button,input,select,textarea,ul,ol,table,details,dialog,.ninfo'))return;
+  const full=(el.textContent||'').replace(/\s+/g,' ').trim();if(full.length<=NOTE_MIN)return;
+  el.dataset.folded='1';el.classList.add('ninfo-host');
+  const lead=noteLead(full),b=document.createElement('button');b.type='button';b.className='ninfo';b.textContent='ⓘ';b.dataset.tip=full;
+  b.setAttribute('aria-label','More information'+(lead?': '+lead:''));
+  el.textContent=lead;if(lead)el.appendChild(document.createTextNode(' '));el.appendChild(b)})}
+const NT=(()=>{const t=document.createElement('div');t.id='ntip';t.setAttribute('role','tooltip');t.hidden=true;document.body.appendChild(t);return t})();
+let ntFor=null,ntPinned=false;
+function ntShow(b,pin){ntFor=b;ntPinned=!!pin;NT.textContent=b.dataset.tip;NT.hidden=false;b.setAttribute('aria-describedby','ntip');
+  const r=b.getBoundingClientRect(),w=Math.min(440,innerWidth-24);NT.style.width=w+'px';
+  const left=Math.max(12,Math.min(r.left-8,innerWidth-w-12));NT.style.left=left+'px';
+  const h=NT.offsetHeight;let top=r.bottom+8;if(top+h>innerHeight-12&&r.top-h-8>12)top=r.top-h-8;NT.style.top=Math.max(8,top)+'px'}
+function ntHide(){if(ntFor)ntFor.removeAttribute('aria-describedby');NT.hidden=true;ntFor=null;ntPinned=false}
+document.addEventListener('mouseover',e=>{const b=e.target.closest&&e.target.closest('[data-tip]');if(b&&!ntPinned)ntShow(b,false)});
+document.addEventListener('mouseout',e=>{const b=e.target.closest&&e.target.closest('[data-tip]');if(b&&!ntPinned&&!b.contains(e.relatedTarget))ntHide()});
+document.addEventListener('focusin',e=>{const b=e.target.closest&&e.target.closest('[data-tip]');if(b)ntShow(b,false)});
+document.addEventListener('focusout',e=>{if(e.target.closest&&e.target.closest('[data-tip]')&&!ntPinned)ntHide()});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.ninfo,.hdot[data-tip]');if(b){e.preventDefault();ntFor===b&&ntPinned?ntHide():ntShow(b,true);return}if(ntPinned&&!e.target.closest('#ntip'))ntHide()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!NT.hidden){ntHide()}});
+addEventListener('scroll',()=>{if(!NT.hidden&&!ntPinned)ntHide()},true);
+{let q=0;const run=()=>{q=0;foldNotes(document)};new MutationObserver(()=>{if(!q)q=requestAnimationFrame(run)}).observe(document.body,{childList:true,subtree:true});foldNotes(document)}
 
 /* ---------- validation: ask the server, show the findings where they can be fixed ---------- */
 const LEVEL_CLASS={error:'badc',warning:'warnc',info:'infoc'};
@@ -1579,16 +2193,18 @@ function renderStep(){
   let note='';
   if(!app)note=callout(pathOk(st)?`<b>This step is not used for ${esc(KIND_LABEL[k]||'this data')}.</b>The pipeline skips it automatically.`:`<b>This step is not available for ${esc(profile().name)}.</b>It is specific to another pathogen, so the pipeline skips it.`);
   else if(!inm)note=callout(`<b>This step is not part of “${esc(modeName())}”.</b>Change the run mode in the left panel to include it.`);
-  const editable=app&&inm&&(!st.optional||on);
+  const editable=app&&inm&&(!st.optional||on||fixedIn);
   let left='<div class="fnd" id="stepfind">'+findingsHtml(st.id)+'</div>';
-  if(st.widget==='pathogen')left+=wPathogenHtml();
+  const fixedIn=['pathogen','data','sheet'].includes(st.widget)&&!NR.open;      /* outside the pop-up the three input steps show what the run was created with */
+  if(fixedIn)left+=lockedHtml(st);
+  else if(st.widget==='pathogen')left+=wPathogenHtml();
   else if(st.widget==='data')left+=wDataHtml();
   else if(st.widget==='sheet')left+=wSheetHtml();
   else if(st.widget==='demux')left+=wDemuxHtml();
   else if(st.widget==='refs')left+=wRefsHtml();
   else if(st.widget==='review')left+=wReviewHtml();
   const skip=st.widget==='pathogen'?['pathogen','variant']:st.widget==='demux'?['demux_method','mismatches','i2','lanes','pilot_tiles','workers','compare_deep','pipeline_fastq','bs_confirm','bs_experiment_name','bs_cli','bs_use_run_sheet','bs_replace_partial','bs_download','bs_subset_n','bs_tiles','bs_poll_seconds']:[];
-  const ids=st.params.filter(p=>!skip.includes(p));
+  const ids=fixedIn?[]:st.params.filter(p=>!skip.includes(p));
   if(ids.length)left+=(st.widget&&st.widget!=='review'?'<div class="grp">Settings</div>':'')+fieldsHtml(ids);
   if(!left)left=`<p class="mut" style="margin:0">${st.optional?'':'Nothing to set here: this step has no settings. '}It runs automatically with the settings of the steps around it.</p>`;
   const about=`<aside class="card about"><div class="cap">What it does</div><p class="does">${esc(st.does)}</p><div class="cap">What it needs</div><ul>${st.needs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="cap">What you get</div><ul>${st.makes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></aside>`;
@@ -1598,7 +2214,7 @@ function renderStep(){
   $('#stepbody').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>gotoStep(b.dataset.go));
   const bs=$('#bigsw');if(bs)bs.onchange=()=>{setOn(st,bs.checked);saveDraft();renderMain()};
   bindFields($('#stepbody'));
-  if(st.widget==='pathogen')bindPathogen();else if(st.widget==='data')bindData();else if(st.widget==='sheet')bindSheet();else if(st.widget==='demux')bindDemux();else if(st.widget==='refs')bindRefs();else if(st.widget==='review')bindReview()}
+  if(fixedIn){}else if(st.widget==='pathogen')bindPathogen();else if(st.widget==='data')bindData();else if(st.widget==='sheet')bindSheet();else if(st.widget==='demux')bindDemux();else if(st.widget==='refs')bindRefs();else if(st.widget==='review')bindReview()}
 
 /* ---------- Data ---------- */
 function wDataHtml(){const t=S.cfg.input_type||'auto';
@@ -1606,7 +2222,14 @@ function wDataHtml(){const t=S.cfg.input_type||'auto';
    <div class="h">A sequencing run folder (BCL), a folder of FASTQ reads (paired or single-end, .gz or not, any file naming), or FASTA genomes (one file per genome, or many in one file). GenoSuv recognises which it is.</div></div>
    <div class="fld" data-f="input_type"><label for="itype">Data type</label><select id="itype">${[['auto','Detect automatically'],['bcl','Sequencing run (BCL)'],['fastq','FASTQ reads'],['fasta','FASTA genomes'],['alignment','A ready alignment (start at the tree)'],['tree','A ready tree (start at the tree analyses)']].map(([v,l])=>`<option value="${v}" ${t===v?'selected':''}>${l}</option>`).join('')}</select></div>
    <div id="det"></div>
-   <details class="more" id="facc" ${(S.cfg.input_path||S.cfg.run_dir)?'':'open'}><summary>No data yet? Fetch an isolate by accession</summary>
+   <details class="more" id="facc" ${(S.cfg.input_path||S.cfg.run_dir)?'':'open'}><summary>No data yet? Find a public isolate, or fetch one by its accession</summary>
+    <div class="fld"><label>Find an isolate <span class="mut">(you do not need to know an accession)</span></label>
+     <div class="ctl"><select id="fs_kind" aria-label="What to find"><option value="genome">A genome sequence</option><option value="reads">Sequencing reads (to run the pipeline on)</option></select>
+      <input type="text" id="fs_country" list="fs_countries" placeholder="Country (optional)" aria-label="Country" style="max-width:190px"><datalist id="fs_countries">${['Nigeria','Ghana','Benin','Togo','Sierra Leone','Liberia','Guinea','Mali','Senegal','Cameroon','Kenya','Uganda','Tanzania','South Africa','Ethiopia','Democratic Republic of the Congo','Brazil','India','China','Thailand','USA','United Kingdom'].map(c=>`<option value="${c}">`).join('')}</datalist>
+      <input type="text" id="fs_from" placeholder="From year" aria-label="From year" inputmode="numeric" style="max-width:90px"><input type="text" id="fs_to" placeholder="To year" aria-label="To year" inputmode="numeric" style="max-width:90px">
+      <button class="sec" id="fs_go" type="button">Find</button></div>
+     <div class="h">Searches the public archives for <b>${esc(profile().name)}</b>, the pathogen chosen on the Pathogen step. Pick one from the list: its accession is filled in for you.</div>
+     <div id="fs_res" style="margin-top:6px"></div></div>
     <div class="fld"><label for="fa">Accession(s)</label><div class="ctl"><input type="text" id="fa" placeholder="MZ021680.1  or  SRR1234567" aria-label="Accessions" style="min-width:260px"><button class="sec" id="fal" type="button">Look up</button></div>
     <div id="fapv"></div><div class="ctl"><select id="fap" aria-label="Read pairs to keep" style="display:none"></select><button class="sec" id="fab" type="button">Fetch</button></div>
     <div class="h">A GenBank genome (MZ123456.1) or a public Illumina sequencing run (SRR, ERR or DRR); several can be given, but genomes and reads separately. It is downloaded from NCBI / ENA with what the submitter recorded (date, place), and then used as your data. Needs internet; the choice of pathogen above is checked against the record.</div></div>
@@ -1614,6 +2237,14 @@ function wDataHtml(){const t=S.cfg.input_type||'auto';
     <div class="h">Published genomes of the same pathogen, chosen near your samples in time and place, so the tree shows where your isolate sits among them. They are shown in the tree but never counted as your samples. Needs internet.</div></div>
    </details>`}
 function bindData(){
+  $('#fs_go').onclick=async()=>{const box=$('#fs_res'),k=$('#fs_kind').value,c=$('#fs_country').value.trim(),a=$('#fs_from').value.trim(),b=$('#fs_to').value.trim();
+    if((a&&!/^\d{4}$/.test(a))||(b&&!/^\d{4}$/.test(b)))return toast('Years have four digits, for example 2021');
+    box.innerHTML='<span class="mut">Searching the archive…</span>';
+    try{const j=await api('/api/fetch/search?pathogen='+encodeURIComponent(curPath())+'&kind='+k+'&country='+encodeURIComponent(c)+'&since='+a+'&until='+b);
+      box.innerHTML=`<div class="mut" style="margin-bottom:4px">${esc(j.note)}</div>`+j.rows.map((r,i)=>`<div class="fl" data-fsr="${i}" style="cursor:pointer" title="Use this one"><code>${esc(r.accession)}</code><span style="flex:1">${esc(r.country||'place not recorded')}${r.place?', '+esc(r.place):''} · ${esc(r.date||'date not recorded')}<br><span class="mut">${esc(r.detail)}${r.strain?' · '+esc(r.strain):''}</span></span><button class="sec" type="button">Use</button></div>`).join('');
+      box.querySelectorAll('[data-fsr]').forEach(el=>el.onclick=()=>{const r=j.rows[+el.dataset.fsr];$('#fa').value=r.accession;box.querySelectorAll('[data-fsr]').forEach(x=>x.style.background='');el.style.background='rgba(91,155,213,.18)';$('#fal').click()})
+    }catch(e){box.innerHTML=`<div class="callout warnc"><span class="lg-err">${esc(e.message)}</span></div>`}};
+  $('#fs_country').onkeydown=e=>{if(e.key==='Enter')$('#fs_go').click()};
   $('#fal').onclick=async()=>{const a=$('#fa').value.trim().split(/[\s,;]+/)[0];if(!a)return toast('Type an accession first');const pv=$('#fapv');pv.innerHTML='<span class="mut">Looking it up…</span>';
     try{const j=await api('/api/fetch/preview?acc='+encodeURIComponent(a)+'&pathogen='+encodeURIComponent(curPath()));
       const sel=$('#fap');sel.style.display='none';sel.innerHTML='';
@@ -1668,7 +2299,7 @@ function wSheetHtml(){const k=dataKind();
   if(!k)return callout('<b>Choose your data first.</b>The files this step needs depend on the kind of data.','warnc')+'';
   if(k==='bcl')return `<div class="fld" data-f="samplesheet"><label for="ss">SampleSheet (.csv)</label><div class="ctl"><input type="text" id="ss" value="${esc(S.cfg.samplesheet)}"><button class="sec" id="bss" type="button">Browse…</button></div><div class="h">The Illumina sample sheet for this run. If it has errors (for example 151 cycles on a 145-cycle run) a repaired copy is made; the original is never changed.</div></div>
     <div class="fld" data-f="metadata"><label for="md">Metadata workbook (.xlsx)</label><div class="ctl"><input type="text" id="md" value="${esc(S.cfg.metadata)}"><button class="sec" id="bmd" type="button">Browse…</button></div><div class="h">One row per sample: place, dates, Ct values, outcome. Sample IDs are matched to the sheet.</div></div>
-    <div style="margin:4px 0 14px"><button class="sec" id="chk" type="button">Check these files now</button> <span class="mut">Takes seconds; no reads are touched.</span></div>`;
+    <div style="margin:4px 0 14px"><button class="sec" id="chk" type="button">Check these files now</button> <span id="chkmsg" class="mut" role="status" aria-live="polite">Takes seconds; no reads are touched.</span></div>`;
   return `<div class="fld" data-f="metadata"><label for="md">Sample information table <span class="mut">(optional: .xlsx, .csv or .tsv)</span></label><div class="ctl"><input type="text" id="md" value="${esc(S.cfg.metadata)}" placeholder="not needed: only sample names are required"><button class="sec" id="bmd" type="button">Browse…</button></div>
     <div class="h">Adds place, date, age, sex, Ct and outcome to the report. Without it the analysis still runs; those tables are left out.</div></div><div id="mapw"></div>`}
 function bindSheet(){
@@ -1677,8 +2308,15 @@ function bindSheet(){
   const root=S.cfg.run_dir||S.cfg.input_path||'';
   const b1=$('#bss');if(b1)b1.onclick=()=>pick('Choose the SampleSheet','file',root,p=>{S.cfg.samplesheet=p;saveDraft();renderMain()});
   const b2=$('#bmd');if(b2)b2.onclick=()=>pick('Choose the metadata file','file',root,p=>{S.cfg.metadata=p;saveDraft();renderMain()});
-  const c=$('#chk');if(c)c.onclick=async()=>{if(!S.cfg.samplesheet||!S.cfg.metadata)return toast('Choose both files first');
-    try{const j=await post('/api/start',{...S.cfg,kind:'prepare',mode:'check',run_name:S.cfg.run_name||'check'});monitor(j.id,{kind:'check',title:'Checking your files'})}catch(e){toast(e.message)}};
+  const c=$('#chk');if(c)c.onclick=async()=>{const msg=$('#chkmsg');
+    const say=(t,cls)=>{if(msg){msg.className=cls||'mut';msg.textContent=t}};
+    if(!S.cfg.samplesheet||!S.cfg.metadata){say('Choose both files first.','err');toast('Choose both files first');return}
+    if(c.classList.contains('wait'))return;                      /* a second click while it is starting does nothing */
+    c.classList.add('wait');c.disabled=true;const label=c.textContent;c.textContent='Checking…';say('Starting the check…');
+    try{const j=await post('/api/start',{...S.cfg,kind:'prepare',mode:'check',run_name:S.cfg.run_name||'check'});
+      say('Started: opening the progress view.');monitor(j.id,{kind:'check',title:'Checking your files'})}
+    catch(e){say(e.message||'The check could not start.','err');toast(e.message)}
+    finally{c.classList.remove('wait');c.disabled=false;c.textContent=label}};
   if(dataKind()!=='bcl')mapUi()}
 async function mapUi(){const w=$('#mapw'),p=(S.cfg.metadata||'').trim();if(!w)return;if(!p){w.innerHTML='';S.cfg.metadata_map={};return}
   w.innerHTML='<div class="mut">Reading the table…</div>';
@@ -1818,32 +2456,52 @@ async function runKind(kind){try{const j=await post('/api/start',{kind,run_name:
 
 /* ---------- starting, watching and resuming runs ---------- */
 function buildParams(){const P={...S.cfg.params};
-  PIPE.steps.filter(s=>s.optional&&s.gate.kind==='path'&&!isOn(s)).forEach(s=>gateIds(s).forEach(id=>{P[id]=''}));
+  PIPE.steps.filter(s=>s.optional&&s.gate.kind==='path'&&!isOn(s)).forEach(s=>gateIds(s).forEach(id=>{const d=pdef(id);P[id]=d&&d.kind==='bool'?false:''}));      /* a switch (run_antigen, nextclade_auto) is turned off, not blanked: a blank is not on or off */
   PIPE.steps.filter(s=>s.optional&&s.gate.kind==='bool'&&!isOn(s)).forEach(s=>{P[s.gate.param]=false});return P}
 async function startRun(){
+  if(!hasRun()||S.runState!=='created'){nrOpen(hasRun());return}      /* a run is started from its created self; another run starts with the pop-up */
+  if(S._starting)return;S._starting=true;const b=$('#sb_start');if(b){b.disabled=true;b.classList.add('wait')}
+  const release=()=>setTimeout(()=>{S._starting=false;const x=$('#sb_start');if(x){x.disabled=false;x.classList.remove('wait')}},1500);      /* a second click while it starts is ignored */
   const kind={check:'prepare',pilot:'all',full:'all'}[S.cfg.mode];
-  try{const j=await post('/api/start',{...S.cfg,params:buildParams(),kind});S.runName=j.run;
+  try{const j=await post('/api/start',{...S.cfg,params:buildParams(),kind,use_run:S.runName});S.runState='running';setCurrentStudy(j.run,true);
+    if(j.duplicate)toast('That run was already started: showing it.');
     monitor(j.id,{kind:'run',title:S.cfg.mode==='check'?'Checking your files':S.cfg.mode==='pilot'?'Quick test':'Full run'})}
   catch(e){if(e.findings){S.vf=e.findings;renderSteps();const iss=issues();toast(e.message);if(iss.length)gotoStep(iss[0].step);else paintValidation()}
-    else{toast(e.message);const m=$('#rv_msg');if(m)m.innerHTML='<span class="err">'+esc(e.message)+'</span>'}}}
+    else{toast(e.message);const m=$('#rv_msg');if(m)m.innerHTML='<span class="err">'+esc(e.message)+'</span>'}}
+  finally{release()}}
 async function resumeRun(name,fresh){
-  try{const j=await post('/api/start',{resume:name,fresh});S.runName=j.run;S.view='pipeline';monitor(j.id,{kind:'resume',title:'Resuming '+name})}catch(e){toast(e.message)}}
+  try{const j=await post('/api/start',{resume:name,fresh});setCurrentStudy(j.run,true);S.view='pipeline';monitor(j.id,{kind:'resume',title:'Resuming '+name})}catch(e){toast(e.message)}}
 function monitor(id,opts={}){S.job=id;S.jobj=null;S.mon=opts;S.showMon=true;S.live=null;S.view='pipeline';
   S.pollFails=0;S.pollMsg='';S.lastSig='';S.lastAdvance=Date.now();S.clockOffset=null;
   clearInterval(S.timer);S.timer=setInterval(pollJob,1500);
   clearInterval(S.clock);S.clock=setInterval(tickClock,1000);      /* the clock is independent of the poll */
-  showView('pipeline');renderMonitor();pollJob();scrollTo({top:0})}
+  showView('pipeline');renderMonitor();pollJob();mainTop()}
+/* Which workflow step is running or done comes from the pipeline's own tasks (j.tasks, counted per process), mapped to steps through each step's `procs`.
+   A step runs while one of its tasks is unfinished, is done when all it submitted are finished, and failed when a task failed. Nothing is guessed from the
+   job's text for the pipeline phase, so two steps are never shown running because they happen to belong to the same stage. */
+function stepTasks(st,tasks){let sub=0,pending=0,done=0,failed=0,cached=0;
+  (st.procs||[]).forEach(p=>{const t=tasks&&tasks[p];if(t){sub+=t.submitted;pending+=t.pending;done+=t.done;failed+=t.failed;cached+=t.cached}});
+  return {sub,pending,done,failed,cached,seen:sub+cached>0}}
 function liveStates(j){const m={};if(!S.mon||!['run','resume'].includes(S.mon.kind))return m;
   const t=(j.step||'').toLowerCase(),act=PIPE.steps.filter(s=>s.id!=='run'&&applicable(s)&&inMode(s)&&isOn(s));
   if(/sample ?sheet|metadata|check|stage/.test(t)){m.data='done';m.sheet='running'}
   else if(/split|demultiplex|basespace|compare/.test(t)){m.data='done';m.sheet='done';m.demux='running'}
-  else if(/pipeline|nextflow/.test(t)){m.data='done';m.sheet='done';m.demux='done';act.forEach(s=>{if(!['data','sheet','demux'].includes(s.id))m[s.id]='running'})}
+  else if(/pipeline|nextflow/.test(t)){
+    m.data='done';m.sheet='done';if(applicable(stepById('demux')))m.demux='done';
+    const tk=j.tasks||{};
+    act.forEach(s=>{if(['data','sheet','demux'].includes(s.id)||!(s.procs||[]).length)return;
+      const a=stepTasks(s,tk);
+      if(a.failed>0)m[s.id]='failed';
+      else if(a.pending>0)m[s.id]='running';
+      else if(a.seen)m[s.id]='done'})}
   return m}
 function finalStates(j){const m={};if(!S.mon||!['run','resume'].includes(S.mon.kind))return m;
-  /* the job's last step says where it stopped: that step failed, the ones before it finished */
+  /* when the job has ended: a step that finished its tasks is done, one with a failed task failed, and one still mid-task when the job stopped is where it stopped */
   const cur=liveStates(j);
   PIPE.steps.filter(s=>s.id!=='run'&&applicable(s)&&inMode(s)&&isOn(s)).forEach(s=>{const c=cur[s.id];
-    if(j.state==='done')m[s.id]='done';else if(c==='running')m[s.id]='failed';else if(c==='done')m[s.id]='done'});return m}
+    if(c==='failed')m[s.id]='failed';
+    else if(c==='running')m[s.id]=j.state==='done'?'done':'failed';
+    else if(c==='done')m[s.id]='done'});return m}
 /* The clock ticks here, not on the server's answer. It used to show whatever elapsed figure
    the last successful poll carried, so one failed request froze it - and a server restart
    (which forgets the job) froze it for ever, leaving "In progress" at the last percentage
@@ -1904,7 +2562,7 @@ function renderMonitor(){
    ${j.from_saved_state?`<div class="mut" style="color:var(--warn)">${esc(j.note||'')}</div>`:''}
    <div class="mut" style="margin-top:4px">${j.steps?`Step ${j.step_no} of ${j.steps}: `:''}${esc(j.step||'')}</div>
    ${pct!==null?`<div class="bar"><i style="width:${pct}%"></i></div><div class="mut">${pct}%${j.progress.stage?' · '+esc(j.progress.stage)+(j.progress.note?' '+esc(j.progress.note):''):' of clusters processed'}</div>`:`<div class="bar"><i style="width:${j.state==='done'?100:8}%"></i></div>`}
-   <pre id="mlog">${esc(j.log)}</pre>
+   <pre id="mlog">${logHtml(j.log)}</pre>
    <div class="acts">${run?'<button class="sec warn2" id="mcancel" type="button">Cancel</button>':''}
    ${!run&&j.run?`<button id="mrep" type="button">View run report</button><button class="sec" id="mrev" type="button">Show folder in file manager</button><a href="/files/${encodeURIComponent(j.run)}/" target="_blank">Browse files</a>${j.report?`<a href="/files/${encodeURIComponent(j.run)}/${j.report}" target="_blank">Open the report</a>`:''}`:''}
    ${!run&&j.state==='done'&&opts.kind==='check'?'<button id="mnext" type="button">Continue: set up the run</button>':''}
@@ -1931,7 +2589,8 @@ async function initPipeline(){
   PIPE.steps.forEach(s=>{if(s.optional&&!(s.id in S.on))S.on[s.id]=undefined});S.on=Object.fromEntries(Object.entries(S.on).filter(([k,v])=>v!==undefined));
   loadDraft();
   const known=new Set(S.schema.map(p=>p.id));Object.keys(S.cfg.params).forEach(k=>{if(!known.has(k))delete S.cfg.params[k]});
-  fixMode();showView('pipeline');renderMain();queueValidate(50);
+  if(S.runName)await restoreRunInputs(S.runName,true);
+  fixMode();showView('overview');renderMain();queueValidate(50);
   if((S.cfg.input_path||S.cfg.run_dir)&&!S.det){const p=S.cfg.input_path||S.cfg.run_dir,t=S.cfg.input_type||'auto';
     try{S.det=await api('/api/inputs/detect?path='+encodeURIComponent(p)+'&type='+encodeURIComponent(t));if(S.det.kind==='bcl'||t==='bcl'){try{S.run=await api('/api/detect?path='+encodeURIComponent(p))}catch(e){}}
       fixMode();renderMain()}catch(e){}}}
@@ -1976,7 +2635,8 @@ async function showReport(path){
   const url='/files/'+encodeURIComponent(RPT.run)+'/'+path.split('/').map(encodeURIComponent).join('/');
   $('#rp_tb').innerHTML=`<b>${esc(r.title)}</b><a href="${url}" target="_blank" rel="noopener">Open in new tab</a><a href="${url}" download="${esc(path.split('/').pop())}">Download</a>`;
   const d=$('#rp_doc');
-  if(r.kind==='html'){d.innerHTML=`<iframe title="${esc(r.title)}" sandbox="allow-same-origin" src="${url}"></iframe>`;return}
+  if(r.kind==='html'){let src=url;if(r.interactive){try{src=(await api('/api/filelink?path='+encodeURIComponent(RPT.run+'/'+path))).url}catch(e){d.innerHTML='<div class="err" style="padding:14px">'+esc(e.message)+'</div>';return}}
+    d.innerHTML=`<iframe title="${esc(r.title)}" sandbox="${r.interactive?'allow-scripts allow-downloads allow-modals':'allow-same-origin'}" src="${src}"></iframe>`;return}      /* the dashboard runs its own scripts, isolated from this page */
   d.innerHTML='<div class="mut" style="padding:14px">Loading…</div>';
   try{const x=await fetch(url,{headers:{Range:'bytes=0-1048575'}});const txt=await x.text();if(RPT.sel!==path)return;
     const cut=r.bytes>1048576?`<div class="mut" style="padding:8px 12px">Showing the first ${kb(1048576)} of ${kb(r.bytes)}. Download for the whole file.</div>`:'';
@@ -1988,5 +2648,4 @@ $('#rp_run').onchange=e=>{RPT.run=e.target.value;RPT.sel='';loadReportList()};
 $('#rp_exp').onclick=e=>{const w=$('#rp').classList.toggle('wide');e.currentTarget.setAttribute('aria-pressed',String(w));e.currentTarget.textContent=w?'Shrink':'Expand'};
 $('#rp_tl').onclick=e=>{const hide=$('#rp').classList.toggle('nolist');e.currentTarget.setAttribute('aria-pressed',String(!hide))};
 setInterval(()=>{if(document.hidden)return;if(rpOpen())loadReportList(RPT.sel);else rpBadge()},15000);setTimeout(rpBadge,1500);
-</script>
-<!--GENOSUV_HELP--></body></html>
+</script></body></html>

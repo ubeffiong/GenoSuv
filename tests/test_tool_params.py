@@ -109,3 +109,15 @@ def test_inconsistent_combinations_are_reported_before_the_run():
     out = setupcheck._Findings()
     setupcheck._tool_settings({}, wizard.validate_params({}, None), "fastq", "pilot", out)
     assert out.items == []                                                  # the defaults raise nothing
+
+
+def test_a_blank_switch_is_off_and_a_page_with_every_optional_step_off_sends_settings_that_validate():
+    """The page used to blank the on/off switches of steps that were off (run_antigen, nextclade_auto), which the server refused: 'must be on or off',
+    so a quick test would not start. A blank switch now means off, and the page turns switches off instead of blanking them."""
+    from genosuv import wizard
+    P = wizard.validate_params({"run_antigen": "", "nextclade_auto": "", "run_treetime": None, "ref_gpc": "", "nextclade_s": "", "nextclade_l": "", "assays": ""})
+    assert P["run_antigen"] is False and P["nextclade_auto"] is False and P["run_treetime"] is False
+    with pytest.raises(ValueError, match="on or off"):
+        wizard.validate_params({"run_antigen": "maybe"})
+    page = (Path(wizard.__file__).parent / "data" / "wizard.html").read_text(encoding="utf-8")
+    assert "d&&d.kind==='bool'?false:''" in page

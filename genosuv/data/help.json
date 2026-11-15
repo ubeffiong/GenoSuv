@@ -15,9 +15,9 @@
    "summary": "GenoSuv turns a sequencing run (or FASTQ reads, or finished genomes) into genome quality, lineages, trees and reports, all on this computer.",
    "whatYouDo": [
     "Pick or check your working folder (top bar).",
-    "Walk down the Pipeline list on the left: each step has a short explanation and its settings.",
-    "Choose how much to run, then press Review & start.",
-    "Watch progress in the console at the bottom; open results under Runs & results."
+    "Press New run and answer three things in the pop-up: the pathogen, the data, and the sample sheet and metadata. The run is created when you finish.",
+    "Carry on down the Pipeline list on the left: each step has a short explanation and its settings. The three answers are fixed for that run.",
+    "Press Start when ready, and watch progress in the left panel and the console. Results appear under Runs & results and in the Dashboard tab."
    ],
    "whatYouGet": "A run folder with numbered result folders, a run report and, by default, a one-page dashboard.",
    "needs": [
@@ -188,21 +188,27 @@
    "title": "Runs and results",
    "summary": "Lists your runs, lets you resume ones that stopped, and browse the working folder.",
    "whatYouDo": [
-    "Open a run to see its report or its files.",
+    "Press New run to set up a new run in a pop-up.",
+    "Click a run to make it the current study.",
+    "Open a run's outputs, reports or dashboard from the icons on its row.",
     "Under Needs attention, press Resume to continue a run that stopped.",
-    "Open 'Browse the working folder' to look at files and folders."
+    "Use Tidy up to remove older runs that repeat a newer one."
    ],
    "whatYouGet": "The state of every run and links to reports and result files.",
    "needs": [
     "A working folder that is available"
    ],
    "watchOutFor": [
-    "Deleting a run moves it to a trash folder and asks you to type its name."
+    "Deleting a run removes its folder for good: it does not go to a trash folder. You are shown what is inside and asked to type the run's name.",
+    "Clicking a run makes it the current study; the Study folder, Run tab, Dashboard and Git panel follow it. Nothing is moved on disk.",
+    "Tidy up only suggests older runs that repeat a newer one; you choose, and runs with results or reads are not ticked."
    ],
    "relatedIds": [
     "page.runs.resume",
     "page.report",
-    "dlg.reports"
+    "dlg.reports",
+    "dlg.newrun",
+    "page.dashboard"
    ],
    "learnMore": ""
   },
@@ -608,6 +614,30 @@
    "learnMore": ""
   },
   {
+   "id": "page.dashboard",
+   "group": "Pages",
+   "title": "Dashboard tab",
+   "summary": "The analytics of a finished run on one page: lineage and diversity, coverage, negatives, assays, evolution, outcomes and phylodynamics.",
+   "whatYouDo": [
+    "It opens on the current study when that run has results; otherwise on the latest finished run.",
+    "Pick another run from the list if you want it.",
+    "If a finished run has no dashboard yet, it is built for you; Build or Rebuild does it again.",
+    "Use the ? beside each panel for what it shows, how it was computed and how to read it."
+   ],
+   "whatYouGet": "One self-contained page. Small groups are pooled and rows use anonymous labels; the key to the labels stays in the lab.",
+   "needs": [
+    "A run with results"
+   ],
+   "watchOutFor": [
+    "The page runs its own scripts in an isolated frame with no network and no access to the rest of the app."
+   ],
+   "relatedIds": [
+    "report.dashboard",
+    "page.runs"
+   ],
+   "learnMore": ""
+  },
+  {
    "id": "dlg.workingfolder",
    "group": "Windows and panels",
    "title": "Working folder",
@@ -687,6 +717,51 @@
    ],
    "relatedIds": [
     "page.job"
+   ],
+   "learnMore": ""
+  },
+  {
+   "id": "dlg.newrun",
+   "group": "Windows and panels",
+   "title": "New run",
+   "summary": "A run begins here: choose the pathogen, the data, and the sample sheet and metadata. The run is created when you finish.",
+   "whatYouDo": [
+    "Pathogen: which organism you sequenced.",
+    "Data: a sequencing run folder, a folder of FASTQ reads, or FASTA genomes.",
+    "Sample sheet and metadata: the files that describe your samples.",
+    "Press Create run. The pop-up closes and you continue with the rest of the workflow on the left."
+   ],
+   "whatYouGet": "A new run folder with these answers saved. They define the run and its workflow and cannot be changed afterwards; for different inputs, start a new run.",
+   "needs": [
+    "Your data, and for a BCL run its sample sheet and metadata"
+   ],
+   "watchOutFor": [
+    "Cancel throws the answers away; nothing is created."
+   ],
+   "relatedIds": [
+    "page.runs",
+    "app.overview"
+   ],
+   "learnMore": ""
+  },
+  {
+   "id": "panel.project",
+   "group": "Windows and panels",
+   "title": "Project panel",
+   "summary": "Three tabs beside the workspace: the Study folder, the Run and Git.",
+   "whatYouDo": [
+    "Study folder: the current study's files on top, earlier studies below (each closed until opened). Drag the divider to resize.",
+    "Run: each tool that ran, its report (opens as a tab) and its files. Open a file with another program such as AliView or FigTree; the tool is installed from there if missing.",
+    "Git: the record of the current study."
+   ],
+   "whatYouGet": "A quick way to reach any output without leaving the workflow.",
+   "needs": [],
+   "watchOutFor": [
+    "Installing a viewer downloads it from its publisher and checks it against a known checksum; it goes in your own folder and needs no administrator rights."
+   ],
+   "relatedIds": [
+    "page.runs",
+    "page.git"
    ],
    "learnMore": ""
   },

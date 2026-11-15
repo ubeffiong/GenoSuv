@@ -458,3 +458,15 @@ def test_online_only_run_files_are_an_error_before_the_run(run, monkeypatch):
     msg = next(x for x in f if x["code"] == "online_only")
     assert "Always keep on this device" in msg["fix"] and msg["field"] == "run_dir"
     assert "online_only" not in errors(check(run, cfg_for(run, kind="prepare", mode="check")))
+
+
+def test_a_check_that_timed_out_warns_and_does_not_block_the_start(tmp_path):
+    """WSL waking up is not proof that Nextflow is missing: the start is not refused, the person is told to re-check."""
+    from genosuv import setupcheck
+    out = setupcheck._Findings()
+    env = [{"id": "nextflow", "label": "Nextflow + Java (workflow engine)", "ok": False, "detail": "timed out after 25s: wsl", "fix": "setup_nextflow"},
+           {"id": "docker", "label": "Docker", "ok": False, "detail": "not running", "fix": ""}]
+    setupcheck._computer({}, "pilot", "bcl", env, [], out)
+    by = {f["code"]: f["level"] for f in out.items}
+    assert by["env_nextflow_slow"] == "warning" and "env_nextflow" not in by
+    assert by["env_docker"] == "error"                                        # a tool that answered "not running" still blocks

@@ -65,8 +65,9 @@ def holm(ps: list) -> list:
     return out
 
 
-def firth_fit(X: list, y: list, names: list) -> dict:
-    """Firth fit with profile intervals. Returns {term: {or, lo, hi, p, lr_p}}, plus 'n', 'events', 'epv', 'converged', 'status'."""
+def firth_fit(X: list, y: list, names: list, profile=None) -> dict:
+    """Firth fit with profile intervals. Returns {term: {or, lo, hi, p, lr_p}}, plus 'n', 'events', 'epv', 'converged', 'status'.
+    `profile` = the terms that get profile intervals and LR p (default: every named term; the intercept is never shown, so never profiled). Other terms carry OR and Wald p only."""
     n, k = len(y), len(names)
     dead = int(sum(y))
     events = min(dead, n - dead)
@@ -74,7 +75,7 @@ def firth_fit(X: list, y: list, names: list) -> dict:
     if events == 0 or k == 0:
         return {**base, "status": "no_variation"}
     try:
-        f = firthfast.firth(X, y, names, profile_ci=True)
+        f = firthfast.firth(X, y, names, profile_ci=True, profile_terms=set(names if profile is None else profile))
     except Exception:                                       # noqa: BLE001 - reported as a failed fit, never as OR = 1
         return {**base, "status": "failed"}
     if not f.get("_converged", False):
@@ -515,6 +516,9 @@ def _variant_table(S):
             carriers.setdefault(f"{m['ref']}{m['pos']}{m['alt']}", set()).add(m["sample"])
     n = len(cases)
     out, skipped = [], 0
+    rows = list(cases.values())
+    comp = [r for r in rows if S.age(r) is not None and S.sex(r)]
+    fits: dict = {}                     # carrier set -> (un, adj): linked substitutions carried by the same cases share one fit
     for var, carr in sorted(carriers.items()):
         cin = [s for s in carr if s in cases]
         nin, nout = len(cin), n - len(cin)
@@ -524,14 +528,16 @@ def _variant_table(S):
         d_in = sum(1 for s in cin if cases[s]["outcome"] == DEAD)
         d_out = sum(1 for s, r in cases.items() if s not in carr and r["outcome"] == DEAD)
         fe = stats.fisher_exact(d_in, nin - d_in, d_out, nout - d_out)
-        rows = list(cases.values())
-        X1 = [[1.0 if r["sample_id"] in carr else 0.0] for r in rows]
-        un = firth_fit(X1, S.y(rows), ["variant"])
-        adj = None
-        comp = [r for r in rows if S.age(r) is not None and S.sex(r)]
-        if len(comp) >= 4:
-            X2 = [[1.0 if r["sample_id"] in carr else 0.0, S.age(r) / 10.0 - 4.0, 1.0 if S.sex(r) == "M" else 0.0] for r in comp]
-            adj = firth_fit(X2, S.y(comp), ["variant", "age_per_10y", "male"])
+        key = frozenset(cin)
+        if key not in fits:
+            X1 = [[1.0 if r["sample_id"] in key else 0.0] for r in rows]
+            un = firth_fit(X1, S.y(rows), ["variant"])
+            adj = None
+            if len(comp) >= 4:
+                X2 = [[1.0 if r["sample_id"] in key else 0.0, S.age(r) / 10.0 - 4.0, 1.0 if S.sex(r) == "M" else 0.0] for r in comp]
+                adj = firth_fit(X2, S.y(comp), ["variant", "age_per_10y", "male"], profile=["variant"])      # only the variant term is reported
+            fits[key] = (un, adj)
+        un, adj = fits[key]
         out.append({"variant": var, "carriers": nin, "noncarriers": nout, "d_in": d_in, "d_out": d_out, "fisher_p": fe["p"], "un": un, "adj": adj})
     p_f = [r["fisher_p"] for r in out]
     for r, h, b in zip(out, holm(p_f), modeling.bh(p_f) if out else []):

@@ -294,3 +294,60 @@ def preview(accession: str, pathogen=None, get=_get) -> dict:
            "pair_choices": _pair_choices(rc, bpp, gl)}
     out["suggest"] = {"countries": [country.strip()] if country.strip() else [], "since": str(int(yr) - 1) if yr else "", "until": str(int(yr) + 1) if yr else "", "n": [20, 50, 100, 200]}
     return out
+
+
+# ---------------------------------------------------------------- find an isolate when you do not know its accession
+def search(pathogen, kind: str = "genome", country: str = "", since: str = "", until: str = "", limit: int = 15, get=_get) -> dict:
+    """Public isolates of the chosen pathogen to pick from: {'rows': [{accession, kind, organism, date, country, place, strain, size, detail}], 'note'}.
+    kind 'genome' searches GenBank nucleotide records (whole genomes of the right length); 'reads' searches ENA for paired Illumina runs with enough reads.
+    Nothing is downloaded: the person picks a row and the usual fetch does the rest."""
+    from . import context
+    if kind not in ("genome", "reads"):
+        raise FetchError("choose genomes or sequencing reads")
+    limit = max(1, min(int(limit or 15), 50))
+    country = re.sub(r"[^A-Za-z .'-]", "", str(country or "")).strip()
+    for y in (since, until):
+        if y and not re.fullmatch(r"\d{4}", str(y)):
+            raise FetchError("years have four digits, for example 2021")
+    tax = pathogen.taxonomy.get("taxid")
+    if not tax:
+        raise FetchError(f"{pathogen.name}: the profile has no NCBI taxon to search with; type an accession instead")
+    rows = []
+    if kind == "genome":
+        seg = pathogen.primary
+        term = context.build_term(pathogen, seg, [country] if country else None, since or None, until or None, complete=True)
+        j = json.loads(get(EUTILS + "esearch.fcgi?db=nuccore&retmode=json&sort=pub+date&retmax=%d&term=%s" % (limit * 3, urllib.parse.quote(term))))
+        ids = j["esearchresult"]["idlist"]
+        total = int(j["esearchresult"].get("count", 0))
+        if ids:
+            res = json.loads(get(EUTILS + "esummary.fcgi?db=nuccore&retmode=json&id=" + ",".join(ids[:limit * 3])))["result"]
+            for uid in res.get("uids", []):
+                r = res[uid]
+                sub = _subname(r)
+                c, _, place = (sub.get("country") or sub.get("geo_loc_name") or "").partition(":")
+                rows.append({"accession": r.get("accessionversion", ""), "kind": "genome", "organism": r.get("organism", ""), "date": sub.get("collection_date", ""),
+                             "country": c.strip(), "place": place.strip(), "strain": sub.get("strain") or sub.get("isolate") or "", "size": int(r.get("slen", 0)),
+                             "detail": f"{int(r.get('slen', 0)):,} bases"})
+        rows.sort(key=lambda x: (not x["date"], x["date"]), reverse=False)
+        rows = sorted(rows, key=lambda x: x["date"], reverse=True)[:limit]
+        return {"rows": rows, "total": total, "note": f"{total:,} public genome record{'s' if total != 1 else ''} match; the newest {len(rows)} are shown" if total else "no public genome matches: widen the country or the years"}
+    gl = sum(int(x or 0) for x in pathogen.expected_lengths().values()) or 10000
+    q = [f"tax_tree({int(tax)})", 'instrument_platform="ILLUMINA"', 'library_layout="PAIRED"', "read_count>=20000"]
+    if country:
+        q.append(f'country="{country}*"')
+    params = {"result": "read_run", "query": " AND ".join(q), "format": "json", "limit": str(limit * 4),
+              "fields": "run_accession,sample_accession,scientific_name,collection_date,country,read_count,base_count,library_strategy"}
+    data = json.loads(get(ENA + "search?" + urllib.parse.urlencode(params)) or "[]")
+    for d in data:
+        cd = str(d.get("collection_date", ""))
+        yr = cd[:4] if re.match(r"^\d{4}", cd) else ""
+        if (since and (not yr or yr < since)) or (until and (not yr or yr > until)):
+            continue
+        rc, bc = int(d.get("read_count") or 0), int(d.get("base_count") or 0)
+        depth = round(bc / gl) if bc else 0
+        c, _, place = str(d.get("country", "")).partition(":")
+        rows.append({"accession": d.get("run_accession", ""), "kind": "reads", "organism": d.get("scientific_name", ""), "date": cd, "country": c.strip(), "place": place.strip(),
+                     "strain": "", "size": rc, "detail": f"{rc:,} read pairs, about {depth:,}x of the genome" + (f", {d['library_strategy'].lower()}" if d.get("library_strategy") else "")})
+    rows = sorted(rows, key=lambda x: (x["date"] == "", x["date"]), reverse=True)[:limit]
+    return {"rows": rows, "total": len(rows), "note": (f"{len(rows)} public paired Illumina run{'s' if len(rows) != 1 else ''} found" if rows
+                                                    else "no public sequencing runs match: widen the country or the years")}

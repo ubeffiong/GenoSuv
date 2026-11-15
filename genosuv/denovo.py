@@ -21,6 +21,7 @@ from __future__ import annotations
 import csv
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 from . import genomes, mapstats, pathogens
@@ -110,35 +111,98 @@ def _contigs_path(assembler: str, outdir: Path) -> Path:
     return outdir / ("contigs.fasta" if assembler == "spades" else "final.contigs.fa")
 
 
+COPY_LIMIT_BYTES = 6_000_000_000      # reads larger than this are used where they are (copying them would need more local disk than is safe)
+
+
+def run_with_timeout(cmd, timeout_s=None, **kw):
+    """subprocess.run that also kills the assembler's CHILD processes when the time is up (SPAdes starts several programs; killing only
+    the first would leave them running for hours). A timeout returns exit code 124 with a note in stderr instead of raising."""
+    import os
+    import signal
+    if not timeout_s:
+        return subprocess.run(cmd, **kw)
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=(os.name != "nt"))
+    try:
+        out, err = p.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        try:
+            if os.name != "nt":
+                os.killpg(p.pid, signal.SIGKILL)
+            else:
+                p.kill()
+        except OSError:
+            pass
+        try:
+            out, err = p.communicate(timeout=30)
+        except subprocess.TimeoutExpired:           # a process stuck in uninterruptible I/O ignores SIGKILL: give up waiting rather than hang with it
+            out, err = "", ""
+        return subprocess.CompletedProcess(cmd, 124, out or "", (err or "") + chr(10) + f"TIMED OUT after {int(timeout_s)} s and was stopped")
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
 def assemble(r1: str, r2: str | None, workdir, assembler: str = "spades", threads: int = 4, mem_gb: int = 8, min_contig: int = 500,
-             runner=subprocess.run, log=print) -> dict:
+             runner=subprocess.run, log=print, timeout_min: float = 0) -> dict:
     """Assemble one sample. Returns {contigs: {name: seq} (only >= min_contig), assembler, fallback_reason, log}.
     SPAdes that fails or returns nothing falls back to MEGAHIT; a failure of both returns no contigs (a reason, not an exception)."""
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     order = [assembler] + [a for a in ASSEMBLERS if a != assembler and a == "megahit"]
     reason = ""
+    # The reads are copied once to local disk first. SPAdes reads its input again and again while it runs; on a Windows drive seen from WSL a single lost file
+    # request then stalls it for ever, in a state that cannot be stopped. One sequential copy is far less exposed than hours of repeated reads.
+    local_in = None
+    if runner is subprocess.run and Path(r1).is_file():
+        ins = [x for x in (r1, r2) if x and Path(x).is_file()]
+        if sum(Path(x).stat().st_size for x in ins) <= COPY_LIMIT_BYTES:
+            local_in = Path(tempfile.mkdtemp(prefix="gs_in_"))
+            copied = []
+            for x in ins:
+                dst = local_in / Path(x).name
+                shutil.copyfile(x, dst)
+                copied.append(str(dst))
+            r1 = copied[0]
+            r2 = copied[1] if r2 and len(copied) > 1 else None
+            log(f"denovo: reads copied to local disk ({sum(Path(x).stat().st_size for x in copied) / 1e6:.0f} MB)")
+    try:
+        return _assemble_with(order, r1, r2, workdir, threads, mem_gb, min_contig, runner, log, timeout_min)
+    finally:
+        if local_in:
+            shutil.rmtree(local_in, ignore_errors=True)
+
+
+def _assemble_with(order, r1, r2, workdir, threads, mem_gb, min_contig, runner, log, timeout_min) -> dict:
+    reason = ""
     for asm in order:
-        out = workdir / asm
-        if out.exists():
-            shutil.rmtree(out)                      # MEGAHIT refuses an existing output directory; SPAdes would silently resume
         if shutil.which("spades.py" if asm == "spades" else "megahit") is None:
             reason = f"{asm} is not installed" + (f"; {reason}" if reason else "")
             log(f"denovo: {asm} not installed")
             continue
-        rv = asm == "spades" and spades_has_rnaviral(runner=runner)
-        cmd = assembler_command(asm, r1, r2, str(out), threads, mem_gb, rnaviral=rv)
-        log("denovo: " + " ".join(cmd))
-        p = runner(cmd, capture_output=True, text=True)
-        (workdir / f"{asm}.log").write_text((p.stdout or "") + (p.stderr or ""), encoding="utf-8")
-        cp = _contigs_path(asm, out)
-        if p.returncode == 0 and cp.exists() and cp.stat().st_size:
-            ctg = {k: v for k, v in read_fasta(cp).items() if len(v) >= min_contig}
-            if ctg:
-                return {"contigs": ctg, "assembler": asm + (" --rnaviral" if rv else ""), "fallback_reason": reason}
-            reason = f"{asm} made no contig of {min_contig} bp or more" + (f"; {reason}" if reason else "")
-        else:
-            reason = f"{asm} failed (exit {p.returncode}); see {asm}.log" + (f"; {reason}" if reason else "")
+        # The assembler works on LOCAL disk (a fresh temporary folder), never on the run folder: that folder is often a Windows drive mounted into
+        # WSL/Docker, where SPAdes' heavy small-file I/O can hang in an uninterruptible state that no timeout can kill. Only the contigs and the log
+        # are copied back. A fresh folder also satisfies MEGAHIT (it refuses an existing output directory) and stops SPAdes silently resuming.
+        scratch = Path(tempfile.mkdtemp(prefix="gs_asm_"))
+        out = scratch / asm
+        try:
+            rv = asm == "spades" and spades_has_rnaviral(runner=runner)
+            cmd = assembler_command(asm, r1, r2, str(out), threads, mem_gb, rnaviral=rv)
+            log("denovo: " + " ".join(cmd))
+            p = (run_with_timeout(cmd, timeout_min * 60) if (timeout_min and runner is subprocess.run) else runner(cmd, capture_output=True, text=True))
+            (workdir / f"{asm}.log").write_text((p.stdout or "") + (p.stderr or ""), encoding="utf-8")
+            cp = _contigs_path(asm, out)
+            if p.returncode == 0 and cp.exists() and cp.stat().st_size:
+                keep = workdir / asm
+                if keep.exists():
+                    shutil.rmtree(keep, ignore_errors=True)
+                keep.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(cp, keep / cp.name)
+                ctg = {k: v for k, v in read_fasta(keep / cp.name).items() if len(v) >= min_contig}
+                if ctg:
+                    return {"contigs": ctg, "assembler": asm + (" --rnaviral" if rv else ""), "fallback_reason": reason}
+                reason = f"{asm} made no contig of {min_contig} bp or more" + (f"; {reason}" if reason else "")
+            else:
+                reason = (f"{asm} timed out after {timeout_min:g} min and was stopped" if p.returncode == 124 else f"{asm} failed (exit {p.returncode}); see {asm}.log") + (f"; {reason}" if reason else "")
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
     return {"contigs": {}, "assembler": order[0], "fallback_reason": reason or "no assembler produced contigs"}
 
 
@@ -261,7 +325,7 @@ def read_tsv(path) -> list:
 # ------------------------------------------------------------------ 4. the whole thing for one sample
 def run_sample(sample: str, r1: str, r2: str | None, consensus_fa: str, flagstat: str, refs_fa: str, outdir, when: str = "divergent",
                assembler: str = "spades", min_completeness: float = 0.9, min_mapped: float = 0.2, min_contig: int = 500,
-               min_cover: float = 0.5, threads: int = 4, mem_gb: int = 8, runner=subprocess.run, log=print) -> dict:
+               min_cover: float = 0.5, threads: int = 4, mem_gb: int = 8, runner=subprocess.run, log=print, timeout_min: float = 0) -> dict:
     """Decide, assemble and annotate one sample. Always writes <sample>.denovo_decision.tsv; the other files only when it assembled."""
     out = Path(outdir)
     out.mkdir(parents=True, exist_ok=True)
@@ -273,7 +337,7 @@ def run_sample(sample: str, r1: str, r2: str | None, consensus_fa: str, flagstat
     log(f"denovo {sample}: {dec['decision']} ({dec['reasons']})")
     if dec["decision"] != "yes":
         return {"decision": dec, "rows": [], "fasta": {}}
-    res = assemble(r1, r2 or None, out / f"{sample}.assembly", assembler, threads, mem_gb, min_contig, runner=runner, log=log)
+    res = assemble(r1, r2 or None, out / f"{sample}.assembly", assembler, threads, mem_gb, min_contig, runner=runner, log=log, timeout_min=timeout_min)
     prof = pathogens.active()
     refs = read_fasta(refs_fa)
     rows, fasta = [], {}

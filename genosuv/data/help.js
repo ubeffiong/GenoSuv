@@ -195,6 +195,9 @@
   var ATTACH = [
     ['.brand h1', 'app.overview', 'in'],
     ['#v_runs .viewhd h2', 'page.runs', 'in'],
+    ['#v_dash .dshead > b', 'page.dashboard', 'after'],
+    ['#nrdlg .nrh h3', 'dlg.newrun', 'after'],
+    ['#dwt_git', 'panel.project', 'after'],
     ['#rescard .rgrp', 'page.runs.resume', 'in'],
     ['#p_setup .ph > b', 'page.setup', 'after'],
     ['#ncbicard h3', 'page.ncbi', 'in'],

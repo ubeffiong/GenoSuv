@@ -642,6 +642,22 @@ def _tool_settings(cfg: dict, P: dict, itype: str, mode: str, out: _Findings):
                  field="call_min_af")
     if P.get("treetime_clock_rate") and not P.get("run_treetime"):
         out.info("treetime", "rate_unused", "A fixed clock rate is entered but the time-scaled tree is off.", field="treetime_clock_rate")
+    # genome QC cut-offs: a blank means the pathogen profile's own value (0.90 and 0.70 for Lassa)
+    try:
+        prof = _profile(P)
+        pf = float(P["qc_pass_frac"]) if str(P.get("qc_pass_frac") or "").strip() else prof.pass_frac
+        qf = float(P["qc_partial_frac"]) if str(P.get("qc_partial_frac") or "").strip() else prof.partial_frac
+    except (TypeError, ValueError):
+        pf = qf = None
+    if pf is not None and qf is not None:
+        if qf > pf:
+            out.err("qcgenome", "qc_cutoffs_order", f"The PARTIAL cut-off ({qf:g}) is higher than the PASS cut-off ({pf:g}), so no genome could be PARTIAL.",
+                    "Lower the PARTIAL cut-off or raise the PASS cut-off.", field="qc_partial_frac")
+        elif pf < 0.5:
+            out.warn("qcgenome", "qc_pass_low", f"A genome with only {pf:.0%} of its bases called would count as PASS: its tree and lineage results will be unreliable.", field="qc_pass_frac")
+        if float(P.get("lineage_min_completeness") or 0.7) < qf:
+            out.info("qcgenome", "lineage_gate_low", "Genomes that FAIL QC can still get a nearest-reference label because the lineage gate is lower than the PARTIAL cut-off.",
+                     field="lineage_min_completeness")
 
 
 def _gate_set(v) -> bool:
@@ -905,6 +921,10 @@ def _computer(cfg: dict, mode: str, itype: str, env, paths: list, out: _Findings
                 continue
             if c["id"] in ("python", "numpy"):
                 out.err("run", "env_" + c["id"], f"{c['label']} is not available: {c.get('detail', '')}", c.get("fix", ""))
+            elif needs_pipeline and "timed out" in str(c.get("detail", "")):
+                # a check that did not answer in time (WSL waking up, a busy computer) is not evidence that the tool is missing: say so, do not block the start
+                out.warn("run", "env_" + c["id"] + "_slow", f"{c['label']} did not answer in time ({c.get('detail', '')}). It may just be slow to wake up.",
+                         "Press Re-check (or open a terminal and run  wsl  once) before starting; a run that cannot find it will say so in the console.")
             elif needs_pipeline and not c.get("optional"):
                 out.err("run", "env_" + c["id"], f"{c['label']} is not ready ({c.get('detail', '')}).",
                         "Use “Set up this computer” or the fix button on the Review step." if c.get("fix") in ("setup_nextflow", "build_image", "bs_login") else (c.get("fix") or ""))

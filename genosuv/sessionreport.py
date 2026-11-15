@@ -474,7 +474,7 @@ def _pipeline(run: Path, issues: list) -> dict:
     if pos and ok90 < 0.5 * len(pos):
         lvl, txt = _note_for_pilot(run, "warn", f"Only {ok90} of {len(pos)} PCR-positive samples reached 90% genome completeness: the run may be too shallow (a quick test uses a fraction of the reads).")
         issues.append({"level": lvl, "text": txt})
-    links = [p.name for p in (res / "genosuv_report.html", res / "dashboard.html", res / "multiqc_report.html", res / "02_qc" / "multiqc_report.html") if p.exists()]
+    links = [p.name for p in (res / "genosuv_report.html", res / "dashboard.html", res / "27_quarto" / "report.html", res / "multiqc_report.html", res / "02_qc" / "multiqc_report.html") if p.exists()]
     if links:
         blocks.append({"type": "text", "text": "Full pipeline report: " + ", ".join(links)})
     # The section level reflects the results, not the mere existence of a table.

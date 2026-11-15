@@ -63,10 +63,15 @@ def _qc_note(reg, expected_length) -> str:
             "the sequence supplied, not of a full genome")
 
 
-def consensus_qc(genomes: dict, expected: dict | None = None) -> list:
+def consensus_qc(genomes: dict, expected: dict | None = None, pass_frac: float | None = None, partial_frac: float | None = None) -> list:
+    """`pass_frac` / `partial_frac` override the pathogen profile's completeness cut-offs (PASS at or above the first, PARTIAL at or above the second,
+    FAIL below it). Left out, the profile's own values are used."""
     prof = pathogens.active()
     expected = expected or prof.expected_lengths()
-    pass_f, partial_f = prof.pass_frac, prof.partial_frac
+    pass_f = prof.pass_frac if pass_frac is None else float(pass_frac)
+    partial_f = prof.partial_frac if partial_frac is None else float(partial_frac)
+    if partial_f > pass_f:
+        raise ValueError(f"the PARTIAL cut-off ({partial_f:g}) cannot be higher than the PASS cut-off ({pass_f:g})")
     rows = []
     for gid, seq in genomes.items():
         seg = detect_segment(gid, seq)

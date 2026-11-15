@@ -14,7 +14,7 @@ way to disable a step: turning a step off sets the same setting a command-line u
 """
 from __future__ import annotations
 
-from . import tool_params
+from . import stepmap, tool_params
 
 PHASES = [
     ("input", "Input & checks"),
@@ -233,6 +233,7 @@ STEP_BY_ID = {s["id"]: s for s in STEPS}
 for _st in STEPS:                                # per-tool settings join the step that runs the tool
     _st.setdefault("pathogens", None)             # None = the step applies to every pathogen
     _st["params"] = list(_st["params"]) + [i for i in tool_params.BY_STEP.get(_st["id"], []) if i not in _st["params"]]
+    _st["procs"] = stepmap.procs(_st["id"])        # the pipeline processes of this step: how the left panel tells which step is running or done
 
 
 def describe() -> dict:

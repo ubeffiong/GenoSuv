@@ -58,7 +58,7 @@ def cmd_denovo_annotate(a):
 
 def cmd_denovo_run(a):
     res = denovo.run_sample(a.sample, a.reads1, a.reads2 or None, a.consensus, a.flagstat, a.refs, a.outdir, a.when, a.assembler, a.min_completeness,
-                            a.min_mapped, a.min_contig, a.min_cover, a.threads, a.mem_gb)
+                            a.min_mapped, a.min_contig, a.min_cover, a.threads, a.mem_gb, timeout_min=a.timeout_min)
     print(f"{a.sample}: {res['decision']['decision']}" + (": " + ", ".join(f"{r['segment']} {r['status']}" for r in res["rows"]) if res["rows"] else ""))
 
 
@@ -160,6 +160,7 @@ def register(sp):
     s.add_argument("--min-completeness", type=float, default=0.9); s.add_argument("--min-mapped", type=float, default=0.2)
     s.add_argument("--min-contig", type=int, default=500); s.add_argument("--min-cover", type=float, default=0.5)
     s.add_argument("--threads", type=int, default=4); s.add_argument("--mem-gb", type=int, default=8); s.add_argument("--outdir", default=".")
+    s.add_argument("--timeout-min", type=float, default=60.0, help="stop an assembler that runs longer than this many minutes (0 = no limit)")
 
     s = add("denovo-merge", "combine the per-sample de novo files in a folder", cmd_denovo_merge)
     s.add_argument("dir"); s.add_argument("--outdir", default=".")

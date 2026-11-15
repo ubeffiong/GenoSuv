@@ -355,3 +355,61 @@ def test_a_preview_offers_read_counts_that_fit_the_run_and_a_place_for_context()
     assert (pv["suggest"]["since"], pv["suggest"]["until"]) == ("2020", "2022")
     g = fetchacc.preview("MZ021680.1", pathogens.load("lassa"), get=_ncbi(SUM))
     assert g["kind"] == "genome" and g["pathogen_ok"] is False and g["suggest"]["countries"] == ["Nigeria"]
+
+
+# ---------------------------------------------------------------- find an isolate without knowing its accession
+def _search_stub(genomes=True):
+    def get(url, timeout=0):
+        if "esearch" in url:
+            return json.dumps({"esearchresult": {"count": "42", "idlist": ["1", "2", "3"]}})
+        if "esummary" in url:
+            res = {"uids": ["1", "2", "3"]}
+            for i, d in zip("123", ("2020-05-01", "2022-03-09", "")):
+                res[i] = {"accessionversion": f"MZ00000{i}.1", "slen": 29800, "organism": "SARS-CoV-2", "subtype": "country|collection_date|strain",
+                          "subname": f"Nigeria: Osun|{d}|s{i}"}
+            return json.dumps({"result": res})
+        if "ena/portal" in url:
+            return json.dumps([{"run_accession": "SRR1", "collection_date": "2021-04-01", "country": "Nigeria: Ogun", "read_count": "300000", "base_count": str(300000 * 300),
+                                "library_strategy": "AMPLICON", "scientific_name": "x"},
+                               {"run_accession": "SRR2", "collection_date": "2019", "country": "Nigeria", "read_count": "50000", "base_count": "10000000", "library_strategy": "WGS"},
+                               {"run_accession": "SRR3", "collection_date": "", "country": "Nigeria", "read_count": "50000", "base_count": "10000000", "library_strategy": "WGS"}])
+        raise AssertionError(url)
+    return get
+
+
+def test_genomes_can_be_found_newest_first_without_knowing_an_accession():
+    r = fetchacc.search(pathogens.load("sars-cov-2"), "genome", "Nigeria", "2020", "2023", 10, get=_search_stub())
+    assert [x["accession"] for x in r["rows"]] == ["MZ000002.1", "MZ000001.1", "MZ000003.1"] and "42 public genome records" in r["note"]
+    assert r["rows"][0]["country"] == "Nigeria" and r["rows"][0]["place"] == "Osun" and r["rows"][0]["detail"] == "29,800 bases"
+
+
+def test_runs_can_be_found_with_their_depth_and_filtered_by_year():
+    r = fetchacc.search(pathogens.load("sars-cov-2"), "reads", "Nigeria", "2020", "2022", 10, get=_search_stub())
+    assert [x["accession"] for x in r["rows"]] == ["SRR1"]                         # 2019 and undated runs are outside the years asked for
+    assert "300,000 read pairs" in r["rows"][0]["detail"] and "amplicon" in r["rows"][0]["detail"] and "x of the genome" in r["rows"][0]["detail"]
+    allrows = fetchacc.search(pathogens.load("sars-cov-2"), "reads", "", "", "", 10, get=_search_stub())["rows"]
+    assert {x["accession"] for x in allrows} == {"SRR1", "SRR2", "SRR3"}
+
+
+def test_a_search_with_no_result_says_what_to_change_and_bad_input_is_refused():
+    empty = lambda url, timeout=0: json.dumps({"esearchresult": {"count": "0", "idlist": []}})
+    r = fetchacc.search(pathogens.load("sars-cov-2"), "genome", "Atlantis", get=empty)
+    assert r["rows"] == [] and "widen" in r["note"]
+    for kw in (dict(kind="plasmids"), dict(since="20"), dict(until="soon")):
+        with pytest.raises(fetchacc.FetchError):
+            fetchacc.search(pathogens.load("sars-cov-2"), **{"kind": "genome", **kw}, get=empty)
+    with pytest.raises(fetchacc.FetchError, match="no NCBI taxon"):
+        fetchacc.search(pathogens.load("other"), "genome", get=empty)
+
+
+def test_a_country_cannot_smuggle_query_syntax_into_the_search():
+    seen = {}
+
+    def get(url, timeout=0):
+        seen["u"] = url
+        return json.dumps({"esearchresult": {"count": "0", "idlist": []}})
+    fetchacc.search(pathogens.load("sars-cov-2"), "genome", 'Nigeria" OR 1=1 --;<script>', get=get)
+    from urllib.parse import unquote
+    term = unquote(seen["u"]).split("term=")[1]
+    chunk = term.split("(")[1].split("[Geographic")[0]                       # the country part of the query
+    assert chunk.count('"') == 2 and chunk.startswith('"Nigeria OR') and not set(chunk) & set("<>;=")     # one quoted phrase: nothing breaks out of it

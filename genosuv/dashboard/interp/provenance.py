@@ -5,7 +5,8 @@ call `take()` when a panel is created and attach what was touched since the prev
 card's "Where the data come from" and "Settings used" sections.
 
 Attribution is by order of use: reads made after one panel was created and before the next belong to the next panel. Reads made while a pack is being
-set up (before its first panel) are therefore shown on its first panel; they are mostly the sample table, which that panel reads anyway.
+set up (before its first panel) are therefore recorded on its first panel. Files and columns are harmless there (mostly the sample table), but settings
+would be wrong, so `attach` shows on a pack's first panel only the settings its registry entry declares (`settings`).
 The recording is switched on only while `dashboard.build` runs (`ACTIVE`), so nothing else pays for it.
 """
 from __future__ import annotations

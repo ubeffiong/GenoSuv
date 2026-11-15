@@ -25,10 +25,10 @@ def pen_ll(Z, y, beta) -> float:
     return ll + 0.5 * ld if sign > 0 else float("-inf")
 
 
-def fit(Z, y, iters: int = 100, tol: float = 1e-8, fixed=None):
-    """(beta, Iinv or None, converged). `fixed` = (index, value) profiles that coefficient out."""
+def fit(Z, y, iters: int = 100, tol: float = 1e-8, fixed=None, start=None):
+    """(beta, Iinv or None, converged). `fixed` = (index, value) profiles that coefficient out. `start` = initial coefficients (a nearby solution converges in a few steps)."""
     n, k = Z.shape
-    beta = np.zeros(k)
+    beta = np.zeros(k) if start is None else np.array(start, float)
     if fixed:
         beta[fixed[0]] = fixed[1]
     Iinv = None
@@ -61,30 +61,38 @@ def fit(Z, y, iters: int = 100, tol: float = 1e-8, fixed=None):
     return beta, Iinv, False
 
 
-def _profile(Z, y, j, bh, llh, span: float = 10.0):
-    def stat(v):
-        b, _, _ = fit(Z, y, fixed=(j, v))
+def _profile(Z, y, j, bh, llh, span: float = 10.0, xtol: float = 1e-7):
+    """Profile-likelihood bounds for coefficient j by bisection (to `xtol` on the log-odds scale; 40 halvings at most).
+    Each constrained fit starts from the last accepted solution inside the interval, so it needs a few Newton steps instead of a cold start."""
+    def stat(v, start):
+        b, _, _ = fit(Z, y, fixed=(j, v), start=start)
         ll = pen_ll(Z, y, b)
-        return 2 * (llh - ll) if ll != float("-inf") else float("inf")
+        return (2 * (llh - ll) if ll != float("-inf") else float("inf")), b
 
     out = []
     for d in (-1.0, 1.0):
         lo, hi = bh[j], bh[j] + d * span
-        if stat(hi) < LEVEL:
+        warm = np.array(bh, float)
+        s_hi, _ = stat(hi, None)
+        if s_hi < LEVEL:
             out.append(float("nan"))
             continue
         for _ in range(40):
+            if abs(hi - lo) < xtol:
+                break
             mid = (lo + hi) / 2
-            if stat(mid) < LEVEL:
-                lo = mid
+            s, b = stat(mid, warm)
+            if s < LEVEL:
+                lo, warm = mid, b
             else:
                 hi = mid
         out.append((lo + hi) / 2)
     return out[0], out[1]
 
 
-def firth(X, y, names=None, profile_ci: bool = False) -> dict:
-    """Same result layout as modeling.firth: {'_converged', name: {coef, se, odds_ratio, p, ci_low_or, ci_high_or, lr_p}} (intercept first)."""
+def firth(X, y, names=None, profile_ci: bool = False, profile_terms=None) -> dict:
+    """Same result layout as modeling.firth: {'_converged', name: {coef, se, odds_ratio, p, ci_low_or, ci_high_or, lr_p}} (intercept first).
+    `profile_terms` (names) limits the profile intervals and LR p to those terms; the others get Wald p only. None = every term, as modeling.firth does."""
     X = np.asarray(X, float)
     y = np.asarray(y, float)
     if X.ndim == 1:
@@ -99,11 +107,11 @@ def firth(X, y, names=None, profile_ci: bool = False) -> dict:
         z = beta[i] / se[i] if se[i] and np.isfinite(se[i]) else float("nan")
         r = {"coef": float(beta[i]), "se": float(se[i]), "odds_ratio": math.exp(max(-30, min(30, beta[i]))),
              "p": math.erfc(abs(z) / math.sqrt(2)) if z == z else float("nan"), "converged": conv}
-        if profile_ci and conv and llh is not None and llh != float("-inf"):
+        if profile_ci and conv and llh is not None and llh != float("-inf") and (profile_terms is None or nm in profile_terms):
             lo, hi = _profile(Z, y, i, beta, llh)
             r["ci_low_or"] = math.exp(max(-30, min(30, lo))) if lo == lo else float("nan")
             r["ci_high_or"] = math.exp(max(-30, min(30, hi))) if hi == hi else float("nan")
-            b0, _, _ = fit(Z, y, fixed=(i, 0.0))
+            b0, _, _ = fit(Z, y, fixed=(i, 0.0), start=beta)
             ll0 = pen_ll(Z, y, b0)
             lr = 2 * (llh - ll0) if ll0 != float("-inf") else float("nan")
             r["lr_p"] = math.erfc(math.sqrt(max(lr, 0.0) / 2)) if lr == lr and lr >= 0 else float("nan")

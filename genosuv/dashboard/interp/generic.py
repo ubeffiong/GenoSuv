@@ -134,6 +134,10 @@ def _label(rows, info):
 
 
 # ---------------------------------------------------------------- shapes
+KV_FIRST = {"item", "setting", "field", "metric", "name", "parameter", "statistic"}
+KV_SECOND = {"value", "value used", "count", "result", "rows"}
+
+
 def analyse(table: dict) -> dict:
     """{shape, n, sentences[], suppressed} from a panel's table. The sentences are neutral and carry the exact n."""
     cols = table.get("columns") or []
@@ -145,6 +149,11 @@ def analyse(table: dict) -> dict:
     out["suppressed"] = sum(c["supp"] for c in info)
     first = info[0]
     numeric = [c for c in info if c["numeric"]]
+    if len(cols) in (2, 3) and first["name"].strip().lower() in KV_FIRST and str(cols[1]).strip().lower() in KV_SECOND:
+        out["shape"] = "kv"
+        shown = "; ".join(f"{r[0]}: {r[1]}" for r in rows[:5] if len(r) > 1 and str(r[1]).strip() != "")
+        out["sentences"] = [f"{len(rows)} item{'s' if len(rows) != 1 else ''} listed: {shown}" + (" and more." if len(rows) > 5 else ".")]
+        return out
     # a matrix: first header holds a backslash or slash, e.g. "S \ L", "From \ To"
     if re.search(r"[\\/]", first["name"]) and len(numeric) >= 2 and len(numeric) == len(info) - 1:
         out["shape"] = "matrix"
@@ -334,12 +343,21 @@ def _paired(numeric, rows):
         return [f"{len(pts)} points; one of the two variables does not vary."]
     s = f"{len(pts)} points: {a['name']} (median {v_fmt(median([p[0] for p in pts]))}) against {b['name']} (median {v_fmt(median([p[1] for p in pts]))}); Pearson r = {r[0]:.2f}"
     s += f" (95% CI {r[1]:.2f} to {r[2]:.2f})." if r[1] is not None else " (too few points for an interval)."
-    return [s, "A correlation describes how two columns move together; it does not show that one causes the other."]
+    return [s, "A correlation describes how two columns move together; moving together does not show why."]
+
+
+YEAR_RE = re.compile(r"year|date", re.I)
+
+
+def _plain(x) -> str:
+    return f"{x:.1f}".rstrip("0").rstrip(".") if x is not None else "?"
 
 
 def _values(lab, numeric, rows):
     out = []
     for main in numeric[:2]:
+        n_fmt = _plain if YEAR_RE.search(main["name"]) else globals()["n_fmt"]
+        v_fmt = _plain if YEAR_RE.search(main["name"]) else globals()["v_fmt"]
         pts = [(lab["vals"][i] if lab else f"row {i + 1}", main["nums"][i]) for i in range(len(rows)) if main["nums"][i] is not None]
         if not pts:
             continue
@@ -375,6 +393,7 @@ SIGNIFICANCE = {
     "paired": ["A correlation coefficient is shown with a Fisher-z 95% interval when there are at least 8 points; a wide interval means the relationship is poorly determined.",
                "Correlation is not causation, and a few extreme points can drive r."],
     "values": ["Values are shown as computed; compare them with the thresholds named in 'How it is computed' where there are any."],
+    "kv": ["The values are listed as computed; compare them with the thresholds named under 'How it is computed' where there are any."],
     "list": ["This panel lists records; there is no statistic to interpret beyond the counts."],
     "empty": [],
 }

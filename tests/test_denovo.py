@@ -85,6 +85,18 @@ def test_spades_failure_falls_back_to_megahit_and_short_contigs_are_dropped(tmp_
     assert res["assembler"] == "spades --rnaviral" and res["fallback_reason"] == ""
 
 
+def test_the_assembler_works_on_local_disk_not_in_the_run_folder_and_contigs_are_copied_back(tmp_path, monkeypatch):
+    """SPAdes hung (uninterruptible, unkillable) writing its many small files to a Windows drive mounted in WSL: it must never work inside the run folder."""
+    monkeypatch.setattr(denovo.shutil, "which", lambda x: "/usr/bin/" + x)
+    run = FakeRun(spades_ok=True)
+    work = tmp_path / "run" / "work"
+    res = denovo.assemble("r1.fq", "r2.fq", work, "spades", runner=run, log=lambda *_: None)
+    outs = [Path(c[c.index("-o") + 1]) for c in run.calls if "-o" in c]
+    assert outs and all(work not in o.parents for o in outs), outs
+    assert all(not o.exists() for o in outs)                                   # the scratch folder is removed afterwards
+    assert res["contigs"] and (work / "spades" / "contigs.fasta").is_file()    # only the contigs come back to the run folder
+
+
 def test_no_assembler_installed_is_a_reason_not_a_crash(tmp_path, monkeypatch):
     monkeypatch.setattr(denovo.shutil, "which", lambda x: None)
     res = denovo.assemble("r1.fq", "r2.fq", tmp_path, "spades", runner=FakeRun(), log=lambda *_: None)
@@ -193,3 +205,32 @@ def test_real_assemblers_recover_a_divergent_sample(tmp_path, assembler):
         share = len(kmers(truth[seg]) & kmers(g)) / len(kmers(truth[seg]))
         assert share > 0.85, (seg, share)
         assert abs(len(g) - len(truth[seg])) < 0.1 * len(truth[seg])
+
+
+def test_a_hung_assembler_is_stopped_and_reported_not_waited_for():
+    import sys
+    import time
+    from genosuv import denovo
+    t = time.time()
+    r = denovo.run_with_timeout([sys.executable, "-c", "import time; time.sleep(60)"], 1)
+    assert r.returncode == 124 and "TIMED OUT" in r.stderr and time.time() - t < 20
+    ok = denovo.run_with_timeout([sys.executable, "-c", "print('hi')"], 30)
+    assert ok.returncode == 0 and "hi" in ok.stdout
+
+
+def test_the_reads_are_copied_to_local_disk_once_and_cleaned_up_after(tmp_path, monkeypatch):
+    """SPAdes re-reads its input for hours; on a Windows drive seen from WSL one lost request then stalls it for good. One copy up front, removed afterwards."""
+    import tempfile
+    r1, r2 = tmp_path / "a_R1.fq", tmp_path / "a_R2.fq"
+    r1.write_text("@a\nACGT\n+\nIIII\n")
+    r2.write_text("@a\nACGT\n+\nIIII\n")
+    monkeypatch.setattr(denovo.shutil, "which", lambda x: None)               # no assembler installed: the copy still happens first, then the reason is reported
+    before = {p.name for p in Path(tempfile.gettempdir()).glob("gs_in_*")}
+    lines = []
+    res = denovo.assemble(str(r1), str(r2), tmp_path / "w", "spades", log=lines.append)           # the default runner is the real one
+    assert any("copied to local disk" in l for l in lines) and "not installed" in res["fallback_reason"]
+    assert {p.name for p in Path(tempfile.gettempdir()).glob("gs_in_*")} == before                # the copies are gone
+    monkeypatch.setattr(denovo, "COPY_LIMIT_BYTES", 5)                                            # reads too big to copy safely are used where they are
+    lines.clear()
+    denovo.assemble(str(r1), str(r2), tmp_path / "w2", "spades", log=lines.append)
+    assert not any("copied to local disk" in l for l in lines)

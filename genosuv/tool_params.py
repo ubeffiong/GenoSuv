@@ -53,6 +53,7 @@ DAVT = "DAVT sharing"
 EPIMODELS = "Case-count models (Rt, nowcast, signals, SEIR)"
 DENOVO = "De novo assembly (SPAdes / MEGAHIT)"
 EPITOPE = "Epitope and glycosylation prediction"
+QCGENOME = "Genome QC and nearest-reference screen"
 BEAST = "BEAST (skygrid phylodynamics)"
 TRANSMISSION = "Transmission trees (TransPhylo / outbreaker2)"
 SAFE_PATH = r"^[A-Za-z0-9_./:~+-]{0,200}$"
@@ -254,6 +255,17 @@ TOOL_PARAMS: list[dict] = [
     _p("assay_dct_threshold", DASHSET, "Assay check: GPC-minus-L Ct gap that counts as discordant", "float", 3.0, "Operational default, not validated. A sample is a probable mismatch case only if the lagging target also carries a 3-prime primer mismatch.", min=0.5, max=15.0, presets=[2.0, 3.0, 4.0]),
     _p("assay_lod_ct", DASHSET, "Assay check: limit-of-detection Ct (optional)", "text", "", "Blank = not used. When given, the page adds a model-based what-if of samples pushed past this Ct.", pattern=SAFE_NUM),
     _p("assay_min_mismatch_samples", DASHSET, "Assay check: fewest samples with a 3-prime mismatch", "int", 5, "Below this the mismatch effect on Ct is reported as insufficient, not estimated.", min=2, max=100, presets=[3, 5, 10]),
+    # ---------------------------------------------------------------- Genome QC and lineage screen
+    _p("qc_pass_frac", QCGENOME, "Completeness for PASS", "text", "", "Share of the expected segment length that must be called (A, C, G or T) for a genome to be PASS. Blank = the pathogen profile's own value "
+       "(0.90 for Lassa). Operational default, not validated: set it before looking at the results.", pattern=SAFE_NUM, presets=["", "0.8", "0.9", "0.95"]),
+    _p("qc_partial_frac", QCGENOME, "Completeness for PARTIAL (below it: FAIL)", "text", "", "A genome between this and the PASS value is PARTIAL (kept for the tree, flagged); below it is FAIL (left out of the tree). "
+       "Blank = the pathogen profile's own value (0.70 for Lassa). It cannot be higher than the PASS value.", pattern=SAFE_NUM, presets=["", "0.5", "0.7", "0.8"]),
+    _p("lineage_min_completeness", QCGENOME, "Least completeness to name the nearest reference", "float", 0.7, "A genome less complete than this gets no nearest-reference label at all: a 10%-complete genome "
+       "has no meaningful nearest reference. The label is a group of your reference panel, and only a lineage when the panel carries curated lineages.", min=0.0, max=1.0, presets=[0.5, 0.7, 0.9]),
+    _p("lineage_k", QCGENOME, "k-mer size for the nearest-reference screen", "int", 13, "Genomes are compared with the references by shared k-mers. Shorter k finds more distant relatives but separates close ones less well; "
+       "longer k is stricter. 13 suits genomes a few kilobases long.", min=7, max=21, presets=[11, 13, 15]),
+    _p("assay_min_n", DASHSET, "Assay check: fewest samples with a Ct before a regression is tried", "int", 10, "Operational default, not validated. Below this the Ct-versus-mismatch lines are reported as insufficient, not estimated.", min=3, max=500, presets=[5, 10, 20]),
+    _p("assay_heatmap_rows", DASHSET, "Assay check: most oligo rows drawn in the mismatch heat map", "int", 40, "Operational default. Only affects how much of the heat map is drawn; the full tables stay in 09_assays.", min=5, max=500, presets=[20, 40, 100]),
     _p("neg_min_breadth10", DASHSET, "Negatives: breadth at 10x to call LASV", "float", 0.5, "Share of the genome at 10x or deeper. Fix it before looking at the data.", min=0.0, max=1.0, presets=[0.3, 0.5, 0.8]),
     _p("neg_min_breadth1", DASHSET, "Negatives: breadth at 1x for a low-level candidate", "float", 0.10, "Share of the genome at 1x or deeper.", min=0.0, max=1.0, presets=[0.05, 0.1, 0.2]),
     _p("neg_min_fold", DASHSET, "Negatives: fold over the blank control", "float", 10.0, "Reads must exceed the negative control by this factor (its inverse is the contamination flag).", min=1.0, max=1000.0, presets=[5.0, 10.0, 20.0]),
@@ -340,6 +352,7 @@ TOOL_PARAMS: list[dict] = [
     _p("denovo_min_completeness", DENOVO, "A segment is divergent below this completeness", "float", 0.9, "Share of the expected segment length that the reference-based genome called. Below this in any segment, the sample is assembled.", min=0.1, max=1.0, presets=[0.7, 0.8, 0.9, 0.95]),
     _p("denovo_min_mapped", DENOVO, "...or when fewer reads than this share mapped", "float", 0.2, "Share of reads that mapped to the panel. Capture libraries have off-target reads, so keep this low.", min=0.0, max=1.0, presets=[0.05, 0.1, 0.2, 0.4]),
     _p("denovo_min_contig", DENOVO, "Shortest contig kept (bases)", "int", 500, "Shorter contigs are dropped before placing them on the reference.", min=100, max=5000, presets=[200, 500, 1000]),
+    _p("denovo_timeout_min", DENOVO, "Stop an assembler that runs longer than (minutes; 0 = no limit)", "int", 60, "An assembler that has not finished by then is stopped (with its child programs) and the sample is reported as timed out; MEGAHIT is tried next if SPAdes timed out.", min=0, max=1440, presets=[30, 60, 240]),
     _p("denovo_min_cover", DENOVO, "Share of the nearest reference a contig must cover", "float", 0.5, "A best contig covering less than this is reported as a fragment and not written to denovo_genomes.fasta.", min=0.1, max=1.0, presets=[0.3, 0.5, 0.8, 0.9]),
 
     # ---------------------------------------------------------------- epitope and glycosylation
@@ -404,6 +417,7 @@ BY_STEP = {
     "screen": [p["id"] for p in TOOL_PARAMS if p["tool"] == KRAKEN],
     "consensus": [p["id"] for p in TOOL_PARAMS if p["tool"] in (MAPPING, CALLING, PRIMERS)],
     "isnv": ["isnv_min_baseq"],
+    "qcgenome": [p["id"] for p in TOOL_PARAMS if p["tool"] == QCGENOME],
     "tree": [p["id"] for p in TOOL_PARAMS if p["tool"] in (MAFFT, IQTREE, CLUST)],
     "treetime": [p["id"] for p in TOOL_PARAMS if p["tool"] == TREETIME],
     "phylogeo": [p["id"] for p in TOOL_PARAMS if p["tool"] == PHYLOGEO],

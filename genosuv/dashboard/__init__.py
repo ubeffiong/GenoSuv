@@ -100,7 +100,8 @@ def _page(payload: dict, kinds_: list) -> str:
         f = DATA / JS_FILES.get(k, f"pack_{k}.js")
         if f.is_file():
             js += "\n" + f.read_text(encoding="utf-8")
-    data = {k: v for k, v in payload.items() if not k.startswith("_")}
+    from . import interp
+    data = {k: v for k, v in interp.compact(payload).items() if not k.startswith("_")}
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False, default=str).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     return tpl.replace("/*__CSS__*/", css).replace("/*__JS__*/", js).replace("/*__DATA__*/", blob)
 

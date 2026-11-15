@@ -119,7 +119,8 @@ def p_lineage_by_place(S):
 
 def p_tile_map(S):
     pid, title = "tile_map", "Geographic distribution"
-    cap = "One tile per state, grouped by Nigerian geopolitical zone; colour = the most common category. Tiles are not to scale and are not a map outline."
+    cap = ("Map: one ring per state at its capital, sized by genomes, showing the share of each category; the outline is simplified. "
+           "Tiles: one tile per state grouped by geopolitical zone, coloured by the most common category.")
     by: dict = defaultdict(Counter)
     for r in S.rows:
         c = S.cat(r)
@@ -134,14 +135,15 @@ def p_tile_map(S):
 
     def tile(name, raw=None):
         raw = raw or name
+        geo = {"lat": C.CAPITALS[name][0], "lon": C.CAPITALS[name][1]} if name in C.CAPITALS else {}
         if raw in shown:
             r = shown[raw]
             top = max(r["parts"].items(), key=lambda t: t[1])
             dom = top[0] if top[1] / r["total"] >= 0.5 else "mixed"
-            return {"name": name, "abbr": C.abbr(name), "state": "data", "n": r["total"], "dom": dom, "parts": r["parts"]}
+            return {"name": name, "abbr": C.abbr(name), "state": "data", "n": r["total"], "dom": dom, "parts": r["parts"], **geo}
         if raw in pooled_names:
-            return {"name": name, "abbr": C.abbr(name), "state": "pooled"}
-        return {"name": name, "abbr": C.abbr(name), "state": "none"}
+            return {"name": name, "abbr": C.abbr(name), "state": "pooled", **geo}
+        return {"name": name, "abbr": C.abbr(name), "state": "none", **geo}
 
     zones = []
     if nigerian:
@@ -156,7 +158,58 @@ def p_tile_map(S):
     flat = [t for z in zones for t in z["tiles"] if t["state"] != "none"]
     tab = table_of(["Place", "Zone", "Genomes", "Most common"], [[t["name"], z["zone"], t.get("n", "<k" if t["state"] == "pooled" else ""), t.get("dom", "")]
                                                                for z in zones for t in z["tiles"] if t["state"] != "none"])
-    return ok(pid, title, cap, type="tiles", zones=zones, cats=S.cats, table=tab, note=f"Grey tiles hold fewer than {S.k} genomes or were pooled with one that does; their counts are not shown.")
+    return ok(pid, title, cap, type="tiles", zones=zones, cats=S.cats, table=tab, outline=(C.NG_OUTLINE if nigerian else None), note=f"Grey tiles hold fewer than {S.k} genomes or were pooled with one that does; their counts are not shown.")
+
+
+def p_explore(S):
+    """Drill-down explorer: group genomes by one dimension, colour by a second, open a group and split it by a third.
+    Every cross-tabulation is pooled in Python with compose() (groups and cells below k), so the page never holds a count it must not show."""
+    pid, title = "explore", "Explore: group, colour and drill down"
+    cap = "Use Setup to choose how genomes are grouped and coloured; click a group to open it and split it by another dimension."
+    mons = {r["sample_id"]: C.month_of(r.get("collection_date", "")) for r in S.rows}
+    dated = [m for m in mons.values() if m]
+    gran = "month" if dated and C.span_months(dated) <= 14 else "quarter"
+    dims = [("cat", S.cat_name.split(" (")[0], lambda r: S.cat(r)),
+            ("state", "State", lambda r: S.state(r))]
+    if any(C.canon_state(S.state(r)) for r in S.rows):
+        dims.append(("zone", "Geopolitical zone", lambda r: C.zone_of(C.canon_state(S.state(r)) or "") or "Unknown"))
+    if dated:
+        dims.append(("period", "Sampling " + gran, lambda r: C.period_of(mons[r["sample_id"]], gran) if mons[r["sample_id"]] else "Unknown"))
+    vals = {d: {r["sample_id"]: fn(r) for r in S.rows} for d, _, fn in dims}
+    useful = [d for d, _, _ in dims if len({v for v in vals[d].values() if v not in ("Unknown", "Unassigned")}) >= 1]
+    dims = [t for t in dims if t[0] in useful]
+    if len(dims) < 2 or len(S.rows) < S.k:
+        return not_assessed(pid, title, "needs at least two of: a lineage or group call, a state, a collection date", "metadata", cap)
+    ids = [r["sample_id"] for r in S.rows]
+
+    def xtab(a, b, subset):
+        by: dict = defaultdict(Counter)
+        for i in subset:
+            by[vals[a][i]][vals[b][i]] += 1
+        rows, _ = C.compose(by, S.k, "Other (pooled)")
+        return rows
+
+    pairs, inner = {}, {}
+    for a, _, _ in dims:
+        for b, _, _ in dims:
+            if a == b:
+                continue
+            pairs[f"{a}|{b}"] = xtab(a, b, ids)
+            for r in pairs[f"{a}|{b}"]:
+                if r["pooled"]:
+                    continue
+                sub = [i for i in ids if vals[a][i] == r["group"]]
+                for c, _, _ in dims:
+                    if c not in (a, b):
+                        inner[f"{a}={r['group']}|{c}|{b}"] = xtab(c, b, sub)
+    order = {d: [v for v, _ in Counter(vals[d].values()).most_common()] for d, _, _ in dims}
+    if "period" in order:
+        order["period"] = sorted(order["period"])
+    first = pairs[f"{dims[1][0]}|{dims[0][0]}"]
+    tab = table_of([dims[1][1], "Genomes"] + order[dims[0][0]][:8], [[r["group"], r["total"]] + [r["parts"].get(c, 0) for c in order[dims[0][0]][:8]] for r in first])
+    return ok(pid, title, cap, type="explore", dims=[{"id": d, "label": l} for d, l, _ in dims], pairs=pairs, inner=inner, order=order,
+              start={"group": dims[1][0], "color": dims[0][0], "split": dims[2][0] if len(dims) > 2 else None}, table=tab,
+              note=f"Groups with fewer than {S.k} genomes are pooled as 'Other (pooled)'; inside a group, values below {S.k} are pooled as 'Other'. Counts are genomes sequenced, which follow sampling effort.")
 
 
 def p_lineage_drill(S):
@@ -728,8 +781,9 @@ def p_depth(S):
     if not out:
         return insufficient(pid, title, 0, 3, "needs at least 3 consensus genomes for a segment", cap)
     tab = table_of(["Segment", "Bin", "25th", "Median", "75th"], [[s, i + 1, o["lo"][i], o["mid"][i], o["hi"][i]] for s, o in out.items() for i in range(50)])
-    return ok(pid, title, cap, type="profile", segments=out, table=tab,
-              note="Computed from the consensus: a position is 'called' when it is A, C, G or T. It shows where dropout happens; it is not a read-depth plot (the depth files are not part of the published results).")
+    pass_frac = float(getattr(S.R.profile, "pass_frac", 0.9) or 0.9)
+    return ok(pid, title, cap, type="profile", segments=out, pass_frac=pass_frac, table=tab,
+              note="Computed from the consensus: a position is 'called' when it is A, C, G or T. It shows where dropout happens; it is not a read-depth plot. The dashed line is the pathogen profile's operational completeness threshold, not a validated cut-off.")
 
 
 # ================================================================= tab 4: place and time
@@ -1047,7 +1101,7 @@ def build(R, **opts) -> dict:
     S = _S(R)
     shared: dict = {}
     funcs = [
-        ("lineage_by_place", p_lineage_by_place), ("tile_map", p_tile_map), ("lineage_drill", p_lineage_drill), ("temporal", p_temporal), ("diversity", p_diversity),
+        ("lineage_by_place", p_lineage_by_place), ("tile_map", p_tile_map), ("explore", p_explore), ("lineage_drill", p_lineage_drill), ("temporal", p_temporal), ("diversity", p_diversity),
         ("tree", lambda s: p_tree(s, shared)), ("novelty", p_novelty), ("candidates", p_candidates), ("rarefaction", p_rarefaction), ("pairdist", p_pairdist),
         ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
         ("segment_concordance", p_concord_matrix), ("mod_epitopes", p_mod_epitope),
@@ -1062,7 +1116,7 @@ def build(R, **opts) -> dict:
     tabs = [
         {"id": "lineage", "title": "1 · Lineage & diversity", "kpis": [C.kpi(S.cat_name.split(" (")[0] + "s" if S.curated else "Reference groups", k["cats"], "categories called"),
                                                                      C.kpi("States", k["states"], "with samples"), C.kpi("Sampling window", k["span"] or "not dated", "collection months")],
-         "panels": ["lineage_by_place", "tile_map", "lineage_drill", "temporal", "diversity", "tree", "novelty", "candidates", "rarefaction", "pairdist"]},
+         "panels": ["lineage_by_place", "tile_map", "explore", "lineage_drill", "temporal", "diversity", "tree", "novelty", "candidates", "rarefaction", "pairdist"]},
         {"id": "molecular", "title": "2 · Molecular evolution", "kpis": [C.kpi("Clusters of 2 or more", k["clusters"], "SNP-distance clusters")],
          "panels": ["tanglegram", "gpc_sites", "epitope_sites", "dnds", "epitope_burden", "segment_concordance", "mod_epitopes"]},
         {"id": "quality", "title": "3 · Quality & operations", "kpis": k["per_seg"], "panels": ["completeness", "ct_scatter", "temporal_signal", "method_perf", "depth_profile", "mod_denovo"]},
