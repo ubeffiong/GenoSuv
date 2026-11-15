@@ -1,0 +1,157 @@
+"""Interpretation cards for the antiviral target-site pack.
+
+Three sentences appear in nearly every card, because they are the three ways this page is most likely to be
+misread: variation at a drug-target site is not resistance; a residue that could not be read is excluded
+rather than counted as the reference; and nothing here describes an individual patient or a treatment outcome.
+"""
+from __future__ import annotations
+
+NOT_RESISTANCE = "Variation at a drug-target site is not resistance: whether a change alters susceptibility is measured in a laboratory, not read off a sequence."
+UNCALLABLE = "A residue that could not be read is uncallable: it is left out of the denominator and is never counted as the reference residue."
+NOT_A_PERSON = "This describes the sequenced samples as a group. It says nothing about an individual's infection, treatment or outcome."
+SOURCED = "Only the markers, targets and regions supplied for this run were screened, each row with its source; a site absent from those tables is never reported here."
+
+
+def _marker_reading(panel, ctx):
+    """x of n per marker, in the panel's own numbers. The generic table reader would otherwise treat the carrier
+    column as a composition and print a share of carriers rather than a share of readable genomes."""
+    rows = panel.get("rows") or []
+    if not rows:
+        return []
+    out = []
+    top = sorted(rows, key=lambda r: -(r.get("value") or 0))[:2]
+    for r in top:
+        out.append(f"{r['label']}: {r['hits']} of {r['n']} readable genomes carried the change "
+                   f"({r['value']:.1f}%, 95% interval {r['lo']:.1f}% to {r['hi']:.1f}%).")
+    zero = [r for r in rows if not r.get("hits")]
+    if zero:
+        out.append(f"{len(zero)} marker(s) were not seen in any readable genome; that is an absence in what could be read, not an absence of resistance.")
+    out.append("A share here counts genomes that differ from the reference at the site. It is not a measure of how a drug would work.")
+    return out
+
+
+def _funnel_reading(panel, ctx):
+    steps = panel.get("steps") or []
+    if len(steps) < 2:
+        return []
+    first, last = steps[0], steps[-1]
+    lost = (first.get("n") or 0) - (last.get("n") or 0)
+    worst = (panel.get("reasons") or [{}])[0]
+    out = [f"{last.get('n', 0)} of {first.get('n', 0)} samples reach the last step shown ({last.get('label', '')}); {lost} are lost on the way."]
+    if worst.get("label"):
+        out.append(f"The most common reason for a loss is: {worst['label']} ({worst.get('n', 0)}).")
+    out.append("Samples lost here are excluded from every share on this page; they are never counted as carrying the reference residue.")
+    return out
+
+
+def _region_reading(panel, ctx):
+    rows = (panel.get("table") or {}).get("rows") or []
+    if not rows:
+        return []
+    novel = [r for r in rows if str(r[-2]).strip().lower() == "no"]
+    out = [f"{len(rows)} site(s) in the screened regions differ from the reference in enough readable genomes to show."]
+    if novel:
+        out.append(f"{len(novel)} of them are not in the supplied marker table, so nobody has asked about them yet.")
+    out.append("A difference from the reference is a question for a laboratory, not a finding about a drug.")
+    return out
+
+PACK = {
+    "why": "To describe, honestly and with its gaps, how often circulating genomes differ from the reference at the drug-target sites someone asked about.",
+    "informs": "Can inform which residues deserve a laboratory question and whether the data can support the question at all.",
+    "cautions": [NOT_RESISTANCE, UNCALLABLE, NOT_A_PERSON, SOURCED,
+                 "This analysis has been tested on simulated truth only and is not validated on real sequence data."],
+}
+
+ENTRIES = {
+    "amr_funnel": {
+        "what": "How many samples survive each step from the sample table to a residue that could actually be read.",
+        "why": "A share of carriers means nothing without knowing how many genomes could be read at all; this is that denominator, with the reasons for every loss.",
+        "how": ["Counted over one primary library per sample.",
+                "The target gene is located in each genome by aligning to the supplied reference protein; a gene below the identity setting counts as not found.",
+                "A residue is readable when its codon resolves to exactly one amino acid; a masked, ambiguous or missing codon is counted as a loss with its reason."],
+        "significance": ["A steep drop at 'target gene found' usually means the genomes are too incomplete for this target, not that the target is conserved.",
+                         "The 'fewest readable at a marker' step is the weakest denominator on the page: a share based on it is the least certain.",
+                         "Losses are operational, so they are counted exactly rather than pooled."],
+        "reading": _funnel_reading,
+        "informs": "Can inform whether this run can answer target-site questions at all, and what to fix if it cannot.",
+        "cautions": [UNCALLABLE, "A readable residue is not a verified one: it is what this run's consensus called."],
+    },
+    "amr_markers": {
+        "what": "For each supplied marker, how many readable genomes carried the listed change, with a 95% interval.",
+        "why": "This is the question the marker table was written to ask, answered over the genomes that could actually be read.",
+        "how": ["Carriers over readable genomes, printed as x/n, with a Wilson 95% interval.",
+                "A marker with fewer than ten readable genomes is listed without an estimate.",
+                "A carrier count between one and the small-cell limit, or a non-carrier count that small, is withheld; a count of zero is shown exactly, since it points at nobody.",
+                "Effect and evidence are reproduced from the supplied table, never inferred."],
+        "significance": ["Read the interval, not the point: with few readable genomes it spans most of the range.",
+                         "Evidence level describes the published claim behind the marker, not the strength of what this run observed.",
+                         "A marker seen in no genome is not an absence of resistance: it is an absence of that change in what could be read here."],
+        "reading": _marker_reading,
+        "informs": "Can inform which residues to raise with a laboratory, and which markers this run simply cannot speak to.",
+        "cautions": [NOT_RESISTANCE, UNCALLABLE, NOT_A_PERSON,
+                     "Two published claims about one site are both kept and flagged; this page does not choose between them."],
+    },
+    "amr_targets": {
+        "what": "The targets and tables behind the screen: which protein, which numbering, which file, and the rows that were rejected.",
+        "why": "A target-site result is only as good as the table it came from, so the table, its checksum and its problems are shown beside the numbers.",
+        "how": ["Targets, markers and regions are read from the supplied files; a row without a source is rejected and listed as a problem with its line number.",
+                "Positions are read in the numbering each target states; nothing is renumbered.",
+                "The checksum records which version of a table produced this page."],
+        "significance": ["A long list of rejected rows usually means a numbering or column problem in the table, not a problem with the genomes.",
+                         "If the reference residue disagrees with the table's wildtype, the numbering is probably different from the one assumed."],
+        "informs": "Can inform corrections to the marker table before the screen is trusted.",
+        "cautions": [SOURCED, "A table that is present is not a validated catalogue; the source column is what makes a row checkable."],
+    },
+    "amr_regions": {
+        "what": "Every residue inside the screened regions where a readable genome differed from the reference, whether or not it is a listed marker.",
+        "why": "Variation outside the table is where tomorrow's questions come from, and it is invisible if only listed markers are counted.",
+        "how": ["Counted over readable genomes per site, with a Wilson 95% interval and the site's entropy in bits.",
+                "Sites below the small-cell limit, and regions with fewer than ten readable genomes, are withheld and counted in the note."],
+        "significance": ["Entropy near zero means every readable genome agreed; higher values mean the site varies.",
+                         "A site that is common here and absent from the table is a question for a curator, not a finding.",
+                         "Sites in a poorly covered region will be missing entirely rather than appearing conserved."],
+        "reading": _region_reading,
+        "informs": "Can inform which residues to add to a sourced marker table, and which regions need better coverage.",
+        "cautions": [NOT_RESISTANCE, UNCALLABLE, "Differences from one reference depend on that reference; a different reference moves which residues look unusual."],
+    },
+    "amr_minor": {
+        "what": "Marker sites where a second allele was present within the host, and how many samples had the depth to look at all.",
+        "why": "A change can be present in a minority of the virus population in one person long before it appears in a consensus genome.",
+        "how": ["Within-host variant rows are mapped to the marker codon and translated against that sample's own major codon.",
+                "The depth and allele-fraction gates used by the within-host variant step are applied unchanged.",
+                "A site below the depth gate is counted as not assessable, separately from a site where nothing was found."],
+        "significance": ["Not assessable is not the same as nothing there: with low depth a minority allele cannot be seen at all.",
+                         "Consensus callers rarely report alleles in the lowest few percent, so an absence at low frequency is weak evidence.",
+                         "Capture and amplification distort within-host frequencies, so the frequency is a signal, not a measurement of the infection."],
+        "informs": "Can inform whether a change is emerging within hosts, as a question for a designed study.",
+        "cautions": [NOT_RESISTANCE, NOT_A_PERSON, "Minority variants are the most error-prone measurement on this page; treat small differences as noise."],
+    },
+    "amr_treatment": {
+        "what": "Whether this run can say anything about variation appearing under treatment.",
+        "why": "Treatment-emergent change is the question people most want answered here, and it cannot be answered from sequences alone.",
+        "how": ["Checks the sample table for treatment exposure and sample timing fields.",
+                "Without paired samples from the same patient, before and after treatment, no comparison is attempted at all."],
+        "significance": ["A blocked state here is a statement about the data collected, not about the virus.",
+                         "Even with the fields, an association between treatment and a variant is not evidence that the treatment produced it."],
+        "informs": "Can inform exactly which fields to record so the question becomes answerable: exposure, treatment start, sample timepoint, drug and days of dosing.",
+        "cautions": [NOT_A_PERSON, "A sequence cannot show that a change arose under treatment; only paired sampling with recorded exposure can raise the question."],
+    },
+    "amr_bacterial": {
+        "what": "Whether this run holds enough bacterial reads from co-detections to look for resistance genes at all.",
+        "why": "Asking the feasibility question openly is better than leaving a page that looks as if bacterial resistance had been screened.",
+        "how": ["Read counts per detected organism come from the other-organism screen; no gene calling is performed.",
+                "Libraries here are made with probe capture for the target pathogen, so bacterial reads are incidental."],
+        "significance": ["Low read counts mean a dedicated assay is needed; they say nothing about whether resistance genes are present.",
+                         "This panel never identifies a resistance gene and no treatment statement follows from it."],
+        "informs": "Can inform whether a separate bacterial assay is worth planning.",
+        "cautions": ["Incidental reads from a capture protocol are not a bacterial survey.", NOT_A_PERSON],
+    },
+    "amr_limits": {
+        "what": "The limits of this page, stated beside its numbers.",
+        "why": "Every number here can be read as a clinical claim; saying plainly what it is not is part of reporting it.",
+        "how": ["Written from the rules this pack applies: the callable denominator, the small-cell limit, the supplied tables, and the absence of phenotype data."],
+        "significance": ["These limits do not weaken with more samples: more genomes narrow intervals, they do not turn variation into resistance."],
+        "informs": "Can inform how a result from this page should be described in a report or a meeting.",
+        "cautions": [NOT_RESISTANCE, NOT_A_PERSON],
+    },
+}

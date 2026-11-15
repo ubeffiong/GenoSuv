@@ -7,6 +7,7 @@ executing the same shell on real inputs.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -161,7 +162,11 @@ def test_jobs_start_in_their_own_process_group():
     """Was: run_job used a plain Popen, so on POSIX the job shared the server's process group and
     Cancel's killpg signalled the server itself."""
     src = (ROOT / "genosuv" / "web.py").read_text(encoding="utf-8")
-    assert 'start_new_session=(os.name != "nt"))\n            job["proc"] = proc' in src
+    # The behaviour, not its exact layout: the job the server tracks is launched in its own session, so Cancel
+    # signals that job's group and not the server's.
+    own_session = [m.end() for m in re.finditer(r'start_new_session=\(os\.name != "nt"\)', src)]
+    assert len(own_session) >= 2, "every long-running child must start in its own session"
+    assert 'job["proc"] = proc' in src[own_session[0]:own_session[0] + 400], "the job the server tracks is the one started in its own session"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="process groups are POSIX-only")

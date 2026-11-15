@@ -119,7 +119,7 @@ def p_lineage_by_place(S):
 
 def p_tile_map(S):
     pid, title = "tile_map", "Geographic distribution"
-    cap = ("Map: one ring per state at its capital, sized by genomes, showing the share of each category; the outline is simplified. "
+    cap = ("Map: state boundaries from GRID3's Nigeria administrative level 1 layer. Each ring is placed at the state capital (not a sample location), sized by genomes, and shows category share. "
            "Tiles: one tile per state grouped by geopolitical zone, coloured by the most common category.")
     by: dict = defaultdict(Counter)
     for r in S.rows:
@@ -158,7 +158,25 @@ def p_tile_map(S):
     flat = [t for z in zones for t in z["tiles"] if t["state"] != "none"]
     tab = table_of(["Place", "Zone", "Genomes", "Most common"], [[t["name"], z["zone"], t.get("n", "<k" if t["state"] == "pooled" else ""), t.get("dom", "")]
                                                                for z in zones for t in z["tiles"] if t["state"] != "none"])
-    return ok(pid, title, cap, type="tiles", zones=zones, cats=S.cats, table=tab, outline=(C.NG_OUTLINE if nigerian else None), note=f"Grey tiles hold fewer than {S.k} genomes or were pooled with one that does; their counts are not shown.")
+    lga_data = {}
+    if nigerian and S.R.geo_level == "lga":
+        by_lga = defaultdict(lambda: defaultdict(Counter))
+        for r in S.rows:
+            state = C.canon_state(S.state(r))
+            lga = str(r.get("lga", "") or "").strip()
+            cat = S.cat(r)
+            if state and lga and cat != "Unassigned":
+                by_lga[state][lga][cat] += 1
+        for state, by_name in by_lga.items():
+            rows_, _ = C.compose(by_name, S.k, "Other LGAs")
+            # Only identifiable LGA rows are mapped. Small LGAs remain visually undifferentiated.
+            lga_data[state] = [r for r in rows_ if not r["pooled"] and r["group"] != "Other LGAs"]
+    return ok(pid, title, cap, type="tiles", zones=zones, cats=S.cats, table=tab,
+              boundaries=(C.nigeria_boundaries() if nigerian else None),
+              lga_boundaries=(C.nigeria_lga_boundaries() if nigerian else None), lga_data=lga_data,
+              lga_enabled=(S.R.geo_level == "lga"),
+              boundary_source="GRID3 Nigeria Operational State and LGA Boundaries, 2020; eHealth Africa and Proxy Logics (CC BY 4.0).",
+              note=f"Grey tiles hold fewer than {S.k} genomes or were pooled with one that does; their counts are not shown. State boundaries are contextual. Rings are at state capitals, not sample coordinates.")
 
 
 def p_explore(S):
@@ -292,8 +310,29 @@ def _tree_payload(S, seg, place_pool):
         return None
     root, nodes = t
     tips = [n for n in nodes if not n.children]
+    iq = S.R.path(f"07_phylo/{seg}.iqtree")
+    iq_text = iq.read_text(encoding="utf-8-sig", errors="replace") if iq.is_file() else ""
+    def iq_value(pattern):
+        m = re.search(pattern, iq_text, re.I | re.M)
+        return m.group(1).strip() if m else None
+    aln = S.aln(seg)
+    support = [float(m.group(1)) for n in nodes if n.children and n.name and (m := re.match(r"\s*([\d.]+)", n.name))]
+    branches = [max(0.0, float(n.length or 0)) for n in nodes if n.parent is not None]
+    stats = {
+        "model": iq_value(r"Best-fit model according to (?:BIC|AIC|AICc):\s*(.+)"),
+        "log_likelihood": iq_value(r"Log-likelihood of the tree:\s*([-+\d.eE]+)"),
+        "bic": iq_value(r"Bayesian information criterion \(BIC\) score:\s*([-+\d.eE]+)"),
+        "aic": iq_value(r"Akaike information criterion \(AIC\) score:\s*([-+\d.eE]+)"),
+        "informative_sites": iq_value(r"Number of parsimony-informative sites:\s*(\d+)"),
+        "alignment_sites": len(next(iter(aln.values()))) if aln else None,
+        "alignment_tips": len(aln) if aln else len(tips),
+        "total_tree_length": round(sum(branches), 6),
+        "internal_nodes": len(support),
+        "support_mean": round(sum(support) / len(support), 1) if support else None,
+        "support_ge_95": sum(x >= 95 for x in support) if support else None,
+    }
     if len(tips) > MAX_TREE_TIPS:
-        return {"too_many": len(tips)}
+        return {"too_many": len(tips), "stats": stats}
     arr = []
     for n in nodes:
         sid = S.sample_of(n.name) if not n.children else ""
@@ -303,11 +342,18 @@ def _tree_payload(S, seg, place_pool):
         if n.children and n.name:
             m = re.match(r"\s*([\d.]+)", n.name)
             sup = float(m.group(1)) if m else None
+        completeness = num(r.get(f"completeness_{seg}")) if r else None
+        mean_depth = num(r.get(f"mean_depth_{seg}")) if r else None
+        group_call = S.cat(r) if r else None
+        nextclade_call = str(r.get("nextclade_clade", "") or "").strip() if r else ""
+        call_agreement = (str(group_call).strip().upper() == nextclade_call.upper()) if group_call and group_call != "Unassigned" and nextclade_call else None
+        node_label = (n.name or "").strip() if n.children else None
         arr.append([n.parent.idx if n.parent is not None else -1, round(n.length, 7), sup,
                     (S.R.labels(sid) if r else (n.name.split("|")[0] if isref else None)) if not n.children else None,
                     (S.cat(r) if r else None) if not n.children else None,
-                    (place_pool.get(S.state(r), "Other") if r else None) if not n.children else None, 1 if isref else 0])
-    return {"nodes": arr, "n_tips": len(tips)}
+                    (place_pool.get(S.state(r), "Other") if r else None) if not n.children else None, 1 if isref else 0,
+                    completeness, mean_depth, node_label, nextclade_call or None, call_agreement])
+    return {"nodes": arr, "n_tips": len(tips), "stats": stats}
 
 
 def _place_pool(S):
@@ -318,7 +364,7 @@ def _place_pool(S):
 
 def p_tree(S, shared):
     pid, title = "tree", "Phylogenetic placement"
-    cap = "Maximum-likelihood tree per segment (IQ-TREE). Study genomes coloured; references grey. Branch lengths are substitutions per site."
+    cap = "Explore each segment as a rotatable 3D phylogeny, a 2D tree, or a local relatedness graph. Search labels, colour by lineage or state, isolate groups and inspect IQ-TREE branch support plus available sequencing QC summaries."
     pool = _place_pool(S)
     trees = {}
     for seg in S.R.segments:
@@ -337,7 +383,8 @@ def p_tree(S, shared):
                 rows.append([seg, nd[3], nd[4] or "", nd[5] or "", "reference" if nd[6] else "study"])
     return ok(pid, title, cap, type="tree", segments=[s for s in trees if "nodes" in trees[s]], cats=S.cats, cat_name=S.cat_name,
               table=table_of(["Segment", "Tip", S.cat_name, "State", "Kind"], rows),
-              note="Support values, where IQ-TREE wrote them, are on the internal nodes (hover). A tree of near-identical genomes has branches too short to resolve.")
+              stats={s: trees[s].get("stats", {}) for s in trees if "nodes" in trees[s]},
+              note="IQ-TREE fit summaries, alignment size, branch support, and total tree length are shown when present in the run output. Tip details include sequencing completeness and mean depth when available. Genetic distance describes the submitted tree; it does not establish direct transmission or direction of spread. A tree of near-identical genomes has branches too short to resolve.")
 
 
 def _screen_classes(S):
@@ -635,22 +682,85 @@ def _weak_seg(S):
 
 
 def p_completeness(S):
-    pid, title = "completeness", f"Per-sample genome completeness (depth at least {S.min_depth}x)"
-    cap = "Completeness of each segment (share of the expected length called). Sorted with the least complete first. Rows are anonymous labels."
+    pid, title = "completeness", "Per-sample sequence readiness"
+    cap = "Research question: which individual samples produced a usable sequence for each segment, and where could sequencing or library preparation need review?"
     segs = S.R.segments
-    rows = [r for r in S.rows if any(S.seg_comp(r, s) is not None for s in segs)]
-    if not rows:
+    if not S.rows:
         return not_assessed(pid, title, "needs the genome QC step (completeness per segment in the sample table)", "step: genome QC", cap)
-    weak = _weak_seg(S)
-    rows.sort(key=lambda r: (S.seg_comp(r, weak) if S.seg_comp(r, weak) is not None else -1, S.R.labels(r["sample_id"])))
-    cols = ["Genome"] + [f"{s} completeness" for s in segs] + ["Status", "Reads", "Mapped %"]
+    pf = float(getattr(S.R.profile, "pass_frac", 0.9) or 0.9)
+    samples = []
+    segment_partial = {seg: 0 for seg in segs}
+    segment_not_assessed = {seg: 0 for seg in segs}
+    completeness_values = {seg: [] for seg in segs}
+    depth_values = {seg: [] for seg in segs}
+    for r in S.rows:
+        parts = {}
+        completeness = []
+        for seg in segs:
+            frac = S.seg_comp(r, seg)
+            depth = num(r.get(f"mean_depth_{seg}"))
+            if frac is None or (frac >= pf and depth is None):
+                state = "not assessed"
+            elif frac < pf or depth < S.min_depth:
+                state = "partial"
+            else:
+                state = "pass"
+            if state == "partial":
+                segment_partial[seg] += 1
+            elif state == "not assessed":
+                segment_not_assessed[seg] += 1
+            if frac is not None:
+                completeness.append(frac)
+                completeness_values[seg].append(100 * frac)
+            if depth is not None:
+                depth_values[seg].append(depth)
+            parts[seg] = {"completeness": None if frac is None else round(100 * frac, 1), "mean_depth": depth, "status": state}
+        raw_status = str(r.get("genome_status", "") or "Not recorded").strip().upper()
+        if raw_status in ("", "NOT RECORDED") and completeness:
+            raw_status = "PASS" if all(v >= pf for v in completeness) else "PARTIAL"
+        status_key = "pass" if raw_status == "PASS" else "partial" if raw_status in ("PARTIAL", "REGION_ONLY") else "fail" if raw_status in ("FAIL", "NO_GENOME") else "not assessed"
+        reads, mapped = num(r.get("total_reads")), num(r.get("mapped_reads"))
+        group_call = S.cat(r)
+        nextclade_call = str(r.get("nextclade_clade", "") or "").strip()
+        call_agreement = (str(group_call).strip().upper() == nextclade_call.upper()) if group_call != "Unassigned" and nextclade_call else None
+        samples.append({"label": S.R.labels(r["sample_id"]), "status": raw_status, "status_key": status_key,
+                        "reads": None if reads is None else int(reads),
+                        "mapped_pct": None if not reads or mapped is None else round(100 * mapped / reads, 1),
+                        "group_call": group_call, "nextclade_call": nextclade_call or None, "call_agreement": call_agreement,
+                        "segments": parts, "weakest": min(completeness) if completeness else -1})
+    samples.sort(key=lambda x: (x["weakest"], x["label"]))
+    total = len(samples)
+    shown = samples[:2000]
+    counts = {k: sum(1 for x in samples if x["status_key"] == k) for k in ("pass", "partial", "fail", "not assessed")}
+    call_summary = {"assessed": sum(1 for x in samples if x["call_agreement"] is not None),
+                    "agree": sum(1 for x in samples if x["call_agreement"] is True),
+                    "differ": sum(1 for x in samples if x["call_agreement"] is False)}
+    seg_counts = {seg: sum(1 for x in samples if x["segments"][seg]["status"] == "pass") for seg in segs}
+    median_completeness = {seg: round(float(np.median(v)), 1) if v else None for seg, v in completeness_values.items()}
+    median_depth = {seg: round(float(np.median(v)), 1) if v else None for seg, v in depth_values.items()}
+    cols = ["Sample", "Overall status", "Reads", "Mapped %", "Genome group", "Nextclade call", "Call agreement"]
+    for seg in segs:
+        cols.extend([f"{seg} completeness", f"{seg} mean depth", f"{seg} status"])
     body = []
-    for r in rows[:400]:
-        tr, mr = num(r.get("total_reads")), num(r.get("mapped_reads"))
-        body.append([S.R.labels(r["sample_id"])] + [None if S.seg_comp(r, s) is None else round(100 * S.seg_comp(r, s), 1) for s in segs] + [r.get("genome_status", ""),
-                     None if tr is None else int(tr), None if not tr or mr is None else round(100 * mr / tr, 1)])
-    return ok(pid, title, cap, type="table", bars=list(range(1, 1 + len(segs))), bar_max=100, table=table_of(cols, body),
-              note=(f"Showing the {len(body)} least complete of {len(rows)}. " if len(rows) > 400 else "") + f"The depth threshold ({S.min_depth}x) is an operational default of this pipeline, not a validated limit.")
+    for x in shown:
+        agreement = "not assessed" if x["call_agreement"] is None else "agree" if x["call_agreement"] else "labels differ"
+        row = [x["label"], x["status"], x["reads"], x["mapped_pct"], x["group_call"], x["nextclade_call"], agreement]
+        for seg in segs:
+            v = x["segments"][seg]
+            row.extend([v["completeness"], v["mean_depth"], v["status"]])
+        body.append(row)
+    status_cols = [1, 6] + [9 + 3 * i for i in range(len(segs))]
+    answer = f"{total} samples are listed: {counts['pass']} marked PASS, {counts['partial']} PARTIAL, {counts['fail']} FAIL or NO_GENOME, and {counts['not assessed']} without an overall status."
+    return ok(pid, title, cap, type="sampleqc", samples=shown, segments=segs, threshold=round(pf * 100, 1), min_depth=S.min_depth,
+              summary={"total": total, "counts": counts, "segment_pass": seg_counts, "segment_partial": segment_partial,
+                       "segment_not_assessed": segment_not_assessed, "median_completeness": median_completeness,
+                       "median_depth": median_depth, "call_agreement": call_summary, "displayed": len(shown)},
+              question="Which samples produced usable sequences for each segment, and which QC patterns merit laboratory review?",
+              answer=answer,
+              informs="Use low completeness, missing segment data, read yield and mapping percentage to prioritize a laboratory or sequencing-workflow review. Compare Ct and other sample context in the separate panels before attributing a cause.",
+              limitation="Completeness cut-offs are operational profile settings. A weak sequence can reflect low viral material, specimen quality or laboratory processes; this view does not identify the cause. Samples are shown with anonymous labels unless the dashboard was explicitly configured to show IDs.",
+              table=table_of(cols, body), table_status_cols=status_cols,
+              note=(f"Showing the {len(shown)} lowest-completeness samples of {total}. " if len(shown) < total else "") + f"Per-segment pass requires both the profile completeness threshold ({pf:.0%}) and mean depth of at least {S.min_depth}x. These are operational settings, not validated clinical cut-offs.")
 
 
 def _ct_for(S, seg, segs):
@@ -716,9 +826,9 @@ def p_clock(S):
 
 
 def p_method(S):
-    pid, title = "method_perf", "What predicts a complete genome"
+    pid, title = "method_perf", "Completeness by run and sample factors"
     weak = _weak_seg(S)
-    cap = f"Mean {weak or ''} completeness (with one standard error) by batch, Ct band and sample characteristic. For laboratory optimisation."
+    cap = f"Descriptive mean {weak or ''} completeness (with one standard error) across sequencing run, Ct band and available sample factors. Groups are not adjusted for one another."
     if not weak:
         return not_assessed(pid, title, "needs the genome QC step", "step: genome QC", cap)
     rows = [r for r in S.rows if S.seg_comp(r, weak) is not None]
@@ -954,6 +1064,98 @@ def p_metadata(S):
               note=f"Out of {n} records. Counted as missing: blank, NA, unknown.")
 
 
+def _duration_seconds(value):
+    """Parse Nextflow's human-readable duration field without assuming one display format."""
+    if value is None:
+        return None
+    s = str(value).strip().lower()
+    if not s:
+        return None
+    if re.fullmatch(r"\d+(?:\.\d+)?", s):
+        return float(s)
+    clock = re.fullmatch(r"(?:(\d+):)?(\d{1,2}):(\d{1,2})(?:\.(\d+))?", s)
+    if clock:
+        h, m, sec, frac = clock.groups()
+        return (int(h or 0) * 3600) + (int(m) * 60) + int(sec) + (float("0." + frac) if frac else 0)
+    units = {"d": 86400, "h": 3600, "m": 60, "s": 1, "ms": 0.001}
+    found = re.findall(r"(\d+(?:\.\d+)?)\s*(ms|d|h|m|s)\b", s)
+    return sum(float(n) * units[u] for n, u in found) if found else None
+
+
+def _memory_mib(value):
+    if value is None:
+        return None
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(b|kb|kib|mb|mib|gb|gib|tb|tib)?\b", str(value).strip(), re.I)
+    if not m:
+        return None
+    n, unit = float(m.group(1)), (m.group(2) or "b").lower()
+    factor = {"b": 1, "kb": 1000, "kib": 1024, "mb": 1000**2, "mib": 1024**2,
+              "gb": 1000**3, "gib": 1024**3, "tb": 1000**4, "tib": 1024**4}[unit]
+    return n * factor / (1024**2)
+
+
+def p_workflow(S):
+    """Kept for the internal operations pack to call; it is not part of the public lineage page (one implementation of task statistics only)."""
+    pid, title = "workflow_perf", "Workflow compute and task health"
+    cap = "Which analysis stages were planned, and which Nextflow processes used the most compute or had failed tasks? Uses the recorded stage plan and task trace."
+    plan = S.R.tsv("stage_plan.tsv")
+    trace = S.R.tsv("pipeline_info/trace.txt")
+    if not trace and not plan:
+        return not_assessed(pid, title, "needs stage_plan.tsv or pipeline_info/trace.txt from the workflow run", "workflow metadata", cap)
+    grouped = defaultdict(list)
+    all_rows = []
+    for r in trace:
+        name = str(r.get("name", "") or "").strip()
+        if not name:
+            continue
+        # Nextflow process names may append an input/sample label in parentheses; do not publish it.
+        process = re.sub(r"\s+\([^()]*\)\s*$", "", name).strip() or "Other process"
+        status = str(r.get("status", "unknown") or "unknown").strip().upper()
+        duration = _duration_seconds(r.get("duration"))
+        cpu = num(str(r.get("%cpu", "")).replace("%", ""))
+        mem = _memory_mib(r.get("peak_rss"))
+        attempt = num(r.get("attempt"))
+        item = {"status": status, "duration": duration, "cpu": cpu, "memory": mem,
+                "attempt": attempt}
+        grouped[process].append(item)
+        all_rows.append(item)
+    def quant(values, q):
+        return round(float(np.percentile(values, q)), 1) if values else None
+
+    summary = Counter(r["status"] for r in all_rows)
+    retry_recorded = any(x["attempt"] is not None for items in grouped.values() for x in items)
+    processes = []
+    for process, items in grouped.items():
+        durations = [x["duration"] for x in items if x["duration"] is not None]
+        cpus = [x["cpu"] for x in items if x["cpu"] is not None]
+        mems = [x["memory"] for x in items if x["memory"] is not None]
+        retries = sum(1 for x in items if x["attempt"] is not None and x["attempt"] > 1)
+        failures = sum(1 for x in items if x["status"] in ("FAILED", "ERROR"))
+        completed = sum(1 for x in items if x["status"] in ("COMPLETED", "CACHED"))
+        processes.append({"process": process, "tasks": len(items), "completed": completed, "failed": failures,
+                          "retries": retries if retry_recorded else None, "median_sec": quant(durations, 50), "p90_sec": quant(durations, 90),
+                          "task_hours": round(sum(durations) / 3600, 3), "median_cpu_pct": quant(cpus, 50),
+                          "max_rss_mib": round(max(mems), 1) if mems else None})
+    processes.sort(key=lambda x: (-(x["p90_sec"] or 0), x["process"].lower()))
+    rows = [[x["process"], x["tasks"], x["completed"], x["failed"], x["retries"], x["median_sec"], x["p90_sec"],
+             x["task_hours"], x["median_cpu_pct"], x["max_rss_mib"]] for x in processes]
+    total_dur = sum(x["duration"] for x in all_rows if x["duration"] is not None)
+    stage_counts = Counter(str(r.get("state", "unknown") or "unknown").strip().lower() for r in plan)
+    stage_rows = [[r.get("stage", ""), str(r.get("state", "unknown") or "unknown").strip().lower(), r.get("reason", "")]
+                  for r in plan]
+    task_summary = {"tasks": len(all_rows), "completed": summary.get("COMPLETED", 0), "cached": summary.get("CACHED", 0),
+                    "failed": summary.get("FAILED", 0) + summary.get("ERROR", 0),
+                    "other": sum(n for status, n in summary.items() if status not in ("COMPLETED", "CACHED", "FAILED", "ERROR")),
+                    "task_hours": round(total_dur / 3600, 3), "retries": sum(x["retries"] or 0 for x in processes) if retry_recorded else None,
+                    "retry_recorded": retry_recorded} if all_rows else {"tasks": None, "completed": None, "cached": None, "failed": None,
+                    "other": None, "task_hours": None, "retries": None, "retry_recorded": False}
+    return ok(pid, title, cap, type="pipeperf", processes=processes,
+              summary=task_summary, stage_counts=dict(stage_counts), stage_total=len(plan),
+              stage_table=table_of(["Workflow stage", "Plan status", "Reason"], stage_rows),
+              table=table_of(["Process", "Tasks", "Completed or cached", "Failed", "Retries", "Median task seconds", "P90 task seconds", "Summed task hours", "Median CPU %", "Max peak RSS MiB"], rows),
+              note="Task durations are summed across parallel tasks; summed task-hours are not the run's wall-clock duration. Process names are shown without sample/task labels. CPU, peak RSS and retry attempts appear only when Nextflow recorded them. Stage plan statuses are planned workflow configuration, not proof that every process completed.")
+
+
 def p_tiers(S):
     pid, title = "quality_tiers", "Quality tier distribution"
     prof = S.R.profile
@@ -1114,15 +1316,35 @@ def build(R, **opts) -> dict:
         panels[pid] = _safe(fn, pid, pid.replace("_", " ").capitalize())(S)
     k = _kpis(S, shared)
     tabs = [
-        {"id": "lineage", "title": "1 · Lineage & diversity", "kpis": [C.kpi(S.cat_name.split(" (")[0] + "s" if S.curated else "Reference groups", k["cats"], "categories called"),
+        {"id": "lineage", "title": "1 · Lineage & diversity",
+         "question": "Which reference groups or curated lineages are represented in the sequenced set, and how well does the sample describe place and diversity?",
+         "informs": "Shows where sampling is thin and which broad groups need stronger surveillance coverage.",
+         "limit": "These are sequenced genomes, not a random sample of all cases; nearest-reference groups are not curated lineage calls.",
+         "kpis": [C.kpi(S.cat_name.split(" (")[0] + "s" if S.curated else "Reference groups", k["cats"], "categories called"),
                                                                      C.kpi("States", k["states"], "with samples"), C.kpi("Sampling window", k["span"] or "not dated", "collection months")],
          "panels": ["lineage_by_place", "tile_map", "explore", "lineage_drill", "temporal", "diversity", "tree", "novelty", "candidates", "rarefaction", "pairdist"]},
-        {"id": "molecular", "title": "2 · Molecular evolution", "kpis": [C.kpi("Clusters of 2 or more", k["clusters"], "SNP-distance clusters")],
+        {"id": "molecular", "title": "2 · Molecular evolution",
+         "question": "What can the available sequence comparisons say about relatedness and segment concordance, and where is the evidence too weak?",
+         "informs": "Helps decide whether to strengthen sequencing, reference coverage or follow-up analysis before drawing conclusions.",
+         "limit": "Tree and distance patterns describe the submitted genomes; they do not establish direct transmission or the cause of a pattern.",
+         "kpis": [C.kpi("Clusters of 2 or more", k["clusters"], "SNP-distance clusters")],
          "panels": ["tanglegram", "gpc_sites", "epitope_sites", "dnds", "epitope_burden", "segment_concordance", "mod_epitopes"]},
-        {"id": "quality", "title": "3 · Quality & operations", "kpis": k["per_seg"], "panels": ["completeness", "ct_scatter", "temporal_signal", "method_perf", "depth_profile", "mod_denovo"]},
-        {"id": "spatiotemporal", "title": "4 · Place & time", "kpis": [C.kpi("Sampling window", k["span"] or "not dated")],
+        {"id": "quality", "title": "3 · Quality & operations",
+         "question": "Which samples and sequencing stages are producing complete, analysable genomes for each segment?",
+         "informs": "Prioritizes sample-level QC review and helps locate where laboratory workflow improvements may have the greatest yield.",
+         "limit": "Operational thresholds are not clinical cut-offs, and incomplete sequence alone does not identify the reason.",
+         "kpis": k["per_seg"], "panels": ["completeness", "ct_scatter", "temporal_signal", "method_perf", "depth_profile", "mod_denovo"]},
+        {"id": "spatiotemporal", "title": "4 · Place & time",
+         "question": "How does the set of sequenced genomes vary across collection periods and locations?",
+         "informs": "Highlights gaps in surveillance coverage and differences in the sampled set that may warrant additional sequencing.",
+         "limit": "Counts describe sampling effort; they are not incidence estimates or routes of spread.",
+         "kpis": [C.kpi("Sampling window", k["span"] or "not dated")],
          "panels": ["growth", "cases_vs_seq", "migration", "mantel", "mod_beast", "mod_transmission", "mod_epimodels"]},
-        {"id": "metadata", "title": "5 · Metadata & QC", "kpis": [], "panels": ["metadata_completeness", "quality_tiers", "cross_tool", "qc_fail"]},
+        {"id": "metadata", "title": "5 · Metadata & QC",
+         "question": "Which missing fields, QC failures or tool disagreements limit interpretation of this run?",
+         "informs": "Makes data gaps and failed checks visible before results are compared or shared.",
+         "limit": "A missing value means unavailable, not negative; pooled and withheld values must remain unknown.",
+         "kpis": [], "panels": ["metadata_completeness", "quality_tiers", "cross_tool", "qc_fail"]},
     ]
     pack = C.pack_payload("lineage", TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])
     pack["cats"] = S.cats

@@ -1,0 +1,316 @@
+"""Antiviral drug-target screen: input rules, the call state machine, and the counts that depend on it.
+
+Every input here is synthetic (tests/amrrun.py). The rule under test throughout is that a residue which could
+not be read is uncallable and leaves the denominator: it is never counted as the reference residue.
+"""
+import json
+
+import pytest
+
+import amrrun as F
+from genosuv import amr, amr_inputs
+from genosuv.dashboard import amr as PACK
+from genosuv.dashboard import common as C
+
+
+@pytest.fixture(scope="module")
+def inputs(tmp_path_factory):
+    fx = F.make_amr_inputs(tmp_path_factory.mktemp("amr"))
+    chk = amr_inputs.check(fx["targets"], fx["markers"], fx["regions"], None, segments=[F.SEGMENT, "L"])
+    return fx, chk
+
+
+@pytest.fixture(scope="module")
+def screened(inputs):
+    fx, chk = inputs
+    samples, truth = F.make_samples(fx["protein"])
+    res = amr.screen(samples, chk["targets"], chk["markers"], {F.TARGET_ID: fx["protein"]}, chk["regions"])
+    return fx, chk, samples, truth, res
+
+
+def _marker_sites(res, truth):
+    return {s["sample"]: s for s in res["sites"] if s["marker_id"] == F.MARKER_ID}
+
+
+# ---------------------------------------------------------------- inputs (W1)
+def test_the_supplied_tables_are_read_with_their_sources(inputs):
+    _, chk = inputs
+    assert [t["target_id"] for t in chk["targets"]] == [F.TARGET_ID]
+    assert all(t["source"] for t in chk["targets"])
+    assert {m["marker_id"] for m in chk["markers"]} == {F.MARKER_ID, "SYN-2"}
+    assert all(m["sources"] and all(s for s in m["sources"]) for m in chk["markers"])
+    assert not chk["problems"]
+    assert chk["files"]["markers"]["sha256"]                       # the page can say which table version produced a result
+
+
+def test_a_marker_without_a_source_is_rejected_with_its_line(tmp_path):
+    fx = F.make_amr_inputs(tmp_path, with_source=False)
+    targets, _ = amr_inputs.read_targets(fx["targets"])
+    markers, problems = amr_inputs.read_markers(fx["markers"], targets)
+    assert markers == []
+    assert [p["code"] for p in problems] == ["source_missing", "source_missing"]
+    assert all(p["line"] > 1 for p in problems)
+
+
+def test_bad_marker_rows_are_reported_rather_than_guessed_at(tmp_path):
+    p = tmp_path / "m.tsv"
+    p.write_text(
+        "marker_id\ttarget_id\tposition\twildtype\talt\teffect\tevidence\tsource\n"
+        "m1\tT\tzero\tA\tT\tunknown\tclinical\ts\n"          # position not a number
+        "m2\tT\t-3\tA\tT\tunknown\tclinical\ts\n"            # position not positive
+        "m3\tT\t10\tZ\tT\tunknown\tclinical\ts\n"            # wildtype not an amino acid
+        "m4\tT\t10\tA\tB\tunknown\tclinical\ts\n"            # alt not an amino acid
+        "m5\tT\t10\tA\tT\tmagic\tclinical\ts\n"              # effect outside the enumeration
+        "m6\tT\t10\tA\tT\tunknown\thearsay\ts\n"             # evidence outside the enumeration
+        "m7\tT\t10\tA\tT\tunknown\tclinical\ts\n", encoding="utf-8")
+    markers, problems = amr_inputs.read_markers(p)
+    codes = [x["code"] for x in problems]
+    assert codes == ["position_invalid", "position_invalid", "wildtype_invalid", "alt_invalid", "effect_invalid", "evidence_invalid"]
+    assert [m["marker_id"] for m in markers] == ["m7"]
+
+
+def test_two_claims_about_one_site_are_both_kept_and_flagged(tmp_path):
+    p = tmp_path / "m.tsv"
+    p.write_text("marker_id\ttarget_id\tposition\twildtype\talt\teffect\tevidence\tsource\n"
+                 "m1\tT\t10\tA\tT\treduced_susceptibility\tclinical\tpaper one\n"
+                 "m2\tT\t10\tA\tT\tno_effect_reported\tin_vitro_phenotype\tpaper two\n", encoding="utf-8")
+    markers, problems = amr_inputs.read_markers(p)
+    assert len(markers) == 1 and markers[0]["conflicting_effect"] is True
+    assert markers[0]["sources"] == ["paper one", "paper two"]      # neither claim is dropped
+    assert [x["code"] for x in problems] == ["conflicting_effect"]
+
+
+def test_a_region_outside_the_protein_is_refused(tmp_path):
+    p = tmp_path / "r.tsv"
+    p.write_text("target_id\tregion_name\tstart\tend\tkind\tsource\n"
+                 "T\tgood\t10\t20\tdomain\ts\n"
+                 "T\tbackwards\t30\t20\tdomain\ts\n"
+                 "T\tpast the end\t10\t900\tdomain\ts\n", encoding="utf-8")
+    regions, problems = amr_inputs.read_regions(p, lengths={"T": 300})
+    assert [r["region_name"] for r in regions] == ["good"]
+    assert [x["code"] for x in problems] == ["region_out_of_range", "region_out_of_range"]
+
+
+def test_an_empty_marker_table_is_valid_and_means_no_rows(tmp_path):
+    p = tmp_path / "empty.tsv"
+    p.write_text("marker_id\ttarget_id\tposition\twildtype\talt\teffect\tevidence\tsource\n", encoding="utf-8")
+    markers, problems = amr_inputs.read_markers(p)
+    assert markers == [] and problems == []                         # blocked, not "no resistance"
+
+
+def test_a_missing_file_is_named_rather_than_ignored(tmp_path):
+    markers, problems = amr_inputs.read_markers(tmp_path / "nope.tsv")
+    assert markers == [] and problems[0]["code"] == "file_missing"
+
+
+# ---------------------------------------------------------------- the call state machine (W2)
+def test_every_planted_sample_gets_the_state_it_should(screened):
+    _, _, _, truth, res = screened
+    sites = _marker_sites(res, truth)
+    expected = {"carrier": ("marker_alt", ""), "reference": ("reference", ""), "reverse": ("reference", ""),
+                "ambig_same": ("reference", ""), "ambig_diff": ("uncallable", "ambiguous_codon"),
+                "masked": ("uncallable", "masked_codon"), "deletion": ("deletion", ""),
+                "stop": ("uncallable", "not_covered"), "truncated": ("uncallable", "gene_not_found"),
+                "decoy": ("uncallable", "gene_not_found")}
+    for sample, kind in truth.items():
+        got = (sites[sample]["state"], sites[sample]["reason"])
+        assert got == expected[kind], (sample, kind, got)
+
+
+def test_a_residue_that_could_not_be_read_is_never_counted_as_reference(screened):
+    _, _, _, truth, res = screened
+    sites = _marker_sites(res, truth)
+    for sample, kind in truth.items():
+        if kind in ("masked", "ambig_diff", "stop", "truncated", "decoy"):
+            assert sites[sample]["state"] == "uncallable", (sample, kind)
+            assert not amr.is_callable(sites[sample]["state"])
+            assert sites[sample]["sample_aa"] == ""
+
+
+def test_the_carrier_share_is_over_callable_samples_only(screened):
+    _, _, _, truth, res = screened
+    sites = _marker_sites(res, truth)
+    callable_n = sum(1 for s in sites.values() if amr.is_callable(s["state"]))
+    carriers = sum(1 for s in sites.values() if s["state"] == "marker_alt")
+    unreadable = sum(1 for k in truth.values() if k in ("masked", "ambig_diff", "stop", "truncated", "decoy"))
+    assert carriers == F.N_CARRIERS
+    assert callable_n == len(truth) - unreadable
+    assert carriers / callable_n > F.N_CARRIERS / len(truth)        # dropping unreadable samples raises the share, as it must
+
+
+def test_the_reverse_strand_gives_the_same_answer_as_the_forward_strand(screened):
+    _, _, _, truth, res = screened
+    sites = _marker_sites(res, truth)
+    forward = {sites[s]["sample_aa"] for s, k in truth.items() if k == "reference"}
+    reverse = {sites[s]["sample_aa"] for s, k in truth.items() if k == "reverse"}
+    assert forward == reverse == {F.WILDTYPE}
+
+
+def test_an_ambiguous_codon_is_called_only_when_it_has_one_reading(screened):
+    _, _, _, truth, res = screened
+    sites = _marker_sites(res, truth)
+    same = [sites[s] for s, k in truth.items() if k == "ambig_same"]
+    assert all(x["state"] == "reference" and "ambiguity_resolved" in x["note"] for x in same)
+    assert amr.codon_residues("GCY") == {"A"}
+    assert amr.codon_residues("RCA") == {"T", "A"}                  # two readings: not callable
+    assert amr.codon_residues("NNN") == set() or len(amr.codon_residues("NNN")) > 1
+    assert amr.codon_residues("GC") == set()
+
+
+def test_the_funnel_accounts_for_every_sample(screened):
+    _, _, samples, _, res = screened
+    steps = {f["step"]: f["n"] for f in res["funnel"] if f["marker_id"] == "*" and f["step"] != "lost"}
+    assert steps["samples"] == len(samples) >= steps["segment present"] >= steps["gene found"]
+    lost = sum(f["count"] for f in res["funnel"] if f["step"] == "lost")
+    assert lost == steps["samples"] - steps["gene found"]
+
+
+def test_a_marker_in_the_table_numbering_follows_the_stated_offset(inputs):
+    fx, chk = inputs
+    protein = fx["protein"]
+    samples, _ = F.make_samples(protein)
+    shifted = [dict(t, numbering="mature:0", offset=0) for t in chk["targets"]]
+    base = amr.screen(samples, shifted, chk["markers"], {F.TARGET_ID: protein})
+    moved = [dict(t, numbering="mature:-5", offset=-5) for t in chk["targets"]]
+    other = amr.screen(samples, moved, chk["markers"], {F.TARGET_ID: protein})
+    b = {s["sample"]: s for s in base["sites"] if s["marker_id"] == F.MARKER_ID}
+    o = {s["sample"]: s for s in other["sites"] if s["marker_id"] == F.MARKER_ID}
+    assert any(b[s]["sample_aa"] != o[s]["sample_aa"] for s in b)   # the offset really moves which residue is read
+    assert all(x["position"] == F.MARKER_POS for x in o.values())   # the table's own numbering is what is reported
+
+
+def test_a_position_past_the_end_of_the_protein_is_uncallable(inputs):
+    fx, chk = inputs
+    samples, _ = F.make_samples(fx["protein"])
+    marker = [dict(chk["markers"][0], marker_id="SYN-far", position=len(fx["protein"]) + 50)]
+    res = amr.screen(samples, chk["targets"], marker, {F.TARGET_ID: fx["protein"]})
+    assert {s["state"] for s in res["sites"]} == {"uncallable"}
+    reasons = {s["reason"] for s in res["sites"]}
+    assert "position_out_of_range" in reasons                       # genes that were found still have no such residue
+    assert reasons <= {"position_out_of_range", "gene_not_found"}
+
+
+def test_a_target_without_a_reference_protein_is_reported_not_screened(inputs):
+    fx, chk = inputs
+    samples, _ = F.make_samples(fx["protein"])
+    res = amr.screen(samples, chk["targets"], chk["markers"], {})
+    assert res["sites"] == []
+    assert res["status"]["warnings"][0]["code"] == "no_reference_protein"
+
+
+def test_region_sites_are_aggregates_with_no_sample_identifiers(screened):
+    _, _, _, _, res = screened
+    planted = [r for r in res["regions"] if r["position"] == F.MARKER_POS]
+    assert planted and planted[0]["alt_aa"] == F.ALT_AA
+    assert planted[0]["alt_n"] == F.N_CARRIERS and planted[0]["n_callable"] >= F.N_CARRIERS
+    assert planted[0]["known_marker"] == 1 and planted[0]["entropy_bits"] > 0
+    assert all("sample" not in r for r in res["regions"])
+
+
+def test_entropy_is_zero_when_every_readable_genome_agrees():
+    from collections import Counter
+    assert amr.entropy_bits(Counter({"A": 40})) == 0.0
+    assert amr.entropy_bits(Counter({"A": 20, "T": 20})) == 1.0
+    assert amr.entropy_bits(Counter()) == 0.0
+
+
+# ---------------------------------------------------------------- spread (W5)
+def test_fitch_counts_one_origin_for_a_clade_and_several_for_scattered_carriers():
+    # ((t1,t2)n1,(t3,t4)n2)root
+    parents = {"root": None, "n1": "root", "n2": "root", "t1": "n1", "t2": "n1", "t3": "n2", "t4": "n2"}
+    one_clade = amr.origins(parents, {"t1": True, "t2": True, "t3": False, "t4": False})
+    assert one_clade == {"carriers": 2, "origins": 1}
+    scattered = amr.origins(parents, {"t1": True, "t2": False, "t3": True, "t4": False})
+    assert scattered["carriers"] == 2 and scattered["origins"] == 2
+    none = amr.origins(parents, {"t1": False, "t2": False, "t3": False, "t4": False})
+    assert none == {"carriers": 0, "origins": 0}
+
+
+# ---------------------------------------------------------------- minority variants (W4)
+def test_minority_variants_are_mapped_to_the_marker_residue_and_gated(screened):
+    fx, chk, samples, truth, res = screened
+    carrier = next(s for s, k in truth.items() if k == "reference")
+    orf = amr.extract_orf(samples[carrier][F.SEGMENT], fx["protein"])
+    codon_start = orf["nt_start"] + (F.MARKER_POS - 1) * 3
+    rows = [{"sample": carrier, "pos": codon_start, "ref": "G", "alt": "A", "depth": 500, "alt_freq": 0.12, "status": "PASS"},
+            {"sample": carrier, "pos": codon_start, "ref": "G", "alt": "A", "depth": 20, "alt_freq": 0.12, "status": "PASS"}]
+    sites = [s for s in res["sites"] if s["sample"] == carrier and s["marker_id"] == F.MARKER_ID]
+    out = amr.minority_at_markers(rows, sites, {(carrier, F.TARGET_ID): orf})
+    assert len(out) == 2
+    assert out[0]["assessable"] == 1 and out[0]["passes_gates"] == 1
+    assert out[1]["assessable"] == 0 and out[1]["passes_gates"] == 0   # too shallow to look, which is not "nothing there"
+    assert out[0]["major_aa"] and out[0]["minor_aa"]
+
+
+# ---------------------------------------------------------------- the step and the dashboard pack (W6, W7)
+@pytest.fixture(scope="module")
+def run(tmp_path_factory):
+    fx = F.make_amr_run(tmp_path_factory.mktemp("amrrun"))
+    R = C.Results(fx["results"], fx["run"])
+    return fx, R, PACK.build(R)
+
+
+def test_the_step_writes_the_four_tables_and_a_status_file(run):
+    fx, _, _ = run
+    out = fx["results"] / "30_amr"
+    for name in ("amr_sites.tsv", "amr_callable.tsv", "amr_regions.tsv", "amr_minor.tsv", "amr_status.json"):
+        assert (out / name).is_file(), name
+    status = json.loads((out / "amr_status.json").read_text(encoding="utf-8"))
+    assert status["inputs"]["markers"]["sha256"]
+    assert status["markers"][0]["sources"]
+    assert any("not resistance" in c for c in status["caveats"])
+
+
+def test_the_pack_reports_the_planted_carrier_share_over_readable_genomes(run):
+    fx, R, pack = run
+    panel = pack["panels"]["amr_markers"]
+    assert panel["status"] == "ok"
+    row = next(r for r in panel["rows"] if F.MARKER_ID in r["label"])
+    assert row["hits"] == F.N_CARRIERS
+    assert row["n"] < len(fx["samples"])                             # unreadable genomes left the denominator
+    assert row["lo"] <= row["value"] <= row["hi"]
+
+
+def test_the_pack_never_carries_a_sample_identifier_sequence_or_codon(run):
+    fx, _, pack = run
+    blob = json.dumps(pack)
+    assert "LAB/SECRET" not in blob
+    for sid in fx["samples"]:
+        assert sid not in blob
+    assert fx["inputs"]["protein"][:30] not in blob                  # no protein or nucleotide sequence travels to the page
+    for panel in pack["panels"].values():
+        assert "codon" not in json.dumps(panel.get("table", {})).lower()
+
+
+def test_small_carrier_counts_are_withheld(tmp_path):
+    fx = F.make_amr_run(tmp_path, k=40)                              # with k this high, no marker can be shown
+    R = C.Results(fx["results"], fx["run"])
+    pack = PACK.build(R)
+    panel = pack["panels"]["amr_markers"]
+    assert panel["status"] in ("insufficient", "ok")
+    if panel["status"] == "ok":
+        for row in panel["rows"]:
+            # Either nobody carried it (0 discloses nobody and is shown exactly), or both sides clear k.
+            assert row["hits"] == 0 or (row["hits"] >= R.k and row["n"] - row["hits"] >= R.k)
+    blob = json.dumps(panel)
+    assert f"<{R.k}" in blob or panel["status"] == "insufficient"
+    assert str(F.N_CARRIERS) not in [str(r.get("hits")) for r in panel.get("rows", [])]   # the planted carrier count is withheld at this k
+
+
+def test_without_a_marker_table_every_panel_is_blocked_and_names_the_input(tmp_path):
+    fx = F.make_amr_run(tmp_path, with_markers=False, with_screen=False)
+    R = C.Results(fx["results"], fx["run"])
+    pack = PACK.build(R)
+    blocked = [p for p in pack["panels"].values() if p["status"] == "not_assessed"]
+    assert len(blocked) >= 5
+    assert any("resistance_markers" in str(p.get("setting", "")) for p in blocked)
+    assert pack["panels"]["amr_limits"]["status"] == "ok"            # the limits card is always readable
+    json.dumps(pack, allow_nan=False)
+
+
+def test_no_panel_calls_a_genome_resistant(run):
+    _, _, pack = run
+    text = json.dumps(pack).lower()
+    for phrase in ("is resistant", "resistant genome", "treatment failure", "will not respond", "drug resistance detected"):
+        assert phrase not in text
+    assert "not resistance" in text                                  # the page says so itself

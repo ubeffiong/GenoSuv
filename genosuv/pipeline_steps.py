@@ -183,6 +183,15 @@ STEPS: list[dict] = [
               "Epitope overlap needs your curated table.",
          needs=["A reference protein: your own, or the one in the pathogen profile", "Optional: curated epitope table"],
          makes=["10_gpc: mutations, glycosylation, selection tables and structure scripts"]),
+    dict(id="amr", phase="modules", title="Antiviral drug-target sites", optional=True, applies=GENOMES, modes=RUNS, widget=None,
+         params=["resistance_targets", "resistance_markers", "resistance_regions", "resistance_phenotypes", "resistance_use_isnv", "amr_min_identity", "amr_minor_min_depth", "amr_minor_min_af"],
+         gate=dict(param="resistance_markers", kind="path", also=["resistance_targets"]),
+         short="Variation at the drug-target residues you supply",
+         does="Reads the drug-target and marker tables you supply (every row with its source: GenoSuv ships no resistance catalogue), locates each target gene in "
+              "every genome and records, per marker, whether the residue is the reference one, a change, or could not be read at all. A residue that could not be "
+              "read is excluded from the denominator, never counted as the reference. Variation at a drug-target site is not resistance, and nothing here says it is.",
+         needs=["Consensus genomes", "A target table and a marker table, each row with a source", "Optional: a region table, and the within-host variant step for minority variants"],
+         makes=["30_amr: per-marker calls, the loss accounting, region variation and a status file naming every table read"]),
     dict(id="nextclade", phase="modules", title="Nextclade lineage calls", optional=True, applies=GENOMES, modes=RUNS, widget=None,
          params=["nextclade_s", "nextclade_l"], gate=dict(param="nextclade_s", kind="path", also=["nextclade_l", "nextclade_dataset", "nextclade_auto"]),
          short="Authoritative clade assignment",

@@ -41,7 +41,7 @@ process ISNV {
     path vcfs
     path table
     output:
-    path 'isnv_*.tsv'
+    path 'isnv_*.tsv', emit: tables
     script:
     """
     genosuv isnv ${vcfs} --table ${table} --min-depth ${params.isnv_min_depth} --min-af ${params.isnv_min_af} --outdir .

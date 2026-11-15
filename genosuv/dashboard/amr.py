@@ -1,0 +1,350 @@
+"""Antiviral drug-target variation (public tier).
+
+What this pack is careful about, in the order the rules matter:
+
+* Variation at a drug-target site is **not** resistance. No panel title, caption or note calls a genome
+  resistant; a phenotype appears only when the user supplied a sourced phenotype table, and it belongs to the
+  variant, never to a patient.
+* A residue that could not be read is **uncallable**: it leaves the denominator and is counted in the loss
+  accounting. Every share is carriers over callable samples, printed as x/n.
+* Carrier counts are masked unless the carriers and the non-carriers both reach k, because a count of people
+  carrying a particular genotype is sensitive. No sample identifier, sequence or codon reaches the page.
+
+The pack reads `30_amr/` (written by `genosuv amr`). Without the user's marker table, or without usable
+genomes, it renders blocked states that name exactly what is missing. That is an honest nothing, not a null result.
+"""
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+
+from . import common as C
+from .common import insufficient, not_assessed, ok, table_of
+
+TITLE = "Antiviral target-site variation"
+MIN_GENOMES = 10
+NEED_MARKERS = "needs a marker table with a source on every row (setting: resistance_markers), and the amr step run on this results folder"
+NEED_STEP = "needs the antiviral target-site step to have run (writes 30_amr/) on genomes from this run"
+
+RULES = [
+    ("Variation is not resistance", "This page counts how often a genome differs from the reference at a drug-target site. "
+     "Whether such a change alters susceptibility is a laboratory question; nothing here measures it, and no panel describes a genome as resistant."),
+    ("Unknown is not reference", "A residue that could not be read is uncallable: it is removed from the denominator and counted in the loss accounting. "
+     "A site with little coverage therefore shows a wide interval or no estimate, never a reassuring zero."),
+    ("The tables are yours", "Markers, targets and regions come from the files supplied for this run, each row with its source. "
+     "GenoSuv ships no resistance catalogue, so an empty table gives a blocked panel, not a finding."),
+    ("Nothing here is about a person", "Counts are pooled and small cells are withheld. No sample identifier, sequence or codon appears on this page, "
+     "and no statement here speaks to an individual's infection or treatment."),
+]
+
+
+def _wilson(pos, total):
+    if not total:
+        return None, None
+    z, p = 1.96, pos / total
+    den = 1 + z * z / total
+    mid = (p + z * z / (2 * total)) / den
+    half = z * ((p * (1 - p) / total + z * z / (4 * total * total)) ** .5) / den
+    return max(0.0, mid - half), min(1.0, mid + half)
+
+
+class _S:
+    """What every panel of this pack needs, read once."""
+
+    def __init__(self, R):
+        self.R = R
+        self.k = R.k
+        self.status = R.read_json("30_amr/amr_status.json") or {}
+        self.sites = R.tsv("30_amr/amr_sites.tsv")
+        self.funnel = R.tsv("30_amr/amr_callable.tsv")
+        self.regions = R.tsv("30_amr/amr_regions.tsv")
+        self.minor = R.tsv("30_amr/amr_minor.tsv")
+        self.markers = {m["id"]: m for m in self.status.get("markers", [])}
+        self.targets = {t["id"]: t for t in self.status.get("targets", [])}
+        self.phenotypes = defaultdict(list)
+        for row in self.status.get("phenotypes", []):
+            self.phenotypes[row.get("marker_id", "")].append(row)
+        self.by_sample = {r["sample_id"]: r for r in R.table}
+        self.ready = R.genome_ready()
+
+    @property
+    def has_inputs(self) -> bool:
+        return bool(self.markers)
+
+    def callable_rows(self, marker_id=None):
+        return [r for r in self.sites if (marker_id is None or r.get("marker_id") == marker_id) and r.get("state") in ("reference", "variant", "marker_alt", "other_variant", "deletion")]
+
+    def carriers(self, marker_id):
+        rows = self.callable_rows(marker_id)
+        carrying = [r for r in rows if r.get("state") in ("marker_alt", "variant") or (r.get("state") == "other_variant")]
+        return len(carrying), len(rows)
+
+    def group_of(self, sample, how):
+        row = self.by_sample.get(sample)
+        if not row:
+            return "Unknown"
+        if how == "state":
+            return C.blank(row.get("state")) and "Unknown" or str(row.get("state")).strip()
+        if how == "period":
+            month = C.month_of(row.get("collection_date"))
+            return C.period_of(month, "quarter") if month else "Unknown"
+        field = self.R.lineage_field()[0]
+        return "Unassigned" if C.blank(row.get(field)) else str(row.get(field)).strip()
+
+
+def _blocked(S, pid, title, cap=""):
+    """The honest empty state: name the input, never imply a result."""
+    if not S.has_inputs:
+        return not_assessed(pid, title, NEED_MARKERS, "setting: resistance_markers", cap)
+    if not S.sites:
+        return not_assessed(pid, title, NEED_STEP, "step: antiviral target sites (30_amr)", cap)
+    return None
+
+
+def p_funnel(S):
+    pid, title = "amr_funnel", "How much of each target could be read"
+    cap = "Samples counted at each step from the sample table to a residue that could actually be read, with the reasons they were lost."
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    steps, reasons = [], []
+    totals = Counter()
+    for row in S.funnel:
+        if row.get("marker_id") != "*":
+            continue
+        n = int(C.num(row.get("n")) or 0)
+        if row.get("step") == "lost":
+            reasons.append({"label": row.get("reason", ""), "n": int(C.num(row.get("count")) or 0)})
+        else:
+            totals[row.get("step")] += n
+    callable_rows = len(S.callable_rows())
+    distinct = len({r["sample"] for r in S.sites}) or 0
+    steps = [{"label": "Samples screened", "n": totals.get("samples", distinct)},
+             {"label": "Segment present", "n": totals.get("segment present", 0)},
+             {"label": "Target gene found", "n": totals.get("gene found", 0)}]
+    by_marker = Counter()
+    for r in S.callable_rows():
+        by_marker[r.get("marker_id")] += 1
+    if by_marker:
+        worst = min(by_marker.values())
+        steps.append({"label": "Readable at every marker (fewest)", "n": worst})
+    merged = Counter()
+    for r in reasons:
+        merged[r["label"]] += r["n"]
+    return ok(pid, title, cap, type="funnel", steps=steps, reasons=[{"label": k, "n": v} for k, v in merged.most_common()],
+              table=table_of(["Step", "Samples", "Lost here"], [[s["label"], s["n"], "" if i == 0 else steps[i - 1]["n"] - s["n"]] for i, s in enumerate(steps)]),
+              note=f"{callable_rows} readable marker readings in all. A sample that could not be read at a marker is excluded from that marker's denominator, never counted as carrying the reference residue.")
+
+
+def p_markers(S):
+    pid, title = "amr_markers", "Markers screened, and how often each was seen"
+    cap = "For every marker in the supplied table: how many readable genomes carried the listed change, with a Wilson 95% interval."
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    rows, tab, masked = [], [], 0
+    for mid, m in sorted(S.markers.items(), key=lambda x: (x[1].get("target_id", ""), x[1].get("position", 0))):
+        sites = S.callable_rows(mid)
+        total = len(sites)
+        carrying = sum(1 for r in sites if r.get("state") in ("marker_alt", "variant"))
+        other = sum(1 for r in sites if r.get("state") == "other_variant")
+        label = f"{m.get('target_id', '')} {m.get('position', '')} ({mid})"
+        if total < MIN_GENOMES:
+            tab.append([label, m.get("drug", ""), m.get("effect", ""), m.get("evidence", ""), total, "too few readable genomes", "", "", "; ".join(m.get("sources", []))[:120]])
+            continue
+        # A zero count is shown exactly: 'no readable genome carried it' is honest and discloses nobody.
+        # A count between 1 and k-1, or a non-carrier count that small, is withheld, because it would point at individuals.
+        if carrying and (carrying < S.k or total - carrying < S.k):
+            masked += 1
+            tab.append([label, m.get("drug", ""), m.get("effect", ""), m.get("evidence", ""), total, f"<{S.k}", "", "", "; ".join(m.get("sources", []))[:120]])
+            continue
+        lo, hi = _wilson(carrying, total)
+        rows.append({"label": label, "value": 100 * carrying / total, "lo": 100 * lo, "hi": 100 * hi, "n": total, "hits": carrying,
+                     "evidence": m.get("evidence", ""), "effect": m.get("effect", ""), "other": other})
+        tab.append([label, m.get("drug", ""), m.get("effect", ""), m.get("evidence", ""), total, carrying, round(100 * carrying / total, 2),
+                    f"{100 * lo:.1f} to {100 * hi:.1f}", "; ".join(m.get("sources", []))[:120]])
+    if not tab:
+        return insufficient(pid, title, 0, 1, "no marker could be screened on these genomes", cap)
+    note = (f"Share is carriers over readable genomes, printed as x/n. Markers with fewer than {MIN_GENOMES} readable genomes are listed without an estimate; "
+            f"a carrier count below k={S.k} (or a non-carrier count below k) is shown as <{S.k}. " +
+            (f"{masked} marker(s) are masked this way. " if masked else "") +
+            "A marker being present says nothing about whether a drug would work: that needs a laboratory measurement.")
+    if not rows:
+        return insufficient(pid, title, 0, S.k, f"no marker reached k={S.k} carriers and k non-carriers among readable genomes", cap)
+    return ok(pid, title, cap, type="dotwhisker", rows=rows, unit="% of readable genomes carrying the change",
+              table=table_of(["Marker", "Drug", "Reported effect", "Evidence", "Readable genomes", "Carriers", "Share %", "95% interval", "Source"], tab), note=note)
+
+
+def p_targets(S):
+    pid, title = "amr_targets", "Targets, regions and the tables they came from"
+    cap = "What was screened, in which numbering, and which file and source each row came from."
+    if not S.has_inputs:
+        return not_assessed(pid, title, NEED_MARKERS, "setting: resistance_markers", cap)
+    rows = []
+    for tid, t in sorted(S.targets.items()):
+        rows.append([tid, t.get("gene", ""), t.get("segment", ""), t.get("numbering", ""), t.get("length", ""), t.get("accession", ""), str(t.get("source", ""))[:120]])
+    files = S.status.get("inputs", {})
+    file_rows = [[name, rec.get("file", ""), rec.get("sha256", ""), rec.get("bytes", "")] for name, rec in sorted(files.items())]
+    problems = S.status.get("problems", [])
+    return ok(pid, title, cap, type="amr_inputs", table=table_of(["Target", "Gene or product", "Segment", "Numbering", "Protein length", "Accession", "Source"], rows),
+              files=table_of(["Table", "File", "Checksum", "Bytes"], file_rows),
+              problems=table_of(["Table", "Line", "Problem", "What it says"], [[p.get("table", ""), p.get("line", ""), p.get("code", ""), p.get("message", "")] for p in problems[:50]]),
+              note="Positions are read in the numbering each target states; nothing is renumbered here. Rows without a source were rejected when the tables were read and are listed as problems."
+                   + (f" {len(problems)} problem(s) were reported." if problems else ""))
+
+
+def p_regions(S):
+    pid, title = "amr_regions", "Variation inside the target regions"
+    cap = "Every residue of the screened regions where a readable genome differed from the reference, whether or not it is in the marker table."
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    if not S.regions:
+        return insufficient(pid, title, 0, 1, "no readable genome differed from the reference inside the screened regions", cap)
+    rows, hidden = [], 0
+    for r in S.regions:
+        n_callable = int(C.num(r.get("n_callable")) or 0)
+        alt_n = int(C.num(r.get("alt_n")) or 0)
+        if n_callable < MIN_GENOMES:
+            hidden += 1
+            continue
+        if alt_n < S.k or n_callable - alt_n < S.k:
+            hidden += 1
+            continue
+        lo, hi = _wilson(alt_n, n_callable)
+        rows.append([r.get("target_id", ""), r.get("region", ""), int(C.num(r.get("position")) or 0), r.get("ref_aa", ""), r.get("alt_aa", ""),
+                     alt_n, n_callable, round(100 * alt_n / n_callable, 2), f"{100 * lo:.1f} to {100 * hi:.1f}",
+                     "yes" if str(r.get("known_marker", "")).strip() in ("1", "True", "true") else "no", C.num(r.get("entropy_bits"))])
+    if not rows:
+        return insufficient(pid, title, 0, S.k, f"every observed difference sits below k={S.k} carriers or in a region with fewer than {MIN_GENOMES} readable genomes", cap)
+    rows.sort(key=lambda x: -x[5])
+    return ok(pid, title, cap, type="table", table=table_of(["Target", "Region", "Position", "Reference", "Seen", "Genomes with it", "Readable genomes", "Share %", "95% interval", "In the marker table", "Entropy (bits)"], rows),
+              note=f"{hidden} site(s) are withheld because they sit below k={S.k} or in a region with fewer than {MIN_GENOMES} readable genomes. "
+                   "A difference from the reference is not a resistance marker: it is a position worth asking about.")
+
+
+def p_minor(S):
+    pid, title = "amr_minor", "Minority variants at the marker sites"
+    cap = "Readings where a marker site carried a second allele within the host, and how many samples had the depth to look at all."
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    if not S.minor:
+        return not_assessed(pid, title, "needs the within-host variant table from the evolution step, and the amr step run with it", "step: within-host variants", cap)
+    assessable = [r for r in S.minor if str(r.get("assessable", "")).strip() in ("1", "True", "true")]
+    passing = [r for r in assessable if str(r.get("passes_gates", "")).strip() in ("1", "True", "true")]
+    by_marker = Counter(r.get("marker_id") for r in passing)
+    rows = []
+    for mid, n in by_marker.most_common():
+        total = len({r.get("sample") for r in assessable if r.get("marker_id") == mid})
+        if n < S.k or total - n < S.k:
+            continue
+        lo, hi = _wilson(n, total)
+        rows.append([mid, n, total, round(100 * n / total, 2), f"{100 * lo:.1f} to {100 * hi:.1f}"])
+    note = (f"{len(assessable)} of {len(S.minor)} readings had enough depth to assess. A site below the depth gate is not assessable, which is not the same as "
+            "no minority variant. Consensus callers rarely report alleles in the lowest few percent, and capture or amplification can distort within-host frequencies, "
+            "so absence here is not evidence of absence.")
+    if not rows:
+        return insufficient(pid, title, len(passing), S.k, f"no marker site reached k={S.k} samples with a minority variant and k without", cap)
+    return ok(pid, title, cap, type="table", table=table_of(["Marker", "Samples with a minority variant", "Samples assessable", "Share %", "95% interval"], rows), note=note)
+
+
+def p_treatment(S):
+    pid, title = "amr_treatment", "Is the variation treatment-emergent?"
+    cap = "Whether this run can say anything about variation appearing under treatment."
+    fields = ("ribavirin_exposure", "treatment_start_date", "sample_timepoint", "drug", "dose_days")
+    present = [f for f in fields if any(not C.blank(r.get(f)) for r in S.R.table)]
+    if len(present) < 3:
+        need = ", ".join(f for f in fields if f not in present)
+        return not_assessed(pid, title, f"needs treatment exposure and sample timing in the sample table: {need}", "sample metadata", cap)
+    paired = sum(1 for r in S.R.table if not C.blank(r.get("sample_timepoint")))
+    return insufficient(pid, title, paired, max(2 * S.k, 10),
+                        "treatment fields are present, but a before-and-after comparison needs paired samples from the same patients; this run does not have enough", cap)
+
+
+def p_bacterial(S):
+    pid, title = "amr_bacterial", "Could co-detected bacteria be screened for resistance genes?"
+    cap = "A feasibility question only: whether this run holds enough bacterial reads to call resistance genes at all. No gene calls are made."
+    rows = S.R.tsv("13_negatives/organism_summary.tsv") or S.R.tsv("13_negatives/kraken_summary.tsv")
+    if not rows:
+        return not_assessed(pid, title, "needs the other-organism screen, which needs a Kraken2 database (setting: kraken_db)", "setting: kraken_db", cap)
+    out = []
+    for r in rows[:40]:
+        name = str(r.get("organism") or r.get("name") or "").strip()
+        reads = C.num(r.get("reads") or r.get("read_count"))
+        if not name or reads is None:
+            continue
+        out.append([name, int(reads), "no" if reads < 1e6 else "possibly, with a targeted assay"])
+    if not out:
+        return insufficient(pid, title, 0, 1, "the organism screen holds no read counts to judge feasibility", cap)
+    return ok(pid, title, cap, type="table", table=table_of(["Organism detected", "Reads", "Enough for gene calling?"], out),
+              note="These libraries are made with probe capture for the target pathogen, so bacterial reads are incidental. Resistance-gene calling needs a dedicated assay; "
+                   "nothing here identifies a resistance gene, and no treatment statement follows from this panel.")
+
+
+def p_limits(S):
+    pid, title = "amr_limits", "What this page cannot say"
+    rows = [
+        ["Resistance", "A difference from the reference at a drug-target site is not resistance; susceptibility is measured in a laboratory, not inferred from a sequence.",
+         "Pair a marker with a sourced phenotype before describing an effect."],
+        ["An individual", "Every count here is pooled across genomes. Nothing on this page speaks to one person's infection, treatment or outcome.",
+         "Clinical questions need the treating team and a validated test."],
+        ["Unreadable sites", "A residue that could not be read is excluded, not counted as the reference. A low callable count makes a reassuring share meaningless.",
+         "Read the share beside the readable-genome count that produced it."],
+        ["Catalogue completeness", "Only the markers in the supplied table were screened. A site absent from the table is not screened and will never appear here.",
+         "Extend the table with sourced rows to widen the screen."],
+        ["Validation", "This analysis has been tested on simulated truth only. It is not validated on real sequence data.",
+         "Treat every number as exploratory until a validation record says otherwise."],
+    ]
+    return ok(pid, title, "The limits of this page, stated beside its numbers.", type="table",
+              table=table_of(["What", "Why", "What to do instead"], rows),
+              note="These limits hold whatever the numbers show, and they do not weaken with more samples.")
+
+
+def _guard(fn, pid, title):
+    def run(S):
+        try:
+            return fn(S)
+        except Exception as e:                                     # noqa: BLE001 - a panel that cannot be computed says so
+            return not_assessed(pid, title, f"the inputs could not be read ({type(e).__name__})", "step: antiviral target sites (30_amr)")
+    return run
+
+
+def build(R, **opts) -> dict:
+    S = _S(R)
+    panels = {}
+    for pid, title, fn in (("amr_funnel", "How much of each target could be read", p_funnel),
+                           ("amr_markers", "Markers screened, and how often each was seen", p_markers),
+                           ("amr_targets", "Targets, regions and the tables they came from", p_targets),
+                           ("amr_regions", "Variation inside the target regions", p_regions),
+                           ("amr_minor", "Minority variants at the marker sites", p_minor),
+                           ("amr_treatment", "Is the variation treatment-emergent?", p_treatment),
+                           ("amr_bacterial", "Could co-detected bacteria be screened for resistance genes?", p_bacterial),
+                           ("amr_limits", "What this page cannot say", p_limits)):
+        panels[pid] = _guard(fn, pid, title)(S)
+    readable = len(S.callable_rows())
+    tabs = [
+        {"id": "screen", "title": "1 · What was screened and read",
+         "question": "Which drug-target residues could be read in these genomes, and which markers were screened for?",
+         "informs": "Shows how much of each target the data can speak to, and which supplied table produced the screen.",
+         "limit": "A residue that could not be read is excluded from every share on this page; it is never counted as the reference residue.",
+         "kpis": [C.kpi("Targets", len(S.targets)), C.kpi("Markers", len(S.markers)), C.kpi("Readable readings", readable)],
+         "panels": ["amr_funnel", "amr_markers", "amr_targets"]},
+        {"id": "variation", "title": "2 · Variation seen",
+         "question": "Where do these genomes differ from the reference inside the drug-target regions, including sites not in the marker table?",
+         "informs": "Points to residues worth a laboratory question; it does not answer one.",
+         "limit": "A difference from the reference is variation, not resistance, and small cells are withheld.",
+         "kpis": [], "panels": ["amr_regions", "amr_minor"]},
+        {"id": "context", "title": "3 · Context and limits",
+         "question": "What would it take to say more: treatment history, a bacterial assay, or a laboratory phenotype?",
+         "informs": "Names the data that would turn a blocked question into an answerable one.",
+         "limit": "Nothing on this page describes an individual, a treatment outcome or a phenotype.",
+         "kpis": [], "panels": ["amr_treatment", "amr_bacterial", "amr_limits"]},
+    ]
+    pack = C.pack_payload("amr", TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])
+    pack["tier"] = "public"
+    pack["strip"] = [C.kpi("Targets screened", len(S.targets)), C.kpi("Markers screened", len(S.markers)),
+                     C.kpi("Readable readings", readable), C.kpi("Genomes ready", S.ready["ready"], "meet this run's QC gates")]
+    return pack
+
+
+PACK = {"kind": "amr", "build": build, "js": "pack_amr.js"}

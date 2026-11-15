@@ -1,0 +1,155 @@
+"""TEST FIXTURE (synthetic, not real data): genomes and tables for the antiviral drug-target screen.
+
+Everything here is invented. The protein is a random sequence named SYN, the markers are SYN-1..SYN-4 and the
+"drug" is a placeholder. Nothing in this file may be read as a resistance catalogue; the real tables are
+supplied by the user with a source per row.
+
+Planted truth over N_SAMPLES samples of one segment:
+    N_CARRIERS        carry the marker substitution at MARKER_POS (wildtype -> ALT_AA)
+    N_MASKED          have N bases over the marker codon            -> must be uncallable, never 'reference'
+    N_TRUNCATED       have the gene cut before the marker           -> uncallable
+    N_REVERSE         carry the gene on the complementary strand    -> identical calls to the forward samples
+    N_STOP            have an internal stop codon                   -> gene state 'frameshift', so uncallable
+    N_AMBIG_SAME      have an ambiguous codon that still encodes the reference residue -> reference, ambiguity_resolved
+    N_AMBIG_DIFF      have an ambiguous codon that could encode two residues           -> uncallable
+    N_DELETION        have the marker codon deleted                 -> 'deletion' (a called state)
+    N_DECOY           carry an unrelated ORF only                   -> gene not found
+the rest are reference at the marker.
+"""
+import random
+
+from genosuv.seqio import CODON, revcomp
+
+SEGMENT = "S"
+TARGET_ID = "SYN-TARGET"
+MARKER_ID = "SYN-1"
+MARKER_POS = 120            # residue number in the reference protein
+WILDTYPE = "A"
+ALT_AA = "T"
+PROTEIN_LEN = 300
+N_SAMPLES = 60
+N_CARRIERS = 12
+N_MASKED = 6
+N_TRUNCATED = 4
+N_REVERSE = 3
+N_STOP = 2
+N_AMBIG_SAME = 2
+N_AMBIG_DIFF = 2
+N_DELETION = 2
+N_DECOY = 3
+
+AA2CODON = {}
+for _c, _aa in CODON.items():
+    AA2CODON.setdefault(_aa, _c)
+
+
+def _protein(seed=11):
+    rng = random.Random(seed)
+    letters = [a for a in "ACDEFGHIKLMNPQRSTVWY"]
+    prot = [rng.choice(letters) for _ in range(PROTEIN_LEN)]
+    prot[MARKER_POS - 1] = WILDTYPE
+    return "".join(prot)
+
+
+def _cds(protein):
+    return "".join(AA2CODON[a] for a in protein)
+
+
+def make_amr_inputs(tmp, with_markers=True, with_source=True, with_regions=True):
+    """Write the user-supplied tables and the reference protein FASTA. Returns the paths and the planted truth."""
+    from pathlib import Path
+    tmp = Path(tmp)
+    tmp.mkdir(parents=True, exist_ok=True)
+    protein = _protein()
+    (tmp / "ref_target.faa").write_text(f">{TARGET_ID} synthetic test protein\n{protein}\n", encoding="utf-8")
+    (tmp / "resistance_targets.tsv").write_text(
+        "target_id\tgene\tsegment\tdrug_class\tref_accession\tref_protein_file\tnumbering\tsource\n"
+        f"{TARGET_ID}\tsynthetic polymerase\t{SEGMENT}\tplaceholder class\t\t{tmp / 'ref_target.faa'}\treference\tsynthetic fixture, not a real target\n",
+        encoding="utf-8")
+    if with_markers:
+        src = "synthetic fixture, not a real marker" if with_source else ""
+        rows = [f"{MARKER_ID}\t{TARGET_ID}\t{MARKER_POS}\t{WILDTYPE}\t{ALT_AA}\tplaceholder drug\treduced_susceptibility\tin_vitro_phenotype\t{src}",
+                f"SYN-2\t{TARGET_ID}\t{MARKER_POS + 40}\t{protein[MARKER_POS + 39]}\t\tplaceholder drug\tunknown\tpredicted\t{src}"]
+        (tmp / "resistance_markers.tsv").write_text(
+            "# synthetic fixture\nmarker_id\ttarget_id\tposition\twildtype\talt\tdrug\teffect\tevidence\tsource\n" + "\n".join(rows) + "\n", encoding="utf-8")
+    if with_regions:
+        (tmp / "resistance_regions.tsv").write_text(
+            "target_id\tregion_name\tstart\tend\tkind\tsource\n"
+            f"{TARGET_ID}\tsynthetic core\t{MARKER_POS - 20}\t{MARKER_POS + 60}\tdomain\tsynthetic fixture\n", encoding="utf-8")
+    return {"dir": tmp, "protein": protein, "targets": tmp / "resistance_targets.tsv",
+            "markers": tmp / "resistance_markers.tsv" if with_markers else tmp / "missing.tsv",
+            "regions": tmp / "resistance_regions.tsv" if with_regions else tmp / "missing.tsv",
+            "ref_protein": tmp / "ref_target.faa"}
+
+
+def make_amr_run(tmp, with_markers=True, with_screen=True, k=5, seed=3):
+    """A results folder with genomes, a sample table and (optionally) the 30_amr outputs the dashboard pack reads."""
+    import json
+    from pathlib import Path
+
+    from genosuv import metadata
+    from genosuv.cli import main
+
+    tmp = Path(tmp)
+    run = tmp / "run"
+    res = run / "results"
+    (res / "11_summary").mkdir(parents=True, exist_ok=True)
+    fx = make_amr_inputs(tmp / "inputs", with_markers=with_markers)
+    samples, truth = make_samples(fx["protein"], seed=seed)
+    lines = []
+    rows = []
+    states = ["Bauchi"] * 30 + ["Taraba"] * 16 + ["Gombe"] * 14
+    for i, (sid, segs) in enumerate(sorted(samples.items())):
+        lines.append(f">{sid}|{SEGMENT}\n{segs[SEGMENT]}\n")
+        rows.append({"sample_id": sid, "lab_id": f"LAB/SECRET/{i}", "is_primary_library": "1", "result": "POSITIVE",
+                     "state": states[i % len(states)], "collection_date": f"2023-{1 + i % 12:02d}-15", "lineage": "II" if i % 3 else "III",
+                     "completeness_S": "0.96", "mean_depth_S": "40", "genome_status": "PASS"})
+    consensus = res / "05_genome_qc" / "all_consensus.fasta"
+    consensus.parent.mkdir(parents=True, exist_ok=True)
+    consensus.write_text("".join(lines), encoding="utf-8")
+    metadata.write_tsv(rows, res / "11_summary" / "sample_table.tsv")
+    (run / "params_used.json").write_text(json.dumps({"k_anonymity": k, "pathogen": "lassa", "geo_level": "state", "min_depth": 10}))
+    if with_screen and with_markers:
+        code = main(["amr", str(consensus), "--targets", str(fx["targets"]), "--markers", str(fx["markers"]),
+                     "--regions", str(fx["regions"]), "--outdir", str(res / "30_amr")])
+        assert code == 0, f"the amr step failed with exit code {code}"
+    return {"run": run, "results": res, "inputs": fx, "samples": samples, "truth": truth, "k": k}
+
+
+def make_samples(protein, seed=3):
+    """{sample_id: {segment: nucleotide sequence}} plus the planted truth per sample."""
+    rng = random.Random(seed)
+    base_cds = _cds(protein)
+    pad_left, pad_right = "".join(rng.choice("ACGT") for _ in range(45)), "".join(rng.choice("ACGT") for _ in range(45))
+    samples, truth = {}, {}
+    codon_start = (MARKER_POS - 1) * 3
+    kinds = (["carrier"] * N_CARRIERS + ["masked"] * N_MASKED + ["truncated"] * N_TRUNCATED + ["reverse"] * N_REVERSE +
+             ["stop"] * N_STOP + ["ambig_same"] * N_AMBIG_SAME + ["ambig_diff"] * N_AMBIG_DIFF + ["deletion"] * N_DELETION +
+             ["decoy"] * N_DECOY)
+    kinds += ["reference"] * (N_SAMPLES - len(kinds))
+    for i, kind in enumerate(kinds):
+        sid = f"AM{100 + i}"
+        cds = base_cds
+        if kind == "carrier":
+            cds = cds[:codon_start] + AA2CODON[ALT_AA] + cds[codon_start + 3:]
+        elif kind == "masked":
+            cds = cds[:codon_start] + "NNN" + cds[codon_start + 3:]
+        elif kind == "truncated":
+            cds = cds[:codon_start - 150]
+        elif kind == "stop":
+            cds = cds[:codon_start] + "TAA" + cds[codon_start + 3:]
+        elif kind == "ambig_same":
+            wt = AA2CODON[WILDTYPE]                                  # third base made ambiguous between two codons of the same residue
+            cds = cds[:codon_start] + wt[:2] + "Y" + cds[codon_start + 3:]
+        elif kind == "ambig_diff":
+            cds = cds[:codon_start] + "RCA" + cds[codon_start + 3:]  # R = A or G: ACA (Thr) or GCA (Ala)
+        elif kind == "deletion":
+            cds = cds[:codon_start] + cds[codon_start + 3:]
+        elif kind == "decoy":
+            cds = "".join(rng.choice("ACGT") for _ in range(900))
+        seq = pad_left + cds + pad_right
+        if kind == "reverse":
+            seq = revcomp(seq)
+        samples[sid] = {SEGMENT: seq}
+        truth[sid] = kind
+    return samples, truth

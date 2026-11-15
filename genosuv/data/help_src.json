@@ -183,6 +183,14 @@
     "page.runs",
     "app.modes"
    ]
+  },
+  "amr": {
+   "watchOutFor": [
+    "GenoSuv ships no resistance catalogue. The targets and markers are your files, and a row without a stated source is rejected rather than screened for.",
+    "Variation at a drug-target site is not resistance: whether a change alters susceptibility is a laboratory measurement, and no page here makes that claim.",
+    "A residue that could not be read is excluded from the denominator, never counted as the reference residue, so a share is always carriers over readable genomes.",
+    "Without a marker table the step does not run and the dashboard shows blocked panels. That is a question nobody has asked yet, not a finding of no resistance."
+   ]
   }
  },
  "topics": [

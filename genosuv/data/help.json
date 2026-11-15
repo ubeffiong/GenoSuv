@@ -1311,6 +1311,35 @@
    "learnMore": ""
   },
   {
+   "id": "step.amr",
+   "group": "Pipeline steps",
+   "title": "Antiviral drug-target sites",
+   "summary": "Reads the drug-target and marker tables you supply (every row with its source: GenoSuv ships no resistance catalogue), locates each target gene in every genome and records, per marker, whether the residue is the reference one, a change, or could not be read at all. A residue that could not be read is excluded from the denominator, never counted as the reference.",
+   "whatYouDo": [
+    "Switch the step on or off with the switch beside its name in the left-hand list.",
+    "Open the step to read its settings; each one is explained where you change it.",
+    "Press Review & start when the steps above look right."
+   ],
+   "whatYouGet": "30_amr: per-marker calls, the loss accounting, region variation and a status file naming every table read",
+   "needs": [
+    "Consensus genomes",
+    "A target table and a marker table, each row with a source",
+    "Optional: a region table, and the within-host variant step for minority variants"
+   ],
+   "watchOutFor": [
+    "GenoSuv ships no resistance catalogue. The targets and markers are your files, and a row without a stated source is rejected rather than screened for.",
+    "Variation at a drug-target site is not resistance: whether a change alters susceptibility is a laboratory measurement, and no page here makes that claim.",
+    "A residue that could not be read is excluded from the denominator, never counted as the reference residue, so a share is always carriers over readable genomes.",
+    "Without a marker table the step does not run and the dashboard shows blocked panels. That is a question nobody has asked yet, not a finding of no resistance.",
+    "Off until you switch it on.",
+    "Not part of 'Check files' mode, which only validates your inputs."
+   ],
+   "relatedIds": [
+    "app.modes"
+   ],
+   "learnMore": ""
+  },
+  {
    "id": "step.nextclade",
    "group": "Pipeline steps",
    "title": "Nextclade lineage calls",

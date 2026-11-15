@@ -22,6 +22,7 @@ include { DASHBOARD } from './modules/dashboard.nf'
 include { DAVT_EXPORT } from './modules/davt.nf'
 include { EPI_MODELS } from './modules/epimodels.nf'
 include { BEAST_SKYGRID; TRANSMISSION } from './modules/phylodyn.nf'
+include { AMR } from './modules/amr.nf'
 include { DENOVO; DENOVO_MERGE; EPITOPE } from './modules/assembly.nf'
 
 def helpMsg() {
@@ -280,6 +281,14 @@ workflow {
     if (Stages.on(plan, 'read_evidence')) {
         NEG_AUDIT(SUMMARIZE.out.table, SUMMARIZE.out.mapstats)
         ISNV(MAP_CONSENSUS.out.isnv_vcf.map { it[1] }.collect(), SUMMARIZE.out.table)
+    }
+    // Antiviral drug-target screen: only when the user supplied a sourced marker table (no catalogue ships with GenoSuv).
+    if (Stages.on(plan, 'amr') && params.resistance_markers && params.resistance_targets) {
+        AMR(ch_fa, file(params.resistance_targets, checkIfExists: true), file(params.resistance_markers, checkIfExists: true),
+            params.resistance_regions ? file(params.resistance_regions) : file('NO_FILE'),
+            (params.resistance_use_isnv && Stages.on(plan, 'read_evidence')) ? ISNV.out.tables.collect() : file('NO_FILE'))
+    } else if (params.resistance_markers && !Stages.on(plan, 'amr')) {
+        log.warn "--resistance_markers is set but the antiviral target-site screen does not run here: skipped"
     }
     // Temporal/spatial signal checks run on every tree: they are cheap, need no extra tool, and
     // say whether a dated or phylogeographic analysis would mean anything.

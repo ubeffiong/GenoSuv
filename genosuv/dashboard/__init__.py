@@ -37,7 +37,7 @@ def register(kind: str, builder, js_file: str):
 
 # modules that may add a pack. Each either calls dashboard.register(kind, builder, js_file) when imported, or defines a module-level
 #   PACK = {"kind": "assays", "build": build(R, **opts) -> pack dict, "js": "pack_assays.js"}
-OPTIONAL_PACK_MODULES = ("genosuv.dashboard.coverage", "genosuv.dashboard.negatives", "genosuv.dashboard_assays", "genosuv.dashboard.assays", "genosuv.dashboard.evolution", "genosuv.dashboard.outcomes", "genosuv.dashboard.phylodynamics")
+OPTIONAL_PACK_MODULES = ("genosuv.dashboard.coverage", "genosuv.dashboard.negatives", "genosuv.dashboard_assays", "genosuv.dashboard.assays", "genosuv.dashboard.evolution", "genosuv.dashboard.outcomes", "genosuv.dashboard.phylodynamics", "genosuv.dashboard.cohort", "genosuv.dashboard.operations", "genosuv.dashboard.amr", "genosuv.dashboard.alignment")
 
 
 def _discover():
@@ -62,7 +62,8 @@ def kinds() -> list:
 def _selected(kind: str) -> list:
     ks = kinds()
     if kind == "all":
-        return ks
+        # Operations contains run-level, internal-use diagnostics and is never part of a public bundle.
+        return [k for k in ks if k != "operations"]
     want = [k.strip() for k in str(kind).split(",") if k.strip()]
     bad = [k for k in want if k not in PACKS]
     if bad:
@@ -71,13 +72,22 @@ def _selected(kind: str) -> list:
 
 
 def build(results_dir, kind: str = "lineage", run_dir=None, generated: str | None = None, **opts) -> dict:
-    """The page payload: {schema, meta, packs: [pack...]}. `opts`: k, geo_level, show_ids (override params_used.json)."""
-    R = Results(results_dir, run_dir, show_ids=opts.pop("show_ids", None), k=opts.pop("k", None), geo_level=opts.pop("geo_level", None))
+    """The page payload: {schema, meta, packs: [pack...]}. `opts`: k, geo_level (override params_used.json).
+
+    The page is public-safe by policy: sample rows always carry anonymous labels, so `show_ids` is accepted and ignored
+    (meta["show_ids"] is always False). The key from label to sample and lab id is written beside the page as dashboard_id_map.tsv.
+    """
+    opts.pop("show_ids", None)                  # accepted for compatibility; the page never shows identifiers
+    R = Results(results_dir, run_dir, show_ids=False, k=opts.pop("k", None), geo_level=opts.pop("geo_level", None))
     from . import interp
     from .interp import provenance
     provenance.start()                          # remember which files, columns and settings each panel used (for its interpretation card)
     try:
-        packs = [PACKS[k](R, **opts) for k in _selected(kind)]
+        selected = _selected(kind)
+        packs = [PACKS[k](R, **opts) for k in selected]
+        if kind == "all":
+            from . import overview
+            packs.insert(0, overview.build(R, packs=packs))
     finally:
         provenance.stop()
     prof = R.profile
@@ -85,7 +95,7 @@ def build(results_dir, kind: str = "lineage", run_dir=None, generated: str | Non
         "run": str(R.params.get("run_id") or R.run.name),
         "pathogen": {"id": prof.id, "name": prof.name, "segments": [{"id": s["id"], "name": s["name"]} for s in prof.segments]},
         "generated": generated or common.now_text(), "version": __version__, "n_samples": len(R.table), "k": R.k, "geo_level": R.geo_level,
-        "show_ids": R.show_ids, "params_hash": R.params_hash(), "versions": R.versions(), "banner": BANNER,
+        "show_ids": False, "params_hash": R.params_hash(), "versions": R.versions(), "banner": BANNER,
         "min_depth": int(common.num(R.params.get("min_depth")) or 10),
     }
     page = {"schema": common.SCHEMA, "meta": meta, "packs": packs, "_labels": R.labels}

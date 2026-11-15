@@ -193,6 +193,7 @@ class Results:
             self.profile = pathogens.load("lassa")
         self.segments = [s["id"] for s in self.profile.segments]
         self._table = None
+        self._raw_table = None
         self._labels = None
 
     # --- readers
@@ -227,6 +228,16 @@ class Results:
         except (OSError, ValueError):
             return None
 
+    def run_path(self, rel) -> Path:
+        """Path beneath the run root (not the results root), with provenance tracking."""
+        p = self.run / rel
+        _note(f"../{Path(rel).as_posix()}", p.is_file())
+        return p
+
+    def run_file(self, rel):
+        """Read a JSON file stored at run level, such as run_state.json or prepare metadata."""
+        return self.read_json(self.run_path(rel), abs_path=True)
+
     def text(self, rel, limit: int = 4000) -> str:
         p = self.res / rel
         _note(rel, p.is_file())
@@ -242,12 +253,55 @@ class Results:
 
     # --- sample table
     @property
-    def table(self) -> list:
-        if self._table is None:
-            self._table = [_Row(r) for r in self.tsv("11_summary/sample_table.tsv") if r.get("sample_id")]
+    def raw_table(self) -> list:
+        if self._raw_table is None:
+            self._raw_table = [_Row(r) for r in self.tsv("11_summary/sample_table.tsv") if r.get("sample_id")]
         else:
             _note("11_summary/sample_table.tsv", True)
+        return self._raw_table
+
+    def primary(self) -> list:
+        """One row per patient/sample, preferring the library explicitly marked primary.
+
+        Older sample tables have no library flag and are treated as already deduplicated.
+        If multiple rows are marked primary, retain the first stable row rather than count a
+        patient twice.
+        """
+        groups = {}
+        for row in self.raw_table:
+            sid = str(row.get("sample_id", "")).strip()
+            if not sid:
+                continue
+            groups.setdefault(sid, []).append(row)
+        out = []
+        for rows in groups.values():
+            marked = [r for r in rows if str(r.get("is_primary_library", "1")).strip().lower() in ("1", "true", "yes", "")]
+            out.append(marked[0] if marked else rows[0])
+        return out
+
+    @property
+    def table(self) -> list:
+        if self._table is None:
+            self._table = self.primary()
         return self._table
+
+    def genome_ready(self, rows=None, completeness: float = 0.9, min_depth: int | None = None) -> dict:
+        """Count primary samples meeting completeness and depth gates for at least one segment."""
+        rows = self.table if rows is None else rows
+        min_depth = int(min_depth if min_depth is not None else num(self.params.get("min_depth")) or 10)
+        ready = 0
+        assessed = 0
+        for row in rows:
+            checks = []
+            for seg in self.segments:
+                comp = num(row.get(f"completeness_{seg}"))
+                depth = num(row.get(f"mean_depth_{seg}"))
+                if comp is not None or depth is not None:
+                    checks.append(comp is not None and comp >= completeness and depth is not None and depth >= min_depth)
+            if checks:
+                assessed += 1
+                ready += int(any(checks))
+        return {"ready": ready, "assessed": assessed, "total": len(rows), "completeness": completeness, "min_depth": min_depth}
 
     @property
     def labels(self) -> Labels:
@@ -378,12 +432,53 @@ NG_OUTLINE = [(2.69, 6.37), (2.72, 7.0), (2.73, 8.0), (3.1, 8.9), (3.6, 9.95), (
               (9.8, 6.65), (9.4, 6.3), (8.8, 5.55), (8.55, 4.6), (8.0, 4.5), (7.1, 4.4), (6.2, 4.28), (5.4, 5.1), (5.0, 5.8), (4.4, 6.3), (3.4, 6.4), (2.69, 6.37)]
 _ALIASES = {"abuja": "FCT", "federal capital territory": "FCT", "fct abuja": "FCT", "fct-abuja": "FCT", "akwaibom": "Akwa Ibom", "cross-river": "Cross River"}
 _STATE_INDEX = {s.lower(): s for zs in ZONES.values() for s in zs}
+_NG_BOUNDARIES_FILE = Path(__file__).resolve().parent.parent / "data" / "dashboard" / "ng_admin1.geojson"
+_NG_LGA_BOUNDARIES_FILE = Path(__file__).resolve().parent.parent / "data" / "dashboard" / "ng_admin2.geojson"
+_NG_BOUNDARIES_CACHE = None
+_NG_LGA_BOUNDARIES_CACHE = None
 
 
 def canon_state(name: str):
     """The canonical Nigerian state name for a value, or None."""
     s = re.sub(r"\s+state$", "", str(name or "").strip().lower())
     return _ALIASES.get(s) or _STATE_INDEX.get(s)
+
+
+def nigeria_boundaries() -> list:
+    """State polygons from the bundled GRID3 Nigeria ADM1 layer (WGS84 lon/lat)."""
+    global _NG_BOUNDARIES_CACHE
+    if _NG_BOUNDARIES_CACHE is None:
+        if not _NG_BOUNDARIES_FILE.is_file():
+            _NG_BOUNDARIES_CACHE = []
+        else:
+            doc = json.loads(_NG_BOUNDARIES_FILE.read_text(encoding="utf-8"))
+            out = []
+            for feature in doc.get("features", []):
+                name = canon_state((feature.get("properties") or {}).get("statename", ""))
+                geom = feature.get("geometry") or {}
+                if name and geom.get("type") in ("Polygon", "MultiPolygon"):
+                    out.append({"name": name, "type": geom["type"], "coordinates": geom.get("coordinates", [])})
+            _NG_BOUNDARIES_CACHE = sorted(out, key=lambda x: x["name"])
+    return _NG_BOUNDARIES_CACHE
+
+
+def nigeria_lga_boundaries() -> list:
+    """Operational GRID3 LGA polygons from the bundled Nigeria ADM2 layer (WGS84 lon/lat)."""
+    global _NG_LGA_BOUNDARIES_CACHE
+    if _NG_LGA_BOUNDARIES_CACHE is None:
+        if not _NG_LGA_BOUNDARIES_FILE.is_file():
+            _NG_LGA_BOUNDARIES_CACHE = []
+        else:
+            doc = json.loads(_NG_LGA_BOUNDARIES_FILE.read_text(encoding="utf-8"))
+            out = []
+            for feature in doc.get("features", []):
+                props, geom = feature.get("properties") or {}, feature.get("geometry") or {}
+                state = canon_state(props.get("statename", ""))
+                name = str(props.get("lganame", "")).strip()
+                if state and name and geom.get("type") in ("Polygon", "MultiPolygon"):
+                    out.append({"name": name, "state": state, "type": geom["type"], "coordinates": geom.get("coordinates", [])})
+            _NG_LGA_BOUNDARIES_CACHE = sorted(out, key=lambda x: (x["state"], x["name"].casefold()))
+    return _NG_LGA_BOUNDARIES_CACHE
 
 
 def zone_of(state: str):

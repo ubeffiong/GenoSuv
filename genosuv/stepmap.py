@@ -28,6 +28,7 @@ STEP_PROCESSES = {
     "transmission": ["TRANSMISSION"],
     "assays": ["ASSAYS"],
     "gpc": ["GPC", "GPC_SELECTION", "GPC_STRUCTURE"],
+    "amr": ["AMR"],
     "nextclade": ["NEXTCLADE", "NEXTCLADE_AUTO"],
     "outputs": ["SUMMARIZE", "SURVEILLANCE", "REPORT", "EXPORT", "NEG_AUDIT"],
     "dashboard": ["DASHBOARD"],

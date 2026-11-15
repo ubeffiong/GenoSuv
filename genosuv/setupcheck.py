@@ -740,6 +740,8 @@ def _optional(cfg: dict, P: dict, itype: str, mode: str, sample_ids: list, recs:
         _guard("The epitope table", "gpc", _epitopes, ep, out)
         if not gpc:
             out.warn("gpc", "epitopes_no_gpc", "An epitope table is set but there is no reference GPC, so it will not be used.", field="epitopes")
+    if applicable("amr"):
+        _guard("The drug-target tables", "amr", _amr, cfg, P, out)
     for fid in ("nextclade_s", "nextclade_l"):
         d = str(P.get(fid) or "").strip()
         if d and applicable("nextclade"):
@@ -850,6 +852,46 @@ def _epitopes(path: str, out: _Findings):
         out.err("gpc", "epitopes_empty", "The epitope table has no rows.", field="epitopes")
     elif not any(r.get("pos_set") for r in rows):
         out.warn("gpc", "epitopes_no_positions", "No epitope has any positions, so nothing can be mapped.", field="epitopes")
+
+
+def _amr(cfg: dict, P: dict, out: _Findings):
+    """The antiviral drug-target tables: present, readable, every row sourced, positions inside the protein."""
+    from . import amr_inputs
+    markers = str(P.get("resistance_markers") or "").strip()
+    targets = str(P.get("resistance_targets") or "").strip()
+    if not markers and not targets:
+        return
+    if markers and not targets:
+        out.err("amr", "amr_no_targets", "A marker table is set but no target table, so there is nothing to locate the markers in.",
+                "Add a target table naming the gene, segment and numbering for each target.", field="resistance_targets")
+        return
+    if targets and not markers:
+        out.warn("amr", "amr_no_markers", "A target table is set but no marker table, so the screen will not run.",
+                 "Add a marker table, or clear the target table.", field="resistance_markers")
+        return
+    for field, path in (("resistance_targets", targets), ("resistance_markers", markers)):
+        if not Path(path).is_file():
+            out.err("amr", field + "_missing", f"The table was not found: {_short(path)}", field=field)
+            return
+    segs = [x["id"] for x in (_profile(P).get("segments") or [])] if isinstance(_profile(P), dict) else None
+    chk = amr_inputs.check(targets, markers, str(P.get("resistance_regions") or "").strip() or None,
+                           str(P.get("resistance_phenotypes") or "").strip() or None, segments=segs)
+    for problem in chk["problems"][:20]:
+        field = {"targets": "resistance_targets", "markers": "resistance_markers",
+                 "regions": "resistance_regions", "phenotypes": "resistance_phenotypes"}.get(problem.get("table"), "resistance_markers")
+        where = f"line {problem['line']}: " if problem.get("line") else ""
+        if problem["code"] in ("source_missing",):
+            out.err("amr", "amr_source_missing", f"{where}{problem['message']}",
+                    "Every row must name where the claim comes from: a citation, DOI or URL.", field=field)
+        else:
+            out.err("amr", "amr_" + problem["code"], f"{where}{problem['message']}", field=field)
+    if not chk["markers"]:
+        out.err("amr", "amr_no_usable_markers", "No marker row could be used, so the screen has nothing to look for.",
+                "Check the columns and that every row names a source.", field="resistance_markers")
+        return
+    out.info("amr", "amr_ready", _n(len(chk["markers"]), "marker") + " on " + _n(len(chk["targets"]), "target") +
+             " will be screened. Variation at a drug-target site is not resistance: the page reports carriers over readable genomes only.",
+             field="resistance_markers")
 
 
 # ---------------------------------------------------------------- splitting, space, computer

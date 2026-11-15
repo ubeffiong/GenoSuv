@@ -78,12 +78,16 @@ def test_no_lab_ids_by_default_and_the_key_is_separate(fx, tmp_path):
     assert data["meta"]["show_ids"] is False
 
 
-def test_show_ids_is_an_explicit_opt_in(fx, tmp_path):
+def test_the_page_never_shows_identifiers_even_when_asked(fx, tmp_path):
+    """Public-safe policy: the page carries anonymous labels only. show_ids is accepted and ignored; the key is written beside the page."""
     out = tmp_path / "ids.html"
     dashboard.write(fx["results"], out, generated=FIXED, show_ids=True)
     html = out.read_text(encoding="utf-8")
-    assert '"S001"' not in html and re.search(r'"10[0-9]"', html)
-    assert embedded(html)["meta"]["show_ids"] is True
+    assert '"S001"' in html and not re.search(r'"10[0-9]"', html)
+    assert embedded(html)["meta"]["show_ids"] is False
+    key = out.with_name("dashboard_id_map.tsv").read_text(encoding="utf-8")
+    assert key.splitlines()[0].split("\t") == ["anon_label", "sample_id", "lab_id"]
+    assert "S001\t" in key
 
 
 def test_small_cells_are_pooled_and_never_recoverable_by_subtraction():
@@ -214,7 +218,11 @@ def test_the_real_pilot_run_degrades_without_leaking(tmp_path):
     s = dashboard.write(PILOT, out, generated=FIXED)
     html = out.read_text(encoding="utf-8")
     labs = [r["lab_id"] for r in C.Results(PILOT).table if r.get("lab_id")]
-    assert labs and not any(l in html for l in labs)
+    # A leaked identifier appears as its own token. A short numeric id can also fall inside an unrelated number
+    # (a map coordinate, a count), which is not a leak, so the match is anchored to token boundaries.
+    assert labs
+    leaked = [l for l in labs if re.search(r"(?<![\w.\-/])" + re.escape(l) + r"(?![\w.\-/])", html)]
+    assert not leaked, leaked[:3]
     assert s["panels"].get("ok", 0) <= 12 and s["panels"].get("not_assessed", 0) + s.get("panels", {}).get("insufficient", 0) >= 15
 
 
@@ -229,7 +237,7 @@ def test_a_second_pack_can_register_and_be_built(fx, tmp_path, monkeypatch):
     dashboard.register("x", build_x, "pack_x.js")
     page = dashboard.build(fx["results"], kind="all", generated=FIXED)
     ids = [p["id"] for p in page["packs"]]
-    assert ids[0] == "lineage" and "x" in ids                      # other packs (assays, negatives) register themselves too
+    assert ids[0] == "overview" and ids[1] == "lineage" and "x" in ids   # the readiness landing comes first; other packs register themselves too
     with pytest.raises(ValueError):
         dashboard.build(fx["results"], kind="nope")
     out = tmp_path / "all.html"

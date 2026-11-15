@@ -110,6 +110,26 @@ def r_dnds(p, ctx):
 
 
 def r_completeness(p, ctx):
+    if p.get("summary"):
+        out = [p.get("answer", "")]
+        summary = p["summary"]
+        for seg, n in (p.get("summary", {}).get("segment_pass") or {}).items():
+            total = summary.get("total", 0)
+            pct = G.pct(n / total) if total else "not available"
+            partial = (summary.get("segment_partial") or {}).get(seg, 0)
+            unassessed = (summary.get("segment_not_assessed") or {}).get(seg, 0)
+            comp = (summary.get("median_completeness") or {}).get(seg)
+            depth = (summary.get("median_depth") or {}).get(seg)
+            sentence = f"Segment {seg}: {G.n_fmt(n)} of {G.n_fmt(total)} samples ({pct}) meet both the completeness and depth rules; {G.n_fmt(partial)} are partial and {G.n_fmt(unassessed)} are not assessed."
+            if comp is not None:
+                sentence += f" Median completeness is {G.v_fmt(comp)}%."
+            if depth is not None:
+                sentence += f" Median mean depth is {G.v_fmt(depth)}×."
+            out.append(sentence)
+        calls = summary.get("call_agreement") or {}
+        if calls.get("assessed"):
+            out.append(f"For samples with both calls recorded, {G.n_fmt(calls.get('agree'))} of {G.n_fmt(calls.get('assessed'))} have an exact label match; {G.n_fmt(calls.get('differ'))} labels differ.")
+        return [x for x in out if x]
     rows = _rows(p)
     cols = [c for c in (p.get("table", {}).get("columns") or []) if c.endswith("completeness")]
     out = [f"{len(rows)} genomes listed."]
@@ -158,7 +178,8 @@ def r_method(p, ctx):
         if len(rs) >= 2:
             hi = max(rs, key=lambda r: _n(r["Mean %"]))
             lo = min(rs, key=lambda r: _n(r["Mean %"]))
-            out.append(f"{f}: mean completeness ranges from {lo.get('Mean %')}% ({lo.get('Group')}, n = {G.n_fmt(_n(lo.get('n')))}) to {hi.get('Mean %')}% ({hi.get('Group')}, n = {G.n_fmt(_n(hi.get('n')))}); standard errors {lo.get('SE %')} and {hi.get('SE %')}.")
+            delta = (_n(hi.get("Mean %")) or 0) - (_n(lo.get("Mean %")) or 0)
+            out.append(f"{f}: observed mean completeness spans {lo.get('Mean %')}% ({lo.get('Group')}, n = {G.n_fmt(_n(lo.get('n')))}) to {hi.get('Mean %')}% ({hi.get('Group')}, n = {G.n_fmt(_n(hi.get('n')))}), a {G.v_fmt(delta, 1)} percentage-point difference; standard errors are {lo.get('SE %')} and {hi.get('SE %')}.")
     return out[:3]
 
 
@@ -231,6 +252,26 @@ def r_tile(p, ctx):
     return [f"{len(rows)} places listed ({G.n_fmt(g)} genomes) in {len(zones)} zone{'s' if len(zones) != 1 else ''}; the largest is {max(rows, key=lambda r: _n(r.get('Genomes')) or 0).get('Place')} with {G.n_fmt(max((_n(r.get('Genomes')) or 0 for r in rows), default=0))} genomes."] if rows else []
 
 
+def r_workflow(p, ctx):
+    s = p.get("summary") or {}
+    if s.get("tasks") is None:
+        out = ["No readable Nextflow task trace was available in this run; the planned stage list is shown where present."]
+    else:
+        out = [f"The trace records {G.n_fmt(s.get('tasks'))} tasks: {G.n_fmt(s.get('completed'))} completed, {G.n_fmt(s.get('cached'))} cached, {G.n_fmt(s.get('failed'))} failed and {G.n_fmt(s.get('other'))} with another status. Summed task duration is {G.v_fmt(s.get('task_hours'), 3)} hours; parallel tasks overlap, so this is not wall time."]
+    stage_counts = p.get("stage_counts") or {}
+    if p.get("stage_total"):
+        out.append(f"The plan lists {G.n_fmt(p['stage_total'])} stages: {G.n_fmt(stage_counts.get('run', 0))} selected, {G.n_fmt(stage_counts.get('auto', 0))} added as dependencies, {G.n_fmt(stage_counts.get('off', 0))} switched off, {G.n_fmt(stage_counts.get('skipped', 0))} skipped and {G.n_fmt(stage_counts.get('unavailable', 0))} unavailable.")
+    rows = p.get("processes") or []
+    slow = next((r for r in rows if _n(r.get("p90_sec")) is not None), None)
+    if slow:
+        out.append(f"Longest P90 task duration: {slow['process']} at {G.v_fmt(_n(slow.get('p90_sec')))} seconds, from {G.n_fmt(_n(slow.get('tasks')))} tasks (median {G.v_fmt(_n(slow.get('median_sec')))} seconds).")
+    failed = [r for r in rows if (_n(r.get("failed")) or 0) > 0]
+    if failed:
+        out.append("Processes with failed tasks: " + "; ".join(f"{r['process']} ({G.n_fmt(_n(r['failed']))})" for r in failed[:3]) + ".")
+    out.append("Retry counts are available in this trace." if s.get("retry_recorded") else "Retry counts were not recorded in this trace.")
+    return out
+
+
 # ---------------------------------------------------------------- entries
 ENTRIES = {
     "lineage_by_place": {
@@ -245,14 +286,13 @@ ENTRIES = {
                      "Pooled cells are withheld, not zero."],
     },
     "tile_map": {
-        "what": "A tile for each state, grouped by geopolitical zone, coloured by the most common category and labelled with its genome count.",
-        "why": "To give a quick geographic picture of where the sequenced genomes come from without implying a boundary or a route.",
-        "how": ["One tile per state; the colour is the most common lineage or group in that state, or 'mixed' when no single category leads.", "Tiles with fewer genomes than the small-cell limit (or pooled with one that is) are grey and show no count.",
-                "Tile positions are a layout by zone, not geography."],
+        "what": "A map of Nigeria's state boundaries with a ring at each state capital. Ring size reflects the number of sequenced genomes and its sectors show category shares; the state map can be opened to inspect LGA boundaries.",
+        "why": "To show the geographic context of the sequenced sample and make the state-to-LGA geography easy to explore.",
+        "how": ["State and LGA outlines use the bundled GRID3 operational boundary layers (CC BY 4.0).", "Rings are centred on state capitals, not sample locations; their sectors show the state's category mix.", "Click a state to open its LGA map. LGA values are drawn only when geographic detail is set to LGA; small LGAs are pooled and remain visually unlabelled.", "The Tiles by zone view is a schematic layout, not geography."],
         "settings": ["geo_level"],
-        "significance": ["The colour is the leading category, not a measure of how dominant it is; open the table for the counts."],
-        "informs": "It can inform where the sample is thin; it does not show incidence.",
-        "cautions": ["Grey tiles are withheld by the small-cell rule, not empty.", "A place that sequences more looks more important on this map."],
+        "significance": ["The rings encode sample counts and composition; shaded state fills only identify the leading category. They do not show incidence."],
+        "informs": "It can inform where the sample is thin and how category composition varies geographically; it does not show incidence or sample coordinates.",
+        "cautions": ["The state-capital ring positions are reference points, not locations of patients or collection sites.", "Operational administrative boundaries are contextual and may not represent gazetted legal boundaries.", "Small LGA groups are withheld, not zero."],
         "reading": r_tile,
     },
     "lineage_drill": {
@@ -389,14 +429,23 @@ ENTRIES = {
         "reading": r_module,
     },
     "completeness": {
-        "what": "For each genome, the share of each segment that was called at sufficient depth.",
-        "why": "To find genomes that are incomplete and so less reliable for lineage calls and trees.",
-        "how": ["Completeness is the share of the expected segment length called at the depth limit; genomes are sorted with the least complete first and labelled anonymously."],
+        "what": "A sample-by-sample QC chart of overall genome status, per-segment completeness and depth, read yield, mapped-read share, and available lineage calls.",
+        "why": "Which samples meet the configured sequence-readiness rules, and do the available lineage callers assign the same label to each sample?",
+        "how": ["For each anonymous sample label, the chart pairs overall genome status with per-segment completeness and mean depth, total and mapped reads, the dashboard group call, and a Nextclade call when present.", "A segment passes only when both its completeness threshold and minimum mean depth are met. Call agreement is an exact case-insensitive label comparison, matching the cross-tool matrix; missing calls are not assessed. Samples are ordered by their weakest segment, and search, status filter, sort and paging operate on the displayed sample records."],
         "settings": ["min_depth"],
-        "significance": ["Completeness is read against the pathogen profile's pass and partial fractions; those, and the depth limit, are operational defaults, not validated cut-offs."],
-        "informs": "It can inform which samples to re-sequence or exclude from trees, and whether the laboratory step needs attention; laboratory managers usually act on this.",
-        "cautions": [SEG_NOTE, "A low value can come from few reads, low viral load or a failed library, not only from the sequencing run.", "Rows are anonymous labels; the key is kept in the laboratory."],
+        "significance": ["The pass share describes the samples in this run that meet both configured rules; it is a sequencing QC summary, not a measure of disease severity or transmission.", "The completeness and depth thresholds are operational settings, not validated clinical cut-offs; compare segments and read the sample counts alongside each percentage."],
+        "informs": "It can inform which samples and workflow stages merit QC review, and which caller disagreements need naming or call-quality review. Compare these records with the aggregate cross-tool panel and tree support summaries.",
+        "cautions": [SEG_NOTE, "A low value can reflect sample material, library preparation, sequencing or mapping; this panel cannot tell those explanations apart.", "Call labels can differ because callers use different nomenclature; a mismatch is a review cue, not proof that either caller is wrong.", "The per-segment pass share counts samples meeting both rules; samples without the required completeness or depth data remain not assessed.", "Place, date and nucleotide changes are not shown in this per-sample view. Sample labels remain anonymous unless the dashboard was explicitly configured to show IDs."],
         "reading": r_completeness,
+    },
+    "workflow_perf": {
+        "what": "The analysis-stage plan and aggregated Nextflow task status, duration and resource-use metadata for this run.",
+        "why": "Which analysis stages were selected or unavailable, and which executed workflow processes consumed the most compute or had failed tasks?",
+        "how": ["stage_plan.tsv supplies each analysis stage and its planned state (selected, added automatically, switched off, skipped or unavailable).", "Tasks are grouped by the process name in pipeline_info/trace.txt; any parenthesized task/sample suffix is removed before display. Median and 90th-percentile task durations, summed task hours, failure counts, retries when recorded, median CPU and peak resident memory are summarized per process."],
+        "significance": ["A high P90 means a minority of tasks in that process ran longer than most; use task counts and the run configuration when comparing processes.", "Summed task duration includes parallel work and is not elapsed run time. CPU and memory fields depend on what the execution environment recorded."],
+        "informs": "Helps pipeline maintainers prioritize performance or reliability review and interpret this run alongside its recorded workflow versions and settings.",
+        "cautions": ["These are workflow task metrics, not sample turnaround times or biological findings.", "A failed task is a pipeline event; this panel does not diagnose its cause.", "Task labels are aggregated by process and sample/task suffixes are removed before display. Retry counts are marked unavailable when the trace lacks attempt data."],
+        "reading": r_workflow,
     },
     "ct_scatter": {
         "what": "Each genome's diagnostic Ct against how much of its segment was called.",
@@ -417,12 +466,12 @@ ENTRIES = {
         "reading": r_clock,
     },
     "method_perf": {
-        "what": "Mean segment completeness by batch, Ct band and other sample characteristics.",
-        "why": "To find which laboratory or sample factors go with better genomes, for improving the protocol.",
-        "how": ["Mean completeness (with one standard error) is computed for each group of a factor from the sample table; groups below the small-cell limit are pooled."],
-        "significance": ["Compare means with their standard errors and group sizes; overlapping ranges mean the groups are not clearly different."],
-        "informs": "It can inform laboratory optimisation, for example which batches or Ct ranges need attention.",
-        "cautions": ["Groups are not adjusted for each other: Ct and batch overlap.", "Association is not cause."],
+        "what": "Observed mean completeness on the weakest segment, grouped by sequencing run, Ct band, PCR result and sex when those fields are present.",
+        "why": "Do sequencing-run or sample groups show different completeness patterns that can help target a QC review?",
+        "how": ["The panel selects the segment with the lowest median completeness, then calculates each available group's mean completeness and standard error from the sample table.", "Ct values are grouped into fixed bands; small groups are pooled at k. The comparisons are descriptive and unadjusted."],
+        "significance": ["The percentage-point difference describes the observed gap between the lowest- and highest-mean groups; it is not a tested effect, and the factor may simply travel with something else.", "Read means with each group's sample count and standard error. Groups can differ in more than one factor."],
+        "informs": "It can prioritize which sequencing runs or sample groups to review alongside the individual QC panel.",
+        "cautions": ["Groups are not adjusted for each other: Ct, PCR result, sex and sequencing run may overlap.", "Association is not cause; these are surveillance-run data, not a controlled comparison.", "Only fields present in the sample table are analyzed."],
         "reading": r_method,
     },
     "depth_profile": {

@@ -1,0 +1,18 @@
+# Antiviral drug-target markers: a TEMPLATE. It ships with NO real rows on purpose.
+# GenoSuv does not carry a resistance catalogue: a marker is a citable claim about a particular drug and a
+# particular residue, so every row must come from you and must name its source. A row without a source is rejected.
+#
+# Columns
+#   marker_id   your own identifier for the row, unique in this file
+#   target_id   must match a target_id in your resistance_targets.tsv
+#   position    residue number in the numbering that target states (whole number, 1-based)
+#   wildtype    the single amino-acid letter expected at that position in the reference protein
+#   alt         blank = any change at the site counts; otherwise one letter, or several separated by |
+#   drug        a label for grouping only
+#   effect      reduced_susceptibility | increased_susceptibility | compensatory | no_effect_reported | unknown
+#   evidence    clinical | in_vitro_phenotype | in_vitro_selection | structural_inference | predicted
+#   source      citation, DOI or URL. Required.
+#
+# Variation at a drug-target site is not resistance. The dashboard reports carriers over callable samples and
+# says so on every panel; a phenotype is shown only when you also supply resistance_phenotypes.tsv.
+marker_id	target_id	position	wildtype	alt	drug	effect	evidence	source

@@ -4,5 +4,5 @@ GS.pack({id:'lineage',title:'Genomic characterisation and lineage',tabs:[
  {id:'molecular',panels:[{id:'tanglegram',wide:12},{id:'gpc_sites',wide:6},{id:'epitope_sites',wide:6},{id:'dnds',wide:6},{id:'epitope_burden',wide:6},{id:'segment_concordance',wide:12},{id:'mod_epitopes',wide:12}]},
  {id:'quality',panels:[{id:'completeness',wide:12},{id:'ct_scatter',wide:6},{id:'temporal_signal',wide:6},{id:'method_perf',wide:12},{id:'depth_profile',wide:12},{id:'mod_denovo',wide:12}]},
  {id:'spatiotemporal',panels:[{id:'growth',wide:6},{id:'cases_vs_seq',wide:6},{id:'migration',wide:12},{id:'mantel',wide:12},{id:'mod_beast',wide:12},{id:'mod_transmission',wide:12},{id:'mod_epimodels',wide:12}]},
- {id:'metadata',panels:[{id:'metadata_completeness',wide:6},{id:'quality_tiers',wide:6},{id:'cross_tool',wide:12},{id:'qc_fail',wide:6}]}
+ {id:'metadata',panels:[{id:'metadata_completeness',wide:6},{id:'quality_tiers',wide:6},{id:'cross_tool',wide:12},{id:'qc_fail',wide:6}]},
 ]});

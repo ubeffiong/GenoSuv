@@ -17,7 +17,7 @@ from genosuv.dashboard import interp                                     # noqa:
 from genosuv.dashboard.interp import generic                             # noqa: E402
 
 FIXED = "2026-01-01 00:00"
-PACKS = ["lineage", "coverage", "negatives", "assays", "evolution", "outcomes", "phylodynamics"]
+PACKS = ["lineage", "coverage", "negatives", "assays", "evolution", "outcomes", "phylodynamics", "cohort", "operations", "amr", "alignment"]
 
 
 def _fixture(pack, tmp):
@@ -42,6 +42,18 @@ def _fixture(pack, tmp):
     if pack == "phylodynamics":
         import phyrun
         return phyrun.make_phylo_results(tmp, "converged")["results"]
+    if pack == "cohort":
+        import cohortrun
+        return cohortrun.make_cohort_run(tmp)["results"]
+    if pack == "operations":
+        import opsrun
+        return opsrun.make_ops_run(tmp)["results"]
+    if pack == "amr":
+        import amrrun
+        return amrrun.make_amr_run(tmp)["results"]
+    if pack == "alignment":
+        import dashrun
+        return dashrun.make_results(tmp)["results"]
     raise KeyError(pack)
 
 

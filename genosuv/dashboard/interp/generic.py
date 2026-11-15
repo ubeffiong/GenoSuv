@@ -409,6 +409,19 @@ TYPE_HOW = {
     "hist": "Records are counted into bins along the horizontal axis; the bar height is the count in each bin.",
     "tiles": "Each tile is one place; its colour or label summarises the records from that place. Positions are a layout, not geography.",
     "module": "These cards show result files written by an optional pipeline step, as the step wrote them.",
+    "dotwhisker": "Each row is one estimate: the dot is the value and the line through it is its 95% interval. The number beside it is how many records the estimate rests on.",
+    "funnel": "Each bar is a step, drawn as a share of the first step; the difference between two bars is how many records were lost between them.",
+    "ctsummary": "The cards hold the agreement statistics; the strip below draws the mean difference between the two targets and the range where most differences fall.",
+    "delaydist": "The cards hold the median and the middle half of the delays; the bars below count the records in each band of days.",
+    "metadata_table": "The first table counts how often each field is recorded; the second counts records that are missing exactly the same set of fields.",
+    "pipeperf": "The cards summarise the whole run; the chart below ranks processes by how long their slower tasks took.",
+    "plan": "The bar shows how the stages of this run were split between selected, skipped and unavailable; the table lists each stage.",
+    "demux": "Each bar is one library, sorted largest first; the dashed line is the share each library would hold if the run were loaded evenly.",
+    "qcdist": "Each row is one measure across the samples: the box is the middle half, the line in it the median, the whiskers the 10th to 90th percentile.",
+    "amr_inputs": "The first table lists what was screened; the others list the files that were read and any rows that could not be used.",
+    "covtrack": "The reference runs along the horizontal axis; each bar is a stretch of it, split into the share of genomes that called it, masked it or stopped before it.",
+    "nndist": "Each bar counts the genomes whose nearest comparable relative differs at that many positions.",
+    "clusterscan": "Each line is one linkage rule; the horizontal axis is the threshold and the vertical axis the number of groups it produces."
 }
 
 GENERIC_CAUTIONS = [

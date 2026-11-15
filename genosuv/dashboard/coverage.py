@@ -290,7 +290,8 @@ def p_flag_summary(Cv):
         return not_assessed(pid, title, "needs at least one of: insert table (vaccine_immunogens), contact table (mab_contacts), the glycan scan (epitope step)", "settings: vaccine_immunogens, mab_contacts", cap)
     groups, rules = fl
     rows = [[r["label"], sum(1 for g in groups if g["flags"].get(r["id"]) == "yes"), sum(1 for g in groups if g["flags"].get(r["id"]) in ("yes", "no"))] for r in rules]
-    return ok(pid, title, cap, type="table", table=table_of(["Rule", "Groups flagged", "Groups assessable"], rows),
+    chart_rows = [{"label": label, "flagged": flagged, "assessable": assessable} for label, flagged, assessable in rows]
+    return ok(pid, title, cap, type="cov_flag_summary", rows=chart_rows, table=table_of(["Rule", "Groups flagged", "Groups assessable"], rows),
               note=f"{sum(1 for g in groups if 'yes' in g['flags'].values())} of {len(groups)} groups raise at least one rule. A flag is a prompt to look in the laboratory, not a finding.")
 
 
@@ -758,7 +759,8 @@ def p_flags_table(Cv):
     rows = [[g["group"], g["n"]] + [f"{g['flags'][r['id']]} ({g['evidence'][r['id']]})" for r in rules] for g in groups]
     t = Cv.t
     desc = " | ".join(f"{r['label']}: " + r["rule"].format(contact_subs=t["contact_subs"], group_share=t["group_share"], min_identity=t["min_identity"]) for r in rules)
-    return ok(pid, title, cap, type="table", table=table_of(cols, rows), note="Rules: " + desc + ". A flag is a prompt to test in the laboratory; it is not a finding about efficacy.")
+    return ok(pid, title, cap, type="table", table=table_of(cols, rows), table_status_cols=list(range(2, len(cols))),
+              note="Rules: " + desc + ". A flag is a prompt to test in the laboratory; it is not a finding about efficacy.")
 
 
 def p_missing(Cv):

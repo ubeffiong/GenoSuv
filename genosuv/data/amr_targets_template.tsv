@@ -1,0 +1,12 @@
+# Antiviral drug targets to screen: a TEMPLATE, with NO real rows.
+#
+# Columns
+#   target_id         your own identifier, unique in this file (letters, digits, dot, dash, underscore)
+#   gene              product name used to pick the protein out of the reference record (matched without case)
+#   segment           a segment id of the pathogen profile in use
+#   drug_class        a label for grouping and colour only
+#   ref_accession     protein accession; leave blank to fetch it and have the accession recorded for you
+#   ref_protein_file  a local FASTA to use instead of fetching
+#   numbering         'reference' (position = index in the stated protein) or 'mature:<offset>'
+#   source            citation, DOI or URL for the target definition. Required.
+target_id	gene	segment	drug_class	ref_accession	ref_protein_file	numbering	source

@@ -17,13 +17,29 @@
       <h1 id="h1">Genomic surveillance dashboard</h1>
       <p class="hdr-sub" id="hsub"></p>
     </div>
-    <div class="hdr-ctl"><label class="sr" for="packSel">Dashboard</label><select id="packSel" aria-label="Dashboard" hidden></select><button id="helpBtn" type="button" aria-haspopup="dialog" aria-label="Help: about this dashboard">Help</button><button id="cvdBtn" type="button" aria-pressed="false">Colour-blind safe</button><button id="themeBtn" type="button" aria-label="Colour theme: automatic">Theme: auto</button><button id="printBtn" type="button">Print / PDF</button></div>
+    <div class="hdr-ctl"><label class="sr" for="packSel">Dashboard</label><select id="packSel" aria-label="Dashboard" hidden></select><button id="helpBtn" type="button" aria-haspopup="dialog" aria-label="Help: about this dashboard">Help</button><button id="cvdBtn" type="button" aria-pressed="false">Colour-blind safe</button><button id="themeBtn" type="button" aria-label="Colour theme: automatic">Theme: auto</button><button id="fullBtn" type="button" aria-pressed="false" hidden>Full screen</button><button id="printBtn" type="button">Print / PDF</button></div>
   </div>
 </header>
 <div class="shell">
   <nav class="tabs" id="nav" role="tablist" aria-label="Dashboard sections"></nav>
   <div class="strip" id="strip" role="list" aria-label="Headline numbers"></div>
   <div class="banner" id="banner" role="note"></div>
+  <details class="report-key">
+    <summary>Keys, colour guide and metric definitions</summary>
+    <div class="report-key-body">
+      <table class="key-table">
+        <thead><tr><th scope="col">Colour / label</th><th scope="col">Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><span class="status-tag status-ok">no</span> Green</td><td>No rule fired or status acceptable, where that panel defines the status.</td></tr>
+          <tr><td><span class="status-tag status-warn">yes / partial</span> Amber</td><td>A rule fired or a result is partial. This is a prompt to review, not a diagnosis or outcome.</td></tr>
+          <tr><td><span class="status-tag status-bad">fail</span> Red</td><td>A failed QC or operation, where that panel uses this status.</td></tr>
+          <tr><td><span class="status-tag status-na">not assessed</span> Grey</td><td>Missing inputs, too few records, pooled values or suppressed counts. A hidden value is not zero.</td></tr>
+          <tr><td>Chart-specific colours</td><td>Use the legend beside each chart. Category colours identify groups; they do not share a severity scale.</td></tr>
+        </tbody>
+      </table>
+      <p>Metric definitions, methods and thresholds are shown in the <strong>?</strong> interpretation card beside each panel title.</p>
+    </div>
+  </details>
   <main id="main"></main>
   <footer class="foot" id="foot"></footer>
 </div>

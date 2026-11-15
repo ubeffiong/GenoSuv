@@ -7,6 +7,9 @@ import json
 def cmd_dashboard(a):
     from . import dashboard
     s = dashboard.write(a.results, a.out, kind=a.kind, run_dir=a.run_dir, k=a.k, geo_level=a.geo_level, show_ids=True if a.show_ids else None)
+    if a.show_ids and not a.json:
+        # The page is public-safe by policy: it carries pooled, anonymous rows only, whatever this flag says.
+        print("note: --show-ids is not applied. The dashboard always uses anonymous labels; the key is written beside it as dashboard_id_map.tsv.")
     if a.json:
         print(json.dumps(s, indent=1))
     else:

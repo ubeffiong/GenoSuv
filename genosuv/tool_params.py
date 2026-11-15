@@ -49,6 +49,7 @@ ANTIGEN = "Gene of interest"
 QUARTO = "Quarto report"
 SUBMIT = "Repository submission package"
 DASHSET = "Analytical dashboard"
+AMRSET = "Antiviral drug-target sites"
 DAVT = "DAVT sharing"
 EPIMODELS = "Case-count models (Rt, nowcast, signals, SEIR)"
 DENOVO = "De novo assembly (SPAdes / MEGAHIT)"
@@ -250,8 +251,10 @@ TOOL_PARAMS: list[dict] = [
        "nobody can reverse. Keep the file out of Git and out of anything you share."),
 
     _p("run_dashboard", REPORT, "Write the analytical dashboard (one HTML file)", "bool", True, "A single self-contained page of the results: lineage and diversity, quality, place and time. It never needs the internet. A panel without its inputs says what it needs. Computed from this run's own files; not validated on real data."),
-    _p("dashboard_show_ids", REPORT, "Show sample IDs instead of anonymous labels in the dashboard", "bool", False, "Off: rows are S001, S002... and the key is written to a separate dashboard_id_map.tsv that stays in the lab. On: the dashboard shows sample IDs and must not be shared."),
-    _p("dashboard_kinds", DASHSET, "Dashboard pages to write", "text", "all", "all, or a comma list of: lineage, assays, negatives. A page whose inputs are missing says what it needs.", pattern=r"^[a-z, ]{1,60}$", presets=["all", "lineage", "lineage,assays"]),
+    _p("dashboard_show_ids", REPORT, "Show sample IDs instead of anonymous labels in the dashboard", "bool", False, "No longer applied: the dashboard is public-safe and always uses anonymous labels (S001, S002...). The key from label to sample and lab id is written beside the page as dashboard_id_map.tsv and stays in the lab."),
+    _p("dashboard_kinds", DASHSET, "Dashboard pages to write", "text", "all", "all, or a comma list of: lineage, coverage, negatives, assays, evolution, outcomes, phylodynamics, cohort, operations. "
+       "'all' writes every public page and adds the overview landing page; operations holds internal run diagnostics and is written only when it is named here. A page whose inputs are missing says what it needs.",
+       pattern=r"^[a-z, ]{1,120}$", presets=["all", "lineage", "lineage,assays", "cohort", "operations"]),
     _p("assay_dct_threshold", DASHSET, "Assay check: GPC-minus-L Ct gap that counts as discordant", "float", 3.0, "Operational default, not validated. A sample is a probable mismatch case only if the lagging target also carries a 3-prime primer mismatch.", min=0.5, max=15.0, presets=[2.0, 3.0, 4.0]),
     _p("assay_lod_ct", DASHSET, "Assay check: limit-of-detection Ct (optional)", "text", "", "Blank = not used. When given, the page adds a model-based what-if of samples pushed past this Ct.", pattern=SAFE_NUM),
     _p("assay_min_mismatch_samples", DASHSET, "Assay check: fewest samples with a 3-prime mismatch", "int", 5, "Below this the mismatch effect on Ct is reported as insufficient, not estimated.", min=2, max=100, presets=[3, 5, 10]),
@@ -355,6 +358,19 @@ TOOL_PARAMS: list[dict] = [
     _p("denovo_timeout_min", DENOVO, "Stop an assembler that runs longer than (minutes; 0 = no limit)", "int", 60, "An assembler that has not finished by then is stopped (with its child programs) and the sample is reported as timed out; MEGAHIT is tried next if SPAdes timed out.", min=0, max=1440, presets=[30, 60, 240]),
     _p("denovo_min_cover", DENOVO, "Share of the nearest reference a contig must cover", "float", 0.5, "A best contig covering less than this is reported as a fragment and not written to denovo_genomes.fasta.", min=0.1, max=1.0, presets=[0.3, 0.5, 0.8, 0.9]),
 
+    # ---------------------------------------------------------------- Antiviral drug-target sites (optional; the tables are yours, with a source per row)
+    _p("resistance_targets", AMRSET, "Drug targets to screen (TSV)", "path", "", "Your own table: target_id, gene, segment, numbering and a source for every row. "
+       "GenoSuv ships no targets; a template is at genosuv/data/amr_targets_template.tsv."),
+    _p("resistance_markers", AMRSET, "Markers to look for (TSV)", "path", "", "Your own table: marker_id, target_id, position, wildtype, alt, effect, evidence and a source for every row. "
+       "A row without a source is rejected. Without this file the screen does not run, which is a blocked question, not a finding. Template: genosuv/data/amr_markers_template.tsv."),
+    _p("resistance_regions", AMRSET, "Target regions (TSV, optional)", "path", "", "Domains or motifs used to annotate the target protein: target_id, region_name, start, end, kind, source. Annotation only; it never changes a call."),
+    _p("resistance_phenotypes", AMRSET, "Laboratory phenotypes (TSV, optional)", "path", "", "Measured fold-changes for markers you supply: marker_id, assay, fold_change, direction, comparator, source. "
+       "Shown beside a marker and never combined into a score."),
+    _p("resistance_use_isnv", AMRSET, "Also look at within-host minority variants", "bool", False, "On: marker sites are also read from the within-host variant table, with that step's depth and allele-fraction gates. "
+       "A site below the depth gate is reported as not assessable, which is not the same as nothing being there."),
+    _p("amr_min_identity", AMRSET, "Lowest protein identity for 'gene found'", "float", 0.6, "Below this the target gene counts as not found in that genome, and every marker on it is uncallable. Operational default, not validated.", min=0.3, max=1.0, presets=[0.5, 0.6, 0.8]),
+    _p("amr_minor_min_depth", AMRSET, "Depth needed to assess minority variants", "int", 100, "A marker site below this depth cannot be assessed for minority variants and is reported as such.", min=10, max=5000, presets=[50, 100, 500]),
+    _p("amr_minor_min_af", AMRSET, "Lowest minority allele fraction reported", "float", 0.03, "Operational default shared with the within-host variant step. Consensus callers rarely report alleles below a few percent.", min=0.005, max=0.5, presets=[0.02, 0.03, 0.05]),
     # ---------------------------------------------------------------- epitope and glycosylation
     _p("run_epitope", EPITOPE, "Predict epitope and glycosylation changes", "bool", False, "For every protein change in the gene of interest, predicts MHC class I binding of the reference and the sample peptide and scans N-glycosylation sequons. Needs the gene-of-interest step. Predicted binding is not immunogenicity or escape."),
     _p("epitope_backend", EPITOPE, "Predictor", "choice", "auto", "auto uses MHCflurry (open source) if it is installed, else your own NetMHCpan if its path is set below. NetMHCpan is licensed software from DTU: GenoSuv does not install it.", choices=["auto", "mhcflurry", "netmhcpan"]),
