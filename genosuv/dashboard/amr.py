@@ -310,6 +310,25 @@ def p_bacterial(S):
                    "gene, and no treatment statement follows from this panel.")
 
 
+def p_catalogue(S):
+    """Where a marker table could come from, when this run has none."""
+    pid, title = "amr_catalogue", "Where a marker table can come from"
+    cap = "What ships with GenoSuv for this pathogen, and the public sources a catalogue can be fetched from and reviewed."
+    from .. import amrcatalog
+    pathogen = str((S.R.profile.id if hasattr(S.R, "profile") else "") or S.R.params.get("pathogen") or "").lower()
+    shipped = amrcatalog.load(pathogen)
+    rows = [["Markers supplied for this run", len(S.markers), "from the resistance_markers setting" if S.markers else "none supplied"],
+            ["Markers shipped for " + (pathogen or "this pathogen"), len(shipped["markers"]),
+             ("%d reviewed, %d draft" % (len(shipped["reviewed"]), len(shipped["draft"]))) if shipped["markers"] else "none ship"]]
+    sources = [[sid, src["name"], src["pathogen"], src["licence"]] for sid, src in sorted(amrcatalog.SOURCES.items())]
+    note = (shipped["empty_reason"] or "") + (" " if shipped["empty_reason"] else "")
+    note += ("A catalogue row is a citable claim about a drug and a residue, so GenoSuv ships none written from memory. "
+             "`genosuv fetch-catalogue --list` shows the public sources registered in this build; a fetched row stays draft until a person checks it "
+             "against the source. Variation at a drug-target site is not resistance, whatever the catalogue says.")
+    return ok(pid, title, cap, type="table", table=table_of(["What", "Markers", "Note"], rows),
+              sources=table_of(["Source id", "Database", "Pathogen", "Licence"], sources), note=note)
+
+
 def p_limits(S):
     pid, title = "amr_limits", "What this page cannot say"
     rows = [
@@ -348,6 +367,7 @@ def build(R, **opts) -> dict:
                            ("amr_minor", "Minority variants at the marker sites", p_minor),
                            ("amr_treatment", "Is the variation treatment-emergent?", p_treatment),
                            ("amr_bacterial", "Could co-detected bacteria be screened for resistance genes?", p_bacterial),
+                           ("amr_catalogue", "Where a marker table can come from", p_catalogue),
                            ("amr_limits", "What this page cannot say", p_limits)):
         panels[pid] = _guard(fn, pid, title)(S)
     readable = len(S.callable_rows())
@@ -367,7 +387,7 @@ def build(R, **opts) -> dict:
          "question": "What would it take to say more: treatment history, a bacterial assay, or a laboratory phenotype?",
          "informs": "Names the data that would turn a blocked question into an answerable one.",
          "limit": "Nothing on this page describes an individual, a treatment outcome or a phenotype.",
-         "kpis": [], "panels": ["amr_treatment", "amr_bacterial", "amr_limits"]},
+         "kpis": [], "panels": ["amr_catalogue", "amr_treatment", "amr_bacterial", "amr_limits"]},
     ]
     pack = C.pack_payload("amr", TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])
     pack["tier"] = "public"

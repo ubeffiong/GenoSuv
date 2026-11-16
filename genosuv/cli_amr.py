@@ -114,6 +114,42 @@ def cmd_amr(a):
     return 0
 
 
+
+def cmd_fetch_catalogue(a):
+    """List the public sources a drug-target catalogue can come from, or fetch one as draft rows for review."""
+    from . import amrcatalog
+    if a.list_sources or not a.source:
+        print("Public sources registered in this build (nothing is shipped from memory):")
+        for sid, src in sorted(amrcatalog.SOURCES.items()):
+            print(f"  {sid}: {src['name']} [{src['pathogen']}]")
+            print(f"      {src['url']}")
+            print(f"      licence: {src['licence']}")
+            print(f"      covers:  {src['covers']}")
+            if src.get("note"):
+                print(f"      note:    {src['note']}")
+        print()
+        print("Catalogues that ship with this build:")
+        for row in amrcatalog.status():
+            if row["shipped"]:
+                print(f"  {row['pathogen']}: {row['markers']} marker(s), {row['reviewed']} reviewed, from {row['source'] or 'a supplied file'}")
+        if not any(r["shipped"] for r in amrcatalog.status()):
+            print("  none. Every pathogen reports that no sourced catalogue exists for it, which is a blocked question, not a finding.")
+        return 0
+    try:
+        got = amrcatalog.fetch(a.source, dest=a.dest)
+    except ValueError as e:
+        print("ERROR:", e)
+        return 1
+    for pr in got["problems"]:
+        print(f"{pr['code']}: {pr['message']}")
+    if not got["rows"]:
+        print("nothing was written.")
+        return 1
+    print(f"wrote {len(got['rows'])} draft row(s) from {got['source']['name']}")
+    print("Every row is 'draft' until you check it against the source and mark it 'reviewed'. Variation at a drug-target site is not resistance.")
+    return 0
+
+
 def register(sp):
     s = sp.add_parser("amr", help="screen genomes at user-supplied antiviral drug-target sites (no marker catalogue is shipped)")
     s.add_argument("consensus", help="consensus FASTA (headers 'sample|segment')")
@@ -128,3 +164,9 @@ def register(sp):
     s.add_argument("--minor-min-af", dest="minor_min_af", default=0.03, help="lowest alternative-allele fraction reported")
     s.add_argument("--outdir", default=OUTDIR)
     s.set_defaults(f=cmd_amr)
+
+    c = sp.add_parser("fetch-catalogue", help="list the public sources an antiviral drug-target catalogue can come from, or fetch one as draft rows")
+    c.add_argument("--source", default=None, help="source id (see --list)")
+    c.add_argument("--list", dest="list_sources", action="store_true", help="list the registered sources and what ships")
+    c.add_argument("--dest", default=None, help="folder to write the draft catalogue into (default: the shipped folder for that pathogen)")
+    c.set_defaults(f=cmd_fetch_catalogue)

@@ -323,3 +323,57 @@ def test_no_panel_calls_a_genome_resistant(run):
     for phrase in ("is resistant", "resistant genome", "treatment failure", "will not respond", "drug resistance detected"):
         assert phrase not in text
     assert "not resistance" in text                                  # the page says so itself
+
+
+# ---------------------------------------------------------------- the catalogue (what ships, and from where)
+def test_no_resistance_catalogue_ships_written_from_memory():
+    from genosuv import amrcatalog
+    rows = amrcatalog.status()
+    assert len(rows) >= 20                                           # every pathogen profile is accounted for
+    for row in rows:
+        if not row["shipped"]:
+            assert "not a statement that this virus has no resistance" in row["reason"]
+    assert all(src.get("url") and src.get("licence") and src.get("covers") for src in amrcatalog.SOURCES.values())
+
+
+def test_a_catalogue_row_without_a_citation_is_refused():
+    from genosuv import amrcatalog
+    rows = [{"marker_id": "m1", "target_id": "T", "position": "10", "wildtype": "A", "alt": "T", "evidence": "clinical", "source": "a paper"},
+            {"marker_id": "m2", "target_id": "T", "position": "11", "wildtype": "A", "alt": "T", "evidence": "clinical", "source": ""},
+            {"marker_id": "m1", "target_id": "T", "position": "12", "wildtype": "A", "alt": "T", "evidence": "clinical", "source": "a paper"},
+            {"marker_id": "m3", "target_id": "T", "position": "13", "wildtype": "A", "alt": "T", "evidence": "hearsay", "source": "a paper"},
+            {"marker_id": "m4", "target_id": "T", "position": "900", "wildtype": "A", "alt": "T", "evidence": "clinical", "source": "a paper"}]
+    usable, problems = amrcatalog.validate(rows, protein_lengths={"T": 300})
+    assert [r["marker_id"] for r in usable] == ["m1"]
+    assert sorted(p["code"] for p in problems) == ["duplicate", "evidence_invalid", "position_out_of_range", "source_missing"]
+
+
+def test_a_fetched_catalogue_is_written_as_draft_with_its_licence(tmp_path):
+    from genosuv import amrcatalog
+    rows = [{"marker_id": "m1", "target_id": "T", "position": "10", "wildtype": "A", "alt": "T", "drug": "d",
+             "effect": "reduced_susceptibility", "evidence": "clinical", "source": "a cited paper"}]
+    got = amrcatalog.write_catalogue("hiv-1", rows, "hivdb", dest=tmp_path)
+    assert got["written"] == 1
+    written = (tmp_path / "markers.tsv").read_text(encoding="utf-8")
+    assert "draft" in written and "hivdb" not in written.lower().split("\n")[0]
+    loaded = amrcatalog.load("hiv-1")                                # the shipped folder is untouched by a fetch elsewhere
+    assert loaded["markers"] == [] or all(r.get("status") in ("draft", "reviewed") for r in loaded["markers"])
+    notes = (tmp_path / "SOURCES.md").read_text(encoding="utf-8")
+    assert "Stanford HIV Drug Resistance Database" in notes and "not resistance" in notes
+    assert "validated interpretation tool" in notes                  # the HIV-1 stance travels with the catalogue
+
+
+def test_a_source_without_a_parser_says_so_rather_than_inventing_rows():
+    from genosuv import amrcatalog
+    got = amrcatalog.fetch("hivdb", get=lambda *a, **k: (_ for _ in ()).throw(AssertionError("nothing may be fetched")))
+    assert got["rows"] == [] and got["problems"][0]["code"] == "no_parser"
+    assert "hivdb.stanford.edu" in got["problems"][0]["message"]
+
+
+def test_the_pack_says_where_a_marker_table_can_come_from(run):
+    _, _, pack = run
+    panel = pack["panels"]["amr_catalogue"]
+    assert panel["status"] == "ok"
+    assert any("shipped" in str(r[0]).lower() for r in panel["table"]["rows"])
+    assert [c for c in panel["sources"]["columns"]] == ["Source id", "Database", "Pathogen", "Licence"]
+    assert "not resistance" in panel["note"]

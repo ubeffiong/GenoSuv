@@ -146,6 +146,18 @@ ENTRIES = {
         "informs": "Can inform whether a separate bacterial assay is worth planning.",
         "cautions": ["Incidental reads from a capture protocol are not a bacterial survey.", NOT_A_PERSON],
     },
+    "amr_catalogue": {
+        "what": "What marker table this run used, what ships for this pathogen, and the public databases a catalogue can be fetched from.",
+        "why": "Most runs have no marker table, and the honest reason matters: nobody has supplied one here, which is not the same as the virus having no resistance.",
+        "how": ["The supplied count comes from the resistance_markers setting; the shipped count from the catalogue folder for this pathogen.",
+                "Registered sources carry their URL, licence and what they cover; GenoSuv ships no rows written from memory.",
+                "A fetched row is written as draft and stays draft until a person checks it against the source."],
+        "significance": ["A pathogen with no catalogue is a blocked question, not a finding of no resistance.",
+                         "A draft row has been parsed but not checked; it is kept out of any headline.",
+                         "Even a reviewed catalogue only says where to look: it does not say what a drug will do."],
+        "informs": "Can inform which table to supply, and which public database to take it from with its licence.",
+        "cautions": [NOT_RESISTANCE, SOURCED, "A catalogue is a snapshot of a database that keeps changing: the fetch date travels with the rows."],
+    },
     "amr_limits": {
         "what": "The limits of this page, stated beside its numbers.",
         "why": "Every number here can be read as a clinical claim; saying plainly what it is not is part of reporting it.",
