@@ -38,13 +38,8 @@ RULES = [
 
 
 def _wilson(pos, total):
-    if not total:
-        return None, None
-    z, p = 1.96, pos / total
-    den = 1 + z * z / total
-    mid = (p + z * z / (2 * total)) / den
-    half = z * ((p * (1 - p) / total + z * z / (4 * total * total)) ** .5) / den
-    return max(0.0, mid - half), min(1.0, mid + half)
+    """A 95% interval for a share. One implementation, in common, so every pack agrees."""
+    return C.wilson(pos, total)
 
 
 class _S:
@@ -805,13 +800,18 @@ def p_catalogue(S):
     rows = [["Markers supplied for this run", len(S.markers), "from the resistance_markers setting" if S.markers else "none supplied"],
             ["Markers shipped for " + (pathogen or "this pathogen"), len(shipped["markers"]),
              ("%d reviewed, %d draft" % (len(shipped["reviewed"]), len(shipped["draft"]))) if shipped["markers"] else "none ship"]]
-    sources = [[sid, src["name"], src["pathogen"], src["licence"]] for sid, src in sorted(amrcatalog.SOURCES.items())]
+    tier, why = amrcatalog.tier_of(pathogen, shipped)
+    rows.append(["Catalogue tier for " + (pathogen or "this pathogen"), tier, why])
+    sources = [[sid, src["name"], src["pathogen"], src["licence"],
+                "yes" if amrcatalog._PARSERS.get(sid) else "by hand"] for sid, src in sorted(amrcatalog.SOURCES.items())]
     note = (shipped["empty_reason"] or "") + (" " if shipped["empty_reason"] else "")
-    note += ("A catalogue row is a citable claim about a drug and a residue, so GenoSuv ships none written from memory. "
+    note += (f"Tier {tier}: {why}. " + amrcatalog.TIER_MEANING[tier][0].upper() + amrcatalog.TIER_MEANING[tier][1:] + ". "
+             "The tier is read off what this build holds, so it changes when a catalogue is fetched or reviewed, not when anyone's opinion does. "
+             "A catalogue row is a citable claim about a drug and a residue, so GenoSuv ships none written from memory. "
              "`genosuv fetch-catalogue --list` shows the public sources registered in this build; a fetched row stays draft until a person checks it "
              "against the source. Variation at a drug-target site is not resistance, whatever the catalogue says.")
     return ok(pid, title, cap, type="table", table=table_of(["What", "Markers", "Note"], rows),
-              sources=table_of(["Source id", "Database", "Pathogen", "Licence"], sources), note=note)
+              sources=table_of(["Source id", "Database", "Pathogen", "Licence", "Fetchable here"], sources), note=note)
 
 
 def p_limits(S):

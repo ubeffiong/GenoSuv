@@ -1003,7 +1003,7 @@ Three new dashboard packs and a new optional pipeline step. Status: **tested on 
 
 **Privacy.** The page is public-safe: `dashboard.build` accepts `show_ids` and ignores it, so identifiers never reach any page; the key stays in `dashboard_id_map.tsv`. One row per patient everywhere (`Results.primary()`), so repeat libraries cannot count a person twice.
 
-**Not done yet.** The reference-anchored position map and relatedness pack (Appendix B), the frozen pre-vaccine baseline, cases-by-period denominators, equal-n route stability and the cluster evidence cards.
+**Not done yet.** The frozen pre-vaccine baseline, equal-n route stability and the cluster evidence cards. (The reference-anchored position map and relatedness pack shipped as the `posmap` step and the alignment pack; cases-by-period denominators shipped as `common.case_counts` with the two lineage panels that divide by it.)
 
 ## Addendum 37 - phylogeography: arrivals, sampling-balance and cluster evidence (2026-11-16)
 Three panels added to the phylodynamics pack, all computed from the ML tree and the recorded places, so they work without BEAST and on real data. Status: **tested on planted trees and on the simulated fixture, not validated on real data.**

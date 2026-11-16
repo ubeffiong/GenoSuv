@@ -47,6 +47,38 @@ Shared renderers added for these packs (available to every pack): `dotwhisker` (
 Nextflow: `workflows/modules/dashboard.nf` process `DASHBOARD` takes a `kind` value. Browser check: `node tools/check_dashboard.js dashboard.html <screenshot prefix>`.
 
 Every panel states the research question it answers. A pack declares them beside its interpretation text as `QUESTIONS = {panel id: "...?"}` in `interp/<pack>.py` (with `QUESTION_PREFIXES` for families of panels whose id carries an assay or segment name); `interp.attach` copies it onto the panel, the page prints it under the panel title, the card opens with it, and `tests/test_interpretation.py` fails any panel whose question is missing, too short or not a question.
+## Reported cases as a denominator
+`common.case_counts(R)` reads the file named by the `case_counts` setting (CSV or TSV; a date column named
+date, week, month, period, onset_date or report_date, a count column named cases, n, count, confirmed or
+reported, and optionally a place column named place, state, lga, province, region or area). It returns the
+counts by period and, where the file says so, by place, together with the rows it could not use and why, so a
+panel reports a partly readable file rather than silently halving it.
+
+Two lineage panels divide by it. `cases_vs_seq` puts genomes per period against reported cases and shows the
+share sequenced with a Wilson interval; a period whose genome count is withheld shows no share either, because
+a share beside a visible case count hands the withheld count straight back. `cases_by_place` does the same by
+place, matching names ignoring case, spacing and hyphens, and naming the places it could not match instead of
+counting them as zero. The sample table counts genomes and never counts cases, so without this file neither
+panel is drawn and both say what they need.
+
+`common.wilson(pos, total)` is now the single implementation; the alignment, amr, cohort and operations packs
+call it rather than keeping their own copies.
+
+## Where a marker catalogue comes from
+`genosuv/amrcatalog.py` registers public sources and, for HIVDB, parses one. `genosuv fetch-catalogue
+--source hivdb` reads Stanford's own mutation list from `hivdb/hivfacts` (The Unlicense): `drms_hiv1.csv` for
+the gene, position and amino acid, `genes_hiv1.json` for the reference residue at that position and the
+protein length, `drug-classes_hiv1.json` for the class names. A mutation listed for two drug classes becomes
+one marker carrying both. The list states no per-row evidence, so every row is written with the evidence tier
+`catalogue_listed` — a tier that exists so the fetcher never has to choose between inventing "clinical" and
+throwing a real catalogue away — and with status `draft` until a person checks it. A release that changes
+shape raises rather than returning a short list.
+
+`amrcatalog.tier_of(pathogen)` derives a tier from what the build holds: **A** when a reviewed row ships,
+**B** when sourced rows ship unreviewed or a registered source can be fetched, **C** when neither. The AMR
+pack's "Where a marker table can come from" panel prints the tier with its reason, and `fetch-catalogue
+--list` groups every pathogen profile by tier.
+
 ## The view is in the address, the tables leave in one file, and the page has a size budget
 The URL hash is `#<pack>/<tab>` followed, when anything is chosen, by `?key=value` pairs. A panel records a
 choice with `GS.option(key, value)` (one argument reads it back, `null` clears it); choices that travel on the

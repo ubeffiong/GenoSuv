@@ -369,10 +369,13 @@ def test_a_fetched_catalogue_is_written_as_draft_with_its_licence(tmp_path):
 
 
 def test_a_source_without_a_parser_says_so_rather_than_inventing_rows():
+    """CoV-RDB is registered and has no parser here: it must say where to get it, not make rows up.
+
+    (The HIVDB source does have a parser; tests/test_amrcatalog.py holds it to the published format.)"""
     from genosuv import amrcatalog
-    got = amrcatalog.fetch("hivdb", get=lambda *a, **k: (_ for _ in ()).throw(AssertionError("nothing may be fetched")))
+    got = amrcatalog.fetch("cov-rdb", get=lambda *a, **k: (_ for _ in ()).throw(AssertionError("nothing may be fetched")))
     assert got["rows"] == [] and got["problems"][0]["code"] == "no_parser"
-    assert "hivdb.stanford.edu" in got["problems"][0]["message"]
+    assert "covdb.stanford.edu" in got["problems"][0]["message"]
 
 
 def test_the_pack_says_where_a_marker_table_can_come_from(run):
@@ -380,7 +383,7 @@ def test_the_pack_says_where_a_marker_table_can_come_from(run):
     panel = pack["panels"]["amr_catalogue"]
     assert panel["status"] == "ok"
     assert any("shipped" in str(r[0]).lower() for r in panel["table"]["rows"])
-    assert [c for c in panel["sources"]["columns"]] == ["Source id", "Database", "Pathogen", "Licence"]
+    assert [c for c in panel["sources"]["columns"]] == ["Source id", "Database", "Pathogen", "Licence", "Fetchable here"]
     assert "not resistance" in panel["note"]
 
 

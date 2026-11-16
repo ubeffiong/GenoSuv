@@ -25,7 +25,11 @@ from datetime import date
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent / "data" / "amr"
-TIERS = ("clinical", "in_vitro_phenotype", "in_vitro_selection", "structural_inference", "predicted")
+# Evidence tiers, strongest first. `catalogue_listed` is for a source that names a mutation as
+# drug-associated without stating per-row evidence: HIVDB's mutation lists are like this. Writing such a
+# row as "clinical" would be inventing a claim the source did not make, and leaving it out would throw
+# away a real catalogue, so it gets a tier that says exactly what is known.
+TIERS = ("clinical", "in_vitro_phenotype", "in_vitro_selection", "catalogue_listed", "structural_inference", "predicted")
 STATUS = ("draft", "reviewed")
 COLUMNS = ("marker_id", "target_id", "position", "wildtype", "alt", "drug", "effect", "evidence", "source", "licence", "status", "fetched")
 
@@ -35,11 +39,12 @@ SOURCES = {
     "hivdb": {
         "pathogen": "hiv-1",
         "name": "Stanford HIV Drug Resistance Database",
-        "url": "https://hivdb.stanford.edu/pages/download/",
+        "url": "https://github.com/hivdb/hivfacts",
         "landing": "https://hivdb.stanford.edu/",
-        "licence": "see the database's own terms; cite the HIVDB publications",
-        "covers": "protease, reverse transcriptase and integrase mutations scored against licensed antiretrovirals",
-        "format": "tab-delimited downloads from the site; no documented public API",
+        "licence": "The Unlicense (hivdb/hivfacts, public domain); cite the HIVDB publications",
+        "covers": "capsid, protease, reverse transcriptase and integrase mutations HIVDB lists as drug-resistance mutations, by drug class",
+        "format": "data/drms_hiv1.csv (drug_class, gene, position, aa), data/genes_hiv1.json (reference residue per "
+                  "position) and data/drug-classes_hiv1.json (class full names), from the repository's main branch",
         "note": "GenoSuv's HIV-1 profile states that genotypic resistance interpretation is not done here. A fetched "
                 "catalogue is for describing variation at those positions, never for interpreting a patient's result: "
                 "use a validated interpretation tool for that.",
@@ -127,16 +132,46 @@ def load(pathogen: str) -> dict:
             "empty_reason": reason, "dir": str(d) if d.is_dir() else ""}
 
 
+TIER_MEANING = {
+    "A": "a reviewed, sourced catalogue ships: markers can be screened and named",
+    "B": "sourced markers exist but nobody has reviewed them here, or a registered source can be fetched as draft rows",
+    "C": "no sourced catalogue and no registered source: the screen has nothing to look at for this pathogen",
+}
+
+
+def tier_of(pathogen: str, shipped: dict | None = None) -> tuple:
+    """(tier, why). Derived from what this build actually holds, never from what anyone remembers.
+
+    A pathogen is tier A only when a reviewed row ships for it. Draft rows, or a registered source with a
+    parser that could produce them, are tier B: real provenance, not yet checked by a person. Everything else
+    is tier C, which is a statement about this build and not about the virus.
+    """
+    got = shipped if shipped is not None else load(pathogen)
+    src_id = next((sid for sid, s in SOURCES.items() if s["pathogen"] == pathogen), "")
+    if got["reviewed"]:
+        return "A", f"{len(got['reviewed'])} reviewed row(s) ship for {pathogen}"
+    if got["draft"]:
+        return "B", f"{len(got['draft'])} sourced row(s) ship for {pathogen}, none reviewed yet"
+    if src_id and _PARSERS.get(src_id):
+        return "B", f"no catalogue ships, but `genosuv fetch-catalogue --source {src_id}` can fetch draft rows"
+    if src_id:
+        return "B", f"a source is registered ({SOURCES[src_id]['name']}) but has no parser in this build; download it by hand"
+    return "C", f"no sourced catalogue ships for {pathogen} and no public source is registered here"
+
+
 def status() -> list:
-    """One row per pathogen profile: does a catalogue ship, how many rows, how many reviewed, which source."""
+    """One row per pathogen profile: does a catalogue ship, how many rows, how many reviewed, which source, which tier."""
     from . import pathogens
     out = []
     for pid in sorted(pathogens.ids()):
         got = load(pid)
         src = next((s for s in SOURCES.values() if s["pathogen"] == pid), None)
+        tier, why = tier_of(pid, got)
         out.append({"pathogen": pid, "markers": len(got["markers"]), "reviewed": len(got["reviewed"]),
                     "source": (src or {}).get("name", ""), "source_url": (src or {}).get("url", ""),
-                    "shipped": bool(got["markers"]), "reason": got["empty_reason"]})
+                    "shipped": bool(got["markers"]), "reason": got["empty_reason"],
+                    "tier": tier, "tier_reason": why, "fetchable": bool(src and _PARSERS.get(
+                        next((sid for sid, x in SOURCES.items() if x is src), "")))})
     return out
 
 
@@ -191,4 +226,101 @@ def fetch(source_id: str, get=None, dest=None) -> dict:
     return {"rows": usable, "problems": problems, "source": src}
 
 
-_PARSERS: dict = {}          # source id -> callable(get, source) -> rows. Written per source, never generic.
+HIVFACTS = "https://raw.githubusercontent.com/hivdb/hivfacts/main/data/"
+
+
+def _parse_hivdb(get, src) -> list:
+    """HIVDB's own mutation lists, from hivdb/hivfacts, into catalogue rows.
+
+    Three files, each read for one thing: `drms_hiv1.csv` says which gene, position and amino acid HIVDB
+    treats as drug-associated and for which drug class; `genes_hiv1.json` gives the reference residue at that
+    position (so a row carries the wildtype it is a change from, and a position past the end of the protein is
+    caught); `drug-classes_hiv1.json` turns a class code into its full name.
+
+    The list states no per-row evidence, so every row is written `catalogue_listed`, never `clinical`. An
+    insertion or deletion ('_' and '-' in the source) is kept, because a deletion at a target site is exactly
+    the kind of thing the screen should look for, but it carries no residue letter.
+    """
+    import csv
+    import io
+    import json as _json
+
+    genes = _json.loads(get(HIVFACTS + "genes_hiv1.json"))
+    ref = {}
+    for g in genes:
+        name = g.get("abstractGene") or g.get("name")
+        if name and g.get("refSequence"):
+            ref[str(name)] = str(g["refSequence"])
+    classes = {}
+    for c in _json.loads(get(HIVFACTS + "drug-classes_hiv1.json")):
+        if c.get("name"):
+            classes[str(c["name"])] = str(c.get("fullName") or c["name"])
+    if not ref or not classes:
+        raise ValueError("hivfacts returned no gene reference sequences or no drug classes; the layout has changed")
+
+    text = get(HIVFACTS + "drms_hiv1.csv")
+    if isinstance(text, bytes):
+        text = text.decode("utf-8", "replace")
+    # One mutation can be listed for more than one drug class (RT M184I is listed twice). That is one marker
+    # with two classes behind it, not two markers, so the classes are collected onto a single row.
+    seen: dict = {}
+    order: list = []
+    for i, r in enumerate(csv.DictReader(io.StringIO(text)), start=2):
+        gene = str(r.get("gene") or "").strip()
+        klass = str(r.get("drug_class") or "").strip()
+        aa = str(r.get("aa") or "").strip()
+        try:
+            pos = int(str(r.get("position") or "").strip())
+        except ValueError:
+            continue
+        if not gene or not aa:
+            continue
+        seq = ref.get(gene, "")
+        wild = seq[pos - 1] if 0 < pos <= len(seq) else ""
+        key = (gene, pos, aa)
+        if key not in seen:
+            seen[key] = {"_line": i, "gene": gene, "pos": pos, "aa": aa, "wild": wild, "classes": []}
+            order.append(key)
+        if klass and klass not in seen[key]["classes"]:
+            seen[key]["classes"].append(klass)
+
+    rows = []
+    for key in order:
+        e = seen[key]
+        kind = {"_": "insertion", "-": "deletion"}.get(e["aa"], "")
+        names = [classes.get(c, c) for c in e["classes"]]
+        drugs = ", ".join(names)
+        what = f"a {kind} at a drug-resistance position" if kind else "a drug-resistance mutation"
+        rows.append({
+            "_line": e["_line"],
+            "marker_id": f"{e['gene']}:{e['wild'] or 'X'}{e['pos']}{e['aa']}",
+            "target_id": e["gene"],
+            "position": e["pos"],
+            "wildtype": e["wild"],
+            "alt": e["aa"],
+            "drug": drugs,
+            "effect": f"listed by HIVDB as {what} for {drugs or 'an unnamed drug class'}",
+            "evidence": "catalogue_listed",
+            "source": "HIVDB mutation list (hivdb/hivfacts, data/drms_hiv1.csv), drug class(es) " + ("/".join(e["classes"]) or "unstated"),
+            "status": "draft",
+        })
+    if not rows:
+        raise ValueError("hivfacts drms_hiv1.csv parsed to no rows; the layout has changed")
+    return rows
+
+
+def protein_lengths(get=None) -> dict:
+    """Residue counts per HIV-1 gene, from the same source the parser anchors positions to."""
+    import json as _json
+    if get is None:
+        from . import fetchacc
+        get = fetchacc._get
+    out = {}
+    for g in _json.loads(get(HIVFACTS + "genes_hiv1.json")):
+        name = g.get("abstractGene") or g.get("name")
+        if name and g.get("refSequence"):
+            out[str(name)] = len(str(g["refSequence"]))
+    return out
+
+
+_PARSERS: dict = {"hivdb": _parse_hivdb}     # source id -> callable(get, source) -> rows. Per source, never generic.

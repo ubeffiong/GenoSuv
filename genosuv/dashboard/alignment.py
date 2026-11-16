@@ -40,13 +40,8 @@ RULES = [
 
 
 def _wilson(pos, total):
-    if not total:
-        return None, None
-    z, p = 1.96, pos / total
-    den = 1 + z * z / total
-    mid = (p + z * z / (2 * total)) / den
-    half = z * ((p * (1 - p) / total + z * z / (4 * total * total)) ** .5) / den
-    return max(0.0, mid - half), min(1.0, mid + half)
+    """A 95% interval for a share. One implementation, in common, so every pack agrees."""
+    return C.wilson(pos, total)
 
 
 def _ct_band(value):

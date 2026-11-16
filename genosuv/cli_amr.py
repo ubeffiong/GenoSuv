@@ -173,15 +173,23 @@ def cmd_fetch_catalogue(a):
             print(f"      {src['url']}")
             print(f"      licence: {src['licence']}")
             print(f"      covers:  {src['covers']}")
+            print(f"      fetch:   {'yes, this build has a parser' if amrcatalog._PARSERS.get(sid) else 'not in this build; download it by hand and supply it with resistance_markers'}")
             if src.get("note"):
                 print(f"      note:    {src['note']}")
         print()
+        rows = amrcatalog.status()
         print("Catalogues that ship with this build:")
-        for row in amrcatalog.status():
+        for row in rows:
             if row["shipped"]:
                 print(f"  {row['pathogen']}: {row['markers']} marker(s), {row['reviewed']} reviewed, from {row['source'] or 'a supplied file'}")
-        if not any(r["shipped"] for r in amrcatalog.status()):
+        if not any(r["shipped"] for r in rows):
             print("  none. Every pathogen reports that no sourced catalogue exists for it, which is a blocked question, not a finding.")
+        print()
+        print("Tier per pathogen profile, derived from what this build holds:")
+        for letter in ("A", "B", "C"):
+            named = [r["pathogen"] for r in rows if r["tier"] == letter]
+            if named:
+                print(f"  {letter} ({amrcatalog.TIER_MEANING[letter]}): {', '.join(named)}")
         return 0
     try:
         got = amrcatalog.fetch(a.source, dest=a.dest)

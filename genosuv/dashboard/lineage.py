@@ -1046,38 +1046,24 @@ def p_growth(S):
 
 
 def _read_case_counts(S):
-    import pathlib
-    p = str(S.R.params.get("case_counts") or "").strip()
-    if not p:
-        return None
-    path = pathlib.Path(p)
-    if not path.is_file():
-        for base in (S.R.run, S.R.res):
-            if (base / p).is_file():
-                path = base / p
-    if not path.is_file():
-        return None
-    txt = path.read_text(encoding="utf-8-sig", errors="replace")
-    d = "\t" if txt.count("\t") > txt.count(",") else ","
-    return list(csv.DictReader(io.StringIO(txt), delimiter=d))
+    """The rows of the case-count file, or None. Kept for callers that want the file itself."""
+    cc = C.case_counts(S.R)
+    return cc["rows"] if cc["found"] and cc["rows"] else None
 
 
 def p_cases(S):
     pid, title = "cases_vs_seq", "Sampling coverage against reported cases"
-    cap = "Genomes sequenced per period (bars) against reported cases (line), and the share of cases that were sequenced."
-    cc = _read_case_counts(S)
-    if cc is None:
-        return not_assessed(pid, title, "needs a case-count file (CSV or TSV with columns date and cases): setting case_counts. The sample table is not a count of cases", "setting: case_counts", cap)
-    cases: Counter = Counter()
-    for r in cc:
-        m = C.month_of(r.get("date", ""))
-        v = num(r.get("cases"))
-        if m and v is not None:
-            cases[m] += v
+    cap = "Genomes sequenced per period (bars) against reported cases (line), and the share of cases that were sequenced, with its 95% interval in the tooltip and the table."
+    cc = C.case_counts(S.R)
+    if not cc["found"] or not cc["by_period"]:
+        return not_assessed(pid, title, (cc["problem"] or "needs a case-count file (CSV or TSV with columns date and cases)")
+                            + ": setting case_counts. The sample table counts genomes, not cases",
+                            "setting: case_counts", cap)
+    cases = Counter(cc["by_period"])
     seq = Counter(C.month_of(r.get("collection_date", "")) for r in S.rows)
     seq.pop(None, None)
-    if not cases or not seq:
-        return insufficient(pid, title, len(cases), 3, "the case file or the sample dates have no usable months", cap)
+    if not seq:
+        return insufficient(pid, title, 0, 3, "no sample has a readable collection date, so there is nothing to put over the case counts", cap)
     span = C.span_months(list(cases) + list(seq))
     gran = "month" if span <= 14 else "quarter"
     pc: Counter = Counter()
@@ -1088,10 +1074,80 @@ def p_cases(S):
         ps[C.period_of(m, gran)] += v
     periods = sorted(set(pc) | set(ps))
     kept, pooled, hidden = pool_small({p: int(ps.get(p, 0)) for p in periods if ps.get(p)}, S.k)
-    rows = [{"label": p, "seq": (ps[p] if p in kept else None), "cases": pc.get(p), "frac": (round(ps[p] / pc[p], 3) if p in kept and pc.get(p) else None)} for p in periods]
-    return ok(pid, title, cap, type="casesseq", rows=rows, gran=gran, table=table_of(["Period", "Genomes", "Cases", "Share sequenced"],
-              [[r["label"], r["seq"] if r["seq"] is not None else "<k", r["cases"], r["frac"]] for r in rows]),
-              note=f"Periods with fewer than {S.k} genomes show no bar. A low share sequenced means the genomes may not represent the cases.")
+    rows = []
+    for per in periods:
+        shown = per in kept
+        n, d = ps.get(per, 0), pc.get(per)
+        # A share needs both numbers. A period whose genome count is withheld shows no share either: the
+        # share and the denominator together would give the withheld count straight back.
+        lo, hi = C.wilson(n, d) if (shown and d) else (None, None)
+        rows.append({"label": per, "seq": (n if shown else None), "cases": d,
+                     "frac": (round(n / d, 3) if shown and d else None),
+                     "lo": (round(lo, 3) if lo is not None else None), "hi": (round(hi, 3) if hi is not None else None)})
+    covered = sum(ps[per] for per in kept)
+    denom = sum(pc.get(per, 0) for per in kept)
+    note = (f"Periods with fewer than {S.k} genomes show no bar and no share: with the case count beside it, a share would give the "
+            "withheld genome count back. A low share sequenced means the genomes may not represent the cases.")
+    if cc["unusable"]:
+        note += f" {cc['unusable']} row(s) of the case file had no readable date or count and were left out."
+    return ok(pid, title, cap, type="casesseq", rows=rows, gran=gran,
+              table=table_of(["Period", "Genomes", "Cases", "Share sequenced", "Low", "High"],
+                             [[r["label"], r["seq"] if r["seq"] is not None else f"<{S.k}", r["cases"], r["frac"], r["lo"], r["hi"]] for r in rows]),
+              coverage={"genomes": covered, "cases": denom,
+                        "share": (round(covered / denom, 4) if denom else None), "reported_total": cc["total"]},
+              note=note)
+
+
+def p_cases_place(S):
+    """The same denominator, by place: where sequencing is thin relative to the cases reported there."""
+    pid, title = "cases_by_place", "Sampling coverage against reported cases, by place"
+    cap = "Share of reported cases that produced a genome, by place, with Wilson 95% intervals. Places are matched to the case file by name."
+    cc = C.case_counts(S.R)
+    if not cc["found"]:
+        return not_assessed(pid, title, (cc["problem"] or "needs a case-count file") + ": setting case_counts", "setting: case_counts", cap)
+    if not cc["has_place"] or not cc["by_place"]:
+        return not_assessed(pid, title, "the case-count file has no place column (place, state, lga, province, region or area), so cases cannot be "
+                            "split by place", "setting: case_counts", cap)
+    cases = {place: sum(months.values()) for place, months in cc["by_place"].items()}
+    seq: Counter = Counter(S.R.place_of(r) for r in S.rows)
+    seq.pop("Unknown", None)
+    # Names are matched case- and space-insensitively; anything else would silently drop a place over a
+    # trailing space, and a place that matches nothing is reported rather than dropped.
+    norm = lambda v: " ".join(str(v).strip().lower().replace("-", " ").split())
+    case_by_norm: dict = {}
+    for place, n in cases.items():
+        case_by_norm.setdefault(norm(place), [place, 0])[1] += n
+    kept, pooled, hidden = pool_small(dict(seq), S.k)
+    rows, unmatched = [], []
+    for place, n in sorted(seq.items(), key=lambda kv: -kv[1]):
+        hit = case_by_norm.get(norm(place))
+        if hit is None:
+            unmatched.append(place)
+            continue
+        if place not in kept:
+            continue
+        d = hit[1]
+        lo, hi = C.wilson(n, d) if d else (None, None)
+        rows.append({"label": place, "seq": n, "cases": d, "frac": (round(n / d, 3) if d else None),
+                     "lo": (round(lo, 3) if lo is not None else None), "hi": (round(hi, 3) if hi is not None else None)})
+    if len(rows) < 2:
+        return insufficient(pid, title, len(rows), 2, f"fewer than two places have at least k={S.k} genomes and a matching row in the case file", cap)
+    note = (f"Places with fewer than {S.k} genomes are not shown. A place sequenced far below the others is a gap in coverage, not a quiet place: "
+            "the case count is the denominator, so the share says how much of what was reported there was looked at.")
+    if unmatched:
+        note += (" No case row matched these places, so they are left out: " + ", ".join(sorted(unmatched)[:6])
+                 + ("..." if len(unmatched) > 6 else "") + ".")
+    if hidden:
+        note += f" {len(hidden)} place(s) were pooled to keep every shown count at k={S.k} or more."
+    return ok(pid, title, cap, type="dotwhisker",
+              rows=[{"label": r["label"], "value": (r["frac"] or 0) * 100,
+                     "lo": (r["lo"] * 100 if r["lo"] is not None else None),
+                     "hi": (r["hi"] * 100 if r["hi"] is not None else None),
+                     "n": r["seq"], "note": f"{r['seq']} of {r['cases']} reported"} for r in rows],
+              unit="% of reported cases sequenced",
+              table=table_of(["Place", "Genomes", "Reported cases", "Share sequenced", "Low", "High"],
+                             [[r["label"], r["seq"], r["cases"], r["frac"], r["lo"], r["hi"]] for r in rows]),
+              note=note)
 
 
 def p_migration(S):
@@ -1419,7 +1475,7 @@ def build(R, **opts) -> dict:
         ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
         ("segment_concordance", p_concord_matrix), ("mod_epitopes", p_mod_epitope), ("gpc_baseline", p_baseline),
         ("completeness", p_completeness), ("ct_scatter", p_ct), ("temporal_signal", p_clock), ("method_perf", p_method), ("depth_profile", p_depth), ("mod_denovo", p_mod_denovo),
-        ("growth", p_growth), ("cases_vs_seq", p_cases), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
+        ("growth", p_growth), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
         ("metadata_completeness", p_metadata), ("quality_tiers", p_tiers), ("cross_tool", p_cross_tool), ("qc_fail", p_qc_fail),
     ]
     panels = {}
@@ -1450,7 +1506,7 @@ def build(R, **opts) -> dict:
          "informs": "Highlights gaps in surveillance coverage and differences in the sampled set that may warrant additional sequencing.",
          "limit": "Counts describe sampling effort; they are not incidence estimates or routes of spread.",
          "kpis": [C.kpi("Sampling window", k["span"] or "not dated")],
-         "panels": ["growth", "cases_vs_seq", "migration", "mantel", "mod_beast", "mod_transmission", "mod_epimodels"]},
+         "panels": ["growth", "cases_vs_seq", "cases_by_place", "migration", "mantel", "mod_beast", "mod_transmission", "mod_epimodels"]},
         {"id": "metadata", "title": "5 · Metadata & QC",
          "question": "Which missing fields, QC failures or tool disagreements limit interpretation of this run?",
          "informs": "Makes data gaps and failed checks visible before results are compared or shared.",

@@ -61,7 +61,100 @@ def kpi(label: str, value, note: str = "", flag: str = "") -> dict:
     return {"l": label, "v": value, "n": note, "flag": flag}
 
 
-# ---------------------------------------------------------------- small-cell suppression
+def wilson(pos, total, z: float = 1.96):
+    """A 95% interval for a share, by Wilson's method. (None, None) when there is no denominator.
+
+    Four packs had their own copy of this. One copy means one set of edge cases: a zero numerator still has an
+    upper bound, a full numerator still has a lower one, and neither runs off the end of [0, 1].
+    """
+    if not total:
+        return None, None
+    p = pos / total
+    den = 1 + z * z / total
+    mid = (p + z * z / (2 * total)) / den
+    half = z * ((p * (1 - p) / total + z * z / (4 * total * total)) ** .5) / den
+    return max(0.0, mid - half), min(1.0, mid + half)
+
+
+# ---------------------------------------------------------------- reported cases, as a denominator
+CASE_COLUMNS = {"date": ("date", "week", "month", "period", "onset_date", "report_date"),
+                "cases": ("cases", "n", "count", "confirmed", "reported"),
+                "place": ("place", "state", "lga", "province", "region", "area")}
+
+
+def case_counts(R) -> dict:
+    """Reported cases by period, and by place where the file says so: the denominator sequencing lacks.
+
+    The sample table counts genomes, never cases, so a share sequenced can only be computed against a count
+    that came from somewhere else. The `case_counts` setting names a CSV or TSV; this reads it once and says
+    plainly what it found, including the rows it could not use, so a panel can show its own denominator rather
+    than quietly dropping half the file.
+
+    Returns {found, path, rows, by_period {YYYY-MM: n}, by_place {place: {YYYY-MM: n}}, has_place, total,
+    unusable, problem}. `found` is False when no file was named or it is not there; `problem` says which.
+    """
+    import csv
+    import io
+
+    out = {"found": False, "path": "", "rows": [], "by_period": {}, "by_place": {}, "has_place": False,
+           "total": 0, "unusable": 0, "problem": ""}
+    name = str(R.params.get("case_counts") or "").strip()
+    if not name:
+        out["problem"] = "no case-count file was named (setting case_counts)"
+        return out
+    path = Path(name)
+    if not path.is_file():
+        for base in (R.run, R.res):
+            if base and (Path(base) / name).is_file():
+                path = Path(base) / name
+                break
+    if not path.is_file():
+        out["problem"] = f"the case-count file named in case_counts was not found ({name})"
+        return out
+    txt = path.read_text(encoding="utf-8-sig", errors="replace")
+    delim = "\t" if txt.count("\t") > txt.count(",") else ","
+    rows = list(csv.DictReader(io.StringIO(txt), delimiter=delim))
+    out.update(found=True, path=str(path), rows=rows)
+    if not rows:
+        out["problem"] = "the case-count file holds no rows"
+        return out
+    cols = {str(c or "").strip().lower(): c for c in (rows[0].keys() or [])}
+    pick = {}
+    for want, names in CASE_COLUMNS.items():
+        pick[want] = next((cols[n] for n in names if n in cols), None)
+    if not pick["date"] or not pick["cases"]:
+        out["problem"] = ("the case-count file needs a date column and a cases column; it has: "
+                          + (", ".join(sorted(cols)) or "no columns"))
+        return out
+    out["has_place"] = pick["place"] is not None
+    by_period: dict = {}
+    by_place: dict = {}
+    for r in rows:
+        month = month_of(str(r.get(pick["date"], "") or ""))
+        try:
+            n = float(str(r.get(pick["cases"], "") or "").replace(",", ""))
+        except ValueError:
+            n = None
+        if not month or n is None or n < 0:
+            out["unusable"] += 1
+            continue
+        n = int(round(n))
+        by_period[month] = by_period.get(month, 0) + n
+        if pick["place"]:
+            place = str(r.get(pick["place"], "") or "").strip() or "Unknown"
+            by_place.setdefault(place, {})
+            by_place[place][month] = by_place[place].get(month, 0) + n
+    out["by_period"] = dict(sorted(by_period.items()))
+    out["by_place"] = {k: dict(sorted(v.items())) for k, v in sorted(by_place.items())}
+    out["total"] = sum(by_period.values())
+    if not by_period:
+        out["problem"] = "no row of the case-count file had both a readable date and a case count"
+    elif out["unusable"]:
+        out["problem"] = f"{out['unusable']} row(s) had no readable date or case count and were left out"
+    return out
+
+
+
 def mask(n, k: int):
     """A single count for display: '<k' when it is between 1 and k-1."""
     return f"<{k}" if n is not None and 0 < n < k else n
