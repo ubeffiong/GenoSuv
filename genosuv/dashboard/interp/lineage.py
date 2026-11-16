@@ -273,6 +273,48 @@ def r_workflow(p, ctx):
 
 
 # ---------------------------------------------------------------- entries
+# The research question each panel answers; the panel shows it under its title and the card opens with it.
+QUESTIONS = {
+    "mod_epitopes": "What did the epitope and glycosylation prediction step produce for these genomes?",
+    "mod_denovo": "What did de novo assembly recover for the samples that no reference fitted?",
+    "mod_beast": "What did the BEAST skygrid run produce, as an alternative to the dated tree?",
+    "mod_transmission": "What would a transmission-tree module be able to suggest, and under what assumptions?",
+    "mod_epimodels": "What do the case-count models estimate from the reported cases?",
+    "lineage_by_place": "Which lineages or reference groups circulate in each state?",
+    "tile_map": "How are the sequenced genomes distributed across the country?",
+    "explore": "How does the composition change when the genomes are grouped and split in different ways?",
+    "lineage_drill": "Does the composition differ below the state, where that detail is allowed?",
+    "temporal": "How has the mix of lineages or groups changed over the sampling window?",
+    "diversity": "How genetically diverse are the sequenced genomes?",
+    "tree": "How do these genomes sit relative to the reference panel?",
+    "novelty": "Which genomes are confidently placed, and which look unusual to both tools?",
+    "candidates": "Which genomes diverge enough from every reference to deserve a closer look?",
+    "rarefaction": "Has the sampling been deep enough to have found the categories that are there?",
+    "pairdist": "How far apart are these genomes from one another?",
+    "tanglegram": "Do the segments of the same samples tell the same story?",
+    "gpc_sites": "Which positions of the gene of interest vary, and does that differ between groups?",
+    "gpc_baseline": "Which substitutions have appeared since the stated baseline window?",
+    "epitope_sites": "Does the variation fall inside the epitopes that were supplied?",
+    "epitope_burden": "How many epitope changes does each group carry?",
+    "dnds": "Is any region of the gene of interest under measurable selection?",
+    "segment_concordance": "Do the segment-level calls agree with one another?",
+    "completeness": "Which samples produced a sequence complete enough to use, and which did not?",
+    "ct_scatter": "Does the amount of target detected predict how complete the genome is?",
+    "temporal_signal": "Do these genomes carry enough temporal signal for a dated analysis?",
+    "method_perf": "Which run or sample factors go with a more complete genome?",
+    "depth_profile": "Where along each segment are positions called, and where are they not?",
+    "growth": "Is any category growing or shrinking as a share of what was sequenced?",
+    "cases_vs_seq": "What share of the reported cases was sequenced, period by period?",
+    "migration": "How many changes of place does the tree need between the sampled places?",
+    "mantel": "Are genetically close genomes more likely to come from the same place?",
+    "metadata_completeness": "Which metadata fields are present often enough to analyse?",
+    "workflow_perf": "Which workflow processes used this run's compute, and did any fail?",
+    "quality_tiers": "How do the genomes distribute across the quality tiers?",
+    "cross_tool": "Do the lineage callers agree with one another?",
+    "qc_fail": "Why did the genomes that failed quality control fail?",
+}
+
+
 ENTRIES = {
     "lineage_by_place": {
         "what": "The share of genomes in each lineage (or reference group) for each state.",

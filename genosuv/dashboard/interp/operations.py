@@ -10,6 +10,23 @@ PACK = {
                  "Paths, host names and user names are removed before anything reaches this page."],
 }
 
+# The research question each panel answers. No analytic ships without one: the panel shows it under its
+# title, the interpretation card opens with it, and a test fails a panel that has none.
+QUESTIONS = {
+    "trace": "Which workflow steps consumed the time and memory, and which failed or had to be retried?",
+    "plan": "Which analysis stages were selected, added automatically, skipped or unavailable in this run?",
+    "demux": "Was the sequencing run loaded evenly, and how much of it matched no index at all?",
+    "readqc": "Was read quality and library complexity good enough, and what did the read filter remove?",
+    "gates": "At which gate does each sample stop on the way to a usable genome, and for what stated reason?",
+    "idmatch": "Did the sample sheet and the metadata reconcile, and what had to be repaired?",
+    "versions": "Can this run be reproduced with the same software?",
+    "run_history": "How do the runs in this folder compare in what they ran and what they produced?",
+    "run_interruptions": "Where do runs stop when they do not finish cleanly?",
+    "run_latency": "Is any step getting slower from run to run, and which step owns the runtime?",
+    "run_drift": "Were these runs configured the same way, so that a difference between their results can be read?",
+}
+
+
 ENTRIES = {
     "trace": {
         "what": "Every workflow task grouped by process, with how many ran, how they ended, how long they took and how much memory they used.",

@@ -380,6 +380,42 @@ EFFECT_SIG = ["Effects are cycles per mismatch with an HC3-robust Student-t 95% 
               "The minimum number of samples and of mismatch carriers are operational defaults (assay_min_mismatch_samples and a built-in 10-sample minimum, not validated); below them no line is drawn."]
 DCT = ["assay_dct_threshold"]
 
+# The research question each panel answers; the panel shows it under its title and the card opens with it.
+# Panels whose id carries the assay name share one question, declared once here.
+QUESTION_PREFIXES = {
+    "ct_": "What does this assay's Ct distribution look like across the samples it was run on?",
+    "adj_": "Does this assay's Ct shift once the other recorded factors are accounted for?",
+}
+
+QUESTIONS = {
+    "assay_summary": "How do the PCR assays perform against the circulating genomes?",
+    "assay_target": "Which target does each assay bind, and where?",
+    "oligo_map": "Where do the primers and probes sit on the genome?",
+    "oligo_summary": "How many oligos mismatch the genomes, and by how much?",
+    "oligo_table": "Which oligos mismatch, and at which positions?",
+    "positions": "Which oligo positions carry the mismatches?",
+    "three_vs_mid": "Do the mismatches sit at the three-prime end, where they matter most?",
+    "heatmap": "Which samples mismatch which oligos?",
+    "matrix": "How do mismatches distribute across assays and groups?",
+    "burden_by_group": "Does the mismatch burden differ between groups?",
+    "ct_summary": "What do the Ct values look like for these assays?",
+    "ct_ASSAY": "What does this assay's Ct distribution look like?",
+    "adj_ASSAY": "Does this assay's Ct shift once other factors are accounted for?",
+    "dct_hist": "How large is the gap between the two assays' Ct values?",
+    "dct_vs_burden": "Does the Ct gap follow the mismatch burden?",
+    "pair_bars": "How do paired assay results compare?",
+    "pair_by_group": "Does the paired comparison differ between groups?",
+    "pair_scatter": "How do the two assays' values track one another sample by sample?",
+    "regression_table": "What does the Ct-against-mismatch model estimate?",
+    "fn_profile": "Which samples could an assay miss?",
+    "fn_decomp": "What would drive a false negative here?",
+    "fn_table": "Which samples carry the highest risk of being missed?",
+    "flagged": "Which assay and sample combinations are flagged?",
+    "explained": "Which flags are explained by the evidence here?",
+    "detail": "What does the per-sample assay detail show?",
+}
+
+
 ENTRIES = {
     "oligo_map": {
         "what": "Where each primer and probe from your assay table sits on the consensus genomes, as a median start position.",

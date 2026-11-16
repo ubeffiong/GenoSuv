@@ -532,3 +532,26 @@ def test_file_settings_show_the_file_name_never_the_folder(cov_out_pages):
     for s in shown:
         assert not re.search(r"[\/]", str(s["value"])), s["value"]
         assert str(s["value"]).endswith((".tsv", ".fa", ".fasta", ".faa", ".txt")), s["value"]
+
+
+# ---------------------------------------------------------------- Appendix C: a question on every panel
+def test_every_panel_states_the_question_it_answers(built):
+    """No analytic ships without a stated question: the panel shows it and the card opens with it."""
+    pack, _, page = built
+    missing = []
+    for pk in page["packs"]:
+        for pid, panel in pk["panels"].items():
+            q = str(panel.get("question") or "").strip()
+            if not q.endswith("?") or len(q) < 20:
+                missing.append(f"{pk['id']}/{pid}: {q!r}")
+            assert panel["interp"].get("question") == q, f"{pk['id']}/{pid}: the card must carry the same question"
+    assert not missing, "panels without a usable research question: " + "; ".join(missing[:8])
+
+
+def test_a_panel_question_is_a_question_and_not_a_restated_title(built):
+    pack, _, page = built
+    for pk in page["packs"]:
+        for pid, panel in pk["panels"].items():
+            q = str(panel.get("question") or "").strip()
+            title = str(panel.get("title") or "").strip().rstrip("?")
+            assert q.lower() != title.lower() + "?" or title.endswith("?"), f"{pk['id']}/{pid}: the question merely repeats the title"

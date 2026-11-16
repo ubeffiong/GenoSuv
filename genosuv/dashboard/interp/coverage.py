@@ -420,6 +420,35 @@ CAV_GROUP = "Groups are lineages only when the labels are curated; otherwise the
 CAV_TCELL = "Predicted binding is not immunogenicity, and the HLA alleles are the list you chose, not matched to any population."
 RULES_SET = ["coverage_flag_contact_subs", "coverage_flag_min_identity", "coverage_flag_group_share"]
 
+# The research question each panel answers; the panel shows it under its title and the card opens with it.
+QUESTIONS = {
+    "cov_mix": "Which groups are the genomes in this comparison drawn from?",
+    "cov_identity": "How close is each group's protein to each vaccine insert?",
+    "cov_contacts": "How often does a group differ from an insert at a residue an antibody contacts?",
+    "cov_flags_summary": "How many groups meet each of the supplied rules?",
+    "ins_subs": "Which substitutions separate these genomes from each insert?",
+    "ins_region": "Where along the protein do the genomes depart from each insert?",
+    "ins_detail": "Which inserts were compared, and where did they come from?",
+    "mab_sites": "Which antibody contact positions changed, and in which groups?",
+    "mab_class": "Does the change at contact residues differ between antibody classes?",
+    "mab_examined": "Which contact residues could be examined at all?",
+    "gly_events": "Which glycosylation sites were lost or gained, and in which groups?",
+    "gly_counts": "How many glycosylation gains and losses are there in total?",
+    "gly_overlap": "Do the glycan changes sit next to antibody contact residues?",
+    "tc_groups": "How many predicted T-cell binders change in each group?",
+    "tc_variants": "Which substitutions account for the most predicted binder changes?",
+    "tc_allele": "Do the predicted binder changes differ between HLA alleles?",
+    "tc_hla": "What do the predicted changes look like weighted by HLA frequency?",
+    "tc_conservation": "Which parts of the protein are conserved, independent of HLA?",
+    "tc_details": "How was the T-cell layer run, and with what?",
+    "geo_xtab": "How do the groups distribute across places?",
+    "geo_flags": "Where do the genomes differ most from the inserts?",
+    "flags_table": "Which rule-based flags does each group raise?",
+    "flags_missing": "Which inputs are missing before this comparison can be complete?",
+    "limits": "What can a sequence-only coverage comparison not establish?",
+}
+
+
 ENTRIES = {
     "cov_mix": {
         "what": "How many genomes with a gene-of-interest sequence fall in each lineage (or nearest-reference group).",

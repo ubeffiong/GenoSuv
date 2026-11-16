@@ -17,6 +17,21 @@ _DELAY_SIG = [
     "A long tail of large delays moves the mean but not the median, which is why the median is reported.",
 ]
 
+# The research question each panel answers. No analytic ships without one: the panel shows it under its
+# title, the interpretation card opens with it, and a test fails a panel that has none.
+QUESTIONS = {
+    "delay_collection": "How many days pass between a case's reported onset and the sample that was sequenced, and does that differ by place or period?",
+    "delay_admission": "How long after onset do cases reach care, among the ones that were sequenced?",
+    "ct_agreement": "Do the two PCR targets agree on the same specimen, and by how much?",
+    "ct_time": "Is the amount of target detected drifting over the study window, in a way that would change how later results read?",
+    "positivity_time": "What share of the tested records were positive in each period?",
+    "outcome_selection": "Are the cases with a decided outcome different from those without, so that any outcome analysis is drawn from a selected subset?",
+    "sequencing_selection": "Which cases produced a usable genome, and is that share even across places, ages, sexes and Ct bands?",
+    "metadata_missingness": "Which cohort fields are incomplete, and is the missingness systematic rather than scattered?",
+    "cohort_limits": "What can this cohort not support, at the size and shape it actually has?",
+}
+
+
 ENTRIES = {
     "delay_collection": {
         "what": "How many days passed between reported symptom onset and the collection of the sequenced sample.",

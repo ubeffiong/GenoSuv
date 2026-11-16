@@ -9,6 +9,15 @@ PACK = {
     "cautions": [NOT_VALIDATION, "A panel can be available and still be underpowered or exploratory; its own card says so."],
 }
 
+# The research question each panel answers. No analytic ships without one: the panel shows it under its
+# title, the interpretation card opens with it, and a test fails a panel that has none.
+QUESTIONS = {
+    "genome_readiness": "How many samples are usable for genomic analysis, and where are the rest lost?",
+    "pack_status": "How much of the planned analysis can this run actually support?",
+    "next_steps": "Which single missing input or setting would unlock the most analysis?",
+}
+
+
 ENTRIES = {
     "genome_readiness": {
         "what": "How many samples survive each step from the sample table to a genome usable for analysis.",

@@ -101,6 +101,37 @@ PACK = {
 ISNV_SETTINGS = ["isnv_min_depth", "isnv_min_af", "isnv_min_baseq"]
 CAVEAT_ISNV = "Read errors, PCR and reverse-transcription errors and capture bias look like low-frequency variants; the counts cannot be read as within-host evolution or mixed infection."
 
+# The research question each panel answers; the panel shows it under its title and the card opens with it.
+QUESTIONS = {
+    "tanglegram": "Do the segment trees of the same samples disagree enough to suggest reassortment?",
+    "segment_concordance": "Do the segment-level calls of the same samples agree?",
+    "depth_gate": "How deeply was each segment sequenced in each sample?",
+    "gate_breakdown": "How many samples have the depth for a within-host analysis?",
+    "gate_bias": "Are the samples excluded by the depth gate different from the ones kept?",
+    "isnv_burden": "How much within-host variation does each sample carry?",
+    "isnv_spectrum": "At what frequencies do the within-host variants sit?",
+    "isnv_cascade": "Where were candidate within-host calls rejected, and why?",
+    "isnv_segments": "Does within-host variation differ between the segments?",
+    "isnv_density": "Where along the genome does the within-host variation fall?",
+    "isnv_capture": "Does the within-host burden simply follow sequencing depth?",
+    "reassort_flags": "Does any sample's segments disagree enough to suggest reassortment?",
+    "reassort_hits": "Which samples did the reassortment screen flag?",
+    "recomb_flags": "Does any alignment show a recombination signal?",
+    "recomb_table": "Which samples did the recombination screen flag?",
+    "recomb_map": "Where along the genome do the supported recombination windows fall?",
+    "val_status": "Do the reads support the hits the screens flagged?",
+    "val_detail": "What does the read-level evidence say for each flagged hit?",
+    "val_howto": "How should a flagged hit be checked before it is believed?",
+    "clin_outcome": "Does within-host variation differ between the outcome groups?",
+    "clin_ct": "Does within-host variation follow the amount of virus detected?",
+    "clin_context": "What clinical context do the flagged samples have?",
+    "loss_accounting": "How many samples were lost at each step of this analysis?",
+    "filter_stringency": "Which filter settings produced these within-host calls?",
+    "can_say": "What can this within-host analysis not establish?",
+    "followup": "What would have to be done next to confirm any of these screens?",
+}
+
+
 ENTRIES = {
     "depth_gate": {
         "what": "The mean sequencing depth of each sample on each segment, against the depth the variant caller needs.",

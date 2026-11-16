@@ -62,6 +62,25 @@ PACK = {
                  "This analysis has been tested on simulated truth only and is not validated on real sequence data."],
 }
 
+# The research question each panel answers; the panel shows it under its title and the card opens with it.
+QUESTIONS = {
+    "amr_funnel": "How much of each drug-target protein could actually be read in these genomes?",
+    "amr_track": "Where do the supplied markers sit on each target protein, how often was each seen, and could that part of the protein be read at all?",
+    "amr_markers": "Which of the supplied markers were seen, and in how many of the genomes that could be read?",
+    "amr_grid": "Does any marker vary between places, periods or lineages, over the genomes readable in each?",
+    "amr_targets": "What was screened, in which numbering, and which sourced table did each row come from?",
+    "amr_novel": "What varies inside the target regions beyond the supplied marker table?",
+    "amr_regions": "Which residues of the screened regions differ from the reference, and in how many readable genomes?",
+    "amr_minor": "What sits below the consensus at the marker sites, and how much of the run had the depth to look?",
+    "amr_spread": "Are a marker's carriers explained by one change spreading, or by the change arising repeatedly?",
+    "amr_spacetime": "When and where was each marker seen, over the genomes readable in each place and quarter?",
+    "amr_catalogue": "Where can a sourced marker table for this pathogen come from?",
+    "amr_treatment": "Can this run say anything about variation appearing under treatment?",
+    "amr_bacterial": "Could the bacteria co-detected here be screened for resistance genes at all?",
+    "amr_limits": "What can this page not establish, whatever its numbers show?",
+}
+
+
 ENTRIES = {
     "amr_funnel": {
         "what": "How many samples survive each step from the sample table to a residue that could actually be read.",

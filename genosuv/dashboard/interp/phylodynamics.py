@@ -177,6 +177,42 @@ PACK = {
                  "Lassa cases often share a rodent source, so genetic closeness is not evidence of person-to-person transmission."],
 }
 
+# The research question each panel answers; the panel shows it under its title and the card opens with it.
+QUESTIONS = {
+    "framing": "What can a phylogeographic analysis of this run honestly address?",
+    "tree": "How do these genomes relate, and where did each come from?",
+    "sampling": "How evenly were the places and years sampled?",
+    "onset": "How many genomes have an onset date to work from?",
+    "dating_gate": "Is a dated analysis justified by these sequences at all?",
+    "tmrca": "When did the sampled genomes last share an ancestor?",
+    "timeline": "When does each place first appear in the tree?",
+    "clades": "What does each cluster look like?",
+    "perm": "Do the places structure the tree more than chance would?",
+    "mantel": "Does genetic distance track geographic distance?",
+    "within_between": "Are genomes from the same place genetically closer?",
+    "ancestral": "Which place does the reconstruction put at the root and at each cluster?",
+    "pg_introductions": "How many separate arrivals does each place need to explain the tree?",
+    "pg_route_stability": "Do the movements between places survive even sampling?",
+    "pg_cluster_cards": "What evidence does this run hold for each group of close genomes?",
+    "routes": "Which movements between places does the model support?",
+    "jumps": "How many changes of place does the model expect between each pair?",
+    "transitions": "How do the expected transitions distribute?",
+    "external": "What does the comparison with external context genomes show?",
+    "skygrid": "How has effective population size changed over time?",
+    "ne_summary": "What is the overall direction of the population-size estimate?",
+    "season": "Do the sampled cases follow a season?",
+    "cluster_struct": "Does each cluster form one clade, or several?",
+    "years": "How do two calendar years compare in place and clustering?",
+    "evidence": "What evidence pattern does each cluster and place show?",
+    "pairs": "How much time separates genetically close pairs?",
+    "transmission": "What would a transmission-tree module be able to say here?",
+    "epi_models": "What do the epidemic models estimate from the case counts?",
+    "beast_card": "Did the BEAST analysis run, and can its output be interpreted?",
+    "missing": "Which inputs are missing from this analysis?",
+    "cancannot": "What can this phylodynamic analysis not establish?",
+}
+
+
 ENTRIES = {
     "framing": {
         "what": "What this page is for and what it is not.",

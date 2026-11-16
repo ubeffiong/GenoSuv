@@ -461,6 +461,45 @@ BIAS = "Who was sequenced is not a random sample of PCR-negative patients, so fr
 STRAT = ["Fractions come with Wilson 95% intervals; strata below the small-cell limit are pooled. Overlapping intervals mean the data do not separate the strata.",
          "No test is applied and strata are not adjusted for each other."]
 
+# The research question each panel answers; the panel shows it under its title and the card opens with it.
+QUESTIONS = {
+    "cohort_definition": "Which test-negative samples are in this analysis?",
+    "coh_age": "Does age differ between the outcome groups among these samples?",
+    "coh_sex": "Does the outcome differ between the sexes among these samples?",
+    "coh_type": "What kinds of sample are these?",
+    "coh_time": "How long did these samples wait before processing?",
+    "coh_quality": "How good were the samples and libraries themselves?",
+    "rec_thresholds": "What detection thresholds and controls does this analysis rest on?",
+    "rec_reads": "How many reads in each negative sample map to the target pathogen?",
+    "rec_categories": "How do the negatives split between genuinely negative and something else?",
+    "rec_detail": "Which negatives carry read evidence of the target pathogen?",
+    "drift_breakdown": "Are the unexplained negatives divergent, or simply low titre?",
+    "drift_map": "Where do the divergent samples mismatch the assay?",
+    "drift_calls": "Which samples look divergent from the assay's targets?",
+    "drift_detail": "What does the mismatch evidence look like per sample?",
+    "aet_freq": "Which other organisms were detected, and in how many samples?",
+    "aet_scatter": "How strong is the detection evidence for each organism?",
+    "aet_matrix": "Which organisms were found in which samples?",
+    "aet_detail": "What does each organism call rest on?",
+    "cod_matrix": "Which organisms are found together?",
+    "cod_batch": "Could the detections be contamination from the control?",
+    "cod_samples": "Which samples carry more than one organism?",
+    "unr_rin": "Does the unresolved share follow sample integrity?",
+    "unr_time": "Does the unresolved share follow the time to processing?",
+    "unr_lib": "Does the unresolved share follow library complexity?",
+    "unr_type": "Does the unresolved share differ by sample type?",
+    "unr_table": "What is the unresolved share within each stratum?",
+    "out_description": "What outcomes do the test-negative cases have?",
+    "out_organisms": "Do the candidate organisms differ between outcome groups?",
+    "out_schematic": "Why can outcomes among test-negatives mislead?",
+    "out_table": "How do outcomes line up with what was found in each sample?",
+    "rp_scatter": "Which samples are worth preparing again?",
+    "rp_tiers": "How do the re-preparation candidates tier?",
+    "rp_candidates": "Which specific samples should be prepared again?",
+    "rp_alternatives": "What should be done with samples not worth preparing again?",
+}
+
+
 ENTRIES = {
     "cohort_definition": {
         "what": "Which samples make up this analysis and how many were left out.",

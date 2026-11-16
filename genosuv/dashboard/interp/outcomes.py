@@ -337,6 +337,33 @@ SIG_OR = ["An odds ratio of 1 means no association; if the 95% interval includes
           f"Events per variable below {MIN_EPV} is flagged 'overfitted, do not interpret' (operational default, not validated)."]
 HOW_FIRTH = "Firth penalised logistic regression (reduces small-sample bias and copes with sparse cells) with profile-likelihood 95% intervals and a likelihood-ratio p."
 
+# The research question each panel answers; the panel shows it under its title and the card opens with it.
+QUESTIONS = {
+    "o_lin_tab": "How many cases and deaths sit in each genomic group?",
+    "o_flow": "Who ends up in the outcome analysis, and who is lost on the way?",
+    "o_age": "Does age differ between the cases who died and those who survived?",
+    "o_sex": "Does the outcome differ between the sexes in this cohort?",
+    "o_state": "Does the recorded outcome differ between states?",
+    "o_chars": "What do the cases with a decided outcome look like?",
+    "o_ct_dist": "Does the amount of target detected differ between the outcome groups?",
+    "o_ct_share": "Does the share who died differ across Ct bands?",
+    "o_ct_or": "Is a higher Ct associated with the odds of dying, in this cohort?",
+    "o_lin_share": "Does the share who died differ between the genomic groups?",
+    "o_lin_or": "Are the odds of dying different in one group than in the largest one?",
+    "o_var_tab": "Is any substitution of the gene of interest associated with the outcome?",
+    "o_var_forest": "Which variants show an association with the outcome, and how wide is each interval?",
+    "o_var_focus": "What does the variant named in advance show?",
+    "o_models": "Which models could be fitted at all, and how much data does each rest on?",
+    "o_adj_forest": "What do the adjusted odds ratios look like once age, sex and viral load are in the model?",
+    "o_vif": "Are the predictors in the model too closely related to be read apart?",
+    "o_coef": "What are the model's coefficients, with their intervals?",
+    "o_bias": "Who is missing from this analysis, and which way would that push the result?",
+    "o_sens": "How much would the result change if the undecided outcomes all went one way?",
+    "o_power": "What size of association could a cohort this small have detected at all?",
+    "o_limits": "What can this outcome analysis not say, at this number of events?",
+}
+
+
 ENTRIES = {
     "o_flow": {
         "what": "How many records are PCR-positive, have a known outcome, a Ct, a lineage or group, and a genome.",

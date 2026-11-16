@@ -59,6 +59,27 @@ def _registry(pack_id: str):
     return getattr(m, "ENTRIES", {}), getattr(m, "PACK", {})
 
 
+def _by_prefix(pack_id: str, pid: str) -> str:
+    """Panels whose id carries an assay or segment name share one question, declared once by prefix."""
+    try:
+        m = importlib.import_module(f"{__name__}.{pack_id}")
+    except ModuleNotFoundError:
+        return ""
+    for prefix, text in sorted(getattr(m, "QUESTION_PREFIXES", {}).items(), key=lambda kv: -len(kv[0])):
+        if pid.startswith(prefix):
+            return text
+    return ""
+
+
+def questions(pack_id: str) -> dict:
+    """{panel id: the research question that panel answers}, declared beside the pack's other text."""
+    try:
+        m = importlib.import_module(f"{__name__}.{pack_id}")
+    except ModuleNotFoundError:
+        return {}
+    return dict(getattr(m, "QUESTIONS", {}))
+
+
 def _first_sentence(t: str, n: int = 200) -> str:
     t = str(t or "").strip()
     m = re.match(r"^(.+?[.!?])(\s|$)", t)
@@ -167,7 +188,8 @@ def _card(pack: dict, tab: dict, panel: dict, R, entry: dict, pack_def: dict, fi
         recorded = []
     names = recorded + declared + ["k_anonymity"] * (st == "ok")
     card = {"what": what, "why": why, "how": how, "sources": _sources(prov), "columns": prov.get("columns", []),
-            "settings": _settings(R, names), "reading": reading, "significance": sig, "informs": informs, "cautions": cautions}
+            "settings": _settings(R, names), "reading": reading, "significance": sig, "informs": informs, "cautions": cautions,
+            "question": str(panel.get("question") or "").strip()}
     if st != "ok":
         card["state"] = st
         card["need"] = panel.get("need", "")
@@ -183,9 +205,14 @@ def attach(page: dict, R) -> dict:
     cards = []
     for pack in page.get("packs", []):
         entries, pack_def = _registry(pack["id"])
+        asked = questions(pack["id"])
         tab_of = {pid: t for t in pack.get("tabs", []) for pid in t.get("panels", [])}
         for n, (pid, panel) in enumerate(pack.get("panels", {}).items()):
             tab = tab_of.get(pid, {"title": ""})
+            # Every panel states the question it answers. A panel that carries none of its own takes the one
+            # declared for it beside the pack's text; a panel with neither is caught by the tests.
+            if not str(panel.get("question") or "").strip():
+                panel["question"] = asked.get(pid) or _by_prefix(pack["id"], pid)
             panel["interp"] = _card(pack, tab, panel, R, entries.get(pid, {}), pack_def, first=(n == 0))
             panel.pop("_prov", None)
             cards.append(panel["interp"])

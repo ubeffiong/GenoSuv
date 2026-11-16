@@ -11,6 +11,21 @@ PACK = {
     "cautions": [UNREAD, NOT_TRANSMISSION, LAB_FIRST, "Sampling is uneven between places and periods, so every comparison describes the sequenced set."],
 }
 
+# The research question each panel answers. No analytic ships without one: the panel shows it under its
+# title, the interpretation card opens with it, and a test fails a panel that has none.
+QUESTIONS = {
+    "al_coverage": "At each position of the reference, which genomes genuinely cover it, and where are the systematic holes?",
+    "al_usable": "How many samples reach a usable genome, and at which step are the others lost?",
+    "al_ct_recovery": "Does the PCR result predict how much genome sequencing recovered?",
+    "al_result_usable": "Does the recorded PCR result line up with whether a usable genome was produced?",
+    "al_neighbours": "How closely is each genome related to its nearest comparable relative?",
+    "al_clusters": "Do the genomes form groups, and how much does that depend on the threshold and the linkage rule?",
+    "al_within_between": "Are genomes from the same place more alike than genomes from different places?",
+    "al_diversity": "Where along the genome do these samples differ from the reference?",
+    "al_limits": "What can a reference-anchored comparison not establish?",
+}
+
+
 ENTRIES = {
     "al_coverage": {
         "what": "For each stretch of the reference, the share of genomes that called it, masked it, or stopped before it.",

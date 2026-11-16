@@ -104,6 +104,7 @@ function renderPanel(pack,def,parent){const data=pack.panels[def.id];if(!data)re
   const sec=H('section',{class:'panel c'+wide,id:'p-'+pack.id+'-'+def.id,'aria-labelledby':'h-'+pack.id+'-'+def.id},parent);
   sec._gs={pack:pack,data:data};const tools=H('div',{class:'tools'},sec);const hd=H('div',{class:'phd'},sec);const h=H('h2',{id:'h-'+pack.id+'-'+def.id},hd,data.title||def.title||def.id);
   if(data.interp)hd.appendChild(interpBtn(data.title||def.title||def.id,b=>openHelp(interpContent(pack,data),b)));
+  if(data.question)H('p',{class:'panel-q'},sec,data.question);
   if(data.caption)H('p',{class:'cap'},sec,data.caption);if(data.interp&&data.status==='ok'&&data.interp.reading&&data.interp.reading.length)H('p',{class:'live'},sec,data.interp.reading[0]);
   const tableOnly=data.type==='table',chart=H('div',{class:'chart'},sec);chart.hidden=tableOnly;const tab=H('div',{class:'tabular',hidden:''},sec);
   if(data.status!=='ok'){notAssessed(chart,data);return;}
