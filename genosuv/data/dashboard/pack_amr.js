@@ -1,7 +1,7 @@
 /* Pack 'amr': layout for the antiviral target-site panels. Every number comes from the builder; this file only places them. */
 GS.pack({id:'amr',title:'Antiviral target-site variation',tabs:[
  {id:'screen',panels:[{id:'amr_track',wide:12},{id:'amr_funnel',wide:6},{id:'amr_markers',wide:6},{id:'amr_targets',wide:12}]},
- {id:'variation',panels:[{id:'amr_regions',wide:7},{id:'amr_minor',wide:5}]},
+ {id:'variation',panels:[{id:'amr_grid',wide:12},{id:'amr_regions',wide:7},{id:'amr_minor',wide:5}]},
  {id:'context',panels:[{id:'amr_catalogue',wide:12},{id:'amr_treatment',wide:6},{id:'amr_bacterial',wide:6},{id:'amr_limits',wide:12}]}
 ]});
 
@@ -172,5 +172,87 @@ GS.on('amr_marker',id=>{
     if([...tr.children].some(td=>td.textContent.trim()===needle||td.textContent.includes('('+needle+')')))tr.classList.add('amr-pinned');});
   pack.querySelectorAll('svg text').forEach(t=>{
     if(t.textContent.includes(needle))t.classList.add('amr-pinned');});
+});
+})();
+
+/* Panel 3's grid: every marker against every group, in the view the reader chooses, with the two largest
+   groups compared beside it. Every view is drawn from the same counts, so switching cannot change which
+   cells are shown, and a withheld cell looks withheld in all of them. */
+(function(){
+const D=GS.draw,H=D.H,S=D.S,fmt=D.fmt,hover=D.hover,esc=D.esc;
+const VIEWS=[['value','Share'],['scaled','Rescaled within the marker'],['rank','Rank among the groups']];
+GS.renderer('amr_grid',(el,d,c)=>{
+  const grids=d.grids||{};const keys=Object.keys(grids);
+  if(!keys.length)return H('div',{class:'empty'},el,'Nothing to show.');
+  const st={by:(keys.includes(d.start)?d.start:keys[0]),view:'value',pinned:GS.state.amr_marker||null};
+  const setup=H('details',{class:'setup',open:''},el);H('summary',null,setup,'Setup');
+  const tb=H('table',{class:'setup-t'},setup),tbody=H('tbody',null,tb);
+  const box=H('div',null,el);
+  function row(name,opts,get,set){const tr=H('tr',null,tbody);H('th',{scope:'row'},tr,name);const td=H('td',null,tr);
+    const g=H('div',{class:'tools seg-in',role:'group','aria-label':name},td);
+    opts.forEach(([v,l])=>{const b=H('button',{class:'btn',type:'button','aria-pressed':String(get()===v)},g,l);
+      b.onclick=()=>{set(v);[...g.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();};});}
+  row('Group by',keys.map(k=>[k,grids[k].label]),()=>st.by,v=>{st.by=v;});
+  row('Show',VIEWS,()=>st.view,v=>{st.view=v;});
+  function cellFill(cell){
+    if(cell.state==='masked')return 'var(--c-none)';
+    if(cell.state!=='ok')return 'var(--track)';
+    const v=st.view==='rank'?(cell.rank==null?null:(1-(cell.rank-1)/Math.max(1,(grids[st.by].ranks-1)))*100):cell[st.view];
+    if(v==null)return 'var(--track)';
+    return 'color-mix(in srgb, var(--s550) '+Math.round(8+Math.max(0,Math.min(100,v))*0.92)+'%, var(--panel))';
+  }
+  function cellText(cell){
+    if(cell.state==='masked')return cell.text;
+    if(cell.state!=='ok')return '';
+    if(st.view==='value')return cell.text;
+    if(st.view==='scaled')return cell.scaled.toFixed(0);
+    return '#'+cell.rank;
+  }
+  function draw(){
+    box.innerHTML='';
+    const g=grids[st.by],rows=g.rows,cols=g.groups;
+    const cw=Math.max(58,Math.min(110,520/Math.max(1,cols.length))),rh=26;
+    const lm=Math.max(150,Math.min(260,Math.max.apply(null,rows.map(r=>r.label.length))*6.1+16));
+    const W=lm+cw*cols.length+40,Ht=58+rh*rows.length;
+    const svg=c.svg(box,Math.max(W,320),Ht,'markers against groups');svg.style.maxWidth=Math.max(W,320)+'px';
+    cols.forEach((col,j)=>S('text',{x:lm+cw*j+cw/2,y:40,'text-anchor':'middle',class:'lbl'},svg,col.length>13?col.slice(0,12)+'\u2026':col));
+    S('text',{x:lm+cw*cols.length/2,y:16,'text-anchor':'middle',class:'mut'},svg,g.label);
+    rows.forEach((r,i)=>{
+      const y=50+rh*i,pinned=st.pinned===r.marker_id;
+      const label=S('text',{x:lm-8,y:y+rh/2+3,'text-anchor':'end',class:'lbl'+(pinned?' amr-pinned':'')},svg,r.label.length>34?r.label.slice(0,33)+'\u2026':r.label);
+      label.style.cursor='pointer';
+      label.onclick=()=>{st.pinned=(st.pinned===r.marker_id?null:r.marker_id);GS.emit('amr_marker',st.pinned);draw();};
+      r.cells.forEach((cell,j)=>{
+        const rect=S('rect',{x:lm+cw*j+1,y:y+1,width:cw-2,height:rh-2,
+          style:'fill:'+cellFill(cell)+';stroke:'+(pinned?'var(--accent)':'var(--line)')+';stroke-width:'+(pinned?1.6:0.6)
+            +(cell.state==='insufficient'?';stroke-dasharray:3 3':'')},svg);
+        rect.setAttribute('tabindex','0');
+        const txt=cellText(cell);
+        if(txt)S('text',{x:lm+cw*j+cw/2,y:y+rh/2+4,'text-anchor':'middle',
+          style:'font-size:10.5px;fill:'+((cell.state==='ok'&&(st.view==='value'?cell.value:st.view==='scaled'?cell.scaled:100-(cell.rank-1)*30)>55)?'#fff':'var(--ink)')},svg,txt);
+        hover(rect,()=>'<b>'+esc(r.label)+'</b><br>'+esc(cols[j])+'<br>'
+          +(cell.state==='ok'?(cell.text+' readable genomes carried it ('+cell.value.toFixed(1)+'%)'
+              +'<br>rescaled within this marker: '+cell.scaled.toFixed(0)+'<br>rank among the groups: '+cell.rank)
+            :cell.state==='masked'?('fewer than k carriers or non-carriers: withheld (' + cell.n + ' readable)')
+            :('too few readable genomes here to assess ('+cell.n+')'))
+          +'<br><i>click the marker name to pin it</i>');
+      });
+    });
+    H('div',{class:'mut',style:'font-size:11.5px;margin-top:4px'},box,
+      st.view==='value'?'Cells are carriers over readable genomes. A dashed cell had too few readable genomes to assess; a grey one is withheld because the count is below k.'
+      :st.view==='scaled'?'Each row is rescaled to its own largest group, so rows with different denominators can be compared in shape. The counts behind them do not change.'
+      :'Rank within the row, 1 being the highest share. Ranks say nothing about how big the differences are.');
+    const cmp=(d.compare||{})[st.by];
+    if(cmp){
+      H('div',{class:'mut',style:'font-size:11.5px;margin:10px 0 2px;font-weight:700'},box,
+        'The two largest groups compared: '+cmp.groups[0]+' against '+cmp.groups[1]);
+      D.table(box,{columns:['Marker','Evidence',cmp.groups[0],cmp.groups[1],'Fisher p','Holm-adjusted'],
+        rows:cmp.rows.map(r=>[r.label,r.evidence,r.a,r.b,r.p,r.holm])},{collapsible:false});
+      H('div',{class:'mut',style:'font-size:11.5px;margin-top:4px'},box,
+        'Exploratory: Fisher\u2019s exact test on two groups, Holm-adjusted across the markers shown. Nothing here adjusts for place, time or anything else, and sampling effort differs between groups.');
+    }
+  }
+  GS.on('amr_marker',v=>{if(v!==st.pinned){st.pinned=v;draw();}});
+  draw();
 });
 })();

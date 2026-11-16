@@ -1055,3 +1055,16 @@ The signature figure of the AMR pack, built from the specification in Downloads\
 **Interaction.** Zoom presets (whole protein, halves, around the markers), hover for drug, reported effect, evidence and source, and click to pin. Pinning emits `amr_marker` on the shared bus and the rest of the pack highlights every row and label naming that marker; clicking again clears it.
 
 **Tests.** The planted marker appears at its position with its planted carrier count and an interval containing the share; the readable band is a share per residue with the planted variant count and non-zero entropy at the marker; at a high k every marker is withheld with no count, no share and no interval; and no sample identifier or codon reaches the payload.
+
+## Addendum 41 - the AMR marker screen (2026-11-16)
+Panel 3 of the AMR specification: which markers vary where, with the comparison that is honest at this size.
+
+**The grid.** Rows are markers, columns are groups (place, quarter or lineage, chosen in the setup table), and each cell is carriers over readable genomes in that group, printed `x/n`. Three views come from the same counts, computed once in Python: the share itself, the share rescaled within a marker (so rows with different denominators can be compared in shape), and the group's rank within the row. Switching view therefore cannot change which cells are shown, which a test asserts.
+
+**Three cell states, three looks.** A cell where carriers and non-carriers both clear k, or where nobody carried it, shows its counts. A cell between 1 and k-1 shows `<k` in grey. A group with fewer than ten readable genomes at that marker is drawn dashed and empty, never as zero: too small to assess is not the same as absent.
+
+**The comparison.** The two largest groups are compared marker by marker with Fisher's exact test, Holm-adjusted across the markers shown, and labelled exploratory. Nothing adjusts for place, time or anything else, and the note says so: groups differ in how they were sampled as well as in what they carry. Holm is tested against a hand-worked example and for monotonicity.
+
+**Selection.** Clicking a marker's name pins it, which the target map and every table in the pack follow, and pinning from the map highlights the row here.
+
+**Found on the way.** The rescaled view divided a rounded share by an unrounded maximum, so a row's largest cell read 99.99 instead of 100; and my own hand-worked Holm example in the test was wrong where the code was right.

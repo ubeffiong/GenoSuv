@@ -254,6 +254,126 @@ def p_track(S):
                     "carries no interval. Region blocks are drawn from the supplied table and their colour says which kind they are, never that they matter."))
 
 
+def _holm(ps: list) -> list:
+    """Holm-adjusted p-values, in the order given. Comparing several markers at once needs it or nothing does."""
+    order = sorted(range(len(ps)), key=lambda i: ps[i])
+    out, running, m = [None] * len(ps), 0.0, len(ps)
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (m - rank) * ps[i]))
+        out[i] = round(running, 4)
+    return out
+
+
+def _grid(S, how: str) -> dict:
+    """Carriers over readable genomes for every marker in every group of one grouping.
+
+    All three views the panel offers (the share itself, the share rescaled within a marker, and the marker's
+    rank among the groups) are computed here, so switching view cannot change which cells are shown. A cell is
+    shown only where the carriers and the non-carriers both clear k, or where nobody carried it.
+    """
+    cells: dict = defaultdict(lambda: defaultdict(lambda: [0, 0]))     # marker -> group -> [carriers, callable]
+    for row in S.sites:
+        if row.get("state") not in ("reference", "variant", "marker_alt", "other_variant", "deletion"):
+            continue
+        group = S.group_of(row.get("sample"), how)
+        if not group or group in ("Unknown", "Unassigned"):
+            continue
+        cell = cells[row.get("marker_id")][group]
+        cell[1] += 1
+        cell[0] += int(row.get("state") in ("marker_alt", "variant"))
+    totals: dict = Counter()
+    for by_group in cells.values():
+        for group, (_, n) in by_group.items():
+            totals[group] += n
+    groups = [g for g, _ in sorted(totals.items(), key=lambda kv: -kv[1]) if any(by[g][1] >= S.k for by in cells.values())][:8]
+    rows, masked = [], 0
+    for mid in sorted(cells, key=lambda m: (S.markers.get(m, {}).get("target_id", ""), S.markers.get(m, {}).get("position", 0))):
+        line, raw = [], []
+        for g in groups:
+            carriers, callable_n = cells[mid][g]
+            if callable_n < max(S.k, MIN_GENOMES):
+                line.append({"text": "", "value": None, "state": "insufficient", "n": callable_n})
+            elif carriers and (carriers < S.k or callable_n - carriers < S.k):
+                masked += 1
+                line.append({"text": f"<{S.k}", "value": None, "state": "masked", "n": callable_n})
+            else:
+                share = round(100 * carriers / callable_n, 2)
+                raw.append(share)                                  # the rounded value, so the rescaled view reaches exactly 100
+                line.append({"text": f"{carriers}/{callable_n}", "value": share, "state": "ok", "n": callable_n, "carriers": carriers})
+        if not any(c["state"] == "ok" for c in line):
+            continue
+        top = max(raw) if raw else 0
+        ranked = sorted({c["value"] for c in line if c["value"] is not None}, reverse=True)
+        for c in line:
+            # Rescaled within the marker, and the group's rank among the groups shown for it. A marker whose
+            # cells are all withheld stays neutral in every view rather than reading as zero.
+            c["scaled"] = None if c["value"] is None else (round(100 * c["value"] / top, 2) if top else 0.0)
+            c["rank"] = None if c["value"] is None else ranked.index(c["value"]) + 1
+        rows.append({"marker_id": mid, "label": f"{S.markers.get(mid, {}).get('target_id', '')} {S.markers.get(mid, {}).get('position', '')} ({mid})",
+                     "evidence": S.markers.get(mid, {}).get("evidence", ""), "cells": line})
+    return {"groups": groups, "rows": rows, "masked": masked, "ranks": len(groups)}
+
+
+def _compare(S, how: str) -> dict:
+    """The two largest groups of a grouping, compared marker by marker with Fisher's exact test and Holm.
+
+    Two groups only, and only where both sides clear k. Comparing more than two groups, or adjusting for
+    anything, is outside what this data can carry: the panel says so rather than fitting a model.
+    """
+    from .. import stats
+    got = _grid(S, how)
+    if len(got["groups"]) < 2:
+        return {}
+    a, b = got["groups"][0], got["groups"][1]
+    rows, ps = [], []
+    for r in got["rows"]:
+        ca, cb = r["cells"][0], r["cells"][1]
+        if ca["state"] != "ok" or cb["state"] != "ok":
+            continue
+        fe = stats.fisher_exact(ca["carriers"], ca["n"] - ca["carriers"], cb["carriers"], cb["n"] - cb["carriers"])
+        rows.append({"marker_id": r["marker_id"], "label": r["label"], "evidence": r["evidence"],
+                     "a": f"{ca['carriers']}/{ca['n']}", "b": f"{cb['carriers']}/{cb['n']}",
+                     "share_a": ca["value"], "share_b": cb["value"], "p": round(float(fe["p"]), 4)})
+        ps.append(float(fe["p"]))
+    if not rows:
+        return {}
+    for r, q in zip(rows, _holm(ps)):
+        r["holm"] = q
+    return {"groups": [a, b], "rows": rows, "label": {"state": "place", "period": "quarter", "lineage": "lineage"}.get(how, how)}
+
+
+def p_grid(S):
+    """Panel 3's grid: which markers vary where, with the comparison that is honest at this size."""
+    pid, title = "amr_grid", "Each marker against each group"
+    cap = ("Carriers over readable genomes for every marker in every group, as the share itself, rescaled within a marker, or ranked among the groups. "
+           "A cell is shown only where carriers and non-carriers both reach k; a group too small to assess is left empty, not drawn as zero.")
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    grids = {}
+    for how, label in (("state", "Place"), ("period", "Quarter"), ("lineage", "Lineage")):
+        got = _grid(S, how)
+        if got["rows"] and len(got["groups"]) >= 2:
+            grids[how] = dict(got, label=label)
+    if not grids:
+        return insufficient(pid, title, 0, 2, f"no grouping has two groups with at least k={S.k} readable genomes at the same marker", cap)
+    compare = {}
+    for how in grids:
+        got = _compare(S, how)
+        if got:
+            compare[how] = got
+    first = grids[next(iter(grids))]
+    tab = [[r["label"], r["evidence"]] + [c["text"] or "not assessed" for c in r["cells"]] for r in first["rows"]]
+    return ok(pid, title, cap, type="amr_grid", grids=grids, compare=compare, start=next(iter(grids)),
+              table=table_of(["Marker", "Evidence"] + first["groups"], tab),
+              note=(f"Switching the view never changes which cells are shown: all three are computed from the same counts. "
+                    f"{first['masked']} cell(s) in the first view are withheld because the carriers or the non-carriers number fewer than k={S.k}. "
+                    f"A group needs {MIN_GENOMES} readable genomes at a marker before it is assessed at all. "
+                    "A difference between groups here describes the genomes that were sequenced, which follow sampling effort. "
+                    + ("The two largest groups are compared marker by marker with Fisher's exact test, Holm-adjusted across the markers shown; it is exploratory, "
+                       "and no model adjusts for anything." if compare else "No two groups are large enough on both sides to compare.")))
+
+
 def p_regions(S):
     pid, title = "amr_regions", "Variation inside the target regions"
     cap = "Every residue of the screened regions where a readable genome differed from the reference, whether or not it is in the marker table."
@@ -425,6 +545,7 @@ def build(R, **opts) -> dict:
     for pid, title, fn in (("amr_funnel", "How much of each target could be read", p_funnel),
                            ("amr_track", "Where the markers sit on each target protein", p_track),
                            ("amr_markers", "Markers screened, and how often each was seen", p_markers),
+                           ("amr_grid", "Each marker against each group", p_grid),
                            ("amr_targets", "Targets, regions and the tables they came from", p_targets),
                            ("amr_regions", "Variation inside the target regions", p_regions),
                            ("amr_minor", "Minority variants at the marker sites", p_minor),
@@ -445,7 +566,7 @@ def build(R, **opts) -> dict:
          "question": "Where do these genomes differ from the reference inside the drug-target regions, including sites not in the marker table?",
          "informs": "Points to residues worth a laboratory question; it does not answer one.",
          "limit": "A difference from the reference is variation, not resistance, and small cells are withheld.",
-         "kpis": [], "panels": ["amr_regions", "amr_minor"]},
+         "kpis": [], "panels": ["amr_grid", "amr_regions", "amr_minor"]},
         {"id": "context", "title": "3 · Context and limits",
          "question": "What would it take to say more: treatment history, a bacterial assay, or a laboratory phenotype?",
          "informs": "Names the data that would turn a blocked question into an answerable one.",

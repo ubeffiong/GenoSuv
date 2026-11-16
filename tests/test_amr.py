@@ -423,3 +423,73 @@ def test_the_map_names_no_sample_and_claims_no_resistance(run):
         assert sid not in blob
     assert "codon" not in blob.lower()
     assert "not resistance" in pack["panels"]["amr_track"]["note"].lower() or "never that they matter" in pack["panels"]["amr_track"]["note"]
+
+
+# ---------------------------------------------------------------- the marker screen grid (panel 3)
+def test_the_grid_shows_every_marker_against_every_group(run):
+    _, R, pack = run
+    panel = pack["panels"]["amr_grid"]
+    assert panel["status"] == "ok"
+    grid = panel["grids"][panel["start"]]
+    assert len(grid["groups"]) >= 2
+    row = next(r for r in grid["rows"] if F.MARKER_ID in r["marker_id"])
+    shown = [c for c in row["cells"] if c["state"] == "ok"]
+    assert shown, "the planted marker is readable in at least one group"
+    for cell in shown:
+        assert cell["text"].endswith("/" + str(cell["n"]))          # always x/n, never a bare percentage
+        assert cell["carriers"] == 0 or (cell["carriers"] >= R.k and cell["n"] - cell["carriers"] >= R.k)
+
+
+def test_the_three_views_come_from_the_same_counts(run):
+    _, _, pack = run
+    for grid in pack["panels"]["amr_grid"]["grids"].values():
+        for row in grid["rows"]:
+            states = [c["state"] for c in row["cells"]]
+            # Whichever view is drawn, the cells that can be shown are the same ones.
+            assert all((c["value"] is None) == (c["scaled"] is None) == (c["rank"] is None) for c in row["cells"])
+            assert states == [c["state"] for c in row["cells"]]
+            shown = [c for c in row["cells"] if c["state"] == "ok"]
+            if shown:
+                best = max(c["value"] for c in shown)
+                assert any(c["scaled"] == 100.0 for c in shown) or best == 0
+                assert min(c["rank"] for c in shown) == 1
+
+
+def test_a_group_too_small_to_assess_is_empty_not_zero(run):
+    _, R, pack = run
+    for grid in pack["panels"]["amr_grid"]["grids"].values():
+        for row in grid["rows"]:
+            for cell in row["cells"]:
+                if cell["state"] == "insufficient":
+                    assert cell["text"] == "" and cell["value"] is None
+                if cell["state"] == "masked":
+                    assert cell["text"] == f"<{R.k}" and cell["value"] is None
+
+
+def test_the_comparison_is_two_groups_with_holm_adjustment(run):
+    _, _, pack = run
+    compare = pack["panels"]["amr_grid"]["compare"]
+    assert compare, "the two largest groups are compared where both sides clear k"
+    for got in compare.values():
+        assert len(got["groups"]) == 2
+        for r in got["rows"]:
+            assert 0 <= r["p"] <= 1 and r["holm"] >= r["p"]          # adjustment never makes a p-value smaller
+        ps = [r["p"] for r in got["rows"]]
+        qs = [r["holm"] for r in got["rows"]]
+        assert [q for _, q in sorted(zip(ps, qs))] == sorted(qs)     # Holm is monotone in p
+    assert "no model adjusts for anything" in pack["panels"]["amr_grid"]["note"]
+
+
+def test_holm_matches_a_hand_worked_example():
+    from genosuv.dashboard.amr import _holm
+    # 0.01*3 = 0.03; 0.03*2 = 0.06; 0.04*1 = 0.04 but can never fall below the step before it, so it stays 0.06.
+    assert _holm([0.01, 0.04, 0.03]) == [0.03, 0.06, 0.06]
+    assert _holm([0.5]) == [0.5]
+    assert all(q == 1.0 for q in _holm([0.9, 0.95]))
+
+
+def test_the_grid_names_no_sample(run):
+    fx, _, pack = run
+    blob = json.dumps(pack["panels"]["amr_grid"])
+    for sid in fx["samples"]:
+        assert sid not in blob
