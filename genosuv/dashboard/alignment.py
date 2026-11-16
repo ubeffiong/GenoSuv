@@ -289,14 +289,22 @@ def p_clusters(S):
             for t in thresholds:
                 groups = posmap.clusters(tracks, seqs, threshold=t, linkage=linkage, matrix=S.pair_matrix(seg))
                 big = [g for g in groups if len(g) >= 2]
+                sizes = Counter(len(g) for g in big)
+                # The size distribution is what the drill-down shows: counts of groups per size, with a size
+                # whose group count is below k pooled, so no small set of people can be picked out.
+                shown = [{"size": size, "groups": n} for size, n in sorted(sizes.items())]
+                pooled = sum(x["groups"] for x in shown if x["groups"] < S.k and x["size"] >= S.k)
+                dist = [x for x in shown if not (x["groups"] < S.k and x["size"] >= S.k)]
                 points.append({"threshold": t, "groups": len(big), "largest": max((len(g) for g in big), default=0),
-                               "singletons": sum(1 for g in groups if len(g) == 1)})
+                               "singletons": sum(1 for g in groups if len(g) == 1),
+                               "sizes": dist, "pooled_groups": pooled,
+                               "in_groups": sum(len(g) for g in big)})
             series.append({"segment": seg, "linkage": linkage, "points": points})
             for p in points:
                 tab.append([seg, linkage, p["threshold"], p["groups"], p["largest"] if p["largest"] >= S.k else (f"<{S.k}" if p["largest"] else 0), p["singletons"]])
     if not series:
         return insufficient(pid, title, 0, max(S.k, MIN_GENOMES), "too few comparable genomes to group", cap)
-    return ok(pid, title, cap, type="clusterscan", series=series,
+    return ok(pid, title, cap, type="clusterscan", series=series, thresholds=thresholds, start={"threshold": 2, "linkage": "single"},
               table=table_of(["Segment", "Linkage", "Threshold (differences)", "Groups of 2 or more", "Largest group", "Singletons"], tab),
               note="Single linkage joins genomes through intermediates, so it answers 'could these be connected'; complete linkage needs every pair inside a group "
                    "to be within the threshold, so it answers 'are these all alike'. If the number of groups moves sharply with the threshold, no single threshold "
