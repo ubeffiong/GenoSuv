@@ -1,7 +1,7 @@
 /* Pack 'amr': layout for the antiviral target-site panels. Every number comes from the builder; this file only places them. */
 GS.pack({id:'amr',title:'Antiviral target-site variation',tabs:[
  {id:'screen',panels:[{id:'amr_track',wide:12},{id:'amr_funnel',wide:6},{id:'amr_markers',wide:6},{id:'amr_targets',wide:12}]},
- {id:'variation',panels:[{id:'amr_grid',wide:12},{id:'amr_regions',wide:7},{id:'amr_minor',wide:5}]},
+ {id:'variation',panels:[{id:'amr_grid',wide:12},{id:'amr_novel',wide:12},{id:'amr_regions',wide:7},{id:'amr_minor',wide:5}]},
  {id:'context',panels:[{id:'amr_catalogue',wide:12},{id:'amr_treatment',wide:6},{id:'amr_bacterial',wide:6},{id:'amr_limits',wide:12}]}
 ]});
 
@@ -254,5 +254,132 @@ GS.renderer('amr_grid',(el,d,c)=>{
   }
   GS.on('amr_marker',v=>{if(v!==st.pinned){st.pinned=v;draw();}});
   draw();
+});
+})();
+
+/* Panel 4: what varies across the target regions, including substitutions nobody listed.
+   The entropy landscape and the readable band share one residue axis; clicking a residue opens what was
+   actually seen there, drawn as a logo whose letter heights are the information at that site. A residue
+   nobody could read is drawn as unread, never as agreement with the reference. */
+(function(){
+const D=GS.draw,H=D.H,S=D.S,fmt=D.fmt,hover=D.hover,esc=D.esc,linear=D.linear;
+GS.renderer('amr_novel',(el,d,c)=>{
+  const charts=d.charts||[];
+  if(!charts.length)return H('div',{class:'empty'},el,'Nothing to show.');
+  const st={target:charts[0].target_id,site:null,show:'entropy'};
+  const setup=H('details',{class:'setup',open:''},el);H('summary',null,setup,'Setup');
+  const tb=H('table',{class:'setup-t'},setup),tbody=H('tbody',null,tb);
+  const box=H('div',null,el);const detail=H('div',null,el);
+  function seg(name,opts,get,set){const tr=H('tr',null,tbody);H('th',{scope:'row'},tr,name);const td=H('td',null,tr);
+    const g=H('div',{class:'tools seg-in',role:'group','aria-label':name},td);
+    opts.forEach(([v,l])=>{const b=H('button',{class:'btn',type:'button','aria-pressed':String(get()===v)},g,l);
+      b.onclick=()=>{set(v);[...g.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();};});}
+  if(charts.length>1)seg('Target',charts.map(ch=>[ch.target_id,ch.target_id]),()=>st.target,v=>{st.target=v;st.site=null;});
+  seg('Show',[['entropy','How varied each residue is'],['conservation','How often the reference residue is seen']],()=>st.show,v=>{st.show=v;});
+
+  function current(){return charts.find(ch=>ch.target_id===st.target)||charts[0];}
+
+  function drawLogo(host,site,ch){
+    /* letter heights are the information at the site: how much the residues seen there depart from no
+       preference at all. A residue carried by fewer than k genomes was pooled in Python and shows as 'other'. */
+    const parts=(site.composition||[]).filter(p=>p.n>0);
+    const total=parts.reduce((a,p)=>a+p.n,0);
+    if(!total)return H('div',{class:'empty'},host,'Nothing was readable at this residue.');
+    const H2=-parts.reduce((a,p)=>{const q=p.n/total;return a+q*Math.log2(q);},0);
+    const info=Math.max(0,Math.log2(20)-H2);
+    const W=280,Ht=190,base=Ht-34,maxH=base-18;
+    const svg=c.svg(host,W,Ht,'residues seen at position '+site.position);
+    svg.style.maxWidth=W+'px';
+    S('line',{x1:50,x2:W-20,y1:base,y2:base,style:'stroke:var(--line)'},svg);
+    S('text',{x:44,y:base+4,'text-anchor':'end',class:'mut'},svg,'0');
+    S('text',{x:44,y:base-maxH+8,'text-anchor':'end',class:'mut'},svg,Math.log2(20).toFixed(1));
+    S('text',{x:8,y:base-maxH/2,'text-anchor':'middle',class:'mut',transform:'rotate(-90 8 '+(base-maxH/2)+')'},svg,'information (bits)');
+    let y=base;
+    parts.slice().sort((a,b)=>a.n-b.n).forEach(p=>{
+      const share=p.n/total,h=maxH*(info/Math.log2(20))*share;
+      if(h<=0.4)return;
+      const g=S('g',null,svg);g.setAttribute('tabindex','0');
+      const t=S('text',{x:(50+W-20)/2,y:y,'text-anchor':'middle',
+        style:'font:700 '+Math.max(8,h*1.32).toFixed(1)+'px var(--sans);fill:'+(p.reference?'var(--muted)':p.pooled?'var(--c-other)':'var(--accent)')
+          +';transform-box:fill-box;transform-origin:center bottom;transform:scaleY('+(h/Math.max(8,h*1.32)*1.32).toFixed(3)+')'},g,p.residue);
+      hover(g,()=>'<b>'+esc(p.residue)+'</b><br>'+p.n+' of '+total+' readable genomes ('+(100*share).toFixed(1)+'%)'
+        +(p.reference?'<br>the reference residue':p.pooled?'<br>residues each carried by fewer than k genomes, pooled':''));
+      y-=h;
+    });
+    H('div',{class:'mut',style:'font-size:11.5px;margin-top:2px'},host,
+      'Letter height is how much this residue is pinned down: a tall single letter means every readable genome agreed. '+site.callable+' genome(s) could read it.');
+  }
+
+  function drawDetail(){
+    detail.innerHTML='';
+    const ch=current();
+    const site=st.site==null?null:ch.sites.find(x=>x.position===st.site);
+    if(!site){H('div',{class:'mut',style:'font-size:11.5px'},detail,'Click a residue above to see what was seen there.');return;}
+    const grid=H('div',{class:'drillgrid'},detail);
+    const left=H('div',{class:'drill-l'},grid),right=H('div',{class:'drill-r'},grid);
+    H('div',{class:'sub-h'},left,'Residue '+site.position+(site.region?' \u00b7 '+site.region:'')
+      +(site.known_marker?' \u00b7 in the marker table':''));
+    drawLogo(left,site,ch);
+    H('div',{class:'sub-h'},right,'What was seen at residue '+site.position);
+    D.table(right,{columns:['Residue','Genomes','Share of readable','Note'],
+      rows:(site.composition||[]).map(p=>[p.residue,p.n,(100*p.n/Math.max(1,site.callable)).toFixed(1)+'%',
+        p.reference?'the reference residue':p.pooled?'pooled: each below k':'differs from the reference'])},{collapsible:false});
+    H('div',{class:'mut',style:'font-size:11.5px;margin-top:4px'},right,
+      site.assessed?('Readable in '+site.callable+' of '+ch.genomes+' genome(s); entropy '+site.entropy.toFixed(2)+' bits.'
+        +(site.known_marker?'':' This residue is not in the marker table, so nobody has asked about it here yet.'))
+      :'Too few genomes could read this residue to describe it; it is drawn as unread rather than as conserved.');
+  }
+
+  function draw(){
+    box.innerHTML='';
+    const ch=current();
+    const sites=ch.sites||[];
+    if(!sites.length)return H('div',{class:'empty'},box,'No residue of this target could be read.');
+    const W=680,lm=46,rm=20,tm=14,bodyH=120,bandH=26,Ht=tm+bodyH+bandH+30;
+    const svg=c.svg(box,W,Ht,'variation across '+ch.target_id);
+    const from=sites[0].position,to=sites[sites.length-1].position;
+    const x=linear(from,to,lm,W-rm);
+    const step=Math.max(1.2,(W-lm-rm)/Math.max(1,sites.length));
+    const maxE=Math.max(0.5,...sites.map(s=>s.entropy));
+    const y=st.show==='entropy'?linear(maxE,0,tm,tm+bodyH):linear(1,0,tm,tm+bodyH);
+    [0,0.5,1].forEach(f=>{const v=st.show==='entropy'?maxE*f:f;
+      S('line',{x1:lm,x2:W-rm,y1:y(v),y2:y(v),class:'grid'},svg);
+      S('text',{x:lm-6,y:y(v)+4,'text-anchor':'end',class:'mut'},svg,st.show==='entropy'?v.toFixed(1):(v*100).toFixed(0)+'%');});
+    sites.forEach(s=>{
+      const px=x(s.position),g=S('g',null,svg);g.setAttribute('tabindex','0');g.style.cursor='pointer';
+      const unread=!s.assessed;
+      const v=st.show==='entropy'?s.entropy:(s.conservation==null?0:s.conservation);
+      if(unread){
+        S('rect',{x:px,y:tm,width:step,height:bodyH,style:'fill:var(--c-none);opacity:.5'},g);
+      }else{
+        S('rect',{x:px,y:y(v),width:step,height:Math.max(0.6,y(0)-y(v)),
+          style:'fill:'+(s.known_marker?'var(--c4)':s.variants?'var(--accent)':'var(--bar)')+';opacity:'+(s.variants?0.95:0.5)},g);
+      }
+      if(st.site===s.position)S('rect',{x:px-0.5,y:tm,width:step+1,height:bodyH,style:'fill:none;stroke:var(--accent);stroke-width:1.5'},g);
+      /* the readable band underneath: this is what stops an unread stretch reading as conserved */
+      S('rect',{x:px,y:tm+bodyH+6,width:step,height:bandH-8,
+        style:'fill:'+(s.readable<0.5?'var(--c4)':'var(--bar)')+';opacity:'+(0.25+0.75*s.readable)},g);
+      g.onclick=()=>{st.site=(st.site===s.position?null:s.position);draw();};
+      g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();g.onclick();}};
+      hover(g,()=>'<b>residue '+s.position+'</b> ('+esc(s.ref_aa)+')'
+        +(s.assessed?('<br>entropy '+s.entropy.toFixed(2)+' bits<br>'+s.variants+' of '+s.callable+' readable genomes differ'
+            +(s.conservation!=null?'<br>reference residue in '+(100*s.conservation).toFixed(0)+'%':''))
+          :'<br>too few genomes could read it to describe it')
+        +'<br>readable in '+Math.round(100*s.readable)+'% of genomes'
+        +(s.region?'<br>region: '+esc(s.region):'')+(s.known_marker?'<br>in the marker table':'')
+        +'<br><i>click to open this residue</i>');
+    });
+    [from,Math.round((from+to)/2),to].forEach(v=>S('text',{x:x(v),y:Ht-14,'text-anchor':'middle',class:'mut'},svg,String(v)));
+    S('text',{x:(lm+W-rm)/2,y:Ht-2,'text-anchor':'middle',class:'mut'},svg,
+      'residue position ('+ch.numbering+' numbering); the band is how many genomes could read each one');
+    D.legend(box,[{color:'var(--bar)',label:'no difference seen'},{color:'var(--accent)',label:'differs in some genomes'},
+      {color:'var(--c4)',label:'in the marker table'},{color:'var(--c-none)',label:'too few genomes to assess'}]);
+    drawDetail();
+  }
+  draw();
+  if(d.regions_table&&d.regions_table.rows&&d.regions_table.rows.length){
+    H('div',{class:'mut',style:'font-size:11.5px;margin:12px 0 2px;font-weight:700'},el,'Each region summarised');
+    D.table(el,d.regions_table,{collapsible:false});
+  }
 });
 })();

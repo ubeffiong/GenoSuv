@@ -1068,3 +1068,16 @@ Panel 3 of the AMR specification: which markers vary where, with the comparison 
 **Selection.** Clicking a marker's name pins it, which the target map and every table in the pack follow, and pinning from the map highlights the row here.
 
 **Found on the way.** The rescaled view divided a rounded share by an unrounded maximum, so a row's largest cell read 99.99 instead of 100; and my own hand-worked Holm example in the test was wrong where the code was right.
+
+## Addendum 42 - novel variation across the target regions (2026-11-17)
+Panel 4 of the AMR specification: what varies inside the screened regions, including the substitutions nobody listed.
+
+**The landscape.** One bar per residue of the screened regions, showing either how varied it is (Shannon entropy over the genomes that could read it) or how often the reference residue was seen, with a band underneath for how many genomes could read each one. A residue read by fewer than ten genomes is drawn as unread rather than given an entropy of zero, and is left out of the ranking and the region summary: the whole point of the band is that an unsequenced stretch must not read as conserved.
+
+**Opening a residue.** Clicking one shows what was actually seen there as a sequence logo, where letter height is the information at that site, beside a table of residues with their counts and shares. A residue carried by fewer than k genomes is pooled as `other` in Python and never named, so a site can show fewer residues than were seen; the panel says so.
+
+**The ranking.** Substitutions inside the regions that are not in the marker table, ranked by how many genomes carry them, with the reference residue, the readable denominator, the site entropy and the region. A listed marker never appears here, which a test asserts. Each region is summarised separately (readable residues, residues that vary, mean entropy, mean readable share) and only once at least ten residues could be read.
+
+**Fixed on the way.** Region membership was being taken from the rows that record a variant, so only variable residues belonged to a region; it now comes from the region table's own bounds, so every residue inside a region belongs to it whether or not anything varied there.
+
+**Language.** A novel substitution is an observation. The panel, its note and its card all say that it is not evidence the change does anything, least of all to a drug.

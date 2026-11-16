@@ -493,3 +493,78 @@ def test_the_grid_names_no_sample(run):
     blob = json.dumps(pack["panels"]["amr_grid"])
     for sid in fx["samples"]:
         assert sid not in blob
+
+
+# ---------------------------------------------------------------- novel variation (panel 4)
+def test_the_planted_novel_substitution_is_ranked_and_marked_as_unlisted(run):
+    _, _, pack = run
+    panel = pack["panels"]["amr_novel"]
+    assert panel["status"] == "ok"
+    cols = panel["table"]["columns"]
+    row = next(r for r in panel["table"]["rows"] if r[cols.index("Position")] == F.NOVEL_POS)
+    assert row[cols.index("Seen instead")] == F.NOVEL_AA
+    assert row[cols.index("Genomes with it")] >= F.N_CARRIERS // 2       # planted in every fifth readable sample
+    assert row[cols.index("In the marker table")] == "no"
+    assert row[cols.index("Region")] == "synthetic core"                  # region membership comes from the region bounds
+
+
+def test_a_listed_marker_never_appears_in_the_novel_ranking(run):
+    _, _, pack = run
+    cols = pack["panels"]["amr_novel"]["table"]["columns"]
+    positions = [r[cols.index("Position")] for r in pack["panels"]["amr_novel"]["table"]["rows"]]
+    assert F.MARKER_POS not in positions
+
+
+def test_a_residue_too_thin_to_assess_is_drawn_as_unread_not_conserved(run):
+    _, _, pack = run
+    chart = pack["panels"]["amr_novel"]["charts"][0]
+    for site in chart["sites"]:
+        if not site["assessed"]:
+            assert site["callable"] < 10
+        assert 0.0 <= site["readable"] <= 1.0
+        if site["conservation"] is not None:
+            assert 0.0 <= site["conservation"] <= 1.0
+    assert any(s["entropy"] > 0 for s in chart["sites"]), "the planted substitutions make some residue vary"
+
+
+def test_a_residue_carried_by_fewer_than_k_genomes_is_pooled_not_named(tmp_path):
+    fx = F.make_amr_run(tmp_path, k=20)
+    R = C.Results(fx["results"], fx["run"])
+    panel = PACK.build(R)["panels"]["amr_novel"]
+    pooled = [p for ch in panel["charts"] for s in ch["sites"] for p in s["composition"] if p.get("pooled")]
+    assert pooled, "with k this high the minority residues must be pooled"
+    for part in pooled:
+        assert part["residue"] == "other"
+    for ch in panel["charts"]:
+        for site in ch["sites"]:
+            for part in site["composition"]:
+                if not part.get("pooled"):
+                    assert part["n"] == 0 or part["n"] >= R.k or part.get("reference")
+
+
+def test_the_site_composition_adds_up_to_what_could_be_read(run):
+    _, _, pack = run
+    for ch in pack["panels"]["amr_novel"]["charts"]:
+        for site in ch["sites"]:
+            total = sum(p["n"] for p in site["composition"])
+            assert total <= site["callable"]
+            if site["composition"]:
+                assert total == site["callable"]                      # nothing readable is silently dropped
+
+
+def test_region_statistics_wait_for_enough_readable_residues(run):
+    _, _, pack = run
+    rows = pack["panels"]["amr_novel"]["regions_table"]["rows"]
+    assert rows
+    for row in rows:
+        if isinstance(row[3], str):
+            assert "too few readable residues" in row[3]
+        else:
+            assert row[3] >= 10 and row[4] <= row[3]
+
+
+def test_the_novel_panel_names_no_sample(run):
+    fx, _, pack = run
+    blob = json.dumps(pack["panels"]["amr_novel"])
+    for sid in fx["samples"]:
+        assert sid not in blob

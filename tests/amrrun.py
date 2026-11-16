@@ -37,6 +37,9 @@ N_AMBIG_SAME = 2
 N_AMBIG_DIFF = 2
 N_DELETION = 2
 N_DECOY = 3
+NOVEL_POS = 140            # a substitution planted away from any marker: the novel-variation ranking must find it
+NOVEL_AA = "W"
+N_NOVEL = 9                # carried by this many samples, so it clears a small-cell limit of 5
 
 AA2CODON = {}
 for _c, _aa in CODON.items():
@@ -147,6 +150,9 @@ def make_samples(protein, seed=3):
             cds = cds[:codon_start] + cds[codon_start + 3:]
         elif kind == "decoy":
             cds = "".join(rng.choice("ACGT") for _ in range(900))
+        if kind in ("reference", "carrier") and i % 5 == 0:
+            novel_start = (NOVEL_POS - 1) * 3                       # planted in every fifth readable sample
+            cds = cds[:novel_start] + AA2CODON[NOVEL_AA] + cds[novel_start + 3:]
         seq = pad_left + cds + pad_right
         if kind == "reverse":
             seq = revcomp(seq)

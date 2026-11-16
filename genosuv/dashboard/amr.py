@@ -404,6 +404,102 @@ def p_regions(S):
                    "A difference from the reference is not a resistance marker: it is a position worth asking about.")
 
 
+def p_novel(S):
+    """Panel 4: what varies inside the target regions, including the substitutions nobody listed.
+
+    Three things on one axis: how varied each residue is (entropy), how much of it could be read, and what the
+    residues actually are at a site worth opening. A residue that could not be read is drawn as unread, never
+    as agreement with the reference, because a stretch nobody sequenced must not read as conserved.
+    """
+    pid, title = "amr_novel", "Variation across the target regions"
+    cap = ("Per residue of the screened regions: how varied it is among the genomes that could read it, and how many could. "
+           "Open a site to see which residues were seen there, including substitutions that are not in the marker table.")
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    track = S.R.tsv("30_amr/amr_track.tsv")
+    if not track:
+        return not_assessed(pid, title, "needs the per-residue track the screen writes (30_amr/amr_track.tsv); re-run the antiviral target-site step",
+                            "step: antiviral target sites (30_amr)", cap)
+    alts: dict = defaultdict(lambda: defaultdict(int))             # (target, position) -> residue -> genomes
+    region_of: dict = {}
+    for r in S.regions:
+        key = (r.get("target_id", ""), int(C.num(r.get("position")) or 0))
+        alt = str(r.get("alt_aa", "")).strip()
+        if alt:
+            alts[key][alt] += int(C.num(r.get("alt_n")) or 0)
+        if r.get("region"):
+            region_of[key] = r["region"]
+    # Region membership comes from the region table's own bounds, so a residue inside a region belongs to it
+    # whether or not anything varied there. Taking it from the variant rows would place only variable sites.
+    bounds = [(r.get("target_id", ""), str(r.get("region_name", "")), int(C.num(r.get("start")) or 0), int(C.num(r.get("end")) or 0))
+              for r in S.status.get("regions", [])]
+    charts, novel_rows, region_rows = [], [], []
+    for tid, target in sorted(S.targets.items()):
+        rows = [r for r in track if r.get("target_id") == tid]
+        if not rows:
+            continue
+        genomes = max([int(C.num(r.get("n_callable")) or 0) for r in rows] or [0])
+        sites, by_region = [], defaultdict(list)
+        for r in rows:
+            pos = int(C.num(r.get("position")) or 0)
+            callable_n = int(C.num(r.get("n_callable")) or 0)
+            variants = int(C.num(r.get("n_variant")) or 0)
+            ref_aa = str(r.get("ref_aa", "")).strip()
+            composition, hidden = [], 0
+            for residue, n in sorted(alts.get((tid, pos), {}).items(), key=lambda kv: -kv[1]):
+                if n < S.k:
+                    hidden += n                                    # a residue carried by fewer than k genomes is pooled, never named
+                    continue
+                composition.append({"residue": residue, "n": n, "reference": False})
+            ref_n = callable_n - variants
+            if ref_n >= S.k or ref_n == 0:
+                composition.insert(0, {"residue": ref_aa, "n": ref_n, "reference": True})
+            elif ref_n:
+                hidden += ref_n
+            if hidden:
+                composition.append({"residue": "other", "n": hidden, "reference": False, "pooled": True})
+            site = {"position": pos, "ref_aa": ref_aa, "callable": callable_n, "variants": variants,
+                    "entropy": C.num(r.get("entropy_bits")) or 0.0,
+                    "readable": round(callable_n / genomes, 4) if genomes else 0.0,
+                    "conservation": round((callable_n - variants) / callable_n, 4) if callable_n else None,
+                    "known_marker": str(r.get("known_marker", "")).strip() in ("1", "True", "true"),
+                    "region": region_of.get((tid, pos)) or next((name for t, name, a, b in bounds if t == tid and a <= pos <= b), ""),
+                    "composition": composition,
+                    "assessed": callable_n >= MIN_GENOMES}
+            sites.append(site)
+            if site["region"]:
+                by_region[site["region"]].append(site)
+            if variants and not site["known_marker"] and site["assessed"]:
+                for part in composition:
+                    if part.get("reference") or part.get("pooled"):
+                        continue
+                    novel_rows.append([tid, pos, ref_aa, part["residue"], callable_n, part["n"],
+                                       round(100 * part["n"] / callable_n, 2), round(site["entropy"], 3), site["region"] or "", "no"])
+        charts.append({"target_id": tid, "gene": target.get("gene", ""), "length": int(C.num(target.get("length")) or 0),
+                       "numbering": target.get("numbering", "reference"), "genomes": genomes, "sites": sites})
+        for name, group in sorted(by_region.items()):
+            assessed = [x for x in group if x["assessed"]]
+            if len(assessed) < MIN_GENOMES:
+                region_rows.append([tid, name, len(group), "too few readable residues to summarise", "", "", ""])
+                continue
+            variable = sum(1 for x in assessed if x["variants"])
+            mean_entropy = sum(x["entropy"] for x in assessed) / len(assessed)
+            region_rows.append([tid, name, len(group), len(assessed), variable,
+                                round(mean_entropy, 3),
+                                round(100 * sum(x["readable"] for x in assessed) / len(assessed), 1)])
+    if not charts:
+        return insufficient(pid, title, 0, 1, "no target has a readable residue to describe", cap)
+    novel_rows.sort(key=lambda r: -r[5])
+    return ok(pid, title, cap, type="amr_novel", charts=charts,
+              table=table_of(["Target", "Position", "Reference", "Seen instead", "Readable genomes", "Genomes with it", "Share %", "Entropy (bits)", "Region", "In the marker table"], novel_rows),
+              regions_table=table_of(["Target", "Region", "Residues", "Readable residues", "Residues that vary", "Mean entropy (bits)", "Mean readable %"], region_rows),
+              note=(f"A residue carried by fewer than k={S.k} genomes is pooled as 'other' and never named, so a site can show fewer residues than were seen. "
+                    f"A site with fewer than {MIN_GENOMES} readable genomes is drawn as unread rather than as conserved, and is left out of the ranking and the "
+                    "region summary. Entropy depends on how many genomes could be read: it falls when fewer can. A substitution listed here is an observation, "
+                    "not evidence that it changes what a drug does."))
+
+
 def p_minor(S):
     pid, title = "amr_minor", "Minority variants at the marker sites"
     cap = "Readings where a marker site carried a second allele within the host, and how many samples had the depth to look at all."
@@ -548,6 +644,7 @@ def build(R, **opts) -> dict:
                            ("amr_grid", "Each marker against each group", p_grid),
                            ("amr_targets", "Targets, regions and the tables they came from", p_targets),
                            ("amr_regions", "Variation inside the target regions", p_regions),
+                           ("amr_novel", "Variation across the target regions", p_novel),
                            ("amr_minor", "Minority variants at the marker sites", p_minor),
                            ("amr_treatment", "Is the variation treatment-emergent?", p_treatment),
                            ("amr_bacterial", "Could co-detected bacteria be screened for resistance genes?", p_bacterial),
@@ -566,7 +663,7 @@ def build(R, **opts) -> dict:
          "question": "Where do these genomes differ from the reference inside the drug-target regions, including sites not in the marker table?",
          "informs": "Points to residues worth a laboratory question; it does not answer one.",
          "limit": "A difference from the reference is variation, not resistance, and small cells are withheld.",
-         "kpis": [], "panels": ["amr_grid", "amr_regions", "amr_minor"]},
+         "kpis": [], "panels": ["amr_grid", "amr_novel", "amr_regions", "amr_minor"]},
         {"id": "context", "title": "3 · Context and limits",
          "question": "What would it take to say more: treatment history, a bacterial assay, or a laboratory phenotype?",
          "informs": "Names the data that would turn a blocked question into an answerable one.",
