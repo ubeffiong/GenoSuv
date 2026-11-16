@@ -118,9 +118,9 @@ def marker_state(orf: dict, ref_protein: str, position: int, alt: list | None = 
     Returns {'state', 'residue', 'codon', 'reason', 'note'}; `state` is 'uncallable' or one of CALLED."""
     alt = [a.upper() for a in (alt or [])]
     if orf.get("state") != "found":
-        return {"state": "uncallable", "residue": "", "codon": "", "reason": "gene_" + str(orf.get("state", "not_found")), "note": ""}
+        return {"state": "uncallable", "residue": "", "codon": "", "reason": "gene_" + str(orf.get("state", "not_found")), "note": "", "index": None}
     if position < 1 or position > len(ref_protein):
-        return {"state": "uncallable", "residue": "", "codon": "", "reason": "position_out_of_range", "note": ""}
+        return {"state": "uncallable", "residue": "", "codon": "", "reason": "position_out_of_range", "note": "", "index": None}
     ref_aa = ref_protein[position - 1].upper()
     index = _ref_index_map(orf.get("aln_ref", ""), orf.get("aln_query", "")).get(position)
     protein, cds = orf.get("protein", ""), orf.get("cds", "")
@@ -128,8 +128,8 @@ def marker_state(orf: dict, ref_protein: str, position: int, alt: list | None = 
         first, last = _covered_span(orf.get("aln_ref", ""), orf.get("aln_query", ""))
         if first is None or position < first or position > last:
             # The gene stops before this residue (truncated assembly, internal stop): the residue was not read at all.
-            return {"state": "uncallable", "residue": "", "codon": "", "reason": "not_covered", "note": ""}
-        return {"state": "deletion", "residue": "-", "codon": "", "reason": "", "note": "class=indel"}
+            return {"state": "uncallable", "residue": "", "codon": "", "reason": "not_covered", "note": "", "index": None}
+        return {"state": "deletion", "residue": "-", "codon": "", "reason": "", "note": "class=indel", "index": None}
     if index >= len(protein):
         return {"state": "uncallable", "residue": "", "codon": "", "reason": "position_out_of_range", "note": ""}
     codon = cds[index * 3:index * 3 + 3].upper() if cds else ""
@@ -139,18 +139,18 @@ def marker_state(orf: dict, ref_protein: str, position: int, alt: list | None = 
         if len(options) != 1:
             # N means the consensus masked the base (no depth); another ambiguity code means two alleles were seen.
             reason = "masked_codon" if "N" in codon else "ambiguous_codon"
-            return {"state": "uncallable", "residue": "", "codon": codon, "reason": reason, "note": ""}
+            return {"state": "uncallable", "residue": "", "codon": codon, "reason": reason, "note": "", "index": index}
         aa = options.pop()
         note = "ambiguity_resolved"
     else:
         aa = protein[index].upper()
     if aa == "*":
-        return {"state": "variant", "residue": "*", "codon": codon, "reason": "", "note": (note + " class=stop").strip()}
+        return {"state": "variant", "residue": "*", "codon": codon, "reason": "", "note": (note + " class=stop").strip(), "index": index}
     if aa == ref_aa:
-        return {"state": "reference", "residue": aa, "codon": codon, "reason": "", "note": note}
+        return {"state": "reference", "residue": aa, "codon": codon, "reason": "", "note": note, "index": index}
     if alt:
-        return {"state": "marker_alt" if aa in alt else "other_variant", "residue": aa, "codon": codon, "reason": "", "note": note}
-    return {"state": "variant", "residue": aa, "codon": codon, "reason": "", "note": note}
+        return {"state": "marker_alt" if aa in alt else "other_variant", "residue": aa, "codon": codon, "reason": "", "note": note, "index": index}
+    return {"state": "variant", "residue": aa, "codon": codon, "reason": "", "note": note, "index": index}
 
 
 def is_callable(state: str) -> bool:
@@ -216,7 +216,7 @@ def screen(samples: dict, targets: list, markers: list, ref_proteins: dict, regi
                 sites.append({"sample": sample, "target_id": tid, "marker_id": m["marker_id"], "position": m["position"],
                               "ref_aa": ref[position - 1] if 1 <= position <= len(ref) else "", "sample_aa": st["residue"],
                               "codon": st["codon"], "state": st["state"], "reason": st["reason"],
-                              "aln_identity": orf.get("identity"), "note": st["note"]})
+                              "aln_identity": orf.get("identity"), "note": st["note"], "codon_index": st.get("index")})
             if orf.get("state") == "found":
                 windows = [(r["start"] + offset, r["end"] + offset) for r in regions if r["target_id"] == tid] or [(1, len(ref))]
                 index = _ref_index_map(orf.get("aln_ref", ""), orf.get("aln_query", ""))
@@ -257,16 +257,29 @@ def screen(samples: dict, targets: list, markers: list, ref_proteins: dict, regi
     return {"sites": sites, "funnel": funnel, "regions": region_rows, "status": status}
 
 
-def minority_at_markers(isnv_rows: list, sites: list, orfs: dict, min_depth: int = 100, min_af: float = 0.03) -> list:
+def minority_at_markers(isnv_rows: list, sites: list, orfs: dict, min_depth: int = 100, min_af: float = 0.03) -> tuple:
     """Minority variants that fall inside a marker codon.
 
-    `isnv_rows`  rows from the within-host variant table: sample, pos (1-based on the sequence the caller used), ref, alt, depth, alt_freq, status
+    `isnv_rows`  rows from the within-host variant table: sample, pos, ref, alt, depth, alt_freq, status
     `orfs`       {(sample, target_id): orf dict from extract_orf}, used to map a genome position to a codon
-    A site below `min_depth` is "not assessable", which is not the same as "no minority variant": that
-    distinction is carried in the returned rows and repeated on the panel.
+
+    **Coordinate frame.** The variant caller reports positions on the reference the reads were mapped to, and
+    the consensus this screen reads is built on that same reference, so the two share coordinates. An indel
+    shifts them, which is why the count of rows that fell inside no target gene is returned alongside the
+    results: if that count is high the frames do not match and the panel says so rather than quietly showing
+    nothing.
+
+    A site below `min_depth` is "not assessable", which is not the same as "no minority variant"; both are
+    carried in the returned rows.
+
+    Returns (rows, report) where report = {'rows_seen', 'in_target', 'outside_target', 'no_orf'}.
     """
     out = []
+    report = {"rows_seen": 0, "in_target": 0, "outside_target": 0, "no_orf": 0}
     by_marker = {(s["sample"], s["target_id"], s["marker_id"]): s for s in sites}
+    by_sample: dict = {}
+    for key in by_marker:
+        by_sample.setdefault(key[0], []).append(key)
     for row in isnv_rows:
         sample = str(row.get("sample") or row.get("sample_id") or "")
         pos = row.get("pos") or row.get("position")
@@ -274,20 +287,32 @@ def minority_at_markers(isnv_rows: list, sites: list, orfs: dict, min_depth: int
             pos = int(pos)
         except (TypeError, ValueError):
             continue
+        keys = by_sample.get(sample)
+        if not keys:
+            continue
+        report["rows_seen"] += 1
         depth = float(row.get("depth") or 0)
         freq = float(row.get("alt_freq") or 0)
-        for (s_id, tid, mid), site in by_marker.items():
-            if s_id != sample or not is_callable(site["state"]):
+        landed = False
+        for (s_id, tid, mid) in keys:
+            site = by_marker[(s_id, tid, mid)]
+            if not is_callable(site["state"]):
                 continue
             orf = orfs.get((sample, tid)) or {}
             start, end = orf.get("nt_start"), orf.get("nt_end")
-            if not start or not end or not (start <= pos <= end):
+            if not start or not end:
+                report["no_orf"] += 1
                 continue
+            if not (start <= pos <= end):
+                continue
+            landed = True
             offset_in_cds = pos - start
             codon_index = offset_in_cds // 3
             codon = (orf.get("cds") or "")[codon_index * 3:codon_index * 3 + 3]
             if len(codon) != 3:
                 continue
+            if codon_index + 1 != _residue_index(site, orf):
+                continue                                   # this base is not inside this marker's codon
             base_in_codon = offset_in_cds % 3
             minor = codon[:base_in_codon] + str(row.get("alt", ""))[:1].upper() + codon[base_in_codon + 1:]
             major_aa = CODON.get(codon.upper(), "")
@@ -299,7 +324,17 @@ def minority_at_markers(isnv_rows: list, sites: list, orfs: dict, min_depth: int
                         "assessable": int(depth >= min_depth),
                         "passes_gates": int(depth >= min_depth and freq >= min_af and str(row.get("status", "PASS")).upper() == "PASS"),
                         "status": str(row.get("status", "")), "reason": str(row.get("reason", ""))})
-    return out
+        report["in_target" if landed else "outside_target"] += 1
+    return out, report
+
+
+def _residue_index(site, orf) -> int | None:
+    """Which codon of the extracted gene holds this marker's residue (1-based), or None when it was not read."""
+    idx = site.get("codon_index")
+    try:
+        return int(idx) + 1 if idx is not None and str(idx) != "" else None
+    except (TypeError, ValueError):
+        return None
 
 
 def origins(tree_parents: dict, tips: dict) -> dict:

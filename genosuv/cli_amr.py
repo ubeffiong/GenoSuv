@@ -72,7 +72,7 @@ def cmd_amr(a):
         print(f"ERROR: no sequences were read from {a.consensus}")
         return 1
     res = amr.screen(samples, chk["targets"], chk["markers"], ref_proteins, chk["regions"], min_identity=float(a.min_identity))
-    minor = []
+    minor, minor_report = [], {}
     if a.isnv and Path(a.isnv).is_file():
         from . import metadata
         orfs = {}
@@ -81,15 +81,16 @@ def cmd_amr(a):
                 seq = segs.get(t["segment"], "")
                 if seq:
                     orfs[(sample, t["target_id"])] = amr.extract_orf(seq, ref_proteins[t["target_id"]], float(a.min_identity))
-        minor = amr.minority_at_markers(metadata.read_tsv(a.isnv), res["sites"], orfs,
-                                        min_depth=int(a.minor_min_depth), min_af=float(a.minor_min_af))
-    _write_tsv(outdir / "amr_sites.tsv", ["sample", "target_id", "marker_id", "position", "ref_aa", "sample_aa", "codon", "state", "reason", "aln_identity", "note"], res["sites"])
+        minor, minor_report = amr.minority_at_markers(metadata.read_tsv(a.isnv), res["sites"], orfs,
+                                                      min_depth=int(a.minor_min_depth), min_af=float(a.minor_min_af))
+    _write_tsv(outdir / "amr_sites.tsv", ["sample", "target_id", "marker_id", "position", "ref_aa", "sample_aa", "codon", "state", "reason", "aln_identity", "note", "codon_index"], res["sites"])
     _write_tsv(outdir / "amr_callable.tsv", ["target_id", "marker_id", "step", "n", "reason", "count"], res["funnel"])
     _write_tsv(outdir / "amr_regions.tsv", ["target_id", "region", "position", "ref_aa", "n_callable", "alt_aa", "alt_n", "entropy_bits", "known_marker"], res["regions"])
     _write_tsv(outdir / "amr_minor.tsv", ["sample", "target_id", "marker_id", "position", "major_aa", "minor_aa", "alt_freq", "depth", "assessable", "passes_gates", "status", "reason"], minor)
     status = {"version": 1, "inputs": chk["files"], "problems": chk["problems"],
               "depth_check": "consensus_masking_only" if not a.isnv else "isnv_table",
-              "coordinate_frame": "consensus of the sample (the drug-target ORF is located in each genome)",
+              "coordinate_frame": "the consensus of each sample, which is built on the mapping reference, so within-host variant positions share its coordinates; an indel breaks that and shows up as rows landing outside every target gene",
+              "minority_mapping": minor_report,
               "targets": [{"id": t["target_id"], "gene": t["gene"], "segment": t["segment"], "numbering": t["numbering"],
                            "accession": t.get("ref_accession", ""), "length": len(ref_proteins[t["target_id"]]), "source": t["source"]} for t in chk["targets"]],
               "markers": [{"id": m["marker_id"], "target_id": m["target_id"], "position": m["position"], "effect": m["effect"],
@@ -104,6 +105,12 @@ def cmd_amr(a):
     print(f"callable readings: {called} of {len(res['sites'])}; wrote {outdir}")
     for w in res["status"]["warnings"]:
         print("WARNING:", w["message"])
+    if minor_report.get("rows_seen"):
+        outside = minor_report.get("outside_target", 0)
+        print(f"within-host variants: {minor_report['in_target']} of {minor_report['rows_seen']} row(s) fell inside a target gene")
+        if outside and outside > minor_report["in_target"]:
+            print("WARNING: most within-host variant rows fell outside every target gene. The variant table and the consensus may not share coordinates; "
+                  "the minority-variant panel will say so rather than show an empty result.")
     return 0
 
 

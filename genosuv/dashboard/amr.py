@@ -240,7 +240,14 @@ def p_minor(S):
             continue
         lo, hi = _wilson(n, total)
         rows.append([mid, n, total, round(100 * n / total, 2), f"{100 * lo:.1f} to {100 * hi:.1f}"])
-    note = (f"{len(assessable)} of {len(S.minor)} readings had enough depth to assess. A site below the depth gate is not assessable, which is not the same as "
+    mapping = (S.status.get("minority_mapping") or {})
+    outside = int(C.num(mapping.get("outside_target")) or 0)
+    seen = int(C.num(mapping.get("rows_seen")) or 0)
+    frame = ""
+    if seen and outside > seen / 2:
+        frame = (f"Most within-host variant rows ({outside} of {seen}) fell outside every target gene, so the variant table and the consensus may not share "
+                 "coordinates. Read this panel as unverified until that is checked. ")
+    note = (frame + f"{len(assessable)} of {len(S.minor)} readings had enough depth to assess. A site below the depth gate is not assessable, which is not the same as "
             "no minority variant. Consensus callers rarely report alleles in the lowest few percent, and capture or amplification can distort within-host frequencies, "
             "so absence here is not evidence of absence.")
     if not rows:
@@ -251,34 +258,56 @@ def p_minor(S):
 def p_treatment(S):
     pid, title = "amr_treatment", "Is the variation treatment-emergent?"
     cap = "Whether this run can say anything about variation appearing under treatment."
-    fields = ("ribavirin_exposure", "treatment_start_date", "sample_timepoint", "drug", "dose_days")
-    present = [f for f in fields if any(not C.blank(r.get(f)) for r in S.R.table)]
-    if len(present) < 3:
-        need = ", ".join(f for f in fields if f not in present)
-        return not_assessed(pid, title, f"needs treatment exposure and sample timing in the sample table: {need}", "sample metadata", cap)
-    paired = sum(1 for r in S.R.table if not C.blank(r.get("sample_timepoint")))
+    # The names the metadata reader produces (genosuv/metadata.py), with the specification's names as aliases.
+    fields = {"exposure to the drug": ("ribavirin", "treatment", "ribavirin_exposure", "drug"),
+              "when treatment started": ("treatment_start_date", "treatment_start", "dose_days"),
+              "when the sample was taken relative to treatment": ("timepoint", "sample_timepoint", "pre_treatment_sample")}
+    present, missing = {}, []
+    for label, names in fields.items():
+        got = next((n for n in names if any(not C.blank(r.get(n)) for r in S.R.table)), None)
+        if got:
+            present[label] = got
+        else:
+            missing.append(f"{label} (any of: {', '.join(names)})")
+    if len(present) < 2:
+        return not_assessed(pid, title, "needs treatment exposure and sample timing in the sample table: " + "; ".join(missing), "sample metadata", cap)
+    timing = present.get("when the sample was taken relative to treatment")
+    paired = sum(1 for r in S.R.table if timing and not C.blank(r.get(timing)))
+    have = ", ".join(f"{label} ({col})" for label, col in present.items())
     return insufficient(pid, title, paired, max(2 * S.k, 10),
-                        "treatment fields are present, but a before-and-after comparison needs paired samples from the same patients; this run does not have enough", cap)
+                        f"this run records {have}" + (f", but still needs {'; '.join(missing)}" if missing else "") +
+                        "; a before-and-after comparison needs paired samples from the same patients, and this run does not have enough", cap)
 
 
 def p_bacterial(S):
     pid, title = "amr_bacterial", "Could co-detected bacteria be screened for resistance genes?"
     cap = "A feasibility question only: whether this run holds enough bacterial reads to call resistance genes at all. No gene calls are made."
-    rows = S.R.tsv("13_negatives/organism_summary.tsv") or S.R.tsv("13_negatives/kraken_summary.tsv")
+    rows = S.R.tsv("03_taxonomy/pathogen_calls.tsv")
     if not rows:
-        return not_assessed(pid, title, "needs the other-organism screen, which needs a Kraken2 database (setting: kraken_db)", "setting: kraken_db", cap)
-    out = []
-    for r in rows[:40]:
-        name = str(r.get("organism") or r.get("name") or "").strip()
-        reads = C.num(r.get("reads") or r.get("read_count"))
+        return not_assessed(pid, title, "needs the other-organism screen (03_taxonomy/pathogen_calls.tsv), which needs a Kraken2 database (setting: kraken_db)",
+                            "setting: kraken_db", cap)
+    need = int(C.num(S.R.params.get("amr_bacterial_min_reads")) or 1_000_000)
+    by_org: dict = {}
+    for r in rows:
+        name = str(r.get("organism") or r.get("name") or r.get("taxon") or "").strip()
+        reads = C.num(r.get("reads") or r.get("read_count") or r.get("n_reads"))
         if not name or reads is None:
             continue
-        out.append([name, int(reads), "no" if reads < 1e6 else "possibly, with a targeted assay"])
+        got = by_org.setdefault(name, {"reads": 0.0, "samples": 0})
+        got["reads"] += float(reads)
+        got["samples"] += 1
+    out = []
+    for name, got in sorted(by_org.items(), key=lambda kv: -kv[1]["reads"])[:40]:
+        if got["samples"] < S.k:
+            continue                                               # how many samples carry an organism is a count of people
+        out.append([name, int(got["reads"]), got["samples"], "no" if got["reads"] < need else "possibly, with a targeted assay"])
     if not out:
-        return insufficient(pid, title, 0, 1, "the organism screen holds no read counts to judge feasibility", cap)
-    return ok(pid, title, cap, type="table", table=table_of(["Organism detected", "Reads", "Enough for gene calling?"], out),
-              note="These libraries are made with probe capture for the target pathogen, so bacterial reads are incidental. Resistance-gene calling needs a dedicated assay; "
-                   "nothing here identifies a resistance gene, and no treatment statement follows from this panel.")
+        return insufficient(pid, title, len(by_org), S.k, f"no organism is detected in at least k={S.k} samples with a read count to judge feasibility", cap)
+    return ok(pid, title, cap, type="bars", rows=[{"label": r[0], "mean": r[1], "se": None, "n": r[2]} for r in out], unit="reads", ref=need,
+              table=table_of(["Organism detected", "Reads", "Samples", "Enough for gene calling?"], out),
+              note=f"The line is the read count a targeted assay would need ({need:,} reads, setting amr_bacterial_min_reads). These libraries are made with probe capture for the "
+                   f"target pathogen, so bacterial reads are incidental, and an organism found in fewer than k={S.k} samples is not listed. Nothing here identifies a resistance "
+                   "gene, and no treatment statement follows from this panel.")
 
 
 def p_limits(S):

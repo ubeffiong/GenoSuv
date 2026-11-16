@@ -184,7 +184,7 @@ STEPS: list[dict] = [
          needs=["A reference protein: your own, or the one in the pathogen profile", "Optional: curated epitope table"],
          makes=["10_gpc: mutations, glycosylation, selection tables and structure scripts"]),
     dict(id="amr", phase="modules", title="Antiviral drug-target sites", optional=True, applies=GENOMES, modes=RUNS, widget=None,
-         params=["resistance_targets", "resistance_markers", "resistance_regions", "resistance_phenotypes", "resistance_use_isnv", "amr_min_identity", "amr_minor_min_depth", "amr_minor_min_af"],
+         params=["resistance_targets", "resistance_markers", "resistance_regions", "resistance_phenotypes", "resistance_use_isnv", "amr_min_identity", "amr_minor_min_depth", "amr_minor_min_af", "amr_bacterial_min_reads"],
          gate=dict(param="resistance_markers", kind="path", also=["resistance_targets"]),
          short="Variation at the drug-target residues you supply",
          does="Reads the drug-target and marker tables you supply (every row with its source: GenoSuv ships no resistance catalogue), locates each target gene in "

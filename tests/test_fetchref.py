@@ -142,3 +142,68 @@ def test_the_api_and_page_offer_both(tmp_path):
         srv.shutdown()
     html = (Path(web.__file__).parent / "data" / "wizard.html").read_text(encoding="utf-8")
     assert "data-nfetch" in html and "refPanel" in html and "/api/fetchref" in html
+
+
+# ---------------------------------------------------------------- antiviral drug-target proteins
+L_CDS = (">lcl|NC_004297.1_prot_NP_694871.1_1 [protein=RNA-dependent RNA polymerase L] [protein_id=NP_694871.1] [gbkey=CDS]\n"
+         "MEELLSELREFTRSFAKQAKDLGVDPNQLNRLLQSAIDTGVKVTEWSPEAIREFLSDHGISEQ\n"
+         ">lcl|NC_004297.1_prot_NP_694872.1_2 [protein=zinc-binding protein Z] [protein_id=NP_694872.1] [gbkey=CDS]\n"
+         "MGNKQAKAPESKDSPRASLIPDATHLGPQFCKSCWFENKGLVECNNHYLCLNCLTLLLSVSNRCPICKMPLPTKLAI\n")
+
+
+def _targets(rows):
+    """Target rows as amr_inputs.read_targets returns them."""
+    out = []
+    for r in rows:
+        base = {"target_id": "T", "gene": "polymerase", "segment": "L", "ref_accession": "", "ref_protein_file": "",
+                "numbering": "reference", "offset": 0, "source": "a fixture, not a real target", "line": 2}
+        base.update(r)
+        out.append(base)
+    return out
+
+
+def test_a_target_protein_is_read_from_the_segment_record_and_its_accession_recorded(tmp_path):
+    r = fetchref.target_proteins(PROF, _targets([{"target_id": "L-pol", "gene": "polymerase", "segment": "L"}]), tmp_path,
+                                 get=fake({"fasta_cds_aa": L_CDS}))
+    got = r["proteins"]["L-pol"]
+    assert got["accession"] == "NP_694871.1" and got["length"] == 63
+    assert "NC_004297.1" in got["source"] and not r["problems"]
+    written = (tmp_path / "amr_target_proteins.faa").read_text(encoding="utf-8")
+    assert written.startswith(">L-pol NP_694871.1") and "NC_004297.1" in written
+
+
+def test_a_gene_matching_two_proteins_picks_neither_and_says_which(tmp_path):
+    two = L_CDS.replace("zinc-binding protein Z", "polymerase cofactor Z")
+    r = fetchref.target_proteins(PROF, _targets([{"target_id": "L-pol", "gene": "polymerase"}]), tmp_path, get=fake({"fasta_cds_aa": two}))
+    assert r["proteins"] == {}
+    problem = r["problems"][0]
+    assert problem["code"] == "ambiguous_product"
+    assert "NP_694871.1" in problem["message"] and "NP_694872.1" in problem["message"]
+    assert "nothing was chosen for you" in problem["message"]
+
+
+def test_a_gene_that_matches_nothing_lists_what_the_record_holds(tmp_path):
+    r = fetchref.target_proteins(PROF, _targets([{"target_id": "X", "gene": "neuraminidase"}]), tmp_path, get=fake({"fasta_cds_aa": L_CDS}))
+    assert r["proteins"] == {} and r["problems"][0]["code"] == "no_match"
+    assert "zinc-binding protein Z" in r["problems"][0]["message"]
+
+
+def test_a_protein_accession_is_fetched_directly(tmp_path):
+    seen = []
+    r = fetchref.target_proteins(PROF, _targets([{"target_id": "L-pol", "ref_accession": "NP_694871.1"}]), tmp_path,
+                                 get=fake({"db=protein": lambda u: seen.append(u) or ">NP_694871.1 polymerase\nMEELLSELREFTRSFAKQAKDLGVDPNQLNRLLQSAIDTGVKVTEWSPEAIREFLSDHGISEQ\n"}))
+    assert r["proteins"]["L-pol"]["accession"] == "NP_694871.1" and r["proteins"]["L-pol"]["how"] == "accession"
+    assert seen and urllib.parse.quote("NP_694871.1") in seen[0]
+
+
+def test_a_local_protein_file_is_used_as_it_is(tmp_path):
+    faa = tmp_path / "mine.faa"
+    faa.write_text(">my_protein [protein_id=LOCAL1]\nMEELLSELREFTRSFAKQAKDLGVDPNQLNRLLQSAIDTGVKVTEWSPEAIREFLSDHGISEQ\n", encoding="utf-8")
+    r = fetchref.target_proteins(PROF, _targets([{"target_id": "L-pol", "ref_protein_file": str(faa)}]), tmp_path, get=fake({}))
+    assert r["proteins"]["L-pol"]["how"] == "file" and r["proteins"]["L-pol"]["length"] == 63
+
+
+def test_a_target_with_no_record_to_read_says_so(tmp_path):
+    r = fetchref.target_proteins(PROF, _targets([{"target_id": "X", "segment": "ZZ"}]), tmp_path, get=fake({}))
+    assert r["proteins"] == {} and r["problems"][0]["code"] == "no_record"
+    assert r["path"] == ""

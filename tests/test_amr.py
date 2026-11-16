@@ -231,15 +231,24 @@ def test_minority_variants_are_mapped_to_the_marker_residue_and_gated(screened):
     fx, chk, samples, truth, res = screened
     carrier = next(s for s, k in truth.items() if k == "reference")
     orf = amr.extract_orf(samples[carrier][F.SEGMENT], fx["protein"])
-    codon_start = orf["nt_start"] + (F.MARKER_POS - 1) * 3
+    marker_site = next(s for s in res["sites"] if s["sample"] == carrier and s["marker_id"] == F.MARKER_ID)
+    # The extracted gene can start partway into the reference, so the marker's codon is found through the
+    # index the screen recorded, not by assuming reference and gene positions line up.
+    codon_start = orf["nt_start"] + int(marker_site["codon_index"]) * 3
     rows = [{"sample": carrier, "pos": codon_start, "ref": "G", "alt": "A", "depth": 500, "alt_freq": 0.12, "status": "PASS"},
             {"sample": carrier, "pos": codon_start, "ref": "G", "alt": "A", "depth": 20, "alt_freq": 0.12, "status": "PASS"}]
     sites = [s for s in res["sites"] if s["sample"] == carrier and s["marker_id"] == F.MARKER_ID]
-    out = amr.minority_at_markers(rows, sites, {(carrier, F.TARGET_ID): orf})
+    out, report = amr.minority_at_markers(rows, sites, {(carrier, F.TARGET_ID): orf})
     assert len(out) == 2
+    assert report["rows_seen"] == 2 and report["in_target"] == 2 and report["outside_target"] == 0
     assert out[0]["assessable"] == 1 and out[0]["passes_gates"] == 1
     assert out[1]["assessable"] == 0 and out[1]["passes_gates"] == 0   # too shallow to look, which is not "nothing there"
     assert out[0]["major_aa"] and out[0]["minor_aa"]
+    # A row far outside the gene is counted as unmapped rather than silently dropped: that count is how a
+    # mismatch between the variant table's coordinates and the consensus becomes visible.
+    far = [{"sample": carrier, "pos": 10 ** 7, "ref": "G", "alt": "A", "depth": 500, "alt_freq": 0.2, "status": "PASS"}]
+    _, report2 = amr.minority_at_markers(far, sites, {(carrier, F.TARGET_ID): orf})
+    assert report2["rows_seen"] == 1 and report2["outside_target"] == 1 and report2["in_target"] == 0
 
 
 # ---------------------------------------------------------------- the step and the dashboard pack (W6, W7)

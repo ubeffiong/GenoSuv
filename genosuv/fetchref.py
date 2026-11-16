@@ -148,3 +148,83 @@ def related_genomes(organisms, dest_dir, per_organism: int = 4, get=fetchacc._ge
     path = d / name
     path.write_text("".join(out), encoding="utf-8")
     return {"path": str(path), "records": records, "missing": missing}
+
+
+def target_proteins(prof, targets: list, dest_dir, get=fetchacc._get) -> dict:
+    """Reference proteins for the antiviral drug targets a user listed, one FASTA, with the accession recorded per target.
+
+    `targets` are rows from `amr_inputs.read_targets`. For each one, in order:
+      * `ref_protein_file`, when it names a readable FASTA, is used as it is;
+      * `ref_accession`, when it is a protein accession, is fetched;
+      * otherwise the segment's RefSeq record is read and the protein whose product name matches the target's
+        `gene` is taken.
+
+    When several proteins of a record match the gene equally well, none is chosen: the candidates are reported
+    so a person can pick. Guessing here would put a result under the wrong protein, and every position in the
+    screen would then be wrong without looking wrong.
+
+    Returns {path, proteins: {target_id: {sequence, accession, length, source, how}}, problems: [...]}.
+    """
+    accs = ((prof.data.get("reference") or {}).get("accessions") or {}) if hasattr(prof, "data") else {}
+    out, problems = {}, []
+    for t in targets:
+        tid, gene, seg = t.get("target_id", ""), str(t.get("gene", "")), str(t.get("segment", ""))
+        local = str(t.get("ref_protein_file", "") or "").strip()
+        if local:
+            p = Path(local)
+            if not p.is_file():
+                problems.append({"target_id": tid, "code": "file_missing", "message": f"{tid}: the protein file was not found: {local}"})
+                continue
+            recs = _fasta_records(p.read_text(encoding="utf-8", errors="replace"))
+            if not recs or not recs[0][1]:
+                problems.append({"target_id": tid, "code": "file_empty", "message": f"{tid}: the protein file holds no sequence"})
+                continue
+            head, seq = recs[0]
+            out[tid] = {"sequence": seq.upper().rstrip("*"), "accession": _tag(head, "protein_id") or "", "source": f"local file {p.name}", "how": "file"}
+            continue
+        acc = str(t.get("ref_accession", "") or "").strip()
+        if acc and RX_PROTEIN.match(acc):
+            txt = get(EUTILS + "efetch.fcgi?db=protein&rettype=fasta&retmode=text&id=" + urllib.parse.quote(acc))
+            recs = _fasta_records(txt)
+            if not recs or not recs[0][1]:
+                problems.append({"target_id": tid, "code": "not_found", "message": f"{tid}: NCBI returned no protein sequence for {acc}"})
+                continue
+            out[tid] = {"sequence": recs[0][1].upper().rstrip("*"), "accession": acc, "source": f"NCBI Protein {acc}", "how": "accession"}
+            continue
+        record = acc or accs.get(seg) or ""
+        if not record:
+            problems.append({"target_id": tid, "code": "no_record",
+                             "message": f"{tid}: no protein accession, no local file, and the pathogen profile has no reference record for segment '{seg}'"})
+            continue
+        txt = get(EUTILS + "efetch.fcgi?db=nuccore&rettype=fasta_cds_aa&retmode=text&id=" + urllib.parse.quote(record))
+        recs = _fasta_records(txt)
+        words = {w for w in re.split(r"\W+", gene.lower()) if len(w) > 2}
+        hits = []
+        for h, s in recs:
+            name = f"{_tag(h, 'protein')} {_tag(h, 'gene')}".lower()
+            if words and any(w in name for w in words):
+                hits.append((h, s))
+        if not hits:
+            names = ", ".join(sorted({_tag(h, "protein") or "(unnamed)" for h, _ in recs})) or "none"
+            problems.append({"target_id": tid, "code": "no_match",
+                             "message": f"{tid}: no protein of {record} matches the gene '{gene}' (the record holds: {names}). Give a protein accession or a file."})
+            continue
+        if len(hits) > 1:
+            names = ", ".join(sorted({(_tag(h, "protein_id") or "?") + " (" + (_tag(h, "protein") or "unnamed") + ")" for h, _ in hits}))
+            problems.append({"target_id": tid, "code": "ambiguous_product",
+                             "message": f"{tid}: '{gene}' matches more than one protein of {record}: {names}. Put one of those accessions in ref_accession; nothing was chosen for you."})
+            continue
+        head, seq = hits[0]
+        out[tid] = {"sequence": seq.upper().rstrip("*"), "accession": _tag(head, "protein_id") or record,
+                    "source": f"NCBI Nucleotide {record}, protein {_tag(head, 'protein_id') or '?'}", "how": "record"}
+    for tid, rec in out.items():
+        rec["length"] = len(rec["sequence"])
+        if rec["length"] < 30 or not re.fullmatch(r"[A-Z*]+", rec["sequence"]):
+            problems.append({"target_id": tid, "code": "not_a_protein", "message": f"{tid}: that is not a usable protein sequence"})
+    out = {k: v for k, v in out.items() if v.get("length", 0) >= 30}
+    d = Path(dest_dir)
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / "amr_target_proteins.faa"
+    if out:
+        path.write_text("".join(f">{tid} {rec['accession']} ({rec['source']})\n{_wrap(rec['sequence'])}\n" for tid, rec in sorted(out.items())), encoding="utf-8")
+    return {"path": str(path) if out else "", "proteins": out, "problems": problems}
