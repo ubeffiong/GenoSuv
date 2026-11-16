@@ -19,7 +19,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
-from .. import posmap
+from .. import genomes, posmap
 from . import common as C
 from .common import insufficient, not_assessed, ok, table_of
 
@@ -75,12 +75,15 @@ class _S:
         self._tracks = None
 
     def _load(self):
-        """Fall back to reading the genomes directly when the position-map step has not run."""
+        """Read the alignments once: the sequences the comparisons need, and the evidence track per genome.
+
+        The position-map step writes the same tracks to the run folder, and this pack used to stop here when
+        it found them, which left the relatedness panels with nothing to compare. The step's own aggregates
+        are the source for the coverage counts; the sequences still have to be read to compare genomes.
+        """
         if self._tracks is not None:
             return
         self._seqs, self._tracks = {}, {}
-        if self.summary:
-            return
         from ..seqio import read_fasta
         refs = {}
         for path in self.R.glob("07_phylo/*.aln.fasta"):
@@ -89,11 +92,13 @@ class _S:
             if len(seqs) < 2:
                 continue
             names = list(seqs)
-            refs[seg] = seqs[names[0]]
+            ref_name = next((n for n in names if genomes.is_reference_id(n)), names[0])
+            refs[seg] = seqs[ref_name]
             per = {}
             for name, seq in seqs.items():
-                sample = name.split("|")[0]
-                per[sample] = seq
+                if name == ref_name:
+                    continue                                       # the reference is the frame, not a genome being compared
+                per[name.split("|")[0]] = seq
             self._seqs[seg] = per
             self._tracks[seg] = posmap.classify(refs[seg], per)
 

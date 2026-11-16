@@ -363,6 +363,7 @@ TOOL_PARAMS: list[dict] = [
     _p("denovo_min_cover", DENOVO, "Share of the nearest reference a contig must cover", "float", 0.5, "A best contig covering less than this is reported as a fragment and not written to denovo_genomes.fasta.", min=0.1, max=1.0, presets=[0.3, 0.5, 0.8, 0.9]),
 
     # ---------------------------------------------------------------- Antiviral drug-target sites (optional; the tables are yours, with a source per row)
+    _p("posmap_bin", AMRSET, "Positions per bin in the per-position evidence map", "int", 50, "How finely the coverage map is summarised. Smaller bins give a sharper picture and a larger page; the per-sample record is unaffected.", min=1, max=500, presets=[10, 50, 100]),
     _p("resistance_targets", AMRSET, "Drug targets to screen (TSV)", "path", "", "Your own table: target_id, gene, segment, numbering and a source for every row. "
        "GenoSuv ships no targets; a template is at genosuv/data/amr_targets_template.tsv."),
     _p("resistance_markers", AMRSET, "Markers to look for (TSV)", "path", "", "Your own table: marker_id, target_id, position, wildtype, alt, effect, evidence and a source for every row. "

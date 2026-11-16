@@ -23,6 +23,7 @@ include { DAVT_EXPORT } from './modules/davt.nf'
 include { EPI_MODELS } from './modules/epimodels.nf'
 include { BEAST_SKYGRID; TRANSMISSION } from './modules/phylodyn.nf'
 include { AMR } from './modules/amr.nf'
+include { POSMAP } from './modules/posmap.nf'
 include { DENOVO; DENOVO_MERGE; EPITOPE } from './modules/assembly.nf'
 
 def helpMsg() {
@@ -282,6 +283,9 @@ workflow {
         NEG_AUDIT(SUMMARIZE.out.table, SUMMARIZE.out.mapstats)
         ISNV(MAP_CONSENSUS.out.isnv_vcf.map { it[1] }.collect(), SUMMARIZE.out.table)
     }
+    // What each genome can actually speak to, position by position: the denominator every later claim rests on.
+    if (Stages.on(plan, 'posmap')) { POSMAP(ch_aln.map { it[1] }.collect()) }
+
     // Antiviral drug-target screen: only when the user supplied a sourced marker table (no catalogue ships with GenoSuv).
     if (Stages.on(plan, 'amr') && params.resistance_markers && params.resistance_targets) {
         AMR(ch_fa, file(params.resistance_targets, checkIfExists: true), file(params.resistance_markers, checkIfExists: true),

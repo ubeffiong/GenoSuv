@@ -186,6 +186,10 @@
   "--table"
  ],
  "plan": [],
+ "posmap": [
+  "--bin-size",
+  "--outdir"
+ ],
  "prepare": [
   "--metadata",
   "--outdir",

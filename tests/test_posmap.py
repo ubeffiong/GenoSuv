@@ -127,3 +127,40 @@ def test_classify_site_is_explicit_about_every_symbol():
     assert posmap.classify_site("A", "R") == "ambiguous"
     assert posmap.classify_site("A", "-") == "gap_deletion"
     assert posmap.classify_site("A", "") == "absent"
+
+
+# ---------------------------------------------------------------- the pipeline step
+def test_the_step_writes_tracks_summaries_and_a_matrix_without_identifiers(tmp_path):
+    """`genosuv posmap` turns alignments into the denominators later analyses take their shares from."""
+    import json
+
+    from genosuv import metadata
+    from genosuv.cli import main
+
+    ref = F.reference()
+    seqs, _ = F.make_sequences(ref)
+    aln = tmp_path / "S.aln.fasta"
+    aln.write_text(">REF_NC_000001|S\n" + ref + "\n" + "".join(f">{n}|S\n{s}\n" for n, s in seqs.items()), encoding="utf-8")
+    out = tmp_path / "31_posmap"
+    assert main(["posmap", str(aln), "--outdir", str(out), "--bin-size", "50"]) == 0
+
+    matrix = metadata.read_tsv(out / "posmap_site_matrix.tsv")
+    assert matrix and all(r["segment"] == "S" for r in matrix)
+    blob = (out / "posmap_site_matrix.tsv").read_text(encoding="utf-8")
+    for sample in seqs:
+        assert sample not in blob                                    # the aggregate carries no sample identifier
+
+    summary = {r["sample"]: r for r in metadata.read_tsv(out / "posmap_summary.tsv")}
+    assert summary["clean"]["called"] == str(F.REF_LEN)
+    assert int(summary["masked_mid"]["masked"]) == F.MASK_LEN
+    assert int(summary["truncated"]["absent"]) == F.REF_LEN - F.TRUNC
+    status = json.loads((out / "posmap_status.json").read_text(encoding="utf-8"))
+    assert status["segments"][0]["reference"].startswith("REF")      # a reference record is used as the frame, not a sample
+
+
+def test_the_step_refuses_an_alignment_with_nothing_to_compare(tmp_path, capsys):
+    from genosuv.cli import main
+    thin = tmp_path / "S.aln.fasta"
+    thin.write_text(">only|S\nACGTACGTACGT\n", encoding="utf-8")
+    assert main(["posmap", str(thin), "--outdir", str(tmp_path / "out")]) == 1
+    assert "fewer than two sequences" in capsys.readouterr().out

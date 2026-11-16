@@ -112,6 +112,14 @@ STEPS: list[dict] = [
               "distance. A tree is only built when enough of your samples pass QC; references are context, never a substitute.",
          needs=["At least 4 sample genomes that passed QC for a segment"],
          makes=["07_phylo: alignments and trees", "08_clusters: cluster labels"]),
+    dict(id="posmap", phase="phylo", title="Per-position evidence map", optional=False, applies=ALL, modes=RUNS, widget=None,
+         params=["posmap_bin"],
+         short="What each genome can actually read",
+         does="Turns each alignment into a per-position record of what every genome can speak to: a called base, a masked position, an ambiguous one, "
+              "a called deletion, or nothing at all. It is the denominator the coverage, relatedness and drug-target pages take their shares from, so that a "
+              "stretch nobody sequenced is never read as agreement with the reference.",
+         needs=["An alignment per segment (the tree step builds one)"],
+         makes=["31_posmap: per-sample tracks, a per-sample summary, and a site matrix that carries no sample identifier"]),
     dict(id="evolution", phase="phylo", title="Evolution & diversity", optional=False, applies=ALL, modes=RUNS, widget=None, params=[],
          short="Reassortment, recombination, diversity, clock",
          does="Screens for S-versus-L discordance and recombination, measures nucleotide diversity, finds conserved regions, tests "
