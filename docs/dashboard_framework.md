@@ -47,6 +47,26 @@ Shared renderers added for these packs (available to every pack): `dotwhisker` (
 Nextflow: `workflows/modules/dashboard.nf` process `DASHBOARD` takes a `kind` value. Browser check: `node tools/check_dashboard.js dashboard.html <screenshot prefix>`.
 
 Every panel states the research question it answers. A pack declares them beside its interpretation text as `QUESTIONS = {panel id: "...?"}` in `interp/<pack>.py` (with `QUESTION_PREFIXES` for families of panels whose id carries an assay or segment name); `interp.attach` copies it onto the panel, the page prints it under the panel title, the card opens with it, and `tests/test_interpretation.py` fails any panel whose question is missing, too short or not a question.
+## The view is in the address, the tables leave in one file, and the page has a size budget
+The URL hash is `#<pack>/<tab>` followed, when anything is chosen, by `?key=value` pairs. A panel records a
+choice with `GS.option(key, value)` (one argument reads it back, `null` clears it); choices that travel on the
+bus and change what the whole page shows — a pinned AMR marker, a drilled group, listed in `GS.carry` — are
+written to the address by `GS.emit` itself and read back into `GS.state` before the first panel draws. So a
+link reproduces a view, and Back and Forward step through views rather than reloading the file.
+
+The header's **CSV (all tables)** button writes every pooled table on the open page into one file
+(`GS.draw.csvBundle`), each block headed by its tab, panel and research question. It holds exactly what the
+page holds: a panel with no rows contributes nothing, and nothing per-sample exists to export.
+
+A table of eight rows or more is drawn a page at a time (60 rows) under its filter box, with Previous / Next
+and a live row count. Paging is about what the browser lays out, not about what the reader may see: the CSV
+still carries every row, and printing lays the whole table out before the page breaks are computed.
+
+`dashboard.write` returns `size`: the bytes of markup and style, of script, of the embedded data, and of each
+pack's own data (largest first), against `dashboard.BUDGET_BYTES` (12 MB). Over budget is a warning naming the
+heaviest pack, not a refusal. `tests/test_page_state.py` checks all of this, running the shipped `core.js` in
+Node against a stub of the browser objects it touches at load.
+
 ## Interpretation cards (an info button beside every panel title)
 Every panel carries `panel.interp`, built by `genosuv/dashboard/interp/` when `dashboard.build` runs. The button next to the panel title opens it in the shared pop-up (the same dialog the per-tab help uses; one element for the whole page). Sections: what it shows, why this analysis, how it is computed (with the settings the panel read, their live values and a default/changed marker), where the data come from, what the values say now, significance (how to read the size of the values), what it can inform, cautions. Under the caption an ok panel also shows one live sentence (`interp.reading[0]`). Printing appends a compact block per visible panel; the page-level Help offers "Download interpretation (all panels, .md)".
 * **Where the data come from is recorded, not typed.** `common.Results` reports every result file, sample-table column and setting a builder touches; `common.ok / not_assessed / insufficient` attach what was touched since the previous panel (`panel["_prov"]`, removed again before output). Reads made while a pack is set up are shown on its first panel. Files are mapped to the pipeline step and program in `interp/provenance.STEP_OF`. A missing file is listed as "looked for, not found".

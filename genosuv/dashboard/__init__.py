@@ -116,6 +116,36 @@ def _page(payload: dict, kinds_: list) -> str:
     return tpl.replace("/*__CSS__*/", css).replace("/*__JS__*/", js).replace("/*__DATA__*/", blob)
 
 
+# One offline file has to open on a laptop in a clinic, so its size is a thing we measure rather than hope
+# about. The budget is generous for a whole-run page and tight enough that a pack quietly carrying per-row
+# data would show up here before anyone opened it.
+BUDGET_BYTES = 12 * 1024 * 1024
+
+
+def page_size(payload: dict, kinds_: list) -> dict:
+    """Where the bytes of the written page go: the code that draws it, and the data each pack carries.
+
+    Measured on the same JSON the page embeds, so the per-pack figures add up to the data block rather than to
+    some other serialisation of it. Returns byte counts, never a verdict: the caller decides what is too big.
+    """
+    from . import interp
+    compacted = interp.compact(payload)
+    css = (DATA / "style.css").read_text(encoding="utf-8")
+    js = (DATA / "core.js").read_text(encoding="utf-8")
+    for k in kinds_:
+        f = DATA / JS_FILES.get(k, f"pack_{k}.js")
+        if f.is_file():
+            js += f.read_text(encoding="utf-8")
+    per_pack = {}
+    for pack in compacted.get("packs", []):
+        per_pack[pack["id"]] = len(json.dumps(pack, ensure_ascii=False, separators=(",", ":"), default=str).encode("utf-8"))
+    data = {k: v for k, v in compacted.items() if not k.startswith("_")}
+    data_bytes = len(json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=str).encode("utf-8"))
+    markup = len((DATA / "template.html").read_text(encoding="utf-8").encode("utf-8")) + len(css.encode("utf-8"))
+    return {"markup": markup, "script": len(js.encode("utf-8")), "data": data_bytes,
+            "per_pack": dict(sorted(per_pack.items(), key=lambda kv: -kv[1])), "budget": BUDGET_BYTES}
+
+
 def write(results_dir, out=None, kind: str = "lineage", run_dir=None, generated: str | None = None, **opts) -> dict:
     """Write dashboard.html and (next to it) the RESTRICTED dashboard_id_map.tsv. Returns a small summary."""
     out = Path(out) if out else Path(results_dir) / "dashboard.html"
@@ -130,4 +160,12 @@ def write(results_dir, out=None, kind: str = "lineage", run_dir=None, generated:
     for p in payload["packs"]:
         for pn in p["panels"].values():
             status[pn["status"]] = status.get(pn["status"], 0) + 1
-    return {"html": str(out), "id_map": str(idmap), "packs": ks, "panels": status, "bytes": out.stat().st_size}
+    size = page_size(payload, ks)
+    total = out.stat().st_size
+    size["total"] = total
+    size["over_budget"] = total > BUDGET_BYTES
+    if size["over_budget"]:
+        heaviest = next(iter(size["per_pack"]), "?")
+        print(f"WARNING: {out.name} is {total / 1e6:.1f} MB, over the {BUDGET_BYTES / 1e6:.0f} MB budget for an "
+              f"offline page; the largest pack is {heaviest}")
+    return {"html": str(out), "id_map": str(idmap), "packs": ks, "panels": status, "bytes": total, "size": size}

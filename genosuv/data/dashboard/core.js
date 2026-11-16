@@ -10,9 +10,18 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 function H(tag,attrs,parent,text){const e=document.createElement(tag);if(attrs)for(const k in attrs){if(k==='class')e.className=attrs[k];else if(k==='html')e.innerHTML=attrs[k];else e.setAttribute(k,attrs[k]);}if(text!==undefined)e.textContent=text;if(parent)parent.appendChild(e);return e;}
 function S(tag,attrs,parent,text){const e=document.createElementNS(NS,tag);if(attrs)for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!==undefined)e.textContent=text;if(parent)parent.appendChild(e);return e;}
 GS.pack=def=>{GS.packs[def.id]=def;};
+/* A panel's own choices, carried in the address. `GS.option('amr.marker','SYN-1')` records one; reading it
+   back with one argument restores it after a reload. Values are small strings, never data. */
+GS.options={};
+GS.option=(key,value)=>{if(value===undefined)return GS.options[key];
+  if(value===null||value==='')delete GS.options[key];else GS.options[key]=String(value);
+  if(GS.hashSet)GS.hashSet();return value;};
 GS.renderer=(type,fn)=>{GS.renderers[type]=fn;};
 GS.on=(ev,fn)=>{(GS.listeners[ev]=GS.listeners[ev]||[]).push(fn);};
-GS.emit=(ev,v)=>{GS.state[ev]=v;(GS.listeners[ev]||[]).forEach(f=>f(v));};
+/* Choices on the bus that belong in the address: pinning a marker or drilling into a group changes what
+   the whole page shows, so a link should bring that view back. Transient chatter stays out of it. */
+GS.carry={amr_marker:1,drill:1};
+GS.emit=(ev,v)=>{GS.state[ev]=v;if(GS.carry[ev]&&GS.option)GS.option(ev,v==null?null:v);(GS.listeners[ev]||[]).forEach(f=>f(v));};
 
 /* ---------- formatting and scales ---------- */
 const fmt={
@@ -39,6 +48,18 @@ function hover(node,html){node.addEventListener('mousemove',e=>tip.show(e,typeof
 function csvText(t){const q=v=>{v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};return [t.columns.map(q).join(',')].concat(t.rows.map(r=>r.map(q).join(','))).join('\r\n')+'\r\n';}
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
 function csvDownload(t,name){saveBlob(new Blob(['﻿'+csvText(t)],{type:'text/csv;charset=utf-8'}),name+'.csv');}
+/* Every pooled table on one page, in one file. Each block is headed by the panel it came from, so a reader
+   who opens it in a spreadsheet can tell the tables apart; the numbers are the same ones the page shows. */
+function csvBundle(pack){const parts=[];const def=GS.packs[pack.id]||{tabs:[]};const EOL=String.fromCharCode(13,10);
+  (def.tabs||[]).forEach(tab=>(tab.panels||[]).forEach(pd=>{const data=(pack.panels||{})[pd.id];
+    if(!data||!data.table||!data.table.rows||!data.table.rows.length)return;
+    parts.push('# '+(pack.title||pack.id)+' · '+(tab.title||tab.id)+' · '+(data.title||pd.id));
+    if(data.question)parts.push('# '+String(data.question).split(/[\r\n]+/).join(' '));
+    let body=csvText(data.table);if(body.slice(-2)===EOL)body=body.slice(0,-2);
+    parts.push(body);parts.push('');}));
+  if(!parts.length)return null;
+  parts.unshift('# '+(GS.data.meta&&GS.data.meta.generated?'generated '+GS.data.meta.generated:''),'');
+  return parts.join(EOL)+EOL;}
 function inlineSvg(svg){const c=svg.cloneNode(true);const cs=getComputedStyle(document.documentElement);const res=s=>s.replace(/var\((--[\w-]+)\)/g,(m,n)=>cs.getPropertyValue(n).trim()||m);
   c.setAttribute('xmlns',NS);c.querySelectorAll('*').forEach(e=>{['style','fill','stroke'].forEach(a=>{const v=e.getAttribute(a);if(v&&v.includes('var('))e.setAttribute(a,res(v));});});
   const ink=cs.getPropertyValue('--ink2').trim();c.querySelectorAll('text').forEach(t=>{if(!t.getAttribute('fill')&&!(t.getAttribute('style')||'').includes('fill'))t.setAttribute('fill',ink);});
@@ -67,6 +88,19 @@ function table(el,t,opts){opts=opts||{};if(!t||!t.rows||!t.rows.length){H('div',
       th.onclick=go;th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}};}
     return th;});
   const body=H('tbody',null,tb);
+  /* A long table is drawn one page at a time. The whole table is still in the file, and the CSV button still
+     writes every row: paging is about what the browser has to lay out, not about what the reader may see. */
+  const PAGE=opts.pageSize||60;let page=0,pager=null,pageInfo=null,prevBtn=null,nextBtn=null,pages=1;
+  if(big){pager=H('div',{class:'pager',hidden:true},host);
+    prevBtn=H('button',{type:'button','aria-label':'Previous page of rows'},pager,'\u2039 Previous');
+    pageInfo=H('span',{class:'mut','aria-live':'polite'},pager,'');
+    nextBtn=H('button',{type:'button','aria-label':'Next page of rows'},pager,'Next \u203a');
+    prevBtn.onclick=()=>{if(page>0){page--;draw(true);}};
+    nextBtn.onclick=()=>{if(page<pages-1){page++;draw(true);}};}
+  let printing=false;
+  if(big&&typeof addEventListener==='function'){
+    addEventListener('beforeprint',()=>{printing=true;draw(true);});
+    addEventListener('afterprint',()=>{printing=false;draw(true);});}
   function cell(tr,v,i){const td=H('td',null,tr);
     if(bars.has(i)&&v!==''&&v!=null&&typeof v==='number'){td.className='bar';H('i',{style:'width:'+Math.max(0,Math.min(100,100*v/(opts.barMax||100)))+'%'},td);H('span',null,td,fmt.n(v));}
     else if(statusCols.has(i)&&/^(no genome|no_genome|not sequenced|not assessed|region only|region_only|partial|pass|fail|yes|no|run|auto|off|skipped|unavailable|agree|labels differ)(?=\s|$)/i.test(String(v))){
@@ -74,7 +108,8 @@ function table(el,t,opts){opts=opts||{};if(!t||!t.rows||!t.rows.length){H('div',
       kind=/^(no|pass|run|agree)$/.test(state)?'ok':state==='auto'?'info':/^(yes|partial|region only|region_only|skipped|labels differ)$/.test(state)?'warn':/^(fail|no genome|no_genome)$/.test(state)?'bad':'na';
       H('span',{class:'status-tag status-'+kind,'aria-label':m[1]},td,m[1]);td.appendChild(document.createTextNode(m[2]));}
     else td.textContent=typeof v==='number'?fmt.n(v):v;}
-  function draw(){body.innerHTML='';
+  function draw(keepPage){body.innerHTML='';
+    if(!keepPage)page=0;
     let view=rows;
     if(query)view=view.filter(r=>r.some(v=>String(v==null?'':v).toLowerCase().includes(query)));
     if(sortCol!=null){const i=sortCol;view=view.slice().sort((a,b)=>{const x=a[i],y=b[i];
@@ -83,7 +118,13 @@ function table(el,t,opts){opts=opts||{};if(!t||!t.rows||!t.rows.length){H('div',
       if(nx)return -1*sortDir;if(ny)return 1*sortDir;
       return String(x==null?'':x).localeCompare(String(y==null?'':y),undefined,{numeric:true})*sortDir;});}
     heads.forEach((th,i)=>{if(th.classList.contains('sortable'))th.setAttribute('aria-sort',sortCol===i?(sortDir>0?'ascending':'descending'):'none');});
-    view.forEach(r=>{const tr=H('tr',null,body);r.forEach((v,i)=>cell(tr,v,i));});
+    pages=printing?1:Math.max(1,Math.ceil(view.length/PAGE));
+    if(page>pages-1)page=pages-1;
+    const shown=pages>1?view.slice(page*PAGE,(page+1)*PAGE):view;
+    shown.forEach(r=>{const tr=H('tr',null,body);r.forEach((v,i)=>cell(tr,v,i));});
+    if(pager){pager.hidden=pages<2;
+      if(pages>1){pageInfo.textContent='Rows '+fmt.n(page*PAGE+1)+'\u2013'+fmt.n(page*PAGE+shown.length)+' of '+fmt.n(view.length);
+        prevBtn.disabled=page===0;nextBtn.disabled=page===pages-1;}}
     if(count)count.textContent=view.length===rows.length?(fmt.n(rows.length)+' rows'):(fmt.n(view.length)+' of '+fmt.n(rows.length)+' rows');
     if(!view.length)H('td',{colspan:String(t.columns.length),class:'mut'},H('tr',null,body),'No row matches that filter.');}
   draw();}
@@ -634,7 +675,13 @@ function boot(){const el=$('#gs-data');GS.data=JSON.parse(el.textContent);const 
   $('#hsub').innerHTML='<strong>Run:</strong> '+esc(M.run)+' · '+esc(fmt.n(M.n_samples))+' samples · generated '+esc(M.generated)+' · GenoSuv '+esc(M.version)+' · offline, self-contained page';$('#banner').textContent=M.banner;
   const packs=D.packs;const sel=$('#packSel');if(packs.length>1){sel.hidden=false;packs.forEach(p=>H('option',{value:p.id},sel,p.title));}
   let curPack=packs[0].id,curTab=null;
-  function hashSet(){history.replaceState(null,'','#'+curPack+'/'+curTab);}
+  /* The address carries the view: pack, tab, and any option a panel registered through GS.option. Reloading
+     or sharing the link brings the same view back, and Back and Forward step through it. */
+  function hashSet(){
+    const opts=[];Object.keys(GS.options).sort().forEach(k=>{const v=GS.options[k];if(v!==null&&v!==undefined&&v!=='')opts.push(encodeURIComponent(k)+'='+encodeURIComponent(v));});
+    const want='#'+curPack+'/'+curTab+(opts.length?'?'+opts.join('&'):'');
+    if(location.hash!==want)history.replaceState(null,'',want);}
+  GS.hashSet=hashSet;
   function showPack(pid,tid){const pack=packs.find(p=>p.id===pid)||packs[0];curPack=pack.id;sel.value=pack.id;const def=GS.packs[pack.id]||{tabs:[]};$('#eyebrow').textContent='Genomic surveillance dashboard · '+pack.title;const nav=$('#nav'),main=$('#main'),strip=$('#strip');nav.innerHTML='';main.innerHTML='';strip.innerHTML='';
     (pack.strip||[]).forEach(k=>{const d=H('div',{role:'listitem'},strip);H('div',{class:'v'},d,String(k.v));H('div',{class:'l'},d,k.l);});
     const tabs=pack.tabs;tabs.forEach((t,ti)=>{const jd=(def.tabs||[]).find(x=>x.id===t.id)||{panels:[]};const b=H('button',{type:'button',role:'tab',id:'tb-'+t.id,'aria-selected':'false','aria-controls':'tab-'+t.id,tabindex:'-1'},nav,t.title);
@@ -643,14 +690,22 @@ function boot(){const el=$('#gs-data');GS.data=JSON.parse(el.textContent);const 
       if(ti===tabs.length-1&&pack.rules&&pack.rules.length){const r=H('section',{class:'panel c12'},g);H('h2',null,r,'How to read this dashboard');const rg=H('div',{class:'rules'},r);pack.rules.forEach(x=>{const n=H('div',{class:'note'},rg);H('b',null,n,x.title+'. ');n.appendChild(document.createTextNode(x.text));});}
       b.onclick=()=>showTab(t.id);b.onkeydown=e=>{const bs=[...nav.children];let i=bs.indexOf(b);if(e.key==='ArrowRight')i=(i+1)%bs.length;else if(e.key==='ArrowLeft')i=(i-1+bs.length)%bs.length;else if(e.key==='Home')i=0;else if(e.key==='End')i=bs.length-1;else return;e.preventDefault();bs[i].focus();bs[i].click();};});
     showTab(tabs.some(t=>t.id===tid)?tid:tabs[0].id);}
+  function packCsv(){const pack=packs.find(p=>p.id===curPack);const text=pack&&csvBundle(pack);
+    if(!text){alert('This page has no pooled table to export.');return;}
+    saveBlob(new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'}),'genosuv_'+curPack+'.csv');}
+  GS.packCsv=packCsv;
   function showTab(id){curTab=id;[...$('#nav').children].forEach(b=>{const on=b.id==='tb-'+id;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;});[...$('#main').children].forEach(s=>s.classList.toggle('on',s.id==='tab-'+id));hashSet();}
   sel.onchange=()=>showPack(sel.value);
-  const h=(location.hash||'').replace('#','').split('/');showPack(h[0],h[1]);
-  addEventListener('hashchange',()=>{const q=(location.hash||'').replace('#','').split('/');if(q[0]!==curPack)showPack(q[0],q[1]);else if(q[1]&&q[1]!==curTab)showTab(q[1]);});
+  const raw=(location.hash||'').replace('#','');const qi=raw.indexOf('?');
+  if(qi>=0){raw.slice(qi+1).split('&').forEach(pair=>{const [k,v]=pair.split('=');if(k)GS.options[decodeURIComponent(k)]=decodeURIComponent(v||'');});}
+  Object.keys(GS.options).forEach(k=>{if(GS.carry[k])GS.state[k]=GS.options[k];});
+  const h=(qi>=0?raw.slice(0,qi):raw).split('/');showPack(h[0],h[1]);
+  addEventListener('hashchange',()=>{const r=(location.hash||'').replace('#','');const q=(r.indexOf('?')>=0?r.slice(0,r.indexOf('?')):r).split('/');if(q[0]!==curPack)showPack(q[0],q[1]);else if(q[1]&&q[1]!==curTab)showTab(q[1]);});
   const ft=$('#foot');ft.textContent='Provenance: parameters hash '+M.params_hash+' · pathogen profile '+M.pathogen.id+' · k = '+M.k+' · place detail: '+M.geo_level+' · sample rows '+(M.show_ids?'show sample IDs (do not share this file)':'use anonymous labels (the key is dashboard_id_map.tsv, kept by the lab)')+(M.versions.length?' · tools: '+M.versions.join('; '):'')+'.';
   const root=document.documentElement;const tb=$('#themeBtn');const modes=['auto','light','dark'];let mi=0;try{const s=localStorage.getItem('gs-theme');if(s&&modes.indexOf(s)>=0)mi=modes.indexOf(s);}catch(e){}
   function applyTheme(){const m=modes[mi];if(m==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',m);tb.textContent='Theme: '+m;tb.setAttribute('aria-label','Colour theme: '+m+'. Activate to change.');try{localStorage.setItem('gs-theme',m);}catch(e){}}
   tb.onclick=()=>{mi=(mi+1)%3;applyTheme();};applyTheme();$('#printBtn').onclick=()=>print();
+  const ca=$('#csvAllBtn');if(ca)ca.onclick=packCsv;
   const fb=$('#fullBtn');if(fb&&document.documentElement.requestFullscreen){fb.hidden=false;const sync=()=>{const on=!!document.fullscreenElement;fb.setAttribute('aria-pressed',String(on));fb.textContent=on?'Exit full screen':'Full screen';fb.setAttribute('aria-label',on?'Exit full-screen mode':'Enter full-screen mode');};
     fb.onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{});};document.addEventListener('fullscreenchange',sync);sync();}
   const cb=$('#cvdBtn');if(cb){let cv=false;try{cv=localStorage.getItem('gs-cvd')==='1';}catch(e){}
@@ -658,6 +713,6 @@ function boot(){const el=$('#gs-data');GS.data=JSON.parse(el.textContent);const 
     cb.onclick=()=>{cv=!cv;applyCvd();};applyCvd();}
   const hb=$('#helpBtn');if(hb){hb.onclick=()=>openHelp(globalHelp(),hb);}}
 GS.boot=boot;GS.interpMarkdown=interpMarkdown;GS.printBlocks=printBlocks;
-GS.draw={hbars:hbars,heat:heat,dotwhisker:dotwhisker,funnel:funnel,ring:ring,gridX:gridX,gridY:gridY,axisX:axisX,axisY:axisY,scatter:scatter,lineBand:lineBand,layoutTree:layoutTree,drawTree:drawTree,table:table,legend:legend,linear:linear,band:band,ticks:ticks,extent:extent,fmt:fmt,tip:tip,hover:hover,H:H,S:S,esc:esc,csvDownload:csvDownload,svgDownload:svgDownload,pngDownload:pngDownload,catColor:catColor};
+GS.draw={hbars:hbars,heat:heat,dotwhisker:dotwhisker,funnel:funnel,ring:ring,gridX:gridX,gridY:gridY,axisX:axisX,axisY:axisY,scatter:scatter,lineBand:lineBand,layoutTree:layoutTree,drawTree:drawTree,table:table,legend:legend,linear:linear,band:band,ticks:ticks,extent:extent,fmt:fmt,tip:tip,hover:hover,H:H,S:S,esc:esc,csvDownload:csvDownload,csvText:csvText,csvBundle:csvBundle,svgDownload:svgDownload,pngDownload:pngDownload,catColor:catColor};
 document.addEventListener('DOMContentLoaded',()=>{if(window.GS_AUTOBOOT!==false)boot();});
 })();
