@@ -186,7 +186,7 @@ ENTRIES = {
                 "A partial hit is counted and labelled as a fragment of an element, not as a different element."],
         "significance": ["Read the share beside the searched count that produced it: a large share of a handful of assembled samples is a small number of samples."],
         "informs": "It can inform whether a targeted bacterial assay is worth doing on these specimens.",
-        "cautions": ["These libraries are probe-captured for the target virus, so any bacterium is incidental and may not be what caused anything.",
+        "cautions": ["These libraries are probe-captured for the target virus, so any bacterium in them arrived by accident and need have nothing to do with the illness.",
                      "A gene in an assembly is not a susceptibility result and says nothing about a person's infection or treatment.",
                      "Point-mutation rules are organism-specific; without an organism set, acquired genes are reported and point mutations are not."],
     },

@@ -564,6 +564,56 @@ def _groups_ge_k(S, muts_samples):
     return [c for c, n in cnt.most_common() if n >= S.k], cnt
 
 
+def p_structure(S):
+    """The gene's backbone, with each residue coloured by how often it varied here."""
+    pid, title = "gpc_structure", "Gene of interest: variation on the structure"
+    cap = ("The backbone of the supplied structure, one point per residue, coloured by the share of genomes carrying a "
+           "substitution there. Rotate it by dragging. Positions are the gene's own numbering.")
+    trace = S.R.tsv("10_gpc/structure/gpc_structure_trace.tsv") or S.R.tsv("10_gpc/gpc_structure_trace.tsv")
+    status = (S.R.read_json("10_gpc/structure/gpc_structure_status.json")
+              or S.R.read_json("10_gpc/gpc_structure_status.json") or {})
+    if not trace:
+        if not S.R.tsv("10_gpc/gpc_site_frequencies.tsv"):
+            return not_assessed(pid, title, "needs the gene-of-interest step (setting ref_gpc) and a structure file for that gene "
+                                "(setting pdb_file: a PDB or mmCIF file)", "setting: pdb_file", cap)
+        return not_assessed(pid, title, "the gene was analysed but no structure file was supplied, so there is nothing to draw it on "
+                            "(setting pdb_file: a PDB or mmCIF file of this gene)", "setting: pdb_file", cap)
+    points, shown = [], 0
+    for r in trace:
+        try:
+            pos, res = int(r["pos"]), int(r["res"])
+            x, y, z = float(r["x"]), float(r["y"]), float(r["z"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        f = num(r.get("f"))
+        n = num(r.get("n"))
+        if f:
+            shown += 1
+        points.append({"p": pos, "r": res, "a": str(r.get("name", "")), "x": x, "y": y, "z": z,
+                       "f": round(f, 4) if f is not None else None, "n": int(n) if n is not None else None})
+    if len(points) < 3:
+        return insufficient(pid, title, len(points), 3, "the structure holds too few residues of this chain to draw", cap)
+    varied = sorted((pt for pt in points if pt["f"]), key=lambda pt: -pt["f"])[:30]
+    table = [[pt["p"], pt["r"], pt["a"], (pt["n"] if pt["n"] is not None else f"<{S.k}"), round(100 * pt["f"], 1)] for pt in varied]
+    chain = str(status.get("chain", "")) or "?"
+    unmatched = status.get("sites_unmatched") or []
+    skipped = status.get("skipped_insertions") or []
+    note = (f"Chain {chain} of {status.get('source', 'the supplied structure')}: {len(points)} residues, {shown} of them with a "
+            f"substitution in these genomes. A count of genomes below k={S.k} is withheld; the share is kept, since a share names nobody. "
+            "The structure is the one you supplied and is not evidence about these genomes: it says where a varying residue sits, not "
+            "what the variation does.")
+    if status.get("offset"):
+        note += f" Residue numbers in the structure are {int(status['offset']):+d} from the gene's own numbering (setting pdb_offset)."
+    if unmatched:
+        note += (f" {len(unmatched)} varying position(s) have no residue in this chain and are not drawn: "
+                 + ", ".join(str(u) for u in unmatched[:8]) + ("..." if len(unmatched) > 8 else "") + ".")
+    if skipped:
+        note += f" {len(skipped)} residue(s) carry an insertion code and were left out rather than renumbered."
+    return ok(pid, title, cap, type="structure3d", points=points, chain=chain,
+              table=table_of(["Position", "Structure residue", "Residue", "Genomes", "% of genomes"], table),
+              note=note, samples=status.get("samples"))
+
+
 def p_gpc_sites(S):
     pid, title = "gpc_sites", "Gene of interest: substitution frequency by group"
     cap = "Share of genomes in each group carrying a substitution at the most variable positions of the gene of interest (reference numbering)."
@@ -1472,7 +1522,7 @@ def build(R, **opts) -> dict:
     funcs = [
         ("lineage_by_place", p_lineage_by_place), ("tile_map", p_tile_map), ("explore", p_explore), ("lineage_drill", p_lineage_drill), ("temporal", p_temporal), ("diversity", p_diversity),
         ("tree", lambda s: p_tree(s, shared)), ("novelty", p_novelty), ("candidates", p_candidates), ("rarefaction", p_rarefaction), ("pairdist", p_pairdist),
-        ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
+        ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("gpc_structure", p_structure), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
         ("segment_concordance", p_concord_matrix), ("mod_epitopes", p_mod_epitope), ("gpc_baseline", p_baseline),
         ("completeness", p_completeness), ("ct_scatter", p_ct), ("temporal_signal", p_clock), ("method_perf", p_method), ("depth_profile", p_depth), ("mod_denovo", p_mod_denovo),
         ("growth", p_growth), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
@@ -1495,7 +1545,7 @@ def build(R, **opts) -> dict:
          "informs": "Helps decide whether to strengthen sequencing, reference coverage or follow-up analysis before drawing conclusions.",
          "limit": "Tree and distance patterns describe the submitted genomes; they do not establish direct transmission or the cause of a pattern.",
          "kpis": [C.kpi("Clusters of 2 or more", k["clusters"], "SNP-distance clusters")],
-         "panels": ["tanglegram", "gpc_sites", "gpc_baseline", "epitope_sites", "dnds", "epitope_burden", "segment_concordance", "mod_epitopes"]},
+         "panels": ["tanglegram", "gpc_sites", "gpc_structure", "gpc_baseline", "epitope_sites", "dnds", "epitope_burden", "segment_concordance", "mod_epitopes"]},
         {"id": "quality", "title": "3 · Quality & operations",
          "question": "Which samples and sequencing stages are producing complete, analysable genomes for each segment?",
          "informs": "Prioritizes sample-level QC review and helps locate where laboratory workflow improvements may have the greatest yield.",

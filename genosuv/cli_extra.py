@@ -311,6 +311,46 @@ def cmd_structure(a):
     (out / "gpc_variation.cxc").write_text(structure.chimerax(sites, a.model, a.chain, a.offset, ep), encoding="utf-8")
     (out / "gpc_variation.pml").write_text(structure.pymol(sites, a.pymol_object, a.chain, a.offset), encoding="utf-8")
     print(f"wrote ChimeraX and PyMOL scripts for {len(sites)} sites")
+    if not getattr(a, "pdb", None):
+        return 0
+    # With a structure file in hand, also write the backbone trace the dashboard can draw offline: one point
+    # per residue, joined to the site frequencies, with counts below k withheld.
+    import json
+
+    from . import pdbio
+    try:
+        got = pdbio.read(a.pdb, chain=a.chain)
+    except pdbio.StructureError as e:
+        print("ERROR:", e)
+        return 1
+    by_pos = {}
+    for r in sites:
+        try:
+            by_pos[int(r["pos"])] = r
+        except (KeyError, TypeError, ValueError):
+            continue
+    def _count(v):
+        try:
+            return int(float(str(v)))
+        except (TypeError, ValueError):
+            return 0
+    total = max((_count(r.get("n_samples")) for r in sites), default=0)
+    tr = pdbio.trace(got["residues"], by_pos, offset=int(a.offset), k=int(a.k), total=total or None)
+    cols = ["pos", "res", "name", "x", "y", "z", "n", "f"]
+    with (out / "gpc_structure_trace.tsv").open("w", encoding="utf-8", newline="") as fh:
+        fh.write("\t".join(cols) + "\n")
+        for pt in tr["points"]:
+            fh.write("\t".join("" if pt.get(c) is None else str(pt.get(c)) for c in cols) + "\n")
+    status = {"version": 1, "chain": got["chain"], "chains": got["chains"], "residues": tr["n"],
+              "sites_matched": tr["matched"], "sites_unmatched": tr["unmatched"][:50],
+              "skipped_insertions": got["skipped_insertions"][:50], "offset": int(a.offset),
+              "k": int(a.k), "samples": total, "source": Path(a.pdb).name}
+    (out / "gpc_structure_status.json").write_text(json.dumps(status, indent=1, sort_keys=True, default=str), encoding="utf-8")
+    print(f"wrote a backbone trace for chain {got['chain']}: {tr['n']} residues, {tr['matched']} with a site frequency"
+          + (f"; {len(tr['unmatched'])} site(s) have no residue in this chain" if tr["unmatched"] else ""))
+    if got["skipped_insertions"]:
+        print(f"NOTE: {len(got['skipped_insertions'])} residue(s) carry an insertion code and are left out rather than renumbered")
+    return 0
 
 
 def cmd_codon_align(a):
@@ -998,6 +1038,8 @@ def register(sp):
     s = add("structure", "ChimeraX/PyMOL scripts from GPC site frequencies", cmd_structure)
     s.add_argument("sites"); s.add_argument("--model", default="#1"); s.add_argument("--chain", default="A")
     s.add_argument("--offset", type=int, default=0); s.add_argument("--epitopes"); s.add_argument("--pymol-object", default="gpc")
+    s.add_argument("--pdb", default=None, help="a PDB or mmCIF file: also writes the backbone trace the dashboard draws offline")
+    s.add_argument("--k", type=int, default=5, help="smallest sample count that may be shown in the trace")
     s.add_argument("--outdir", required=True)
 
     s = add("codon-align", "protein alignment + CDS -> codon alignment", cmd_codon_align)

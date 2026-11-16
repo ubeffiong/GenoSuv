@@ -242,16 +242,19 @@ process GPC_STRUCTURE {
     input:
     path gpcfiles
     path epitopes          // staged into the task dir: a host path does not exist inside the container
+    path structure_file    // the same: a PDB or mmCIF file the user supplied, or NO_FILE
     output:
     path 'gpc_variation.*'
+    path 'gpc_structure_*', optional: true
     script:
     def ep = epitopes.name != 'NO_FILE' ? "--epitopes ${epitopes}" : ''
+    def pdb = structure_file.name != 'NO_FILE' ? "--pdb ${structure_file} --k ${params.k_anonymity}" : ''
     """
     if [ \$(wc -l < gpc_site_frequencies.tsv) -lt 2 ]; then
       echo "Structure colouring skipped: no sites were found (the gene was not extracted from any sample)." | tee gpc_variation.SKIPPED.txt
       exit 0
     fi
-    genosuv structure gpc_site_frequencies.tsv ${ep} --model '${params.pdb_model}' --chain ${params.pdb_chain} --offset ${params.pdb_offset} --outdir .
+    genosuv structure gpc_site_frequencies.tsv ${ep} ${pdb} --model '${params.pdb_model}' --chain ${params.pdb_chain} --offset ${params.pdb_offset} --outdir .
     """
 }
 

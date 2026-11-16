@@ -325,7 +325,7 @@ workflow {
         if (Stages.on(plan, 'epitope')) {
             EPITOPE(GPC.out.files, params.ref_gpc ? file(params.ref_gpc, checkIfExists: true) : file('NO_FILE'))
         }
-        GPC_STRUCTURE(GPC.out.files, params.epitopes ? file(params.epitopes) : file('NO_FILE'))
+        GPC_STRUCTURE(GPC.out.files, params.epitopes ? file(params.epitopes) : file('NO_FILE'), params.pdb_file ? file(params.pdb_file, checkIfExists: true) : file('NO_FILE'))
     }
     if (Stages.on(plan, 'surveillance')) { SURVEILLANCE(SUMMARIZE.out.table) }
     if (Stages.on(plan, 'epi_models')) {

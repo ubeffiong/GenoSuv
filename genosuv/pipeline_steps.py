@@ -194,13 +194,13 @@ STEPS: list[dict] = [
          needs=["A table of verified primer/probe sequences", "Optional: non-target genomes to check specificity"],
          makes=["09_assays: mismatch summary per genome and assay"]),
     dict(id="gpc", phase="modules", title="Gene of interest: mutations, selection & structure", optional=True, applies=GENOMES, modes=RUNS, widget=None,
-         params=["ref_gpc", "epitopes", "pdb_offset", "pdb_chain", "pdb_model"], gate=dict(param="ref_gpc", kind="path", also=["run_antigen"]),
+         params=["ref_gpc", "epitopes", "pdb_offset", "pdb_chain", "pdb_model", "pdb_file"], gate=dict(param="ref_gpc", kind="path", also=["run_antigen"]),
          short="Mutations, glycosylation, selection",
          does="Extracts the pathogen's gene of interest (GPC for Lassa virus, the spike for SARS-CoV-2, and so on) from every genome, lists substitutions against "
               "a reference protein, tracks N-glycosylation sites, tests site-wise selection and writes structure-colouring scripts. "
               "Epitope overlap needs your curated table.",
          needs=["A reference protein: your own, or the one in the pathogen profile", "Optional: curated epitope table"],
-         makes=["10_gpc: mutations, glycosylation, selection tables and structure scripts"]),
+         makes=["10_gpc: mutations, glycosylation, selection tables, structure scripts and, with a structure file, the backbone trace the dashboard draws"]),
     dict(id="amr", phase="modules", title="Antiviral drug-target sites", optional=True, applies=GENOMES, modes=RUNS, widget=None,
          params=["resistance_targets", "resistance_markers", "resistance_regions", "resistance_phenotypes", "resistance_use_isnv", "amr_min_identity", "amr_minor_min_depth", "amr_minor_min_af", "amr_bacterial_min_reads"],
          gate=dict(param="resistance_markers", kind="path", also=["resistance_targets"]),

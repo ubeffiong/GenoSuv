@@ -64,6 +64,18 @@ panel is drawn and both say what they need.
 `common.wilson(pos, total)` is now the single implementation; the alignment, amr, cohort and operations packs
 call it rather than keeping their own copies.
 
+## The gene of interest on its structure
+`genosuv structure --pdb <file>` (setting `pdb_file`, process `GPC_STRUCTURE`) also writes
+`gpc_structure_trace.tsv` and `gpc_structure_status.json`: the alpha carbon of each residue of one chain,
+centred on the chain, joined to the per-position substitution frequencies, with counts below k withheld and
+shares kept. `genosuv/pdbio.py` reads PDB and mmCIF, taking ATOM records of the first model and one position
+per residue; a residue with an insertion code is reported and left out rather than renumbered.
+
+The lineage pack's `gpc_structure` panel draws it with the `structure3d` renderer: a backbone trace the
+reader turns by dragging, residues coloured by the share of genomes carrying a substitution and sized by
+depth, with the view (turn, tilt, what to draw) carried in the address. No structure library and no network -
+only the coordinates the builder put in the file.
+
 ## Bacterial resistance elements in incidental sequence
 `genosuv amrfinder-summary` (Nextflow processes `AMRFINDER` and `AMRFINDER_MERGE`, step `amrfinder`, gated on
 `run_amrfinder` and needing the de novo assembly, outputs `32_amrfinder/`) pools AMRFinderPlus reports from a

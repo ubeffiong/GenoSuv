@@ -411,6 +411,8 @@ PARAMS: list[dict] = [
     dict(id="ntc_ids", group="Other-pathogen screening (needs a Kraken2 database)", label="Negative-control Sample_IDs", kind="text", default="",
          target="nf", pattern=r"^[A-Za-z0-9_.,-]*$", help="Comma-separated, as written in the SampleSheet."),
     # --- structure
+    dict(id="pdb_file", group="GPC structure colouring", label="Structure file (PDB or mmCIF)", kind="path", default="", target="nf",
+         help="A structure of this gene, from the PDB or a prediction. With one, the dashboard draws the backbone with each residue coloured by how often it varied here; without one, the colouring scripts for ChimeraX and PyMOL are still written."),
     dict(id="pdb_offset", group="GPC structure colouring", label="Residue numbering offset", kind="int", default=0, min=-1000, max=1000, target="nf",
          help="GPC numbering to structure residue numbering."),
     dict(id="pdb_chain", group="GPC structure colouring", label="Chain", kind="text", default="A", target="nf", pattern=r"^[A-Za-z0-9]{1,4}$", help=""),
