@@ -1109,3 +1109,16 @@ Panel 6 of the AMR specification, and the first use of the parsimony code the en
 **Two corrections this exposed.** `amr.origins` had been written, tested and never called, and it treated a tip nobody could read as a non-carrier: it is gone, and the screen uses `phylo.fitch_states`, which lets a tip take no part at all. That function resolved ambiguous ancestors alphabetically, which for carrier-versus-other quietly made "carrier" the ancestral state and turned two scattered origins into one; it now takes a `prefer` state, and the screen passes the non-carrier, so the reconstruction never decides on its own that the ancestor already carried the change.
 
 **Language.** An origin is a change along a branch of one tree. It is not a transmission event, nothing here says one case infected another, and the count is a minimum one topology allows rather than a count of events.
+
+## Addendum 45 - time and place, and the ten panels complete (2026-11-17)
+Panel 7, the last of the ten in the AMR specification.
+
+**One marker at a time.** A selector drives the whole panel: a choropleth of the places this run holds, those places ranked with their intervals beside it, the share by quarter underneath, and place crossed with quarter as a table. Selecting a marker pins it, so the target map and the marker screen follow, and pinning elsewhere drives this panel in turn.
+
+**Not shown is not zero.** A place or quarter with fewer than ten readable genomes, or whose carriers or non-carriers number fewer than k, is marked not shown everywhere it appears: grey on the map, listed under the ranking, labelled on the trend. The specification asks for exactly this, and the panel never substitutes a zero.
+
+**The trend waits for four quarters** and reports no trend test, as specified. In the synthetic run every place-by-quarter cell is withheld, which is honest rather than broken: splitting sixty genomes twice leaves too few in each cell, and the panel says so in a line, pointing out that the map and the trend each split the data once and so can be drawn.
+
+**Page size.** Only the states this run actually holds are embedded, so the page does not carry a whole country of outlines for three states of data.
+
+**The ten panels.** Summary, target map, marker screen, novel variation, minority variants, spread, time and place, treatment link, bacterial feasibility and methods are now all present, computed in Python with the disclosure rules applied before anything reaches the page, and each with an interpretation card and planted-truth tests. Status remains: tested on simulated truth only, not validated on real data.

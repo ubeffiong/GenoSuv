@@ -2,7 +2,7 @@
 GS.pack({id:'amr',title:'Antiviral target-site variation',tabs:[
  {id:'screen',panels:[{id:'amr_track',wide:12},{id:'amr_funnel',wide:6},{id:'amr_markers',wide:6},{id:'amr_targets',wide:12}]},
  {id:'variation',panels:[{id:'amr_grid',wide:12},{id:'amr_novel',wide:12},{id:'amr_regions',wide:7},{id:'amr_minor',wide:5}]},
- {id:'context',panels:[{id:'amr_spread',wide:12},{id:'amr_catalogue',wide:12},{id:'amr_treatment',wide:6},{id:'amr_bacterial',wide:6},{id:'amr_limits',wide:12}]}
+ {id:'context',panels:[{id:'amr_spacetime',wide:12},{id:'amr_spread',wide:12},{id:'amr_catalogue',wide:12},{id:'amr_treatment',wide:6},{id:'amr_bacterial',wide:6},{id:'amr_limits',wide:12}]}
 ]});
 
 (function(){
@@ -517,5 +517,112 @@ GS.renderer('amr_spread',(el,d,c)=>{
     D.table(el,d.waiting,{collapsible:false});
   }
   if(!rows.length&&!dumb.length)H('div',{class:'empty'},el,'Nothing can be shown without lineages or a tree.');
+});
+})();
+
+/* Panel 7: when and where one marker was seen. The map, the ranking and the trend all move together with the
+   marker selector, and a place or quarter without enough readable genomes is drawn as not shown rather than
+   as zero, because those are different statements. */
+(function(){
+const D=GS.draw,H=D.H,S=D.S,fmt=D.fmt,hover=D.hover,esc=D.esc,linear=D.linear;
+function shareFill(v){return v==null?'var(--c-none)':'color-mix(in srgb, var(--s550) '+Math.round(8+Math.max(0,Math.min(100,v))*0.92)+'%, var(--panel))';}
+GS.renderer('amr_spacetime',(el,d,c)=>{
+  const markers=d.markers||[];
+  if(!markers.length)return H('div',{class:'empty'},el,'Nothing to show.');
+  const st={marker:(markers.includes(GS.state.amr_marker)?GS.state.amr_marker:(d.start||markers[0]))};
+  const setup=H('details',{class:'setup',open:''},el);H('summary',null,setup,'Setup');
+  const tb=H('table',{class:'setup-t'},setup),tbody=H('tbody',null,tb);
+  const tr=H('tr',null,tbody);H('th',{scope:'row'},tr,'Marker');
+  const sel=H('select',{'aria-label':'Marker'},H('td',null,tr));
+  markers.forEach(m=>{const o=H('option',{value:m},sel,m);if(m===st.marker)o.selected=true;});
+  sel.onchange=()=>{st.marker=sel.value;GS.emit('amr_marker',st.marker);draw();};
+  const box=H('div',null,el);
+
+  function drawMap(host,points){
+    const polys=d.boundaries||[];
+    if(!polys.length)return;
+    let x0=180,x1=-180,y0=90,y1=-90;
+    const each=(poly,fn)=>{(poly.type==='Polygon'?[poly.coordinates]:poly.coordinates).forEach(multi=>multi.forEach(ring=>fn(ring)));};
+    polys.forEach(p0=>each(p0,ring=>ring.forEach(pt=>{x0=Math.min(x0,pt[0]);x1=Math.max(x1,pt[0]);y0=Math.min(y0,pt[1]);y1=Math.max(y1,pt[1]);})));
+    const W=330,pad=10,k=(W-2*pad)/Math.max(0.001,(x1-x0)),Ht=Math.max(150,Math.round((y1-y0)*k)+2*pad);
+    const X=v=>pad+(v-x0)*k,Y=v=>pad+(y1-v)*k;
+    const svg=c.svg(host,W,Ht,'carrier share by place');svg.style.maxWidth=W+'px';
+    const byName={};(points||[]).forEach(p0=>byName[p0.group]=p0);
+    polys.forEach(poly=>{
+      const pt=byName[poly.name];
+      const path=[];each(poly,ring=>path.push('M'+ring.map(p0=>X(p0[0]).toFixed(1)+' '+Y(p0[1]).toFixed(1)).join('L')+'Z'));
+      const g=S('g',null,svg);g.setAttribute('tabindex','0');
+      S('path',{d:path.join(''),style:'fill:'+(pt?shareFill(pt.value):'var(--track)')+';stroke:var(--panel);stroke-width:1'},g);
+      hover(g,()=>'<b>'+esc(poly.name)+'</b><br>'+(!pt?'no readable genome here'
+        :pt.state==='ok'?(pt.carriers+' of '+pt.n+' readable genomes ('+pt.value.toFixed(1)+'%)')
+        :(esc(pt.label||'not shown')+' \u2014 '+pt.n+' readable genome(s)')));
+    });
+    H('div',{class:'mut',style:'font-size:11.5px;margin-top:2px'},host,'Shaded by carrier share. Grey means not shown: too few readable genomes, or a count below k.');
+  }
+
+  function drawRanking(host,points){
+    const shown=(points||[]).filter(p0=>p0.state==='ok').sort((a,b)=>b.value-a.value);
+    const hidden=(points||[]).filter(p0=>p0.state!=='ok');
+    if(shown.length){
+      const W=330,lm=100,rm=56,rh=24,Ht=shown.length*rh+12;
+      const svg=c.svg(host,W,Ht,'places ranked by carrier share');svg.style.maxWidth=W+'px';
+      const x=linear(0,Math.max(1,...shown.map(p0=>p0.hi)),lm,W-rm);
+      shown.forEach((p0,i)=>{const y=i*rh+8,bh=13,g=S('g',null,svg);g.setAttribute('tabindex','0');
+        S('text',{x:lm-8,y:y+bh/2+4,'text-anchor':'end',class:'lbl'},g,p0.group);
+        S('line',{x1:x(p0.lo),x2:x(p0.hi),y1:y+bh/2,y2:y+bh/2,style:'stroke:var(--line);stroke-width:2'},g);
+        S('rect',{x:lm,y:y,width:Math.max(1,x(p0.value)-lm),height:bh,style:'fill:var(--bar)'},g);
+        S('text',{x:x(p0.hi)+6,y:y+bh/2+4,class:'mut'},g,p0.carriers+'/'+p0.n);
+        hover(g,()=>'<b>'+esc(p0.group)+'</b><br>'+p0.carriers+' of '+p0.n+' readable genomes ('+p0.value.toFixed(1)+'%)<br>95% interval '+p0.lo.toFixed(1)+'% to '+p0.hi.toFixed(1)+'%');});
+    }
+    if(hidden.length)H('div',{class:'mut',style:'font-size:11.5px;margin-top:4px'},host,
+      'Not shown: '+hidden.map(p0=>esc(p0.group)+' ('+p0.n+' readable)').join(', ')+'.');
+  }
+
+  function drawTrend(host,points){
+    if(!d.enough_quarters){H('div',{class:'mut',style:'font-size:11.5px'},host,
+      'Fewer than four quarters hold enough readable genomes, so the change over time is not drawn.');return;}
+    const shown=(points||[]);
+    const W=660,lm=48,rm=24,tm=14,bm=40,Ht=200;
+    const svg=c.svg(host,W,Ht,'carrier share by quarter');
+    const top=Math.max(10,...shown.filter(p0=>p0.state==='ok').map(p0=>p0.hi));
+    const x=linear(0,Math.max(1,shown.length-1),lm,W-rm),y=linear(top,0,tm,Ht-bm);
+    [0,top/2,top].forEach(v=>{S('line',{x1:lm,x2:W-rm,y1:y(v),y2:y(v),class:'grid'},svg);
+      S('text',{x:lm-6,y:y(v)+4,'text-anchor':'end',class:'mut'},svg,v.toFixed(0)+'%');});
+    const ok=shown.map((p0,i)=>({p:p0,i:i})).filter(z=>z.p.state==='ok');
+    if(ok.length>1)S('path',{d:'M'+ok.map(z=>x(z.i).toFixed(1)+' '+y(z.p.value).toFixed(1)).join('L'),
+      style:'fill:none;stroke:var(--bar);stroke-width:2.2;stroke-linecap:round'},svg);
+    shown.forEach((p0,i)=>{const g=S('g',null,svg);g.setAttribute('tabindex','0');
+      S('text',{x:x(i),y:Ht-bm+16,'text-anchor':'middle',class:'mut'},svg,p0.group);
+      if(p0.state!=='ok'){S('text',{x:x(i),y:y(0)-6,'text-anchor':'middle',class:'mut',style:'font-size:10px'},g,'not shown');
+        hover(g,()=>'<b>'+esc(p0.group)+'</b><br>'+esc(p0.label||'not shown')+' \u2014 '+p0.n+' readable genome(s)');return;}
+      S('line',{x1:x(i),x2:x(i),y1:y(p0.lo),y2:y(p0.hi),style:'stroke:var(--bar);stroke-width:2;opacity:.6'},g);
+      S('circle',{cx:x(i),cy:y(p0.value),r:4.5,style:'fill:var(--accent);stroke:var(--panel);stroke-width:1.2'},g);
+      hover(g,()=>'<b>'+esc(p0.group)+'</b><br>'+p0.carriers+' of '+p0.n+' readable genomes ('+p0.value.toFixed(1)+'%)<br>95% interval '+p0.lo.toFixed(1)+'% to '+p0.hi.toFixed(1)+'%');});
+    S('text',{x:(lm+W-rm)/2,y:Ht-4,'text-anchor':'middle',class:'mut'},svg,'collection quarter (no trend test is reported)');
+  }
+
+  function draw(){
+    box.innerHTML='';
+    const place=(d.by_place||{})[st.marker]||[],time=(d.by_quarter||{})[st.marker]||[];
+    const grid=H('div',{class:'drillgrid'},box);
+    const left=H('div',{class:'drill-l'},grid),right=H('div',{class:'drill-r'},grid);
+    H('div',{class:'sub-h'},left,'Where '+st.marker+' was seen');
+    drawMap(left,place);
+    H('div',{class:'sub-h'},right,'Places ranked');
+    drawRanking(right,place);
+    H('div',{class:'sub-h',style:'margin-top:10px'},box,'When '+st.marker+' was seen');
+    drawTrend(box,time);
+    const rows=(d.matrix||{})[st.marker]||[];
+    if(rows.length&&(d.quarters||[]).length){
+      H('div',{class:'mut',style:'font-size:11.5px;margin:10px 0 2px;font-weight:700'},box,'Place against quarter');
+      D.table(box,{columns:['Place'].concat(d.quarters),
+        rows:rows.map(r=>[r.place].concat(r.cells.map(x=>x.text||'not shown')))},{collapsible:false});
+      const anyShown=rows.some(r=>r.cells.some(x=>x.value!=null));
+      if(!anyShown)H('div',{class:'mut',style:'font-size:11.5px;margin-top:4px'},box,
+        'Every cell is not shown: splitting this run by both place and quarter leaves too few readable genomes in each. The map and the trend above each use one split at a time, which is why they can be drawn.');
+    }
+  }
+  GS.on('amr_marker',v=>{if(v&&markers.includes(v)&&v!==st.marker){st.marker=v;sel.value=v;draw();}});
+  draw();
 });
 })();

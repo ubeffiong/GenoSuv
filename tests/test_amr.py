@@ -714,3 +714,67 @@ def test_without_a_tree_the_origins_half_is_simply_absent(run):
         assert not panel["dumbbell"]
     else:
         assert panel["status"] in ("not_assessed", "insufficient")
+
+
+# ---------------------------------------------------------------- time and place (panel 7)
+def test_each_place_carries_its_own_denominator_and_interval(run):
+    _, R, pack = run
+    panel = pack["panels"]["amr_spacetime"]
+    assert panel["status"] == "ok"
+    points = panel["by_place"][panel["start"]]
+    assert points
+    for pt in points:
+        if pt["state"] == "ok":
+            assert pt["lo"] <= pt["value"] <= pt["hi"]
+            assert pt["carriers"] == 0 or (pt["carriers"] >= R.k and pt["n"] - pt["carriers"] >= R.k)
+        else:
+            assert pt["value"] is None and pt["label"]
+
+
+def test_a_place_without_enough_readable_genomes_is_not_shown_rather_than_zero(run):
+    _, _, pack = run
+    panel = pack["panels"]["amr_spacetime"]
+    for series in (panel["by_place"], panel["by_quarter"]):
+        for points in series.values():
+            for pt in points:
+                if pt["state"] != "ok":
+                    assert pt["value"] is None
+                    assert "not shown" in pt["label"] or "too few" in pt["label"]
+    assert "never drawn as zero" in panel["caption"]
+
+
+def test_the_map_carries_only_the_places_this_run_holds(run):
+    _, _, pack = run
+    panel = pack["panels"]["amr_spacetime"]
+    drawn = {b["name"] for b in panel["boundaries"]}
+    assert drawn and drawn <= set(panel["places"])                   # not a whole country of outlines
+    for poly in panel["boundaries"]:
+        assert poly["type"] in ("Polygon", "MultiPolygon") and poly["coordinates"]
+
+
+def test_the_trend_waits_for_four_quarters(run):
+    _, _, pack = run
+    panel = pack["panels"]["amr_spacetime"]
+    assert panel["enough_quarters"] == (len(panel["quarters"]) >= 4)
+    if not panel["enough_quarters"]:
+        assert "at least four are needed" in panel["note"]
+    assert "No trend test is reported" in panel["note"]
+
+
+def test_the_place_by_quarter_cells_respect_k(run):
+    _, R, pack = run
+    for rows in pack["panels"]["amr_spacetime"]["matrix"].values():
+        for row in rows:
+            for cell in row["cells"]:
+                if cell["value"] is None:
+                    assert cell["text"] in ("", f"<{R.k}")
+                else:
+                    assert cell["n"] >= R.k
+
+
+def test_the_time_and_place_panel_names_no_sample(run):
+    fx, _, pack = run
+    blob = json.dumps(pack["panels"]["amr_spacetime"])
+    for sid in fx["samples"]:
+        assert sid not in blob
+    assert "LAB/SECRET" not in blob

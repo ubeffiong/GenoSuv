@@ -667,6 +667,79 @@ def p_spread(S):
               note=note)
 
 
+def p_spacetime(S):
+    """Panel 7: when and where each marker was seen, over the genomes that could be read there."""
+    pid, title = "amr_spacetime", "When and where each marker was seen"
+    cap = ("Carrier share by quarter and by place for one marker at a time, over the genomes that could be read there. "
+           "A place or quarter without enough readable genomes is marked not shown, never drawn as zero.")
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    by_place = _grid(S, "state")
+    by_quarter = _grid(S, "period")
+    if not by_place["rows"] and not by_quarter["rows"]:
+        return not_assessed(pid, title, "needs a state and a collection date for the sequenced samples", "sample metadata", cap)
+    def _series(grid, groups_label):
+        out = {}
+        for row in grid["rows"]:
+            points = []
+            for cell, group in zip(row["cells"], grid["groups"]):
+                if cell["state"] == "ok":
+                    lo, hi = _wilson(cell["carriers"], cell["n"])
+                    points.append({"group": group, "value": cell["value"], "lo": round(100 * lo, 2), "hi": round(100 * hi, 2),
+                                   "carriers": cell["carriers"], "n": cell["n"], "state": "ok"})
+                else:
+                    points.append({"group": group, "value": None, "n": cell["n"],
+                                   "state": cell["state"], "label": "not shown" if cell["state"] == "masked" else "too few readable genomes"})
+            out[row["marker_id"]] = points
+        return out
+    quarters = sorted(by_quarter["groups"])
+    places = by_place["groups"]
+    series_time = _series(by_quarter, "quarter")
+    series_place = _series(by_place, "place")
+    # The map carries only the places this run actually holds, so the page does not grow by a whole country.
+    wanted = {str(p_).strip() for p_ in places}
+    boundaries = [b for b in C.nigeria_boundaries() if b["name"] in wanted]
+    # Place against quarter, for the marker shown first.
+    matrix = {}
+    for mid in series_place:
+        cells = []
+        for place in places:
+            line = []
+            for quarter in quarters:
+                carriers = sum(1 for r in S.sites
+                               if r.get("marker_id") == mid and r.get("state") in ("reference", "variant", "marker_alt", "other_variant", "deletion")
+                               and S.group_of(r.get("sample"), "state") == place and S.group_of(r.get("sample"), "period") == quarter
+                               and r.get("state") in ("marker_alt", "variant"))
+                total = sum(1 for r in S.sites
+                            if r.get("marker_id") == mid and r.get("state") in ("reference", "variant", "marker_alt", "other_variant", "deletion")
+                            and S.group_of(r.get("sample"), "state") == place and S.group_of(r.get("sample"), "period") == quarter)
+                if total < max(S.k, MIN_GENOMES):
+                    line.append({"text": "", "value": None, "n": total})
+                elif carriers and (carriers < S.k or total - carriers < S.k):
+                    line.append({"text": f"<{S.k}", "value": None, "n": total})
+                else:
+                    line.append({"text": f"{carriers}/{total}", "value": round(100 * carriers / total, 2), "n": total})
+            cells.append({"place": place, "cells": line})
+        matrix[mid] = cells
+    markers = sorted(set(series_place) | set(series_time))
+    first = markers[0] if markers else ""
+    tab = []
+    for mid in markers:
+        for pt in series_place.get(mid, []):
+            tab.append([mid, pt["group"], pt["n"], pt["carriers"] if pt["state"] == "ok" else pt.get("label", "not shown"),
+                        pt["value"] if pt["state"] == "ok" else "", f"{pt['lo']} to {pt['hi']}" if pt["state"] == "ok" else ""])
+    enough_quarters = len(quarters) >= 4
+    note = (f"Each point is carriers over readable genomes in that place or quarter, with a Wilson 95% interval. A group without at least {MIN_GENOMES} readable "
+            f"genomes, or whose carriers or non-carriers number fewer than k={S.k}, is marked not shown rather than drawn as zero. "
+            + ("" if enough_quarters else f"Only {len(quarters)} quarter(s) qualify, so the trend over time is not drawn: at least four are needed. ")
+            + "No trend test is reported. Where and when a marker is seen follows where and when samples were sequenced, which is not the same as where it is.")
+    return ok(pid, title, cap, type="amr_spacetime", markers=markers, start=first,
+              quarters=quarters, places=places, by_quarter=series_time, by_place=series_place,
+              matrix=matrix, boundaries=boundaries, enough_quarters=enough_quarters,
+              table=table_of(["Marker", "Place", "Readable genomes", "Carriers", "Share %", "95% interval"], tab), note=note)
+
+
 def p_treatment(S):
     pid, title = "amr_treatment", "Is the variation treatment-emergent?"
     cap = "Whether this run can say anything about variation appearing under treatment."
@@ -781,6 +854,7 @@ def build(R, **opts) -> dict:
                            ("amr_novel", "Variation across the target regions", p_novel),
                            ("amr_minor", "Minority variants at the marker sites", p_minor),
                            ("amr_spread", "How the variation sits across lineages", p_spread),
+                           ("amr_spacetime", "When and where each marker was seen", p_spacetime),
                            ("amr_treatment", "Is the variation treatment-emergent?", p_treatment),
                            ("amr_bacterial", "Could co-detected bacteria be screened for resistance genes?", p_bacterial),
                            ("amr_catalogue", "Where a marker table can come from", p_catalogue),
@@ -803,7 +877,7 @@ def build(R, **opts) -> dict:
          "question": "What would it take to say more: treatment history, a bacterial assay, or a laboratory phenotype?",
          "informs": "Names the data that would turn a blocked question into an answerable one.",
          "limit": "Nothing on this page describes an individual, a treatment outcome or a phenotype.",
-         "kpis": [], "panels": ["amr_spread", "amr_catalogue", "amr_treatment", "amr_bacterial", "amr_limits"]},
+         "kpis": [], "panels": ["amr_spacetime", "amr_spread", "amr_catalogue", "amr_treatment", "amr_bacterial", "amr_limits"]},
     ]
     pack = C.pack_payload("amr", TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])
     pack["tier"] = "public"
