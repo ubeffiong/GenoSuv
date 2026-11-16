@@ -89,3 +89,44 @@ def make_ops_run(tmp, k=5, with_trace=True, with_plan=True, with_extras=True):
         (res / "pipeline_info").mkdir(parents=True, exist_ok=True)
         (res / "pipeline_info" / "VERSIONS.txt").write_text("# packages\n" + "\n".join(TOOLS) + "\n", encoding="utf-8")
     return {"run": run, "results": res, "k": k}
+
+
+def make_runs_root(tmp, n=4, k=5):
+    """Several runs under one folder, for the cross-run panels.
+
+    Planted: run 2 is interrupted at the consensus step, run 3 changes min_depth (a drift the page must show),
+    run 4 has no record file so it must be reconstructed, and every folder is named after a place so the test
+    can check that folder names never reach the page.
+    """
+    import json
+    from pathlib import Path
+
+    from genosuv import runrecord
+
+    root = Path(tmp) / "runs"
+    root.mkdir(parents=True, exist_ok=True)
+    made = []
+    for i in range(n):
+        name = f"{PLACES[i % len(PLACES)]}_batch{i}"
+        staging = Path(tmp) / f"_staging{i}"
+        make_ops_run(staging, k=k)                                  # writes staging/run; the run folder itself is what sits under the root
+        run = root / name
+        (staging / "run").replace(run)
+        state = {"kind": "full", "cfg": {"mode": "full"}, "state": "finished",
+                 "started": 1.7e9 + i * 86400, "finished": 1.7e9 + i * 86400 + 3600,
+                 "history": [{"job": f"j{i}", "state": "finished", "started": 1.7e9 + i * 86400,
+                              "finished": 1.7e9 + i * 86400 + 3600, "step": "dashboard", "steps": ["qc", "consensus", "dashboard"]}]}
+        if i == 1:                                                  # planted interruption
+            state.update(state="failed", finished=None, step="consensus")
+            state["history"][0].update(state="failed", finished=None, step="consensus")
+        (run / "run_state.json").write_text(json.dumps(state), encoding="utf-8")
+        params = json.loads((run / "params_used.json").read_text())
+        params["min_depth"] = 30 if i == 2 else 10                  # planted drift
+        (run / "params_used.json").write_text(json.dumps(params))
+        if i != n - 1:                                              # the last run has no record: it must be reconstructed
+            runrecord.write(run)
+        made.append({"dir": run, "name": name})
+    return {"root": root, "runs": made, "k": k, "drift_run": 2, "interrupted_run": 1}
+
+
+PLACES = ["Bauchi", "Taraba", "Gombe", "Plateau"]

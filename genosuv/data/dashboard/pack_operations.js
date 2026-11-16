@@ -1,7 +1,8 @@
 /* Pack 'operations' (INTERNAL): layout and the two run-level renderers. Excluded from the public bundle by the builder's tier. */
 GS.pack({id:'operations',title:'INTERNAL · Pipeline operations',tabs:[
  {id:'workflow',panels:[{id:'trace',wide:12},{id:'plan',wide:7},{id:'versions',wide:5}]},
- {id:'sequencing',panels:[{id:'demux',wide:7},{id:'gates',wide:5},{id:'readqc',wide:12},{id:'idmatch',wide:6}]}
+ {id:'sequencing',panels:[{id:'demux',wide:7},{id:'gates',wide:5},{id:'readqc',wide:12},{id:'idmatch',wide:6}]},
+ {id:'across',panels:[{id:'run_history',wide:12},{id:'run_interruptions',wide:5},{id:'run_latency',wide:7},{id:'run_drift',wide:12}]}
 ]});
 
 (function(){

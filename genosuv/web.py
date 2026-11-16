@@ -278,6 +278,11 @@ def _finish(job_id: str, job: dict):
             sessionreport.write(job["run_path"], slog.dir if slog else None)
         except Exception:  # noqa: BLE001  (a report problem must never break the run)
             pass
+        try:
+            from . import runrecord          # a small aggregate record, so runs can be compared without opening them
+            runrecord.write(job["run_path"])
+        except Exception:  # noqa: BLE001  (bookkeeping must never break the run)
+            pass
     if slog:
         try:
             slog.event("job_end", job=job_id, state=job["state"], seconds=int(job["finished"] - job["started"]))

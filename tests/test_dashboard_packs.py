@@ -283,3 +283,79 @@ def test_a_substitution_added_after_the_window_is_reported_as_new(tmp_path):
     for row in panel["table"]["rows"]:
         assert row[1] >= R.k                                        # a substitution in fewer than k genomes is withheld
     assert "new to this data set" in panel["note"]
+
+
+# ---------------------------------------------------------------- comparing runs (operations, opt-in)
+@pytest.fixture(scope="module")
+def runs(tmp_path_factory):
+    fx = OF.make_runs_root(tmp_path_factory.mktemp("runs"))
+    run = fx["runs"][0]["dir"]
+    R = C.Results(run / "results", run)
+    return fx, R, OP.build(R, runs_root=str(fx["root"]))
+
+
+def test_comparing_runs_is_off_unless_a_folder_is_given(ops):
+    _, _, pack = ops
+    for pid in ("run_history", "run_interruptions", "run_latency", "run_drift"):
+        panel = pack["panels"][pid]
+        assert panel["status"] == "not_assessed", pid
+        assert "runs_root" in panel["setting"]
+
+
+def test_every_run_under_the_folder_is_listed_with_an_anonymous_label(runs):
+    fx, _, pack = runs
+    panel = pack["panels"]["run_history"]
+    assert panel["status"] == "ok"
+    labels = [r[0] for r in panel["table"]["rows"]]
+    assert sorted(labels) == sorted(f"Run {i + 1}" for i in range(len(fx["runs"])))
+    blob = json.dumps(pack)
+    for r in fx["runs"]:
+        assert r["name"] not in blob                                # folder names often name a site or a batch
+    assert "C:\\\\" not in blob and "/Users/" not in blob
+
+
+def test_a_run_without_a_record_is_reconstructed_and_said_to_be(runs):
+    _, _, pack = runs
+    kinds = [r[-1] for r in pack["panels"]["run_history"]["table"]["rows"]]
+    assert "reconstructed" in kinds and "recorded" in kinds
+    assert "lower bounds" in pack["panels"]["run_history"]["note"]
+
+
+def test_the_planted_interruption_is_reported_with_its_step(runs):
+    _, _, pack = runs
+    panel = pack["panels"]["run_interruptions"]
+    assert panel["status"] == "ok"
+    rows = dict((r[0], r[1]) for r in panel["table"]["rows"])
+    assert rows.get("consensus") == 1
+    assert "not necessarily the step at fault" in panel["note"]
+
+
+def test_the_planted_setting_change_is_shown_as_drift(runs):
+    _, _, pack = runs
+    panel = pack["panels"]["run_drift"]
+    assert panel["status"] == "ok"
+    assert "min_depth" in panel["changed"]
+    row = next(r for r in panel["table"]["rows"] if r[0] == "min_depth")
+    assert "30" in row and row[-1] == "changed"
+    assert len(set(panel["hashes"].values())) > 1                   # a changed setting changes the fingerprint
+    assert "can come from the settings as much as from the samples" in panel["note"]
+
+
+def test_step_time_is_reported_per_run(runs):
+    fx, _, pack = runs
+    panel = pack["panels"]["run_latency"]
+    assert panel["status"] == "ok"
+    assert panel["cols"] == [f"Run {i + 1}" for i in range(len(fx["runs"]))][::-1] or len(panel["cols"]) == len(fx["runs"])
+    assert all(len(r["vals"]) == len(panel["cols"]) for r in panel["rows"])
+    assert "not wall clock" in panel["note"]
+
+
+def test_a_record_holds_counts_only(runs):
+    fx, _, _ = runs
+    from genosuv import runrecord
+    rec = runrecord.build(fx["runs"][0]["dir"])
+    blob = json.dumps(rec)
+    assert "LAB/SECRET" not in blob and "OP0" not in blob
+    assert rec["counts"]["samples"] == OF.N_LIB and rec["counts"]["usable_genomes"] == OF.READY
+    assert runrecord.scrub(r"C:\Users\someone\runs\x") == "(path withheld)"
+    assert runrecord.scrub("plain text") == "plain text"

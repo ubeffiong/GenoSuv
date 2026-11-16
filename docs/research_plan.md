@@ -1019,3 +1019,14 @@ Three panels added to the phylodynamics pack, all computed from the ML tree and 
 **Found on the way.** An interpretation card used the phrase the pack itself bans ("recent introduction") without stating the depth rule; it now names the thresholds. The earlier privacy tests matched short numeric sample ids inside unrelated numbers, so they now match on token boundaries.
 
 **Not done.** BEAST-free tMRCA per cluster, onset-based versus collection-based paired estimates, and the focus-locality configuration (`focus_places`): the cards cover every cluster that passes k instead.
+
+## Addendum 38 - comparing runs (2026-11-16)
+The cross-run half of the operations workstream, opt-in and internal only.
+
+**One record per run.** `genosuv/runrecord.py` writes `results/pipeline_info/run_record.json` when a job ends (hooked into the server's job-finish path, best-effort: bookkeeping never fails a run). It holds counts and durations only: tasks, failures and retries per process, summed and longest task time, peak memory, samples and usable genomes, which steps ran and where the run stopped, the watched settings, and a fingerprint of all settings. Every string passes `scrub()`, which replaces anything that looks like a path, a share or an address, so a record carries no identifier, no path and no host name. `usable genomes` applies the same gate the dashboard uses, including the rule that the depth gate applies only where the table records a depth.
+
+**Comparing them.** `genosuv dashboard --runs-root FOLDER` (or `runs_root=` to `dashboard.build`) adds a third tab to the internal operations page: every run with how it ended and what it produced, where runs stop, step time per run, and the settings that differ between them with the fingerprint beside them. A run without a record is reconstructed from its folder and labelled "reconstructed", with its durations called lower bounds. Runs are labelled `Run 1..n` in collection order; folder names are withheld because they often name a site, a date or a batch of patients, and a test asserts they never reach the page.
+
+**Why it is off by default.** It reads outside the run being reported on. Without the option the four panels say exactly that, naming the option, and nothing is read.
+
+**Tests.** A fixture builds four runs with a planted interruption at the consensus step, a planted change of `min_depth`, and one run with no record so it must be reconstructed. Tests check each planted fact appears, that the fingerprint changes when a setting does, that folder names and laboratory identifiers never reach the payload, and that every other pack tolerates the new option.

@@ -6,7 +6,8 @@ import json
 
 def cmd_dashboard(a):
     from . import dashboard
-    s = dashboard.write(a.results, a.out, kind=a.kind, run_dir=a.run_dir, k=a.k, geo_level=a.geo_level, show_ids=True if a.show_ids else None)
+    extra = {"runs_root": a.runs_root} if getattr(a, "runs_root", None) else {}
+    s = dashboard.write(a.results, a.out, kind=a.kind, run_dir=a.run_dir, k=a.k, geo_level=a.geo_level, show_ids=True if a.show_ids else None, **extra)
     if a.show_ids and not a.json:
         # The page is public-safe by policy: it carries pooled, anonymous rows only, whatever this flag says.
         print("note: --show-ids is not applied. The dashboard always uses anonymous labels; the key is written beside it as dashboard_id_map.tsv.")
@@ -28,5 +29,6 @@ def register(sp):
     s.add_argument("--k", type=int, help="smallest group shown (default: the run's k_anonymity, else 5)")
     s.add_argument("--geo-level", choices=["state", "lga"], help="place detail (default: the run's geo_level)")
     s.add_argument("--show-ids", action="store_true", help="label sample rows with sample IDs instead of S001, S002... (the file is then not safe to share)")
+    s.add_argument("--runs-root", dest="runs_root", default=None, help="folder holding several run folders: the internal operations page then compares them (history, where runs stop, step time, settings drift). Reads other runs, so it is off unless given; runs are labelled by order, never by folder name.")
     s.add_argument("--json", action="store_true")
     s.set_defaults(f=cmd_dashboard)

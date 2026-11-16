@@ -301,6 +301,110 @@ def _versions(R):
     return ok(pid, title, "The tool versions the workflow recorded for this run.", type="table", table=table_of(["Tool", "Version", "Build / note"], rows),
               note="A tool missing from this list was not recorded, which is not the same as not used. Reproducing a run needs these versions and the same reference data.")
 
+
+# ---------------------------------------------------------------- cross-run mode (opt-in: runs_root)
+def _records(runs_root):
+    from .. import runrecord
+    return runrecord.collect(runs_root)
+
+
+def _need_runs_root(pid, title, cap=""):
+    return not_assessed(pid, title, "needs a folder holding several runs (pass runs_root to the dashboard, or --runs-root on the command line); "
+                                    "comparing runs is off by default because it reads outside this run's folder",
+                        "option: runs_root", cap)
+
+
+def _history(recs):
+    pid, title = "run_history", "Runs compared"
+    cap = "Every run found under the folder, newest last, with how it ended and what it produced. Runs are labelled by order, never by folder name."
+    if not recs:
+        return _need_runs_root(pid, title, cap)
+    rows = []
+    for rec in recs:
+        counts = rec.get("counts") or {}
+        rows.append([rec["label"], rec.get("state") or "unknown", rec.get("mode") or "", rec.get("tasks") or 0,
+                     rec.get("failed_tasks") or 0, rec.get("retries") or 0,
+                     round((rec.get("wall_seconds") or 0) / 3600, 2) if rec.get("wall_seconds") else "",
+                     counts.get("samples", ""), counts.get("usable_genomes", ""),
+                     rec.get("params_hash", ""), "reconstructed" if rec.get("derived") else "recorded"])
+    interrupted = sum(1 for r in recs if r.get("interrupted"))
+    return ok(pid, title, cap, type="table", table=table_of(
+        ["Run", "Ended as", "Mode", "Tasks", "Failed tasks", "Retries", "Wall clock (h)", "Samples", "Usable genomes", "Settings fingerprint", "Record"], rows),
+        note=f"{len(recs)} run(s) compared; {interrupted} did not finish cleanly. A reconstructed record was read from the run folder rather than written at the end of the run, "
+             "so its durations are lower bounds. Wall clock is the time the job was open, not compute time. Run folder names are withheld because they often name a site or a batch.")
+
+
+def _latency(recs):
+    pid, title = "run_latency", "How long each step takes, run by run"
+    cap = "Summed task time per process in each run. Parallel tasks overlap, so this is work done, not wall clock."
+    if not recs:
+        return _need_runs_root(pid, title, cap)
+    procs = sorted({p for rec in recs for p in (rec.get("processes") or {})})
+    if not procs:
+        return insufficient(pid, title, 0, 1, "no run in this folder has a readable task trace", cap)
+    labels = [rec["label"] for rec in recs]
+    cells, rows = [], []
+    for proc in procs:
+        line = []
+        for rec in recs:
+            p = (rec.get("processes") or {}).get(proc)
+            line.append(round(p["seconds_total"] / 60, 1) if p and p.get("seconds_total") else None)
+        cells.append(line)
+        rows.append([proc] + [("" if v is None else v) for v in line])
+    raw = len(recs) < 5
+    return ok(pid, title, cap, type="heat", rows=[{"label": p, "vals": [v if v is not None else 0 for v in line]} for p, line in zip(procs, cells)],
+              cols=labels, domain=[0, max((v for line in cells for v in line if v is not None), default=1)], unit="minutes of task time",
+              table=table_of(["Process"] + labels, rows),
+              note=("Fewer than five runs, so the values are shown as they are rather than summarised. " if raw else "")
+                   + "Summed task time counts work done in parallel, so it is not wall clock and not sample turnaround. "
+                     "A blank means the process did not run in that run, and durations from an interrupted run are lower bounds.")
+
+
+def _drift(recs):
+    pid, title = "run_drift", "What changed between the runs"
+    cap = "Settings that change what a result means, compared across the runs. Only a fixed list is compared; paths and names are never copied into a record."
+    if not recs:
+        return _need_runs_root(pid, title, cap)
+    from .. import runrecord
+    rows_all = runrecord.drift(recs)
+    if not rows_all:
+        return insufficient(pid, title, 0, 1, "no run in this folder recorded any of the compared settings", cap)
+    labels = [rec["label"] for rec in recs]
+    changed = [r for r in rows_all if r["changed"]]
+    rows = [[r["setting"]] + [("" if r["values"].get(l) is None else str(r["values"].get(l))) for l in labels] + ["changed" if r["changed"] else ""]
+            for r in rows_all]
+    hashes = {rec["label"]: rec.get("params_hash", "") for rec in recs}
+    same = len(set(hashes.values())) == 1
+    return ok(pid, title, cap, type="table", table=table_of(["Setting"] + labels + ["Across runs"], rows),
+              changed=[r["setting"] for r in changed], hashes=hashes,
+              note=(f"{len(changed)} of {len(rows_all)} compared setting(s) differ between runs: " + ", ".join(r["setting"] for r in changed[:8]) + ". "
+                    if changed else "None of the compared settings differ between these runs. ")
+                   + ("Every run shares the same settings fingerprint, so results are comparable on the settings this page can see. "
+                      if same else "The runs do not share a settings fingerprint, so a difference between them can come from the settings as much as from the samples. ")
+                   + "A setting outside the compared list can still differ; the fingerprint covers all of them.")
+
+
+def _interruptions(recs):
+    pid, title = "run_interruptions", "Where runs stop"
+    cap = "For the runs that did not finish cleanly, the step they stopped at and how they ended."
+    if not recs:
+        return _need_runs_root(pid, title, cap)
+    stops = Counter()
+    states = Counter()
+    for rec in recs:
+        states[rec.get("state") or "unknown"] += 1
+        if rec.get("interrupted"):
+            stops[rec.get("stopped_at_step") or "not recorded"] += 1
+    if not stops:
+        return ok(pid, title, cap, type="table", table=table_of(["How the run ended", "Runs"], [[k, v] for k, v in states.most_common()]),
+                  note="Every run in this folder finished cleanly.")
+    return ok(pid, title, cap, type="bars",
+              rows=[{"label": k, "mean": v, "se": None, "n": sum(stops.values())} for k, v in stops.most_common()], unit="runs",
+              table=table_of(["Stopped at step", "Runs"], [[k, v] for k, v in stops.most_common()]),
+              note="A step named here is where the last attempt stopped, not necessarily the step at fault. " +
+                   "How the runs ended: " + ", ".join(f"{k} ({v})" for k, v in states.most_common()) + ".")
+
+
 def build(R, **opts):
     trace = _trace(R)
     plan, plan_rel = _plan(R)
@@ -370,13 +474,29 @@ def build(R, **opts):
     panels["gates"] = _guard(_gates, "gates", "Where samples stop")(R)
     panels["idmatch"] = _guard(_ids, "idmatch", "Identifier reconciliation")(R)
     panels["versions"] = _guard(_versions, "versions", "Software versions recorded")(R)
+    recs = []
+    runs_root = opts.get("runs_root") or ""
+    if runs_root:
+        try:
+            recs = _records(runs_root)
+        except Exception:                                          # noqa: BLE001 - a bad folder is reported, never fatal
+            recs = []
+    panels["run_history"] = _guard(lambda R_: _history(recs), "run_history", "Runs compared")(R)
+    panels["run_latency"] = _guard(lambda R_: _latency(recs), "run_latency", "How long each step takes, run by run")(R)
+    panels["run_drift"] = _guard(lambda R_: _drift(recs), "run_drift", "What changed between the runs")(R)
+    panels["run_interruptions"] = _guard(lambda R_: _interruptions(recs), "run_interruptions", "Where runs stop")(R)
     tabs = [{"id": "workflow", "title": "1 \u00b7 Workflow", "question": "What ran, where did time and compute go, and which analysis stages were chosen?",
              "informs": "Supports run troubleshooting, resource planning and provenance review.",
              "limit": "Task metrics describe compute activity, not sample turnaround or biological quality.", "kpis": [], "panels": ["trace", "plan", "versions"]},
             {"id": "sequencing", "title": "2 \u00b7 Sequencing and QC", "question": "Was the sequencing run balanced and clean enough, and where do samples stop on the way to a genome?",
              "informs": "Supports wet-laboratory troubleshooting and a defensible account of which samples were excluded and why.",
              "limit": "These are laboratory and workflow counts. They describe the run, not the people the samples came from.",
-             "kpis": [], "panels": ["demux", "readqc", "gates", "idmatch"]}]
+             "kpis": [], "panels": ["demux", "readqc", "gates", "idmatch"]},
+            {"id": "across", "title": "3 \u00b7 Across runs", "question": "Are these runs comparable, what changed between them, and where do they stop?",
+             "informs": "Supports comparing results between runs and finding the step that keeps failing.",
+             "limit": "Run folder names are withheld and durations from an interrupted run are lower bounds. Comparing runs reads other run folders, so it is off unless asked for.",
+             "kpis": ([C.kpi("Runs compared", len(recs)), C.kpi("Did not finish", sum(1 for r in recs if r.get("interrupted")))] if recs else []),
+             "panels": ["run_history", "run_interruptions", "run_latency", "run_drift"]}]
     pack = C.pack_payload("operations", TITLE, tabs, panels, [
         {"title": "Internal run details", "text": "This pack is intended for laboratory and pipeline operators. It is excluded from the default all-pages bundle and from public release exports."},
         {"title": "Task time", "text": "Summed task time adds durations across tasks. Parallel tasks overlap, so the sum is not wall-clock runtime or sample turnaround."},
