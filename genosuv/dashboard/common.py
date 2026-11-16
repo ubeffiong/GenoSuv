@@ -286,22 +286,61 @@ class Results:
         return self._table
 
     def genome_ready(self, rows=None, completeness: float = 0.9, min_depth: int | None = None) -> dict:
-        """Count primary samples meeting completeness and depth gates for at least one segment."""
+        """Count primary samples meeting this run's genome gates on at least one segment.
+
+        The depth gate is applied only where the sample table records a per-segment depth: most tables carry
+        completeness and a QC verdict but no depth column, and requiring a column that does not exist would
+        report every run as having no usable genome. `rule` says which gate was actually applied, so a panel
+        can state it rather than imply a depth check that never happened.
+        """
         rows = self.table if rows is None else rows
         min_depth = int(min_depth if min_depth is not None else num(self.params.get("min_depth")) or 10)
+        has_depth = any(num(r.get(f"mean_depth_{seg}")) is not None for r in rows for seg in self.segments)
+        has_status = any(not blank(r.get("genome_status")) for r in rows)
         ready = 0
         assessed = 0
         for row in rows:
             checks = []
+            failed = str(row.get("genome_status", "")).strip().upper() == "FAIL"
             for seg in self.segments:
                 comp = num(row.get(f"completeness_{seg}"))
                 depth = num(row.get(f"mean_depth_{seg}"))
-                if comp is not None or depth is not None:
-                    checks.append(comp is not None and comp >= completeness and depth is not None and depth >= min_depth)
+                if comp is None and depth is None:
+                    continue
+                good = comp is not None and comp >= completeness
+                if has_depth:
+                    good = good and depth is not None and depth >= min_depth
+                if has_status:
+                    good = good and not failed
+                checks.append(good)
             if checks:
                 assessed += 1
                 ready += int(any(checks))
-        return {"ready": ready, "assessed": assessed, "total": len(rows), "completeness": completeness, "min_depth": min_depth}
+        rule = f"completeness at or above {completeness:.0%}"
+        if has_depth:
+            rule += f" and depth at or above {min_depth}x"
+        if has_status:
+            rule += ", and the genome not marked FAIL"
+        self._ready_flags = (has_depth, has_status)
+        return {"ready": ready, "assessed": assessed, "total": len(rows), "completeness": completeness,
+                "min_depth": min_depth, "depth_applied": has_depth, "rule": rule}
+
+    def genome_ok(self, row, completeness: float = 0.9, min_depth: int | None = None) -> bool:
+        """Does this one sample meet the same gates `genome_ready` counted? One rule, used by every panel."""
+        if getattr(self, "_ready_flags", None) is None:
+            self.genome_ready(completeness=completeness, min_depth=min_depth)
+        has_depth, has_status = self._ready_flags
+        min_depth = int(min_depth if min_depth is not None else num(self.params.get("min_depth")) or 10)
+        if has_status and str(row.get("genome_status", "")).strip().upper() == "FAIL":
+            return False
+        for seg in self.segments:
+            comp = num(row.get(f"completeness_{seg}"))
+            depth = num(row.get(f"mean_depth_{seg}"))
+            if comp is None and depth is None:
+                continue
+            if comp is not None and comp >= completeness and (not has_depth or (depth is not None and depth >= min_depth)):
+                return True
+        return False
 
     @property
     def labels(self) -> Labels:

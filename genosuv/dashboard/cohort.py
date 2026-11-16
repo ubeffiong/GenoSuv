@@ -243,6 +243,66 @@ def _selection(R):
               note=f"Overall {len(decided)} of {len(pos)} positive cases ({overall:.1f}%) have a decided outcome. If this share differs between groups, any outcome analysis is drawn from a selected subset: read it as description, not as a population estimate.")
 
 
+def _sequenced(R):
+    """Is the sequenced subset representative of the positives it was drawn from?"""
+    pid, title = "sequencing_selection", "Who got sequenced"
+    cap = "Share of PCR-positive cases that produced a usable genome, by group, with Wilson 95% intervals."
+    pos = [r for r in R.table if str(r.get("result", "")).upper() == "POSITIVE"]
+    if not pos:
+        return not_assessed(pid, title, "needs a recorded PCR result in the sample table", "sample metadata", cap)
+    ready = R.genome_ready()                                       # one gate, shared with every other panel that counts usable genomes
+    hits = [r for r in pos if R.genome_ok(r)]
+    if not hits:
+        return insufficient(pid, title, 0, R.k, f"no PCR-positive case reached a usable genome in this run (gate: {ready['rule']})", cap)
+    ids = {r["sample_id"] for r in hits}
+    groups: dict = {}
+    skipped: list = []
+    for label, getter in (("State", lambda r: str(r.get("state", "") or "").strip() or None),
+                          ("Age band", lambda r: _age_band(r.get("age"))),
+                          ("Sex", lambda r: str(r.get("sex", "") or "").strip().upper() or None),
+                          ("Ct band", lambda r: _ct_band_label(r))):
+        counts: dict = {}
+        for r in pos:
+            v = getter(r)
+            if v:
+                h, t = counts.get(v, (0, 0))
+                counts[v] = (h + int(r["sample_id"] in ids), t + 1)
+        shown = [row for row in _share_rows(counts, R.k) if not row.get("pooled")]
+        if not shown:
+            # Every group here would need a cell below k. Drop the whole grouping rather than show one
+            # pooled row that repeats the overall share and says nothing.
+            skipped.append(label.lower())
+            continue
+        for row in shown:
+            row["label"] = f"{label}: {row['label']}"
+            groups[row["label"]] = row
+    rows = list(groups.values())
+    if len(rows) < 2:
+        return insufficient(pid, title, len(rows), 2,
+                            f"no grouping has two groups with at least k={R.k} cases on each side; with {100 * len(hits) / len(pos):.0f}% of positive cases sequenced, "
+                            "the unsequenced side of most groups is too small to show", cap)
+    overall = 100 * len(hits) / len(pos)
+    return ok(pid, title, cap, type="dotwhisker", rows=rows, unit="% with a usable genome", ref=round(overall, 1),
+              table=table_of(["Group", "Positive cases", "With a usable genome", "% sequenced", "Low", "High"],
+                             [[r["label"], r["n"], r["hits"], round(r["value"], 1), round(r["lo"], 1), round(r["hi"], 1)] for r in rows]),
+              note=f"Overall {len(hits)} of {len(pos)} positive cases ({overall:.1f}%) reached a usable genome. Groups whose interval sits away from that line are "
+                   f"over- or under-represented among the genomes, so any genomic result describes them unevenly. The gate applied here is: {ready['rule']}, "
+                   "which is this run's operational setting and not a validated cut-off."
+                   + (f" No grouping by {', '.join(skipped)} could be shown without a cell below k={R.k}, so those groupings are left out." if skipped else ""))
+
+
+def _ct_band_label(row):
+    v = C.num(row.get("ct_l"))
+    if v is None:
+        v = C.num(row.get("ct_gpc"))
+    if v is None or v >= 40:
+        return None
+    for lo, hi, label in ((0, 25, "under 25"), (25, 30, "25 to 29"), (30, 35, "30 to 34"), (35, 100, "35 and above")):
+        if lo <= v < hi:
+            return label
+    return None
+
+
 def _cannot(R):
     """A plain statement of what this cohort cannot support."""
     pid, title = "cohort_limits", "What this data cannot say"
@@ -271,7 +331,7 @@ def build(R, **opts):
     panels={"delay_collection":_delay(R,"onset_date","collection_date","Onset to collection delay"),
             "delay_admission":_delay(R,"onset_date","hosp_date","Onset to admission delay"),
             "ct_agreement":_correlation(R),"ct_time":_ct_time(R),"positivity_time":_positivity(R),
-            "outcome_selection":_selection(R),"metadata_missingness":_missing(R),"cohort_limits":_cannot(R)}
+            "outcome_selection":_selection(R),"sequencing_selection":_sequenced(R),"metadata_missingness":_missing(R),"cohort_limits":_cannot(R)}
     n = len(R.table)
     pos = [r for r in R.table if str(r.get("result", "")).upper() == "POSITIVE"]
     decided = [r for r in pos if str(r.get("outcome", "")).strip().lower() in ("dead", "alive")]
@@ -287,7 +347,7 @@ def build(R, **opts):
            "informs":"Which fields to collect next, and which analyses are valid at this sample size.",
            "limit":"Completeness is measured among the records in this sample table, which are not all eligible patients.",
            "kpis":[],
-           "panels":["outcome_selection","metadata_missingness","cohort_limits"]}]
+           "panels":["outcome_selection","sequencing_selection","metadata_missingness","cohort_limits"]}]
     pack=C.pack_payload("cohort",TITLE,tabs,panels,[{"title":"Association, not cause","text":"Metadata comparisons describe association in the observed sequenced cohort. They do not show that a field caused a sequencing or diagnostic result."},{"title":"Cohort limits","text":"Sequencing is selective. This dashboard cannot generalize these percentages to all infections without a sampling frame and denominator."}])
     pack["tier"]="public"
     pack["strip"]=[C.kpi("Cases",n),C.kpi("PCR positive",len(pos)),C.kpi("Decided outcomes",len(decided)),C.kpi("With a collection date",dated)]

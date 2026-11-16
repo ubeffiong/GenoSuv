@@ -1,7 +1,7 @@
 /* Pack 'cohort': layout for the cohort and diagnostics panels. Rendering uses the shared renderers in core.js, chosen by each panel's `type`. */
 GS.pack({id:'cohort',title:'Cohort and diagnostics',tabs:[
  {id:'timeliness',panels:[{id:'delay_collection',wide:6},{id:'delay_admission',wide:6},{id:'ct_agreement',wide:7},{id:'ct_time',wide:5},{id:'positivity_time',wide:12}]},
- {id:'completeness',panels:[{id:'outcome_selection',wide:7},{id:'metadata_missingness',wide:5},{id:'cohort_limits',wide:12}]}
+ {id:'completeness',panels:[{id:'outcome_selection',wide:6},{id:'sequencing_selection',wide:6},{id:'metadata_missingness',wide:12},{id:'cohort_limits',wide:12}]}
 ]});
 
 (function(){

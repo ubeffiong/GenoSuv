@@ -416,7 +416,30 @@ def p_novelty(S):
     ncq = Counter(x for x in nc if not C.blank(x))
     note = ("Nextclade was run: its QC status is listed below, next to the k-mer screen. They are two views, not one verdict." if dual else
             "Nextclade did not run for this run (needs a Nextclade dataset: settings nextclade_s / nextclade_l or nextclade_auto), so only the k-mer screen is shown. Divergence is therefore not cross-checked.")
+    # Two tools, one joint state: a genome is a candidate for something new only where both views call it unusual.
+    joint, joint_cols, joint_table = None, [], None
+    if dual:
+        worst: dict = {}
+        for r, toks in _screen_classes(S):
+            sid = S.sample_of(str(r.get("genome") or r.get("sample") or r.get("sample_id") or "").strip())
+            if not sid:
+                continue
+            cls = "ok" if toks in ([], ["ok"]) else sorted(t.split(":")[0] for t in toks)[0]
+            if worst.get(sid) in (None, "ok"):
+                worst[sid] = cls
+        grid: dict = defaultdict(Counter)
+        for sid, cls in worst.items():
+            q = str(S.by_sample.get(sid, {}).get("nextclade_qc", "") or "").strip() or "not run"
+            grid[labels.get(cls, cls)][q] += 1
+        joint_cols = sorted({q for row in grid.values() for q in row})
+        joint = [{"label": label, "counts": [C.mask(grid[label][q], S.k) for q in joint_cols], "total": sum(grid[label].values())}
+                 for label in sorted(grid)]
+        joint_table = table_of(["Screen class"] + joint_cols, [[j["label"]] + list(j["counts"]) for j in joint])
     return ok(pid, title, cap, type="novelty", rows=rows, segments=segs, nextclade=dict(ncq) if dual else None, note=note,
+              joint=joint, joint_cols=joint_cols, joint_table=joint_table,
+              joint_note=("A genome is a candidate for something new only where both views say so: an unusual k-mer screen together with a Nextclade QC that is not good. "
+                          "That is a candidate to look at, never a confirmed new lineage, and either tool on its own is not enough. A cell below k is masked."
+                          if dual else ""),
               table=table_of(["Class"] + segs, [[r["label"]] + [r["counts"][s] for s in segs] for r in rows]))
 
 
@@ -571,6 +594,71 @@ def p_gpc_sites(S):
     rows = [{"label": f"{ref.get(p, '')}{p}", "vals": [round(by_pos[p][g] / gsize[g], 3) for g in groups]} for p in top]
     return ok(pid, title, cap, type="heat", rows=rows, cols=groups, domain=[0, 1], unit="fraction of genomes", table=table_of(["Position"] + groups, [[r["label"]] + r["vals"] for r in rows]),
               note=f"Groups with fewer than {S.k} genomes are left out. Positions are from the reference protein, not a numbering from the literature.")
+
+
+def p_baseline(S):
+    """Which substitutions are new since a stated baseline window, against a denominator that does not move."""
+    pid, title = "gpc_baseline", "New since the baseline window"
+    cap = ("Substitutions of the gene of interest seen after a stated baseline window but not inside it. The baseline is frozen by the setting, "
+           "so adding samples later does not quietly move the comparison.")
+    window = str(S.R.params.get("baseline_window") or "").strip()
+    if not window:
+        return not_assessed(pid, title, "needs a baseline window to compare against, as two months: for example 2021-01:2022-12 (setting: baseline_window)",
+                            "setting: baseline_window", cap)
+    parts = [x.strip() for x in window.replace("..", ":").split(":") if x.strip()]
+    if len(parts) != 2 or not all(re.fullmatch(r"\d{4}-\d{2}", x) for x in parts):
+        return not_assessed(pid, title, f"the baseline window '{window[:30]}' is not two months in the form 2021-01:2022-12", "setting: baseline_window", cap)
+    start, end = parts
+    muts = _gpc(S)
+    if not muts:
+        return not_assessed(pid, title, "needs the gene-of-interest step (substitutions against a reference protein)", "step: gene of interest", cap)
+    inside, after, before = set(), defaultdict(set), set()
+    n_in = n_after = n_undated = 0
+    seen_samples = set()
+    for m in muts:
+        sid = m.get("sample")
+        row = S.by_sample.get(sid)
+        if not row:
+            continue
+        month = C.month_of(row.get("collection_date", ""))
+        key = f"{m.get('ref', '')}{m.get('pos', '')}{m.get('alt', '')}"
+        if not month:
+            if sid not in seen_samples:
+                n_undated += 1
+            seen_samples.add(sid)
+            continue
+        if sid not in seen_samples:
+            seen_samples.add(sid)
+            n_in += int(start <= month <= end)
+            n_after += int(month > end)
+        if month < start:
+            before.add(key)
+        elif month <= end:
+            inside.add(key)
+        else:
+            after[key].add(sid)
+    if n_in < S.k:
+        return insufficient(pid, title, n_in, S.k, f"the baseline window {start} to {end} holds fewer than k={S.k} genomes with a gene sequence", cap)
+    if n_after < S.k:
+        return insufficient(pid, title, n_after, S.k, f"fewer than k={S.k} genomes were collected after {end}, so there is nothing to compare with the baseline", cap)
+    novel = {k: v for k, v in after.items() if k not in inside and k not in before}
+    rows = []
+    hidden = 0
+    for key, samples in sorted(novel.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        if len(samples) < S.k:
+            hidden += 1
+            continue
+        rows.append([key, len(samples), n_after, round(100 * len(samples) / n_after, 1)])
+    note = (f"Baseline: {start} to {end}, {n_in} genome(s) with a gene sequence; compared with {n_after} genome(s) collected after it. "
+            f"{len(inside)} substitution(s) were already present in the baseline and are not listed. "
+            + (f"{hidden} substitution(s) appear in fewer than k={S.k} genomes and are withheld. " if hidden else "")
+            + (f"{n_undated} genome(s) have no collection date and are left out. " if n_undated else "")
+            + "A substitution listed here is new to this data set, which is not the same as new to the virus: it may simply not have been sequenced before.")
+    if not rows:
+        return ok(pid, title, cap, type="table", table=table_of(["Substitution", "Genomes after the baseline", "Genomes compared", "Share %"], []),
+                  empty_text="No substitution appears after the baseline window in enough genomes to show.", baseline={"start": start, "end": end, "n_baseline": n_in, "n_after": n_after}, note=note)
+    return ok(pid, title, cap, type="table", table=table_of(["Substitution", "Genomes after the baseline", "Genomes compared", "Share %"], rows),
+              baseline={"start": start, "end": end, "n_baseline": n_in, "n_after": n_after}, bars=[3], note=note)
 
 
 def _epitope_state(S):
@@ -779,6 +867,15 @@ def _spearman(x, y):
     return float(np.corrcoef(rx, ry)[0, 1]) if np.std(rx) and np.std(ry) else None
 
 
+def _batch_of(S, row) -> str:
+    """The sequencing run, platform or plate a sample came from, when the table records one. Never invented."""
+    for col in ("sequencing_run", "run_id", "platform", "instrument", "plate", "batch", "sequencing_platform"):
+        v = str(row.get(col, "") or "").strip()
+        if v and not C.blank(v):
+            return v[:24]
+    return ""
+
+
 def p_ct(S):
     pid, title = "ct_scatter", "Completeness against diagnostic Ct"
     cap = "Each dot is one genome: Ct value (a higher Ct means less virus) against the share of the segment called."
@@ -788,15 +885,29 @@ def p_ct(S):
         c = _ct_for(S, seg, segs)
         if not c:
             continue
-        pts = [(num(r.get(c)), S.seg_comp(r, seg), r.get("genome_status", "")) for r in S.rows]
+        pts = [(num(r.get(c)), S.seg_comp(r, seg), r.get("genome_status", ""), _batch_of(S, r)) for r in S.rows]
         pts = [p for p in pts if p[0] is not None and p[1] is not None]
         if len(pts) >= 8:
-            out[seg] = {"ct_col": c, "points": [[round(a, 2), round(b, 4), s] for a, b, s in pts], "rho": _spearman([p[0] for p in pts], [p[1] for p in pts]), "n": len(pts)}
-            tab += [[seg, c, a, round(b, 4), s] for a, b, s in pts]
+            out[seg] = {"ct_col": c, "points": [[round(a, 2), round(b, 4), st, grp] for a, b, st, grp in pts],
+                        "rho": _spearman([p[0] for p in pts], [p[1] for p in pts]), "n": len(pts)}
+            tab += [[seg, c, a, round(b, 4), st, grp] for a, b, st, grp in pts]
     if not out:
         return not_assessed(pid, title, "needs Ct values (columns ct_gpc / ct_l in the sample-information table) for at least 8 genomes", "metadata", cap)
-    return ok(pid, title, cap, type="scatter", segments=out, table=table_of(["Segment", "Ct column", "Ct", "Completeness", "Status"], tab),
-              note="Spearman rho is a rank correlation over these genomes. Ct is assay-specific and not comparable across assays or laboratories.")
+    counts = Counter(p[3] for seg in out.values() for p in seg["points"] if p[3])
+    small = {b for b, n in counts.items() if n < S.k}
+    if small:                                                      # a batch with fewer than k genomes is never shown on its own
+        for seg in out.values():
+            for p in seg["points"]:
+                if p[3] in small:
+                    p[3] = "Other"
+    batches = sorted({p[3] for seg in out.values() for p in seg["points"] if p[3]})
+    note = ("Spearman rho is a rank correlation over these genomes. Ct is assay-specific and not comparable across assays or laboratories. "
+            + (f"Colour separates the sequencing batch each sample came from, so a batch effect is visible beside the Ct effect; batches with fewer than k={S.k} "
+               "genomes are pooled as 'Other'." if batches else
+               "No sequencing run, platform or plate column was found in the sample table (looked for: sequencing_run, run_id, platform, instrument, plate, batch), "
+               "so a batch effect cannot be separated from the Ct effect here."))
+    return ok(pid, title, cap, type="scatter", segments=out, batches=batches,
+              table=table_of(["Segment", "Ct column", "Ct", "Completeness", "Status", "Batch"], tab), note=note)
 
 
 def p_clock(S):
@@ -1306,7 +1417,7 @@ def build(R, **opts) -> dict:
         ("lineage_by_place", p_lineage_by_place), ("tile_map", p_tile_map), ("explore", p_explore), ("lineage_drill", p_lineage_drill), ("temporal", p_temporal), ("diversity", p_diversity),
         ("tree", lambda s: p_tree(s, shared)), ("novelty", p_novelty), ("candidates", p_candidates), ("rarefaction", p_rarefaction), ("pairdist", p_pairdist),
         ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
-        ("segment_concordance", p_concord_matrix), ("mod_epitopes", p_mod_epitope),
+        ("segment_concordance", p_concord_matrix), ("mod_epitopes", p_mod_epitope), ("gpc_baseline", p_baseline),
         ("completeness", p_completeness), ("ct_scatter", p_ct), ("temporal_signal", p_clock), ("method_perf", p_method), ("depth_profile", p_depth), ("mod_denovo", p_mod_denovo),
         ("growth", p_growth), ("cases_vs_seq", p_cases), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
         ("metadata_completeness", p_metadata), ("quality_tiers", p_tiers), ("cross_tool", p_cross_tool), ("qc_fail", p_qc_fail),
@@ -1328,7 +1439,7 @@ def build(R, **opts) -> dict:
          "informs": "Helps decide whether to strengthen sequencing, reference coverage or follow-up analysis before drawing conclusions.",
          "limit": "Tree and distance patterns describe the submitted genomes; they do not establish direct transmission or the cause of a pattern.",
          "kpis": [C.kpi("Clusters of 2 or more", k["clusters"], "SNP-distance clusters")],
-         "panels": ["tanglegram", "gpc_sites", "epitope_sites", "dnds", "epitope_burden", "segment_concordance", "mod_epitopes"]},
+         "panels": ["tanglegram", "gpc_sites", "gpc_baseline", "epitope_sites", "dnds", "epitope_burden", "segment_concordance", "mod_epitopes"]},
         {"id": "quality", "title": "3 · Quality & operations",
          "question": "Which samples and sequencing stages are producing complete, analysable genomes for each segment?",
          "informs": "Prioritizes sample-level QC review and helps locate where laboratory workflow improvements may have the greatest yield.",

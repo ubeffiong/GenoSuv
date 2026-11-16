@@ -52,9 +52,41 @@ function pngDownload(svg,name){const s=inlineSvg(svg);const vb=(svg.getAttribute
 /* ---------- tables ---------- */
 function table(el,t,opts){opts=opts||{};if(!t||!t.rows||!t.rows.length){H('div',{class:'empty'},el,opts.empty||'No rows.');return;}
   let host=el;if(opts.collapsible!==false){const details=H('details',{class:'table-details'},el);H('summary',null,details,'Show table · '+fmt.n(t.rows.length)+' rows');host=details;}
-  const wrap=H('div',{class:'scroll'},host);const tb=H('table',{class:'t'},wrap);const hr=H('tr',null,H('thead',null,tb));t.columns.forEach(c=>H('th',{scope:'col'},hr,c));
-  const body=H('tbody',null,tb);const bars=new Set(opts.bars||[]),statusCols=new Set(opts.statusColumns||[]);
-  t.rows.forEach(r=>{const tr=H('tr',null,body);r.forEach((v,i)=>{const td=H('td',null,tr);if(bars.has(i)&&v!==''&&v!=null){td.className='bar';H('i',{style:'width:'+Math.max(0,Math.min(100,100*v/(opts.barMax||100)))+'%'},td);H('span',null,td,fmt.n(v));}else if(statusCols.has(i)&&/^(no genome|no_genome|not sequenced|not assessed|region only|region_only|partial|pass|fail|yes|no|run|auto|off|skipped|unavailable|agree|labels differ)(?=\s|$)/i.test(String(v))){td.className='status-cell';const m=/^(no genome|no_genome|not sequenced|not assessed|region only|region_only|partial|pass|fail|yes|no|run|auto|off|skipped|unavailable|agree|labels differ)(.*)$/i.exec(String(v)),state=m[1].toLowerCase(),kind=/^(no|pass|run|agree)$/.test(state)?'ok':state==='auto'?'info':/^(yes|partial|region only|region_only|skipped|labels differ)$/.test(state)?'warn':/^(fail|no genome|no_genome)$/.test(state)?'bad':'na';H('span',{class:'status-tag status-'+kind,'aria-label':m[1]},td,m[1]);td.appendChild(document.createTextNode(m[2]));}else td.textContent=typeof v==='number'?fmt.n(v):v;});});}
+  const bars=new Set(opts.bars||[]),statusCols=new Set(opts.statusColumns||[]);
+  const big=t.rows.length>=8&&opts.search!==false;      /* a long table gets a filter box and sortable headings */
+  let rows=t.rows.slice(),sortCol=null,sortDir=1,query='';
+  let count=null;
+  if(big){const bar=H('div',{class:'tablebar'},host);const lab=H('label',{class:'chk'},bar);H('span',null,lab,'Filter');
+    const inp=H('input',{type:'search',placeholder:'type to narrow the rows','aria-label':'Filter the table'},lab);
+    count=H('span',{class:'mut'},bar,'');
+    inp.oninput=()=>{query=inp.value.toLowerCase();draw();};}
+  const wrap=H('div',{class:'scroll'},host);const tb=H('table',{class:'t'},wrap);const hr=H('tr',null,H('thead',null,tb));
+  const heads=t.columns.map((c,i)=>{const th=H('th',{scope:'col'},hr,c);
+    if(big){th.classList.add('sortable');th.tabIndex=0;th.setAttribute('role','columnheader');th.setAttribute('aria-sort','none');
+      const go=()=>{if(sortCol===i)sortDir=-sortDir;else{sortCol=i;sortDir=1;}draw();};
+      th.onclick=go;th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}};}
+    return th;});
+  const body=H('tbody',null,tb);
+  function cell(tr,v,i){const td=H('td',null,tr);
+    if(bars.has(i)&&v!==''&&v!=null&&typeof v==='number'){td.className='bar';H('i',{style:'width:'+Math.max(0,Math.min(100,100*v/(opts.barMax||100)))+'%'},td);H('span',null,td,fmt.n(v));}
+    else if(statusCols.has(i)&&/^(no genome|no_genome|not sequenced|not assessed|region only|region_only|partial|pass|fail|yes|no|run|auto|off|skipped|unavailable|agree|labels differ)(?=\s|$)/i.test(String(v))){
+      td.className='status-cell';const m=/^(no genome|no_genome|not sequenced|not assessed|region only|region_only|partial|pass|fail|yes|no|run|auto|off|skipped|unavailable|agree|labels differ)(.*)$/i.exec(String(v)),state=m[1].toLowerCase(),
+      kind=/^(no|pass|run|agree)$/.test(state)?'ok':state==='auto'?'info':/^(yes|partial|region only|region_only|skipped|labels differ)$/.test(state)?'warn':/^(fail|no genome|no_genome)$/.test(state)?'bad':'na';
+      H('span',{class:'status-tag status-'+kind,'aria-label':m[1]},td,m[1]);td.appendChild(document.createTextNode(m[2]));}
+    else td.textContent=typeof v==='number'?fmt.n(v):v;}
+  function draw(){body.innerHTML='';
+    let view=rows;
+    if(query)view=view.filter(r=>r.some(v=>String(v==null?'':v).toLowerCase().includes(query)));
+    if(sortCol!=null){const i=sortCol;view=view.slice().sort((a,b)=>{const x=a[i],y=b[i];
+      const nx=typeof x==='number',ny=typeof y==='number';
+      if(nx&&ny)return (x-y)*sortDir;
+      if(nx)return -1*sortDir;if(ny)return 1*sortDir;
+      return String(x==null?'':x).localeCompare(String(y==null?'':y),undefined,{numeric:true})*sortDir;});}
+    heads.forEach((th,i)=>{if(th.classList.contains('sortable'))th.setAttribute('aria-sort',sortCol===i?(sortDir>0?'ascending':'descending'):'none');});
+    view.forEach(r=>{const tr=H('tr',null,body);r.forEach((v,i)=>cell(tr,v,i));});
+    if(count)count.textContent=view.length===rows.length?(fmt.n(rows.length)+' rows'):(fmt.n(view.length)+' of '+fmt.n(rows.length)+' rows');
+    if(!view.length)H('td',{colspan:String(t.columns.length),class:'mut'},H('tr',null,body),'No row matches that filter.');}
+  draw();}
 
 /* ---------- svg scaffolding ---------- */
 function svgBox(el,w,h,label){const s=S('svg',{viewBox:'0 0 '+w+' '+h,role:'img','aria-label':label||'chart'},el);s.style.maxWidth=w+'px';return s;}
@@ -420,11 +452,23 @@ function scatter(el,c,pts,o){const W=o.W||(c.wide>=12?980:640),Ht=o.h||300,lm=52
   gridY(svg,y,lm,W-rm,5);axisY(svg,y,lm,{label:o.ylabel,cy:(Ht-bm+tm)/2,format:o.yfmt});axisX(svg,x,Ht-bm,{x2:W-rm,label:o.xlabel,cx:(lm+W-rm)/2,format:o.xfmt});
   if(o.line){S('line',{x1:x(o.line[0][0]),y1:y(o.line[0][1]),x2:x(o.line[1][0]),y2:y(o.line[1][1]),style:'stroke:var(--ink)','stroke-width':1.5,'stroke-dasharray':'5 3'},svg);}
   pts.forEach(p=>{const r=S('circle',{cx:x(p[0]),cy:y(p[1]),r:3.6,style:'fill:'+(o.color?o.color(p):'var(--c1)')+';stroke:var(--panel);stroke-width:1;opacity:.85'},svg);hover(r,()=>(o.tip?o.tip(p):fmt.n(p[0])+', '+fmt.n(p[1])));});return svg;}
-GS.renderer('scatter',(el,d,c)=>{const segs=Object.keys(d.segments);const row=H('div',{class:'btnrow'},el);const box=H('div',null,el);let cur=segs[0];const stCol={PASS:'var(--c3)',PARTIAL:'var(--c4)'};
-  function draw(){box.innerHTML='';[...row.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===cur)));const s=d.segments[cur];legend(box,[{color:'var(--c3)',label:'PASS'},{color:'var(--c4)',label:'PARTIAL'},{color:'var(--c8)',label:'other'}]);
-    scatter(box,c,s.points,{xlabel:'Ct ('+s.ct_col+')',ylabel:cur+' completeness',ydom:[0,1.02],yfmt:v=>Math.round(v*100)+'%',color:p=>stCol[p[2]]||'var(--c8)',tip:p=>'Ct '+p[0]+'<br>'+Math.round(p[1]*100)+'% complete · '+(p[2]||'')});
+GS.renderer('scatter',(el,d,c)=>{const segs=Object.keys(d.segments);const row=H('div',{class:'btnrow'},el);const tools=H('div',{class:'tools seg-in',role:'group','aria-label':'Colour by'},el);const box=H('div',null,el);
+  let cur=segs[0],by=(d.batches&&d.batches.length)?'batch':'status';
+  const stCol={PASS:'var(--c3)',PARTIAL:'var(--c4)'};
+  const batchCol=v=>{const i=(d.batches||[]).indexOf(v);return v==='Other'?'var(--c-other)':(i>=0&&i<8?'var(--c'+(i+1)+')':'var(--c-other)');};
+  function draw(){box.innerHTML='';[...row.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===cur)));
+    [...tools.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===by)));
+    const s=d.segments[cur];
+    if(by==='batch')legend(box,(d.batches||[]).map(b=>({color:batchCol(b),label:b})));
+    else legend(box,[{color:'var(--c3)',label:'PASS'},{color:'var(--c4)',label:'PARTIAL'},{color:'var(--c8)',label:'other'}]);
+    scatter(box,c,s.points,{xlabel:'Ct ('+s.ct_col+')',ylabel:cur+' completeness',ydom:[0,1.02],yfmt:v=>Math.round(v*100)+'%',
+      color:p=>by==='batch'?batchCol(p[3]):(stCol[p[2]]||'var(--c8)'),
+      tip:p=>'Ct '+p[0]+'<br>'+Math.round(p[1]*100)+'% complete · '+(p[2]||'')+(p[3]?'<br>batch: '+esc(String(p[3])):'')});
     H('div',{class:'mut',style:'font-size:12px;margin-top:4px'},box,cur+': n='+s.n+(s.rho!=null?' · Spearman rho '+s.rho.toFixed(2):''));}
-  segs.forEach(s=>{const b=H('button',{class:'btn',type:'button','data-s':s,'aria-pressed':'false'},row,s);b.onclick=()=>{cur=s;draw();};});draw();});
+  segs.forEach(s=>{const b=H('button',{class:'btn',type:'button','data-s':s,'aria-pressed':'false'},row,s);b.onclick=()=>{cur=s;draw();};});
+  if(d.batches&&d.batches.length)[['batch','Colour by batch'],['status','Colour by QC status']].forEach(([v,l])=>{const b=H('button',{class:'btn',type:'button','data-v':v,'aria-pressed':'false'},tools,l);b.onclick=()=>{by=v;draw();};});
+  else tools.remove();
+  draw();});
 GS.renderer('clock',(el,d,c)=>{const segs=Object.keys(d.segments);const row=H('div',{class:'btnrow'},el);const box=H('div',null,el);let cur=segs[0];
   function draw(){box.innerHTML='';[...row.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===cur)));const s=d.segments[cur];const good=s.verdict==='TEMPORAL_SIGNAL';
     H('div',{class:'flag '+(good?'f-ok':'f-warn'),style:'display:inline-block;margin-bottom:6px'},box,good?'Temporal signal':'No temporal signal established');
@@ -439,7 +483,7 @@ GS.renderer('clock',(el,d,c)=>{const segs=Object.keys(d.segments);const row=H('d
 GS.renderer('cards_div',(el,d,c)=>{d.segments.forEach(s=>{H('div',{class:'mut',style:'font-weight:700;margin:6px 0 4px'},el,s.seg+' segment · '+(s.n!=null?s.n+' genomes':''));const g=H('div',{class:'cards'},el);
   [['Nucleotide diversity (pi per site)',s.pi!=null?s.pi.toFixed(5):'n/a','average pairwise difference per site'],['Tajima\'s D',s.tajima_d!=null?s.tajima_d.toFixed(2):'n/a','sampling-dependent: see the note'],['Segregating sites',s.segregating!=null?fmt.n(s.segregating):'n/a','among sites present in every genome']].forEach(x=>{const k=H('div',{class:'card'},g);H('div',{class:'l'},k,x[0]);H('div',{class:'v'},k,x[1]);H('div',{class:'i'},k,x[2]);});
   if(s.groups.length)table(el,{columns:['Group','Genomes','pi per site',"Tajima's D"],rows:s.groups.map(g=>[g.group,g.n,g.pi!=null?+g.pi.toFixed(5):'',g.tajima_d!=null?g.tajima_d:''])});});});
-GS.renderer('novelty',(el,d,c)=>{table(el,{columns:['Class'].concat(d.segments),rows:d.rows.map(r=>[r.label].concat(d.segments.map(s=>r.counts[s])))},{});if(d.nextclade){H('div',{class:'mut',style:'margin:10px 0 4px;font-weight:700'},el,'Nextclade QC status');table(el,{columns:['Status','Genomes'],rows:Object.entries(d.nextclade)});}});
+GS.renderer('novelty',(el,d,c)=>{table(el,{columns:['Class'].concat(d.segments),rows:d.rows.map(r=>[r.label].concat(d.segments.map(s=>r.counts[s])))},{});if(d.joint&&d.joint.length){H('div',{class:'mut',style:'margin:10px 0 4px;font-weight:700'},el,'Both views together: k-mer screen against Nextclade QC');table(el,{columns:['Screen class'].concat(d.joint_cols||[]),rows:d.joint.map(r=>[r.label].concat(r.counts))},{});if(d.joint_note)H('div',{class:'mut',style:'font-size:11.5px;margin-top:4px'},el,d.joint_note);}else if(d.nextclade){H('div',{class:'mut',style:'margin:10px 0 4px;font-weight:700'},el,'Nextclade QC status');table(el,{columns:['Status','Genomes'],rows:Object.entries(d.nextclade)});}});
 GS.renderer('tiers',(el,d,c)=>{const segs=d.segments,W=640,lm=70,rh=34,Ht=segs.length*rh+60;const svg=c.svg(el,W,Ht,'quality tiers');const tc=['var(--s700)','var(--s550)','var(--s250)','var(--s100)'];legend(el,d.labels.map((l,i)=>({color:tc[i],label:l,stroke:1})));
   segs.forEach((s,i)=>{const y=i*rh+8,bh=rh-10;S('text',{x:lm-8,y:y+bh/2+4,'text-anchor':'end',class:'lbl'},svg,s);const tot=d.counts[s].reduce((a,b)=>a+b,0)||1;let x=lm;d.counts[s].forEach((n,j)=>{const w=(W-lm-20)*n/tot;if(!n)return;const r=S('rect',{x:x,y:y,width:Math.max(.5,w-2),height:bh,style:'fill:'+tc[j]+';stroke:var(--panel);stroke-width:1'},svg);hover(r,()=>'<b>'+s+' · '+d.labels[j]+'</b><br>'+n+' of '+tot+' ('+(100*n/tot).toFixed(0)+'%)');if(w>26)S('text',{x:x+w/2-1,y:y+bh/2+4,'text-anchor':'middle',style:'font-size:10.5px;fill:'+(j<2?'#fff':'var(--ink)')},svg,String(n));x+=w;});});});
 GS.renderer('sampleqc',(el,d,c)=>{const brief=H('section',{class:'sampleqc-brief'},el);H('div',{class:'sampleqc-question-label'},brief,'Research question');H('h3',null,brief,d.question);H('p',{class:'sampleqc-answer'},brief,d.answer);const info=H('div',{class:'sampleqc-guidance'},brief);const ib=H('div',null,info);H('b',null,ib,'What this can inform');H('p',null,ib,d.informs);const lb=H('div',null,info);H('b',null,lb,'Interpret with care');H('p',null,lb,d.limitation);

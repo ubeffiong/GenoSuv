@@ -267,6 +267,10 @@ TOOL_PARAMS: list[dict] = [
        "has no meaningful nearest reference. The label is a group of your reference panel, and only a lineage when the panel carries curated lineages.", min=0.0, max=1.0, presets=[0.5, 0.7, 0.9]),
     _p("lineage_k", QCGENOME, "k-mer size for the nearest-reference screen", "int", 13, "Genomes are compared with the references by shared k-mers. Shorter k finds more distant relatives but separates close ones less well; "
        "longer k is stricter. 13 suits genomes a few kilobases long.", min=7, max=21, presets=[11, 13, 15]),
+    _p("baseline_window", DASHSET, "Baseline window for 'new since' comparisons", "text", "",
+       "Two months, for example 2021-01:2022-12. The substitutions seen inside this window become a frozen comparison set, so later samples are judged against a "
+       "denominator that does not move as the run grows. Blank: the comparison is not made and the panel says what it needs.",
+       pattern=r"^$|^\d{4}-\d{2}:\d{4}-\d{2}$", presets=["", "2021-01:2022-12"]),
     _p("assay_min_n", DASHSET, "Assay check: fewest samples with a Ct before a regression is tried", "int", 10, "Operational default, not validated. Below this the Ct-versus-mismatch lines are reported as insufficient, not estimated.", min=3, max=500, presets=[5, 10, 20]),
     _p("assay_heatmap_rows", DASHSET, "Assay check: most oligo rows drawn in the mismatch heat map", "int", 40, "Operational default. Only affects how much of the heat map is drawn; the full tables stay in 09_assays.", min=5, max=500, presets=[20, 40, 100]),
     _p("neg_min_breadth10", DASHSET, "Negatives: breadth at 10x to call LASV", "float", 0.5, "Share of the genome at 10x or deeper. Fix it before looking at the data.", min=0.0, max=1.0, presets=[0.3, 0.5, 0.8]),

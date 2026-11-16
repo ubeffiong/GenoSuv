@@ -232,3 +232,54 @@ def test_overview_ranks_the_missing_inputs_by_how_many_panels_they_block(cohort)
     assert rows[0][1] >= rows[-1][1]                                 # ranked by panels affected
     top = [r for r in rows if "assay_table" in str(r[0])]
     assert top and top[0][1] == 2
+
+
+# ---------------------------------------------------------------- the frozen baseline (lineage pack)
+def _lineage_with_window(tmp_path, window, extra_rows=0):
+    """Build the lineage pack on the shared fixture with a baseline window set, optionally adding later samples."""
+    import json
+
+    import dashrun
+    from genosuv import metadata
+    from genosuv.dashboard import lineage as LIN
+
+    fx = dashrun.make_results(tmp_path)
+    params = json.loads((fx["run"] / "params_used.json").read_text())
+    params["baseline_window"] = window
+    (fx["run"] / "params_used.json").write_text(json.dumps(params))
+    if extra_rows:
+        muts = fx["results"] / "10_gpc" / "gpc_mutations.tsv"
+        rows = metadata.read_tsv(muts)
+        table = fx["results"] / "11_summary" / "sample_table.tsv"
+        samples = metadata.read_tsv(table)
+        later = [dict(r) for r in samples[:extra_rows]]
+        for i, r in enumerate(later):
+            r["sample_id"] = f"LATE{i}"
+            r["collection_date"] = "2024-11-15"
+            rows.append({"sample": r["sample_id"], "type": "sub", "ref": "Q", "pos": "999", "alt": "K"})
+        metadata.write_tsv(samples + later, table)
+        metadata.write_tsv(rows, muts)
+    R = C.Results(fx["results"], fx["run"])
+    return LIN.build(R)["panels"]["gpc_baseline"], R
+
+
+def test_the_baseline_panel_says_what_it_needs_when_no_window_is_set(tmp_path):
+    panel, _ = _lineage_with_window(tmp_path, "")
+    assert panel["status"] == "not_assessed"
+    assert "baseline_window" in panel["setting"]
+
+
+def test_a_malformed_baseline_window_is_refused_rather_than_guessed(tmp_path):
+    panel, _ = _lineage_with_window(tmp_path, "last year")
+    assert panel["status"] == "not_assessed" and "two months" in panel["need"]
+
+
+def test_a_substitution_added_after_the_window_is_reported_as_new(tmp_path):
+    panel, R = _lineage_with_window(tmp_path, "2023-01:2023-06", extra_rows=8)
+    assert panel["status"] == "ok"
+    assert panel["baseline"] == {"start": "2023-01", "end": "2023-06", "n_baseline": panel["baseline"]["n_baseline"], "n_after": panel["baseline"]["n_after"]}
+    new = [r[0] for r in panel["table"]["rows"]]
+    assert "Q999K" in new                                           # planted only in samples collected after the window
+    for row in panel["table"]["rows"]:
+        assert row[1] >= R.k                                        # a substitution in fewer than k genomes is withheld
+    assert "new to this data set" in panel["note"]
