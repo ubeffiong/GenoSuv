@@ -1122,3 +1122,57 @@ Panel 7, the last of the ten in the AMR specification.
 **Page size.** Only the states this run actually holds are embedded, so the page does not carry a whole country of outlines for three states of data.
 
 **The ten panels.** Summary, target map, marker screen, novel variation, minority variants, spread, time and place, treatment link, bacterial feasibility and methods are now all present, computed in Python with the disclosure rules applied before anything reaches the page, and each with an interpretation card and planted-truth tests. Status remains: tested on simulated truth only, not validated on real data.
+
+## Addendum 46 - the view in the address, one export, and a size budget (2026-11-16)
+The page's hash now carries panel options as well as the pack and tab (`#pack/tab?key=value`), read by one
+function on load and on every change, so a link reproduces a view and a link pasted into an open page is
+honoured rather than silently ignored. Choices that change the whole page - a pinned AMR marker, a drilled
+group - are written there by the bus itself. The header gained **CSV (all tables)**, which writes every pooled
+table on the open page into one file, each block headed by its tab, panel and research question. Tables of
+eight rows or more are drawn sixty at a time, with the full table still in the export and laid out whole for
+printing. `dashboard.write` reports where the bytes go - markup, script, data, and each pack's share - against
+a 12 MB budget; over budget is a warning naming the heaviest pack, not a refusal.
+
+## Addendum 47 - reported cases as a denominator (2026-11-16)
+`common.case_counts` reads the `case_counts` file once, accepting either delimiter and the usual column names
+and, where the file has one, a place column; it reports the rows it could not use instead of halving the file
+quietly. The period panel now carries a Wilson interval and withholds the share wherever it withholds the
+genome count, because a share beside a visible case count hands that count straight back. A new by-place panel
+shows where sequencing is thin against the cases reported there, matching names loosely and naming the places
+it could not match rather than counting them as zero. `common.wilson` replaced four identical copies.
+
+## Addendum 48 - a marker catalogue that can actually be fetched (2026-11-16)
+`genosuv fetch-catalogue --source hivdb` parses Stanford's own mutation list from `hivdb/hivfacts` (The
+Unlicense): the gene, position and amino acid from `drms_hiv1.csv`, the reference residue and protein length
+from `genes_hiv1.json`, the class names from `drug-classes_hiv1.json`. A mutation listed for two drug classes
+becomes one marker carrying both. The list states no per-row evidence, so rows are written with a new tier,
+`catalogue_listed`, added precisely so the fetcher never has to choose between inventing "clinical" and
+discarding a real catalogue; they stay `draft` until a person reviews them. `amrcatalog.tier_of` derives A/B/C
+from what the build holds - A only when a reviewed row ships - and the CLI listing and the AMR catalogue panel
+print it with its reason. A test fetches the live release and checks the format we claim to read is the one
+published; it is skipped unless `GENOSUV_NETWORK_TESTS` is set.
+
+## Addendum 49 - the Phase 4 extras (2026-11-16)
+**Selection at the drug-target residues.** The AMR pack lays the HyPhy per-site fit beside the marker
+positions, but only when `dnds.tsv` names the fitted gene as the gene the targets are in, and only after the
+target table's own numbering offset is applied. A codon the fit did not cover is reported as not covered,
+which is not the same as not under selection, and neither is a statement about any drug.
+
+**Bacterial resistance elements.** An optional step runs AMRFinderPlus over the de novo contigs and pools the
+reports. The denominator is the samples the tool was actually run on: a sample with no assembly was not
+searched and is never counted as one without resistance genes. Elements below k samples are withheld, as is
+the count of samples carrying any element. Both AMRFinderPlus column spellings are read and a file in neither
+is an error rather than an empty result that would read as "nothing found". The panel says in full what a hit
+is not: these libraries are probe-captured for a virus, so the bacteria are incidental.
+
+**The gene on its structure.** `genosuv structure --pdb` writes a backbone trace - the alpha carbon of each
+residue of one chain, centred, joined to the per-position substitution frequencies, counts below k withheld
+and shares kept. `genosuv/pdbio.py` reads PDB and mmCIF, takes ATOM records of the first model and one
+position per residue, and reports a residue with an insertion code rather than renumbering it. The dashboard
+draws it as a trace the reader turns by dragging, with the view carried in the address: no structure library,
+no network, no per-sample data.
+
+**Four readings rewritten.** The generic reading described these panels wrongly - counting the same genomes
+once per residue, adding sample counts across elements and dividing by the sum, taking a median of codon
+numbers, announcing that four intervals exclude zero. Each now has its own reading built from the numbers that
+mean something, including the denominator the panel actually used.
