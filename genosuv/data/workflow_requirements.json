@@ -1,4 +1,13 @@
 {
+ "amr": [
+  "--markers",
+  "--min-identity",
+  "--minor-min-af",
+  "--minor-min-depth",
+  "--outdir",
+  "--pathogen",
+  "--targets"
+ ],
  "assays": [
   "--assays",
   "--outdir"
@@ -141,7 +150,6 @@
  ],
  "lineage": [
   "--consensus-qc",
-  "--min-completeness",
   "--out",
   "--refs"
  ],
