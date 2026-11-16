@@ -17,6 +17,7 @@ The rules this module exists to enforce:
     result["sites"]     # per sample x marker: state, residue, codon, reason
     result["funnel"]    # per target: samples -> segment present -> gene found -> callable, with the reasons
     result["regions"]   # per site inside a region: callable n, substitutions seen, entropy (aggregate, no samples)
+    result["tracks"]    # one row per screened residue: how many genomes could read it and how varied it is (aggregate)
 """
 from __future__ import annotations
 
@@ -162,7 +163,7 @@ def entropy_bits(counts) -> float:
     total = sum(counts.values())
     if total <= 0:
         return 0.0
-    return round(-sum((n / total) * math.log2(n / total) for n in counts.values() if n), 4)
+    return round(-sum((n / total) * math.log2(n / total) for n in counts.values() if n), 4) + 0.0
 
 
 def screen(samples: dict, targets: list, markers: list, ref_proteins: dict, regions: list | None = None,
@@ -180,7 +181,7 @@ def screen(samples: dict, targets: list, markers: list, ref_proteins: dict, regi
     by_target = defaultdict(list)
     for m in markers:
         by_target[m["target_id"]].append(m)
-    sites, funnel, region_rows, warnings = [], [], [], []
+    sites, funnel, region_rows, tracks, warnings = [], [], [], [], []
     region_sites = defaultdict(lambda: defaultdict(Counter))       # target -> position -> residue counts
     for t in targets:
         tid = t["target_id"]
@@ -244,6 +245,12 @@ def screen(samples: dict, targets: list, markers: list, ref_proteins: dict, regi
         for pos, residues in sorted(region_sites[tid].items()):
             total = sum(residues.values())
             ref_aa = ref[pos - 1].upper() if 1 <= pos <= len(ref) else ""
+            tracks.append({"target_id": tid, "position": pos - offset, "ref_aa": ref_aa, "n_callable": total,
+                           "n_variant": total - residues.get(ref_aa, 0), "entropy_bits": entropy_bits(residues),
+                           "known_marker": int(pos in marker_positions)})
+        for pos, residues in sorted(region_sites[tid].items()):
+            total = sum(residues.values())
+            ref_aa = ref[pos - 1].upper() if 1 <= pos <= len(ref) else ""
             region_name = next((r["region_name"] for r in regions if r["target_id"] == tid and r["start"] + offset <= pos <= r["end"] + offset), "")
             for alt_aa, n in sorted(residues.items()):
                 if alt_aa == ref_aa:
@@ -254,7 +261,7 @@ def screen(samples: dict, targets: list, markers: list, ref_proteins: dict, regi
     status = {"targets": len(targets), "markers": len(markers), "samples": len(samples),
               "min_identity": min_identity, "warnings": warnings,
               "region_minimum_genomes": MIN_REGION_GENOMES}
-    return {"sites": sites, "funnel": funnel, "regions": region_rows, "status": status}
+    return {"sites": sites, "funnel": funnel, "regions": region_rows, "tracks": tracks, "status": status}
 
 
 def minority_at_markers(isnv_rows: list, sites: list, orfs: dict, min_depth: int = 100, min_af: float = 0.03) -> tuple:

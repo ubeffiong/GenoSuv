@@ -425,7 +425,8 @@ TYPE_HOW = {
     "pg_intro": "Each place has two bars: the genomes sequenced there, and the fewest arrivals the tree needs to explain them.",
     "pg_stability": "Each bar is one movement between places, drawn as the share of balanced repeats in which it appeared.",
     "pg_cards": "Each card is one cluster: the filled marks are the evidence this run holds for it.",
-    "amr_catalogue": "The first table says what this run has; the second lists the public databases a catalogue can come from, with their licences."
+    "amr_catalogue": "The first table says what this run has; the second lists the public databases a catalogue can come from, with their licences.",
+    "amr_track": "The protein runs along the axis: regions above it, a lollipop per marker showing carriers over readable genomes, and the readable fraction underneath."
 }
 
 GENERIC_CAUTIONS = [

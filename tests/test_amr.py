@@ -377,3 +377,49 @@ def test_the_pack_says_where_a_marker_table_can_come_from(run):
     assert any("shipped" in str(r[0]).lower() for r in panel["table"]["rows"])
     assert [c for c in panel["sources"]["columns"]] == ["Source id", "Database", "Pathogen", "Licence"]
     assert "not resistance" in panel["note"]
+
+
+# ---------------------------------------------------------------- the target map (three layers, one axis)
+def test_the_target_map_carries_the_protein_its_regions_and_its_markers(run):
+    _, R, pack = run
+    panel = pack["panels"]["amr_track"]
+    assert panel["status"] == "ok"
+    chart = next(c for c in panel["charts"] if c["target_id"] == F.TARGET_ID)
+    assert chart["length"] == F.PROTEIN_LEN
+    assert chart["numbering"] == "reference"
+    assert any(r["name"] == "synthetic core" for r in chart["regions"])
+    marker = next(m for m in chart["markers"] if m["marker_id"] == F.MARKER_ID)
+    assert marker["position"] == F.MARKER_POS and marker["carriers"] == F.N_CARRIERS
+    assert marker["lo"] <= marker["share"] <= marker["hi"]
+    assert marker["evidence"] and marker["sources"]
+
+
+def test_the_readable_band_is_a_share_per_residue(run):
+    _, _, pack = run
+    chart = pack["panels"]["amr_track"]["charts"][0]
+    assert chart["readable"], "the band is what keeps an unread stretch from looking conserved"
+    for r in chart["readable"]:
+        assert 0.0 <= r["callable"] <= 1.0
+        assert r["entropy"] >= 0.0
+    planted = next(r for r in chart["readable"] if r["position"] == F.MARKER_POS)
+    assert planted["variants"] == F.N_CARRIERS and planted["entropy"] > 0
+
+
+def test_a_withheld_marker_carries_no_count_on_the_map(tmp_path):
+    fx = F.make_amr_run(tmp_path, k=40)
+    R = C.Results(fx["results"], fx["run"])
+    panel = PACK.build(R)["panels"]["amr_track"]
+    for chart in panel["charts"]:
+        for m in chart["markers"]:
+            if m["masked"]:
+                assert m["carriers"] is None and m["share"] is None and m["lo"] is None
+    assert any(m["masked"] for c in panel["charts"] for m in c["markers"])
+
+
+def test_the_map_names_no_sample_and_claims_no_resistance(run):
+    fx, _, pack = run
+    blob = json.dumps(pack["panels"]["amr_track"])
+    for sid in fx["samples"]:
+        assert sid not in blob
+    assert "codon" not in blob.lower()
+    assert "not resistance" in pack["panels"]["amr_track"]["note"].lower() or "never that they matter" in pack["panels"]["amr_track"]["note"]

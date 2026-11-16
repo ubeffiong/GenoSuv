@@ -421,3 +421,7 @@ ul.evidence li{display:flex;gap:7px;align-items:baseline;color:var(--ink2)}
 .evidence-mark{font-size:10px;line-height:1.6}
 .evidence-mark.on{color:var(--accent)}
 .evidence-mark.off{color:var(--muted)}
+
+/* the marker pinned on the AMR target map, followed by the rest of that pack */
+tr.amr-pinned{background:var(--soft);box-shadow:inset 3px 0 0 var(--accent)}
+text.amr-pinned{font-weight:700;fill:var(--accent)}

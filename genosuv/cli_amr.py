@@ -85,6 +85,7 @@ def cmd_amr(a):
                                                       min_depth=int(a.minor_min_depth), min_af=float(a.minor_min_af))
     _write_tsv(outdir / "amr_sites.tsv", ["sample", "target_id", "marker_id", "position", "ref_aa", "sample_aa", "codon", "state", "reason", "aln_identity", "note", "codon_index"], res["sites"])
     _write_tsv(outdir / "amr_callable.tsv", ["target_id", "marker_id", "step", "n", "reason", "count"], res["funnel"])
+    _write_tsv(outdir / "amr_track.tsv", ["target_id", "position", "ref_aa", "n_callable", "n_variant", "entropy_bits", "known_marker"], res.get("tracks", []))
     _write_tsv(outdir / "amr_regions.tsv", ["target_id", "region", "position", "ref_aa", "n_callable", "alt_aa", "alt_n", "entropy_bits", "known_marker"], res["regions"])
     _write_tsv(outdir / "amr_minor.tsv", ["sample", "target_id", "marker_id", "position", "major_aa", "minor_aa", "alt_freq", "depth", "assessable", "passes_gates", "status", "reason"], minor)
     status = {"version": 1, "inputs": chk["files"], "problems": chk["problems"],

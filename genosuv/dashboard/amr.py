@@ -192,6 +192,68 @@ def p_targets(S):
                    + (f" {len(problems)} problem(s) were reported." if problems else ""))
 
 
+def p_track(S):
+    """The signature figure: each target protein with its regions, its markers, and how much of it could be read.
+
+    Three layers on one residue axis, all computed here: the protein with its annotated regions, a lollipop per
+    marker (carriers over readable genomes, with a Wilson interval), and the readable fraction per residue.
+    The third layer is what keeps the first two honest: a stretch nobody could read must not look conserved.
+    """
+    pid, title = "amr_track", "Where the markers sit on each target protein"
+    cap = ("Each target protein on its own residue axis: annotated regions above, one lollipop per marker (carriers over readable genomes, with a 95% interval), "
+           "and the readable fraction underneath, hatched where fewer than half the genomes could read it.")
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    track_rows = S.R.tsv("30_amr/amr_track.tsv")
+    by_target: dict = defaultdict(list)
+    for r in track_rows:
+        by_target[r.get("target_id", "")].append(r)
+    charts, tab = [], []
+    for tid, target in sorted(S.targets.items()):
+        length = int(C.num(target.get("length")) or 0)
+        if not length:
+            continue
+        regions = [{"name": r.get("region_name", ""), "start": int(C.num(r.get("start")) or 0), "end": int(C.num(r.get("end")) or 0), "kind": r.get("kind", "other")}
+                   for r in S.status.get("regions", []) if r.get("target_id") == tid]
+        markers = []
+        for mid, m in sorted(S.markers.items(), key=lambda x: x[1].get("position", 0)):
+            if m.get("target_id") != tid:
+                continue
+            sites = S.callable_rows(mid)
+            total = len(sites)
+            carrying = sum(1 for r in sites if r.get("state") in ("marker_alt", "variant"))
+            masked = bool(carrying) and (carrying < S.k or total - carrying < S.k)
+            lo, hi = _wilson(carrying, total) if total and not masked else (None, None)
+            markers.append({"marker_id": mid, "position": int(C.num(m.get("position")) or 0),
+                            "drug": m.get("drug", ""), "effect": m.get("effect", ""), "evidence": m.get("evidence", ""),
+                            "sources": "; ".join(m.get("sources", []))[:160],
+                            "callable": total, "carriers": (None if masked else carrying),
+                            "masked": masked, "k": S.k,
+                            "share": (None if masked or not total else round(100 * carrying / total, 2)),
+                            "lo": (None if lo is None else round(100 * lo, 2)), "hi": (None if hi is None else round(100 * hi, 2)),
+                            "enough": total >= MIN_GENOMES})
+            tab.append([tid, mid, markers[-1]["position"], m.get("drug", ""), m.get("evidence", ""), total,
+                        ("<%d" % S.k) if masked else carrying, "" if markers[-1]["share"] is None else markers[-1]["share"]])
+        rows = sorted((r for r in by_target.get(tid, [])), key=lambda r: int(C.num(r.get("position")) or 0))
+        genomes = max([int(C.num(r.get("n_callable")) or 0) for r in rows] or [0])
+        readable = [{"position": int(C.num(r.get("position")) or 0),
+                     "callable": round((int(C.num(r.get("n_callable")) or 0) / genomes) if genomes else 0, 4),
+                     "entropy": C.num(r.get("entropy_bits")) or 0.0,
+                     "variants": int(C.num(r.get("n_variant")) or 0)} for r in rows]
+        charts.append({"target_id": tid, "gene": target.get("gene", ""), "segment": target.get("segment", ""),
+                       "length": length, "numbering": target.get("numbering", "reference"), "accession": target.get("accession", ""),
+                       "regions": regions, "markers": markers, "readable": readable, "genomes": genomes})
+    if not charts:
+        return insufficient(pid, title, 0, 1, "no target has a protein length recorded, so nothing can be drawn to scale", cap)
+    covered = sum(len(c["readable"]) for c in charts)
+    return ok(pid, title, cap, type="amr_track", charts=charts,
+              table=table_of(["Target", "Marker", "Position", "Drug", "Evidence", "Readable genomes", "Carriers", "Share %"], tab),
+              note=(f"{covered} residue(s) carry a readable-fraction value; a residue outside the screened regions has none and is drawn empty rather than as zero. "
+                    f"A carrier count between 1 and k-1 (k={S.k}) is withheld and its lollipop is drawn hollow. A marker with fewer than {MIN_GENOMES} readable genomes "
+                    "carries no interval. Region blocks are drawn from the supplied table and their colour says which kind they are, never that they matter."))
+
+
 def p_regions(S):
     pid, title = "amr_regions", "Variation inside the target regions"
     cap = "Every residue of the screened regions where a readable genome differed from the reference, whether or not it is in the marker table."
@@ -361,6 +423,7 @@ def build(R, **opts) -> dict:
     S = _S(R)
     panels = {}
     for pid, title, fn in (("amr_funnel", "How much of each target could be read", p_funnel),
+                           ("amr_track", "Where the markers sit on each target protein", p_track),
                            ("amr_markers", "Markers screened, and how often each was seen", p_markers),
                            ("amr_targets", "Targets, regions and the tables they came from", p_targets),
                            ("amr_regions", "Variation inside the target regions", p_regions),
@@ -377,7 +440,7 @@ def build(R, **opts) -> dict:
          "informs": "Shows how much of each target the data can speak to, and which supplied table produced the screen.",
          "limit": "A residue that could not be read is excluded from every share on this page; it is never counted as the reference residue.",
          "kpis": [C.kpi("Targets", len(S.targets)), C.kpi("Markers", len(S.markers)), C.kpi("Readable readings", readable)],
-         "panels": ["amr_funnel", "amr_markers", "amr_targets"]},
+         "panels": ["amr_track", "amr_funnel", "amr_markers", "amr_targets"]},
         {"id": "variation", "title": "2 · Variation seen",
          "question": "Where do these genomes differ from the reference inside the drug-target regions, including sites not in the marker table?",
          "informs": "Points to residues worth a laboratory question; it does not answer one.",
