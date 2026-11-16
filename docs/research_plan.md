@@ -1081,3 +1081,18 @@ Panel 4 of the AMR specification: what varies inside the screened regions, inclu
 **Fixed on the way.** Region membership was being taken from the rows that record a variant, so only variable residues belonged to a region; it now comes from the region table's own bounds, so every residue inside a region belongs to it whether or not anything varied there.
 
 **Language.** A novel substitution is an observation. The panel, its note and its card all say that it is not evidence the change does anything, least of all to a drug.
+
+## Addendum 43 - minority variants at the marker sites (2026-11-17)
+Panel 5 of the AMR specification. Its whole job is to keep two different statements apart: nothing was found, and nothing could be looked at.
+
+**Who could be looked at.** Bars splitting the run into samples deep enough to assess, samples below the depth gate, and samples with no within-host reading at a marker at all. A sample below the gate is not assessable, which is a different claim from no minority variant.
+
+**What was seen.** Frequencies counted into bands per marker, drawn as aggregate segments; a band holding fewer than k readings is withheld and drawn as a grey stub. No reading is ever drawn as its own point, and no per-reading frequency reaches the page. A depth-against-frequency grid gives the same counts the other way round, with small cells withheld.
+
+**What a given depth could have found.** Curves of the chance of seeing at least three supporting reads at each depth, for 1, 2, 5 and 10 per cent alleles, with the configured depth gate marked. This is arithmetic on the binomial and uses no sample data, so it shows even when no within-host table exists: it is the honest answer to "we saw nothing", because at the depth most samples reach a 1 per cent allele is usually invisible. A test checks it against the binomial directly, that deeper never hurts, and that a rarer allele is harder to see.
+
+**Which gate each reading met.** The status and exclusion reasons from the within-host variant step, counted and k-masked, so a strand-excluded reading is reported rather than silently dropped.
+
+**Context and caveats, kept visible.** Treatment or ribavirin exposure is reported only where it was recorded, never inferred from sequence. The mandatory caveats stay on the panel: capture and amplification distort within-host frequencies, the consensus caller rarely reports alleles in the lowest few percent, and absence here is not evidence of absence.
+
+**Fixture.** The synthetic run now plants minority alleles at the marker codon: eight deep enough to assess, six below the depth gate and five the strand gate excluded, each placed through the alignment rather than by assuming reference and gene positions line up.

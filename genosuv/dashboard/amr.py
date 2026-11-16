@@ -500,37 +500,113 @@ def p_novel(S):
                     "not evidence that it changes what a drug does."))
 
 
+def _detection_power(depths, freqs, min_reads: int = 3) -> list:
+    """How often a minority allele at a given frequency would be seen at all, at a given depth.
+
+    Pure arithmetic on the binomial: the chance of seeing at least `min_reads` supporting reads. It uses no
+    sample data, so it is safe to show whatever the run holds, and it is the honest answer to "we saw nothing":
+    at shallow depth, nothing is what you would expect to see.
+    """
+    out = []
+    for freq in freqs:
+        row = {"freq": freq, "points": []}
+        for depth in depths:
+            miss = 0.0
+            term = (1 - freq) ** depth
+            for k_ in range(min_reads):
+                if k_:
+                    term = term * (depth - k_ + 1) / k_ * freq / (1 - freq) if freq < 1 else 0.0
+                miss += term
+            row["points"].append({"depth": depth, "power": round(max(0.0, min(1.0, 1 - miss)), 4)})
+        out.append(row)
+    return out
+
+
 def p_minor(S):
+    """Panel 5: what was seen below the consensus, and how much of the run could be looked at at all."""
     pid, title = "amr_minor", "Minority variants at the marker sites"
-    cap = "Readings where a marker site carried a second allele within the host, and how many samples had the depth to look at all."
+    cap = ("What was seen below the consensus at the marker sites, and how much of the run had the depth to look. "
+           "Frequencies are shown as aggregate bins, never as one point per sample.")
     blocked = _blocked(S, pid, title, cap)
     if blocked:
         return blocked
+    gate_depth = int(C.num(S.R.params.get("amr_minor_min_depth")) or 100)
+    gate_af = float(C.num(S.R.params.get("amr_minor_min_af")) or 0.03)
+    power = _detection_power([25, 50, 100, 200, 400, 800, 1600], [0.01, 0.02, 0.05, 0.10])
+    ribavirin = sum(1 for r in S.R.table if not C.blank(r.get("ribavirin")) or not C.blank(r.get("treatment")))
+    context = {"gate_depth": gate_depth, "gate_af": gate_af, "ribavirin_recorded": ribavirin, "samples": len(S.R.table)}
     if not S.minor:
-        return not_assessed(pid, title, "needs the within-host variant table from the evolution step, and the amr step run with it", "step: within-host variants", cap)
-    assessable = [r for r in S.minor if str(r.get("assessable", "")).strip() in ("1", "True", "true")]
-    passing = [r for r in assessable if str(r.get("passes_gates", "")).strip() in ("1", "True", "true")]
-    by_marker = Counter(r.get("marker_id") for r in passing)
-    rows = []
-    for mid, n in by_marker.most_common():
-        total = len({r.get("sample") for r in assessable if r.get("marker_id") == mid})
-        if n < S.k or total - n < S.k:
-            continue
-        lo, hi = _wilson(n, total)
-        rows.append([mid, n, total, round(100 * n / total, 2), f"{100 * lo:.1f} to {100 * hi:.1f}"])
+        panel = not_assessed(pid, title, "needs the within-host variant table from the evolution step, and the antiviral target-site step run with it "
+                                         "(setting: resistance_use_isnv)", "step: within-host variants", cap)
+        panel["power"] = power                                     # the detection curves need no sample data, so they show anyway
+        panel["context"] = context
+        return panel
+    yes = lambda v: str(v).strip() in ("1", "True", "true")         # noqa: E731
+    assessable = [r for r in S.minor if yes(r.get("assessable"))]
+    passing = [r for r in assessable if yes(r.get("passes_gates"))]
+    # A. the frequency distribution, in bins, per marker
+    bins = [(0.0, 0.03), (0.03, 0.05), (0.05, 0.10), (0.10, 0.20), (0.20, 0.35), (0.35, 0.50)]
+    labels = ["under 3%", "3-5%", "5-10%", "10-20%", "20-35%", "35-50%"]
+    dist, hidden_bins = [], 0
+    for mid in sorted({r.get("marker_id") for r in passing}):
+        counts = []
+        for lo, hi in bins:
+            n = sum(1 for r in passing if r.get("marker_id") == mid and lo <= float(C.num(r.get("alt_freq")) or 0) < hi)
+            if n and n < S.k:
+                hidden_bins += 1
+                counts.append({"label": labels[bins.index((lo, hi))], "n": None, "masked": True})
+            else:
+                counts.append({"label": labels[bins.index((lo, hi))], "n": n, "masked": False})
+        samples = len({r.get("sample") for r in assessable if r.get("marker_id") == mid})
+        dist.append({"marker_id": mid, "bins": counts, "assessable_samples": samples})
+    # B. who could be looked at at all
+    all_samples = {r["sample_id"] for r in S.R.table}
+    seen = {r.get("sample") for r in S.minor}
+    deep = {r.get("sample") for r in assessable}
+    coverage = [{"label": "Deep enough to assess", "n": len(deep)},
+                {"label": "Below the depth gate", "n": len(seen - deep)},
+                {"label": "No within-host reading at a marker", "n": len(all_samples - seen)}]
+    coverage = [c for c in coverage if c["n"] == 0 or c["n"] >= S.k]
+    # C. depth against frequency, as a grid of counts
+    depth_bins = [(0, 100), (100, 250), (250, 500), (500, 10 ** 9)]
+    depth_labels = ["under 100", "100-249", "250-499", "500+"]
+    grid, hidden_cells = [], 0
+    for (dlo, dhi), dlabel in zip(depth_bins, depth_labels):
+        line = []
+        for (flo, fhi), flabel in zip(bins, labels):
+            n = sum(1 for r in S.minor
+                    if dlo <= float(C.num(r.get("depth")) or 0) < dhi and flo <= float(C.num(r.get("alt_freq")) or 0) < fhi)
+            if n and n < S.k:
+                hidden_cells += 1
+                line.append({"text": f"<{S.k}", "value": None})
+            else:
+                line.append({"text": str(n) if n else "", "value": n})
+        grid.append({"label": dlabel, "cells": line})
+    # D. the strand and status gates
+    status_counts = Counter(str(r.get("status", "")).strip() or "not recorded" for r in S.minor)
+    reasons = Counter(str(r.get("reason", "")).strip() for r in S.minor if str(r.get("reason", "")).strip())
+    gates = [[k_, C.mask(v, S.k)] for k_, v in status_counts.most_common()] + \
+            [["excluded: " + k_, C.mask(v, S.k)] for k_, v in reasons.most_common()]
     mapping = (S.status.get("minority_mapping") or {})
     outside = int(C.num(mapping.get("outside_target")) or 0)
-    seen = int(C.num(mapping.get("rows_seen")) or 0)
+    seen_rows = int(C.num(mapping.get("rows_seen")) or 0)
     frame = ""
-    if seen and outside > seen / 2:
-        frame = (f"Most within-host variant rows ({outside} of {seen}) fell outside every target gene, so the variant table and the consensus may not share "
+    if seen_rows and outside > seen_rows / 2:
+        frame = (f"Most within-host variant rows ({outside} of {seen_rows}) fell outside every target gene, so the variant table and the consensus may not share "
                  "coordinates. Read this panel as unverified until that is checked. ")
-    note = (frame + f"{len(assessable)} of {len(S.minor)} readings had enough depth to assess. A site below the depth gate is not assessable, which is not the same as "
-            "no minority variant. Consensus callers rarely report alleles in the lowest few percent, and capture or amplification can distort within-host frequencies, "
-            "so absence here is not evidence of absence.")
-    if not rows:
-        return insufficient(pid, title, len(passing), S.k, f"no marker site reached k={S.k} samples with a minority variant and k without", cap)
-    return ok(pid, title, cap, type="table", table=table_of(["Marker", "Samples with a minority variant", "Samples assessable", "Share %", "95% interval"], rows), note=note)
+    tab = [[d["marker_id"], d["assessable_samples"]] + [("<%d" % S.k) if b["masked"] else b["n"] for b in d["bins"]] for d in dist]
+    note = (frame + f"{len(assessable)} of {len(S.minor)} readings had the depth to assess ({gate_depth}x or more), and {len(passing)} also cleared the "
+            f"frequency and strand gates. A site below the depth gate is not assessable, which is not the same as no minority variant: the curves show what "
+            f"a given depth could have detected at all. {hidden_bins + hidden_cells} cell(s) are withheld because they hold fewer than k={S.k} readings. "
+            "Capture and amplification distort within-host frequencies, and the consensus caller rarely reports alleles in the lowest few percent, so absence "
+            "here is not evidence of absence."
+            + (f" Treatment or ribavirin exposure is recorded for {ribavirin} of {len(S.R.table)} sample(s); nothing here infers exposure from sequence."
+               if ribavirin else " No treatment or ribavirin exposure is recorded in this run, and nothing here infers it from sequence."))
+    if not dist and not any(c["n"] for c in coverage):
+        return insufficient(pid, title, len(passing), S.k, "no marker site has enough readings to describe without showing a small cell", cap)
+    return ok(pid, title, cap, type="amr_minor", distribution=dist, bin_labels=labels, coverage=coverage, grid=grid,
+              depth_labels=depth_labels, gates=table_of(["Gate or reason", "Readings"], gates), power=power, context=context,
+              table=table_of(["Marker", "Samples deep enough"] + labels, tab), note=note)
 
 
 def p_treatment(S):

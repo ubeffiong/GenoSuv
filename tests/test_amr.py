@@ -568,3 +568,80 @@ def test_the_novel_panel_names_no_sample(run):
     blob = json.dumps(pack["panels"]["amr_novel"])
     for sid in fx["samples"]:
         assert sid not in blob
+
+
+# ---------------------------------------------------------------- minority variants (panel 5)
+@pytest.fixture(scope="module")
+def minor_run(tmp_path_factory):
+    fx = F.make_amr_run(tmp_path_factory.mktemp("amrminor"), with_isnv=True)
+    R = C.Results(fx["results"], fx["run"])
+    return fx, R, PACK.build(R)
+
+
+def test_detection_power_is_arithmetic_and_matches_the_binomial():
+    from genosuv.dashboard.amr import _detection_power
+    rows = _detection_power([100], [0.05])
+    # P(at least 3 of 100 reads carry a 5% allele) = 1 - P(0) - P(1) - P(2)
+    import math
+    miss = sum(math.comb(100, i) * 0.05 ** i * 0.95 ** (100 - i) for i in range(3))
+    assert rows[0]["points"][0]["power"] == pytest.approx(1 - miss, abs=1e-3)
+    deeper = _detection_power([50, 100, 400], [0.05])[0]["points"]
+    assert [p["power"] for p in deeper] == sorted(p["power"] for p in deeper)   # deeper can only help
+    rarer = _detection_power([200], [0.01, 0.1])
+    assert rarer[0]["points"][0]["power"] < rarer[1]["points"][0]["power"]
+
+
+def test_the_curves_are_shown_even_when_no_within_host_table_exists(run):
+    _, _, pack = run
+    panel = pack["panels"]["amr_minor"]
+    assert panel["status"] == "not_assessed"
+    assert panel["power"], "what a depth could have found needs no sample data, so it shows anyway"
+    assert panel["context"]["gate_depth"] >= 1
+
+
+def test_samples_below_the_depth_gate_are_counted_apart_from_samples_with_nothing(minor_run):
+    _, _, pack = minor_run
+    panel = pack["panels"]["amr_minor"]
+    assert panel["status"] == "ok"
+    labels = {row["label"]: row["n"] for row in panel["coverage"]}
+    assert labels["Deep enough to assess"] == F.N_MINOR + F.N_MINOR_STRAND
+    assert labels["Below the depth gate"] == F.N_MINOR_SHALLOW
+    assert "not the same as no minority variant" in panel["note"]
+
+
+def test_the_strand_gate_is_reported_rather_than_silently_dropping_readings(minor_run):
+    _, _, pack = minor_run
+    gates = dict(pack["panels"]["amr_minor"]["gates"]["rows"])
+    assert gates["PASS"] == F.N_MINOR + F.N_MINOR_SHALLOW
+    assert gates["FILTERED"] == F.N_MINOR_STRAND
+    assert gates["excluded: strand_bias"] == F.N_MINOR_STRAND
+
+
+def test_frequency_bands_are_aggregates_with_small_bands_withheld(minor_run):
+    _, R, pack = minor_run
+    panel = pack["panels"]["amr_minor"]
+    for marker in panel["distribution"]:
+        for band in marker["bins"]:
+            assert band["masked"] or band["n"] == 0 or band["n"] >= R.k
+            if band["masked"]:
+                assert band["n"] is None
+    blob = json.dumps(panel)
+    assert "alt_freq" not in blob                                   # no per-reading frequency travels to the page
+
+
+def test_the_depth_against_frequency_grid_withholds_small_cells(minor_run):
+    _, R, pack = minor_run
+    for row in pack["panels"]["amr_minor"]["grid"]:
+        for cell in row["cells"]:
+            if cell["value"] is None:
+                assert cell["text"] == f"<{R.k}"
+            else:
+                assert cell["value"] == 0 or cell["value"] >= R.k
+
+
+def test_the_minority_panel_names_no_sample(minor_run):
+    fx, _, pack = minor_run
+    blob = json.dumps(pack["panels"]["amr_minor"])
+    for sid in fx["samples"]:
+        assert sid not in blob
+    assert "LAB/SECRET" not in blob

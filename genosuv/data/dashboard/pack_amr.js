@@ -383,3 +383,92 @@ GS.renderer('amr_novel',(el,d,c)=>{
   }
 });
 })();
+
+/* Panel 5: what was seen below the consensus, and how much of the run could be looked at at all.
+   Frequencies are aggregate bins, never one point per sample. The detection curves use no sample data: they
+   are what a given depth could have found, which is the honest answer to "we saw nothing". */
+(function(){
+const D=GS.draw,H=D.H,S=D.S,fmt=D.fmt,hover=D.hover,esc=D.esc,linear=D.linear;
+const FREQCOL=['var(--s100)','var(--s250)','var(--s400)','var(--s550)','var(--s700)','var(--c4)'];
+GS.renderer('amr_minor',(el,d,c)=>{
+  const ctx=d.context||{};
+  /* B: who could be looked at at all - drawn first, because it decides how to read everything else */
+  const cov=d.coverage||[];
+  if(cov.length){
+    const total=cov.reduce((a,x)=>a+x.n,0)||1;
+    H('div',{class:'mut',style:'font-weight:700;margin:2px 0 4px'},el,'How many samples could be looked at');
+    const W=640,lm=240,rm=60,rh=26,Ht=cov.length*rh+8;
+    const svg=c.svg(el,W,Ht,'samples by whether a minority variant could be assessed');
+    const x=linear(0,total,lm,W-rm);
+    cov.forEach((row,i)=>{const y=i*rh+4,bh=16,g=S('g',null,svg);g.setAttribute('tabindex','0');
+      S('text',{x:lm-10,y:y+bh/2+4,'text-anchor':'end',class:'lbl'},g,row.label);
+      S('rect',{x:lm,y:y,width:W-lm-rm,height:bh,style:'fill:var(--track)'},g);
+      S('rect',{x:lm,y:y,width:Math.max(1,x(row.n)-lm),height:bh,
+        style:'fill:'+(/Deep enough/.test(row.label)?'var(--bar)':/Below the depth/.test(row.label)?'var(--c4)':'var(--c-none)')},g);
+      S('text',{x:x(row.n)+6,y:y+bh/2+4,class:'val'},g,fmt.n(row.n));
+      hover(g,()=>'<b>'+esc(row.label)+'</b><br>'+row.n+' of '+total+' sample(s)'
+        +(/Below the depth/.test(row.label)?'<br>not assessable, which is not the same as nothing being there':''));});
+  }
+  /* A: the frequency distribution per marker, in bins */
+  const dist=d.distribution||[];
+  if(dist.length){
+    H('div',{class:'mut',style:'font-weight:700;margin:12px 0 2px'},el,'How often each frequency band was seen, per marker');
+    D.legend(el,(d.bin_labels||[]).map((l,i)=>({color:FREQCOL[i%FREQCOL.length],label:l})));
+    const W=660,lm=170,rm=60,rh=30,Ht=dist.length*rh+30;
+    const svg=c.svg(el,W,Ht,'minority allele frequency bands per marker');
+    const maxN=Math.max(1,...dist.map(m=>m.bins.reduce((a,b)=>a+(b.n||0),0)));
+    const x=linear(0,maxN,lm,W-rm);
+    dist.forEach((m,i)=>{const y=i*rh+8,bh=18;let cursor=lm;
+      S('text',{x:lm-10,y:y+bh/2+4,'text-anchor':'end',class:'lbl'},svg,m.marker_id);
+      m.bins.forEach((b,j)=>{
+        if(b.masked){const g=S('g',null,svg);g.setAttribute('tabindex','0');
+          S('rect',{x:cursor,y:y,width:12,height:bh,style:'fill:var(--c-none);stroke:var(--panel)'},g);
+          hover(g,()=>'<b>'+esc(b.label)+'</b><br>fewer than k readings: withheld');cursor+=12;return;}
+        if(!b.n)return;
+        const w=Math.max(2,x(b.n)-lm);const g=S('g',null,svg);g.setAttribute('tabindex','0');
+        S('rect',{x:cursor,y:y,width:w,height:bh,style:'fill:'+FREQCOL[j%FREQCOL.length]+';stroke:var(--panel)'},g);
+        hover(g,()=>'<b>'+esc(m.marker_id)+'</b><br>'+esc(b.label)+': '+b.n+' reading(s)<br>'+m.assessable_samples+' sample(s) were deep enough at this marker');
+        cursor+=w;});
+      S('text',{x:W-rm+6,y:y+bh/2+4,class:'mut'},svg,'n='+m.assessable_samples);});
+    S('text',{x:(lm+W-rm)/2,y:Ht-4,'text-anchor':'middle',class:'mut'},svg,'readings that cleared the gates, by frequency band');
+  }
+  /* C: depth against frequency, as counts */
+  if((d.grid||[]).length){
+    H('div',{class:'mut',style:'font-weight:700;margin:12px 0 2px'},el,'Depth against frequency');
+    D.table(el,{columns:['Depth'].concat(d.bin_labels||[]),
+      rows:(d.grid||[]).map(r=>[r.label].concat(r.cells.map(x=>x.text)))},{collapsible:false});
+  }
+  /* The curves: what a given depth could have found at all. No sample data goes into them. */
+  const power=d.power||[];
+  if(power.length){
+    H('div',{class:'mut',style:'font-weight:700;margin:12px 0 2px'},el,'What a given depth could have found');
+    const W=640,lm=52,rm=90,tm=14,bm=38,Ht=200;
+    const svg=c.svg(el,W,Ht,'chance of seeing a minority allele at a given depth');
+    const depths=power[0].points.map(p=>p.depth);
+    const x=linear(Math.log10(depths[0]),Math.log10(depths[depths.length-1]),lm,W-rm),y=linear(1,0,tm,Ht-bm);
+    [0,0.25,0.5,0.75,1].forEach(v=>{S('line',{x1:lm,x2:W-rm,y1:y(v),y2:y(v),class:'grid'},svg);
+      S('text',{x:lm-6,y:y(v)+4,'text-anchor':'end',class:'mut'},svg,(v*100).toFixed(0)+'%');});
+    depths.forEach(dp=>S('text',{x:x(Math.log10(dp)),y:Ht-bm+16,'text-anchor':'middle',class:'mut'},svg,String(dp)));
+    power.forEach((row,i)=>{const col='var(--c'+((i%7)+1)+')';
+      S('path',{d:'M'+row.points.map(p=>x(Math.log10(p.depth)).toFixed(1)+' '+y(p.power).toFixed(1)).join('L'),
+        style:'fill:none;stroke:'+col+';stroke-width:2.2;stroke-linecap:round'},svg);
+      const last=row.points[row.points.length-1];
+      S('text',{x:W-rm+6,y:y(last.power)+4,class:'mut',style:'fill:'+col},svg,(row.freq*100)+'% allele');
+      row.points.forEach(p=>{const g=S('g',null,svg);g.setAttribute('tabindex','0');
+        S('circle',{cx:x(Math.log10(p.depth)),cy:y(p.power),r:3,style:'fill:'+col},g);
+        hover(g,()=>'<b>'+(row.freq*100)+'% allele at depth '+p.depth+'</b><br>seen at all in '+(100*p.power).toFixed(0)+'% of samples like this<br><i>arithmetic only: no sample data</i>');});});
+    if(ctx.gate_depth){S('line',{x1:x(Math.log10(ctx.gate_depth)),x2:x(Math.log10(ctx.gate_depth)),y1:tm,y2:Ht-bm,
+      style:'stroke:var(--accent);stroke-dasharray:4 3'},svg);
+      S('text',{x:x(Math.log10(ctx.gate_depth)),y:tm-2,'text-anchor':'middle',class:'mut'},svg,'depth gate '+ctx.gate_depth);}
+    S('text',{x:(lm+W-rm)/2,y:Ht-4,'text-anchor':'middle',class:'mut'},svg,'sequencing depth at the site (log scale)');
+    H('div',{class:'mut',style:'font-size:11.5px;margin-top:2px'},el,
+      'The chance of seeing at least three supporting reads. It uses no sample data, so it answers "we saw nothing" with what nothing is worth at that depth.');
+  }
+  if(d.gates&&d.gates.rows&&d.gates.rows.length){
+    H('div',{class:'mut',style:'font-weight:700;margin:12px 0 2px'},el,'Which gate each reading met');
+    D.table(el,d.gates,{collapsible:false});
+  }
+  H('div',{class:'note warn',style:'margin-top:10px'},el,
+    'Capture and amplification distort within-host frequencies; the consensus caller rarely reports alleles in the lowest few percent; and a site below the depth gate cannot be assessed at all. Absence here is not evidence of absence, and nothing on this panel infers drug exposure from sequence.');
+});
+})();

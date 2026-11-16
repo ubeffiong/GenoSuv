@@ -40,6 +40,10 @@ N_DECOY = 3
 NOVEL_POS = 140            # a substitution planted away from any marker: the novel-variation ranking must find it
 NOVEL_AA = "W"
 N_NOVEL = 9                # carried by this many samples, so it clears a small-cell limit of 5
+MINOR_AF = 0.08            # planted minority allele fraction, above the 3% gate
+N_MINOR = 8                # samples with a minority allele deep enough to assess
+N_MINOR_SHALLOW = 6        # samples whose depth is below the gate: not assessable, which is not "nothing there"
+N_MINOR_STRAND = 5         # samples whose minority allele the strand gate excluded
 
 AA2CODON = {}
 for _c, _aa in CODON.items():
@@ -85,8 +89,13 @@ def make_amr_inputs(tmp, with_markers=True, with_source=True, with_regions=True)
             "ref_protein": tmp / "ref_target.faa"}
 
 
-def make_amr_run(tmp, with_markers=True, with_screen=True, k=5, seed=3):
-    """A results folder with genomes, a sample table and (optionally) the 30_amr outputs the dashboard pack reads."""
+def make_amr_run(tmp, with_markers=True, with_screen=True, k=5, seed=3, with_isnv=False):
+    """A results folder with genomes, a sample table and (optionally) the 30_amr outputs the dashboard pack reads.
+
+    `with_isnv` also plants a within-host variant table at the marker codon: N_MINOR samples carry a minority
+    allele deep enough to assess, N_MINOR_SHALLOW carry one below the depth gate (not assessable, which is not
+    the same as nothing there), and N_MINOR_STRAND carry one the strand gate excluded.
+    """
     import json
     from pathlib import Path
 
@@ -113,8 +122,37 @@ def make_amr_run(tmp, with_markers=True, with_screen=True, k=5, seed=3):
     metadata.write_tsv(rows, res / "11_summary" / "sample_table.tsv")
     (run / "params_used.json").write_text(json.dumps({"k_anonymity": k, "pathogen": "lassa", "geo_level": "state", "min_depth": 10}))
     if with_screen and with_markers:
-        code = main(["amr", str(consensus), "--targets", str(fx["targets"]), "--markers", str(fx["markers"]),
-                     "--regions", str(fx["regions"]), "--outdir", str(res / "30_amr")])
+        isnv_path = None
+        if with_isnv:
+            from genosuv import amr as _amr
+            isnv_rows = []
+            readable = [sid for sid in sorted(samples) if truth[sid] in ("reference", "carrier")]
+            for n, sid in enumerate(readable[:N_MINOR + N_MINOR_SHALLOW + N_MINOR_STRAND]):
+                orf = _amr.extract_orf(samples[sid][SEGMENT], fx["protein"])
+                if orf.get("state") != "found":
+                    continue
+                # the marker's own codon in this genome, found through the alignment rather than assumed
+                index = _amr._ref_index_map(orf.get("aln_ref", ""), orf.get("aln_query", "")).get(MARKER_POS)
+                if index is None:
+                    continue
+                pos = orf["nt_start"] + index * 3
+                if n < N_MINOR:
+                    depth, freq, status, reason = 500, round(MINOR_AF + 0.01 * n, 4), "PASS", ""
+                elif n < N_MINOR + N_MINOR_SHALLOW:
+                    depth, freq, status, reason = 20, 0.12, "PASS", ""          # too shallow to assess
+                else:
+                    depth, freq, status, reason = 400, 0.2, "FILTERED", "strand_bias"
+                isnv_rows.append({"sample": sid, "chrom": SEGMENT, "pos": pos, "ref": "G", "alt": "A",
+                                  "depth": depth, "alt_reads": int(depth * freq), "alt_freq": freq,
+                                  "status": status, "reason": reason, "caller": "bcftools call -mv -A"})
+            isnv_path = res / "16_isnv" / "isnv_calls.tsv"
+            isnv_path.parent.mkdir(parents=True, exist_ok=True)
+            metadata.write_tsv(isnv_rows, isnv_path)
+        args = ["amr", str(consensus), "--targets", str(fx["targets"]), "--markers", str(fx["markers"]),
+                "--regions", str(fx["regions"]), "--outdir", str(res / "30_amr")]
+        if isnv_path:
+            args += ["--isnv", str(isnv_path), "--minor-min-depth", "100", "--minor-min-af", "0.03"]
+        code = main(args)
         assert code == 0, f"the amr step failed with exit code {code}"
     return {"run": run, "results": res, "inputs": fx, "samples": samples, "truth": truth, "k": k}
 
