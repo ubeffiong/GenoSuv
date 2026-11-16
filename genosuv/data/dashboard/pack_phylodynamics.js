@@ -4,10 +4,10 @@
 GS.pack({id:'phylodynamics',title:'Phylogeography and transmission',tabs:[
  {id:'overview',panels:[{id:'framing',wide:12},{id:'tree',wide:12},{id:'sampling',wide:6},{id:'onset',wide:6}]},
  {id:'dating',panels:[{id:'dating_gate',wide:12},{id:'tmrca',wide:7},{id:'timeline',wide:5},{id:'clades',wide:12}]},
- {id:'spatial',panels:[{id:'perm',wide:12},{id:'mantel',wide:12},{id:'within_between',wide:6},{id:'ancestral',wide:6}]},
+ {id:'spatial',panels:[{id:'perm',wide:12},{id:'mantel',wide:12},{id:'within_between',wide:6},{id:'ancestral',wide:6},{id:'pg_introductions',wide:7},{id:'pg_route_stability',wide:5}]},
  {id:'direction',panels:[{id:'routes',wide:7},{id:'jumps',wide:5},{id:'transitions',wide:12},{id:'external',wide:6},{id:'beast_card',wide:6}]},
  {id:'demography',panels:[{id:'skygrid',wide:12},{id:'ne_summary',wide:7},{id:'season',wide:5}]},
- {id:'clusters',panels:[{id:'cluster_struct',wide:7},{id:'years',wide:5}]},
+ {id:'clusters',panels:[{id:'cluster_struct',wide:7},{id:'years',wide:5},{id:'pg_cluster_cards',wide:12}]},
  {id:'h2h',panels:[{id:'evidence',wide:12},{id:'pairs',wide:6},{id:'transmission',wide:6},{id:'epi_models',wide:12}]},
  {id:'limits',panels:[{id:'missing',wide:6},{id:'cancannot',wide:6}]}
 ]});
@@ -130,4 +130,60 @@ GS.renderer('pd_pairs',(el,d,c)=>{const rows=d.bins,W=560,lm=110,rm=60,rh=26,Ht=
 /* ---- can / cannot ---- */
 GS.renderer('pd_cancannot',(el,d,c)=>{const g=H('div',{style:'display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))'},el);
   [['This analysis can',d.can,'f-ok'],['This analysis cannot',d.cannot,'f-bad']].forEach(([t,list,f])=>{const b=H('div',null,g);H('span',{class:'flag '+f},b,t);const u=H('ul',{style:'margin:8px 0 0;padding-left:18px;font-size:12.5px;line-height:1.55'},b);list.forEach(x=>H('li',null,u,x));});});
+})();
+(function(){
+const D=GS.draw,H=D.H,S=D.S,esc=D.esc,fmt=D.fmt;
+/* arrivals per place: genomes sequenced there, beside the fewest changes of place the tree needs */
+GS.renderer('pg_intro',(el,d,c)=>{
+  const rows=d.rows||[];if(!rows.length)return H('div',{class:'empty'},el,'Nothing to show.');
+  D.legend(el,[{color:'var(--bar)',label:'genomes sequenced there'},{color:'var(--c4)',label:'fewest arrivals the tree needs'}]);
+  const W=660,lm=140,rm=96,rh=38,Ht=rows.length*rh+16;
+  const svg=c.svg(el,W,Ht,'arrivals per place');
+  const mx=Math.max(...rows.map(r=>r.genomes));const x=D.linear(0,mx,lm,W-rm);
+  rows.forEach((r,i)=>{const y=i*rh+10,g=S('g',null,svg);g.setAttribute('tabindex','0');
+    S('text',{x:lm-10,y:y+14,'text-anchor':'end',class:'lbl'},g,r.label+(r.is_root?' ★':''));
+    S('rect',{x:lm,y:y,width:Math.max(1,x(r.genomes)-lm),height:11,style:'fill:var(--bar)'},g);
+    S('rect',{x:lm,y:y+13,width:Math.max(1,x(r.arrivals)-lm),height:11,style:'fill:var(--c4)'},g);
+    S('text',{x:W-rm+8,y:y+16,class:'val'},g,r.arrivals+' arrival'+(r.arrivals===1?'':'s'));
+    S('text',{x:W-rm+8,y:y+28,class:'mut'},g,r.per_arrival!=null?(r.per_arrival+' genomes each'):'');
+    D.hover(g,()=>'<b>'+esc(r.label)+'</b><br>'+r.genomes+' genome(s) sequenced there<br>'+r.arrivals+' arrival(s) at fewest'
+      +(r.per_arrival!=null?'<br>'+r.per_arrival+' genome(s) per arrival':'')+(r.is_root?'<br>the tree starts here':''));});
+  H('div',{class:'mut',style:'font-size:11.5px;margin-top:4px'},el,'★ marks where the reconstruction puts the start of the tree. Many genomes per arrival is consistent with local spread; about one genome per arrival is consistent with repeated introduction.');
+});
+
+/* how often each movement survives when every place is cut to the same number of genomes */
+GS.renderer('pg_stability',(el,d,c)=>{
+  const rows=d.rows||[];if(!rows.length)return H('div',{class:'empty'},el,'Nothing to show.');
+  const W=640,lm=170,rm=74,rh=24,Ht=rows.length*rh+18;
+  const svg=c.svg(el,W,Ht,'movements surviving even sampling');
+  const x=D.linear(0,100,lm,W-rm);
+  [0,25,50,75,100].forEach(v=>{S('line',{x1:x(v),x2:x(v),y1:6,y2:Ht-14,class:'grid'},svg);S('text',{x:x(v),y:Ht-2,'text-anchor':'middle',class:'mut'},svg,v+'%');});
+  rows.forEach((r,i)=>{const y=i*rh+8,bh=14,g=S('g',null,svg);g.setAttribute('tabindex','0');
+    S('text',{x:lm-10,y:y+bh/2+4,'text-anchor':'end',class:'lbl'},g,r.label);
+    S('rect',{x:lm,y:y,width:W-lm-rm,height:bh,style:'fill:var(--track)'},g);
+    S('rect',{x:lm,y:y,width:Math.max(1,x(r.value)-lm),height:bh,style:'fill:'+(r.in_full?'var(--bar)':'var(--c-other)')},g);
+    S('text',{x:W-rm+8,y:y+bh/2+4,class:'val'},g,r.value.toFixed(0)+'%');
+    D.hover(g,()=>'<b>'+esc(r.label)+'</b><br>in '+r.value.toFixed(0)+'% of '+r.n+' balanced repeats'+(r.in_full?'':'<br>not present in the full tree'));});
+  if((d.roots||[]).length){H('div',{class:'mut',style:'font-size:11.5px;margin:8px 0 2px;font-weight:700'},el,'Where the tree starts, across the same repeats');
+    D.table(el,d.roots_table,{bars:[1],barMax:100,collapsible:false});}
+});
+
+/* one evidence card per cluster, with what it is consistent with and what it cannot establish */
+GS.renderer('pg_cards',(el,d,c)=>{
+  const cards=d.cards||[];if(!cards.length)return H('div',{class:'empty'},el,'No cluster is large enough to show.');
+  const grid=H('div',{class:'cards'},el);grid.style.gridTemplateColumns='repeat(auto-fill,minmax(250px,1fr))';
+  cards.forEach(card=>{const b=H('div',{class:'card'},grid);
+    H('div',{class:'l'},b,'Cluster '+card.cluster);
+    H('div',{class:'v'},b,card.n+' genomes');
+    H('div',{class:'i'},b,card.places.join(', '));
+    const ul=H('ul',{class:'evidence'},b);
+    const step=(label,got)=>{const li=H('li',null,ul);H('span',{class:'evidence-mark '+(got?'on':'off')},li,got?'●':'○');H('span',null,li,label);};
+    step(card.dated+' with a collection date',card.dated>=card.n);
+    step(card.onset_share+'% with an onset date',card.onset_share>=50);
+    step(card.span_months!=null?('spans '+card.span_months+' months'):'no date span',card.span_months!=null&&card.span_months<=6);
+    step(card.one_clade==null?'clade not checked':(card.one_clade?'one clade in the tree':'several clades in the tree'),card.one_clade===true);
+    if(card.arrivals!=null)step(card.arrivals+' arrival(s) into its place',card.arrivals<=1);
+    H('div',{class:'i',style:'margin-top:6px'},b,'Consistent with: '+card.reading);
+    H('div',{class:'i'},b,'Cannot establish: that one case infected another.');});
+});
 })();

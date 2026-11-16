@@ -414,3 +414,10 @@ table.t th.sortable::after{content:"";margin-left:5px;opacity:.45;font-size:9px}
 table.t th.sortable[aria-sort="ascending"]::after{content:"B2";opacity:1}
 table.t th.sortable[aria-sort="descending"]::after{content:"BC";opacity:1}
 @media print{.tablebar{display:none}table.t th.sortable::after{content:""}}
+
+/* evidence ladder on a cluster card */
+ul.evidence{list-style:none;margin:8px 0 0;padding:0;font:12px/1.5 var(--sans)}
+ul.evidence li{display:flex;gap:7px;align-items:baseline;color:var(--ink2)}
+.evidence-mark{font-size:10px;line-height:1.6}
+.evidence-mark.on{color:var(--accent)}
+.evidence-mark.off{color:var(--muted)}

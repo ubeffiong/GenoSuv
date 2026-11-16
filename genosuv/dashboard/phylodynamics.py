@@ -625,6 +625,128 @@ def _probs(s):
     return out
 
 
+def _place_tree(S):
+    """(segment, root, nodes, {tip name: place}) for the first segment whose tree carries at least two named places."""
+    for seg in S.segs:
+        t = S.tree(seg)
+        if not t:
+            continue
+        root, nodes = t
+        tips = {}
+        for node in nodes:
+            if node.children or not node.name:
+                continue
+            sid = S.sample_of(node.name)
+            if genomes.is_reference_id(node.name) or sid not in S.by_sample:
+                continue
+            place = S.place(sid)
+            if place and place not in ("Unknown", "Other"):
+                tips[node.name] = place
+        if len({v for v in tips.values()}) >= 2 and len(tips) >= max(S.k, 4):
+            return seg, root, nodes, tips
+    return None, None, None, {}
+
+
+def p_introductions(S):
+    """How many separate times each place appears on the tree: one arrival that spread, or arrivals again and again?"""
+    pid, title = "pg_introductions", "How many separate arrivals does each place need?"
+    cap = ("The fewest changes of place that explain the tree (parsimony), per place, beside the genomes sequenced there. "
+           "Many genomes from few arrivals is consistent with local spread; roughly as many arrivals as genomes is consistent with repeated introduction.")
+    seg, root, nodes, tips = _place_tree(S)
+    if not seg:
+        return not_assessed(pid, title, "needs a tree for a segment (the tree step) and a recorded place for at least two groups of k genomes", "step: alignment and tree", cap)
+    got = phylo.fitch_states(root, nodes, tips)
+    counts = Counter(tips.values())
+    rows, tab = [], []
+    for place, n in counts.most_common():
+        if n < S.k:
+            continue
+        arrivals = got["introductions"].get(place, 0)
+        rows.append({"label": place, "genomes": n, "arrivals": arrivals,
+                     "per_arrival": round(n / arrivals, 2) if arrivals else None,
+                     "is_root": place == got["root"]})
+        tab.append([place, n, arrivals, round(n / arrivals, 2) if arrivals else "", "yes" if place == got["root"] else ""])
+    if not rows:
+        return insufficient(pid, title, len(counts), S.k, f"no place has at least k={S.k} genomes on the tree", cap)
+    return ok(pid, title, cap, type="pg_intro", rows=rows, segment=seg, changes=got["changes"], root_place=got["root"],
+              table=table_of(["Place", "Genomes on the tree", "Fewest arrivals", "Genomes per arrival", "Where the tree starts"], tab),
+              note=f"Segment {seg}; {got['changes']} change(s) of place explain this tree, which is a minimum and not a count of events. "
+                   "Reconstruction is conditional on the places that were sequenced: a place that sequenced more is favoured as a starting point, and a place that "
+                   "sequenced nothing cannot appear at all. Nothing here says a case was infected by another case.")
+
+
+def p_route_stability(S):
+    """Would the same movements still show if every place had contributed the same number of genomes?"""
+    pid, title = "pg_route_stability", "Do the movements survive even sampling?"
+    cap = ("Each place is cut back to the same number of genomes, the reconstruction is repeated, and the share of repeats in which each movement "
+           "(and each starting place) appears is reported. It is a check on sampling effort, not a measure of migration.")
+    seg, root, nodes, tips = _place_tree(S)
+    if not seg:
+        return not_assessed(pid, title, "needs a tree for a segment and a recorded place for at least two groups of k genomes", "step: alignment and tree", cap)
+    counts = Counter(tips.values())
+    usable = {p: n for p, n in counts.items() if n >= S.k}
+    if len(usable) < 2:
+        return insufficient(pid, title, len(usable), 2, f"fewer than two places have k={S.k} genomes on the tree", cap)
+    per_place = max(S.k, min(usable.values()))
+    full = phylo.fitch_states(root, nodes, {n: p_ for n, p_ in tips.items() if p_ in usable})
+    scan = phylo.fitch_subsample(root, nodes, {n: p_ for n, p_ in tips.items() if p_ in usable}, per_place=per_place, replicates=20)
+    if not scan["replicates"]:
+        return insufficient(pid, title, 0, 1, "no balanced subsample kept two places, so the check could not be run", cap)
+    full_pairs = {f"{a}\u2192{b}": n for (a, b), n in full["transitions"].items()}
+    rows, tab = [], []
+    for route, share in sorted(scan["transitions"].items(), key=lambda kv: -kv[1]):
+        rows.append({"label": route, "value": 100 * share, "n": scan["replicates"], "in_full": route in full_pairs})
+        tab.append([route, full_pairs.get(route, 0), round(100 * share, 1), "yes" if route in full_pairs else "no"])
+    roots = [[p_, round(100 * v, 1)] for p_, v in sorted(scan["roots"].items(), key=lambda kv: -kv[1])]
+    if not rows:
+        return insufficient(pid, title, 0, 1, "no movement between places survived any balanced subsample", cap)
+    return ok(pid, title, cap, type="pg_stability", rows=rows, roots=roots, segment=seg, replicates=scan["replicates"], per_place=per_place,
+              table=table_of(["Movement", "Changes in the full tree", "Share of balanced repeats (%)", "Also in the full tree"], tab),
+              roots_table=table_of(["Starting place", "Share of balanced repeats (%)"], roots),
+              note=f"{scan['replicates']} repeats, each keeping at most {per_place} genome(s) per place (segment {seg}). A movement that appears in nearly every repeat does not "
+                   "depend on one place being sequenced more; one that appears rarely is a sampling artefact as much as a finding. A movement is a change of place along a "
+                   "branch of one tree: it is not a transmission event and not a route between two people.")
+
+
+def p_cluster_cards(S):
+    """One evidence card per cluster: what is there, what it is consistent with, and what it cannot establish."""
+    pid, title = "pg_cluster_cards", "Evidence for each group of close genomes"
+    cap = "For every cluster of at least k genomes: its size, where and when it was sampled, how much onset information exists, and the fewest arrivals its places need."
+    seg, rows = _cluster_table(S)
+    if not rows:
+        return not_assessed(pid, title, "needs clusters of two or more genomes (the cluster step) and a tree", "step: tree and clusters", cap)
+    big = [r for r in rows if r["n"] >= S.k]
+    if not big:
+        return insufficient(pid, title, len(rows), 1, f"every cluster has fewer than k={S.k} genomes", cap)
+    tseg, root, nodes, tips = _place_tree(S)
+    arrivals = phylo.fitch_states(root, nodes, tips)["introductions"] if tseg else {}
+    cards, tab = [], []
+    for r in big:
+        sids = r["sids"]
+        dates = [S.date(s) for s in sids]
+        dates = [d for d in dates if d is not None]
+        onsets = sum(1 for s in sids if S.date(s, "onset_date") is not None)
+        places = Counter(S.place(s) for s in sids if S.place(s))
+        named = [p_ for p_, n in places.most_common() if n >= S.k] or ["mixed or small places"]
+        span = round((max(dates) - min(dates)) * 12, 1) if len(dates) >= 2 else None
+        mono = r.get("mono_ml")
+        card = {"cluster": r["cluster"], "n": r["n"], "places": named,
+                "onset_share": round(100 * onsets / r["n"], 0) if r["n"] else 0,
+                "dated": len(dates), "span_months": span,
+                "one_clade": None if mono is None else bool(mono),
+                "arrivals": arrivals.get(named[0]) if named and named[0] in arrivals else None,
+                "reading": (GRADE_LOCAL if (mono and span is not None and span <= 6 and len(named) == 1) else
+                            GRADE_INTRO if mono is False else GRADE_MIXED)}
+        cards.append(card)
+        tab.append([r["cluster"], r["n"], ", ".join(named), card["dated"], span if span is not None else "",
+                    f"{card['onset_share']:.0f}%", "" if card["one_clade"] is None else ("yes" if card["one_clade"] else "no"), card["reading"]])
+    return ok(pid, title, cap, type="pg_cards", cards=cards, segment=seg,
+              table=table_of(["Cluster", "Genomes", "Places", "With a collection date", "Months spanned", "With an onset date", "One clade in the tree", "Consistent with"], tab),
+              note="Each card is a description of what was sequenced. None of it establishes that one case infected another: that needs field investigation, and for Lassa fever most "
+                   "infections come from rodents rather than from another person. Clusters with fewer than k genomes are not listed, and a place inside a cluster is named only when "
+                   f"k={S.k} of its genomes are there.")
+
+
 def p_ancestral(S):
     pid, title = "ancestral", "Ancestral location at the root and at clusters"
     cap = "Posterior probability of each place at the root and at the common ancestor of each cluster. A probability above 0.8 supports a specific origin; diffuse probabilities are uncertainty, not a finding."
@@ -1144,6 +1266,7 @@ def build(R, **opts) -> dict:
     funcs = [("framing", p_framing), ("tree", lambda s: p_tree(s, shared)), ("sampling", p_sampling), ("onset", p_onset),
              ("dating_gate", p_gate), ("tmrca", p_tmrca), ("timeline", p_timeline), ("clades", p_clades),
              ("perm", p_perm), ("mantel", p_mantel), ("within_between", p_within_between), ("ancestral", p_ancestral),
+             ("pg_introductions", p_introductions), ("pg_route_stability", p_route_stability), ("pg_cluster_cards", p_cluster_cards),
              ("routes", p_routes), ("jumps", p_jumps), ("transitions", p_transitions), ("external", p_external),
              ("skygrid", p_skygrid), ("ne_summary", p_ne_summary), ("season", p_season),
              ("cluster_struct", p_cluster_struct), ("years", p_years),
@@ -1158,10 +1281,10 @@ def build(R, **opts) -> dict:
          "panels": ["framing", "tree", "sampling", "onset"]},
         {"id": "dating", "title": "2 · tMRCA & introduction", "kpis": [C.kpi("Root date", k["root"] or "not estimated", "BEAST posterior mean (year)" if k["root"] else "")],
          "panels": ["dating_gate", "tmrca", "timeline", "clades"]},
-        {"id": "spatial", "title": "3 · Spatial structure", "kpis": [C.kpi("Places", k["places"], "with samples")], "panels": ["perm", "mantel", "within_between", "ancestral"]},
+        {"id": "spatial", "title": "3 · Spatial structure", "kpis": [C.kpi("Places", k["places"], "with samples")], "panels": ["perm", "mantel", "within_between", "ancestral", "pg_introductions", "pg_route_stability"]},
         {"id": "direction", "title": "4 · Directionality", "kpis": [], "panels": ["routes", "jumps", "transitions", "external", "beast_card"]},
         {"id": "demography", "title": "5 · Demographic history", "kpis": [C.kpi("BEAST chains converged", k["conv"])], "panels": ["skygrid", "ne_summary", "season"]},
-        {"id": "clusters", "title": "6 · Cluster structure", "kpis": [C.kpi("Clusters of 2+", k["clusters"], f"segment {S.primary()}")], "panels": ["cluster_struct", "years"]},
+        {"id": "clusters", "title": "6 · Cluster structure", "kpis": [C.kpi("Clusters of 2+", k["clusters"], f"segment {S.primary()}")], "panels": ["cluster_struct", "pg_cluster_cards", "years"]},
         {"id": "h2h", "title": "7 · Spillover vs person-to-person", "kpis": [], "panels": ["evidence", "pairs", "transmission", "epi_models"]},
         {"id": "limits", "title": "8 · Limitations", "kpis": [], "panels": ["missing", "cancannot"]},
     ]

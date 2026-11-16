@@ -424,3 +424,108 @@ def beast_input(aln: dict, dates: dict, clock: dict | None, min_tips: int = 10, 
         if require_signal:
             ready = False
     return {"fasta": fasta, "traits": traits, "warnings": warnings, "ready": ready}
+
+
+# ---------------------------------------------------------------- places on a tree: parsimony
+def fitch_states(root, nodes, tip_states: dict) -> dict:
+    """Fitch parsimony over a discrete trait (a place) on an unrooted-but-stored-rooted tree.
+
+    Returns {'states': {node index: the resolved state}, 'changes': n, 'root': the root's state,
+    'transitions': Counter((from, to)) along the edges, 'introductions': {place: how many edges enter it}}.
+
+    A change counted here is a change along a branch of ONE tree: the fewest the topology can be explained
+    with. It is not a transmission event and not a measured migration rate. A tip whose state is unknown
+    contributes nothing: it takes whatever its neighbours imply rather than inventing a place.
+    """
+    from collections import Counter as _Counter
+
+    sets: dict = {}
+    order = []
+
+    def down(node):
+        order.append(node)
+        kids = [k for k in node.children]
+        if not kids:
+            st = tip_states.get(node.name)
+            sets[node.idx] = {st} if st else set()
+            return sets[node.idx]
+        got = [down(k) for k in kids]
+        useful = [g for g in got if g]
+        if not useful:
+            sets[node.idx] = set()
+            return sets[node.idx]
+        inter = set.intersection(*useful)
+        sets[node.idx] = inter if inter else set().union(*useful)
+        return sets[node.idx]
+
+    down(root)
+    states: dict = {}
+
+    def up(node, parent_state=None):
+        options = sets.get(node.idx) or (set() if parent_state is None else {parent_state})
+        if parent_state is not None and parent_state in options:
+            states[node.idx] = parent_state
+        elif options:
+            states[node.idx] = sorted(options)[0]
+        else:
+            states[node.idx] = parent_state
+        for kid in node.children:
+            up(kid, states[node.idx])
+
+    up(root)
+    transitions = _Counter()
+    changes = 0
+    for node in nodes:
+        if node.parent is None:
+            continue
+        a, b = states.get(node.parent.idx), states.get(node.idx)
+        if a and b and a != b:
+            changes += 1
+            transitions[(a, b)] += 1
+    introductions = _Counter()
+    for (_, to), n in transitions.items():
+        introductions[to] += n
+    for place in {s for s in states.values() if s}:
+        introductions.setdefault(place, 0)
+    root_state = states.get(root.idx)
+    if root_state:
+        introductions[root_state] += 1                 # the place the tree starts in is itself one origin
+    return {"states": states, "changes": changes, "root": root_state,
+            "transitions": transitions, "introductions": dict(introductions)}
+
+
+def fitch_subsample(root, nodes, tip_states: dict, per_place: int, replicates: int = 20, seed: int = 7) -> dict:
+    """Repeat the parsimony reconstruction on subsamples balanced across places.
+
+    Sampling effort drives every place-based result: a place that was sequenced more looks like a source.
+    Here each replicate keeps at most `per_place` tips from each place, so every place enters with the same
+    weight, and the result reports how often each transition and each root place survives that.
+    """
+    import random as _random
+    from collections import Counter as _Counter
+
+    rng = _random.Random(seed)
+    by_place: dict = {}
+    for name, state in tip_states.items():
+        if state:
+            by_place.setdefault(state, []).append(name)
+    if len(by_place) < 2:
+        return {"replicates": 0, "per_place": per_place, "transitions": {}, "roots": {}}
+    seen_t, seen_r = _Counter(), _Counter()
+    done = 0
+    for _ in range(replicates):
+        keep = set()
+        for place, names in by_place.items():
+            keep.update(rng.sample(names, min(per_place, len(names))))
+        sub = {n: s for n, s in tip_states.items() if n in keep}
+        if len({s for s in sub.values() if s}) < 2:
+            continue
+        got = fitch_states(root, nodes, sub)
+        done += 1
+        for pair in got["transitions"]:
+            seen_t[pair] += 1
+        if got["root"]:
+            seen_r[got["root"]] += 1
+    return {"replicates": done, "per_place": per_place,
+            "transitions": {f"{a}→{b}": n / done for (a, b), n in seen_t.items()} if done else {},
+            "roots": {p: n / done for p, n in seen_r.items()} if done else {}}

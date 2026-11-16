@@ -421,7 +421,10 @@ TYPE_HOW = {
     "amr_inputs": "The first table lists what was screened; the others list the files that were read and any rows that could not be used.",
     "covtrack": "The reference runs along the horizontal axis; each bar is a stretch of it, split into the share of genomes that called it, masked it or stopped before it.",
     "nndist": "Each bar counts the genomes whose nearest comparable relative differs at that many positions.",
-    "clusterscan": "Each line is one linkage rule; the horizontal axis is the threshold and the vertical axis the number of groups it produces."
+    "clusterscan": "Each line is one linkage rule; the horizontal axis is the threshold and the vertical axis the number of groups it produces.",
+    "pg_intro": "Each place has two bars: the genomes sequenced there, and the fewest arrivals the tree needs to explain them.",
+    "pg_stability": "Each bar is one movement between places, drawn as the share of balanced repeats in which it appeared.",
+    "pg_cards": "Each card is one cluster: the filled marks are the evidence this run holds for it."
 }
 
 GENERIC_CAUTIONS = [

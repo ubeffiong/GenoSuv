@@ -1004,3 +1004,18 @@ Three new dashboard packs and a new optional pipeline step. Status: **tested on 
 **Privacy.** The page is public-safe: `dashboard.build` accepts `show_ids` and ignores it, so identifiers never reach any page; the key stays in `dashboard_id_map.tsv`. One row per patient everywhere (`Results.primary()`), so repeat libraries cannot count a person twice.
 
 **Not done yet.** The reference-anchored position map and relatedness pack (Appendix B), the frozen pre-vaccine baseline, cases-by-period denominators, equal-n route stability and the cluster evidence cards.
+
+## Addendum 37 - phylogeography: arrivals, sampling-balance and cluster evidence (2026-11-16)
+Three panels added to the phylodynamics pack, all computed from the ML tree and the recorded places, so they work without BEAST and on real data. Status: **tested on planted trees and on the simulated fixture, not validated on real data.**
+
+**How many separate arrivals does each place need?** (`pg_introductions`) Fitch parsimony places the trait on the tree (`genosuv/phylo.py: fitch_states`) and reports, per place with at least k genomes, the genomes sequenced there against the fewest branch changes entering it, plus the place the reconstruction starts in. Many genomes per arrival is consistent with local chains; about one genome per arrival is consistent with repeated introduction. The count is stated as a minimum of one topology, never as a count of events.
+
+**Do the movements survive even sampling?** (`pg_route_stability`) `fitch_subsample` repeats the reconstruction 20 times, each repeat keeping at most the same number of genomes per place, and reports the share of repeats in which each movement and each starting place recurs. This is the equal-n robustness check the plan asked for: a movement that appears in nearly every repeat does not depend on one place being sequenced more; one that appears rarely is as much a sampling artefact as a finding. It is deterministic for a given seed, and a test asserts that.
+
+**Evidence for each group of close genomes** (`pg_cluster_cards`) One card per cluster of at least k genomes with an evidence ladder: dated genomes, onset dates, months spanned, one clade or several, and the arrivals its place needs; then one line of what the pattern is consistent with and one line of what it cannot establish. A place inside a cluster is named only when k of its genomes are there.
+
+**Language.** No panel says a case was infected by another, and none names a source. Tests ban the claim phrases while allowing the explicit denials, and check that no sample identifier reaches the payload. For Lassa fever the cards repeat that most human infections come from rodents.
+
+**Found on the way.** An interpretation card used the phrase the pack itself bans ("recent introduction") without stating the depth rule; it now names the thresholds. The earlier privacy tests matched short numeric sample ids inside unrelated numbers, so they now match on token boundaries.
+
+**Not done.** BEAST-free tMRCA per cluster, onset-based versus collection-based paired estimates, and the focus-locality configuration (`focus_places`): the cards cover every cluster that passes k instead.
