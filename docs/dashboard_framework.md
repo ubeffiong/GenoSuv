@@ -64,6 +64,17 @@ panel is drawn and both say what they need.
 `common.wilson(pos, total)` is now the single implementation; the alignment, amr, cohort and operations packs
 call it rather than keeping their own copies.
 
+## Bacterial resistance elements in incidental sequence
+`genosuv amrfinder-summary` (Nextflow processes `AMRFINDER` and `AMRFINDER_MERGE`, step `amrfinder`, gated on
+`run_amrfinder` and needing the de novo assembly, outputs `32_amrfinder/`) pools AMRFinderPlus reports from a
+run. The denominator is the samples the tool was actually run on, written down by the step: a sample with no
+assembly was not searched and is never counted as one without resistance genes. An element carried by fewer
+than k samples is withheld, as is the count of samples carrying any element; the pooled tables hold no sample
+identifier. Both AMRFinderPlus column spellings are accepted and a file in neither is an error, not an empty
+result. The AMR pack panel `amr_bacterial_genes` shows the elements as a share of the searched samples and
+says in full what a hit is not: these libraries are probe-captured for a virus, so the bacteria are incidental
+and nothing here is a susceptibility result.
+
 ## Selection read at the drug-target residues
 The AMR pack's `amr_selection` panel lays the HyPhy per-site fit (`21_gpc_selection/selection_sites.tsv`)
 beside the marker positions. It joins only when `dnds.tsv` names the fitted gene as the gene the targets are

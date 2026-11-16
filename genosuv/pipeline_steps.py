@@ -155,6 +155,16 @@ STEPS: list[dict] = [
               "into the tree, clusters or summary table. Placement works up to roughly 15-20% divergence from the panel.",
          needs=["Cleaned reads and the reference-based consensus", "SPAdes/MEGAHIT (the extras environment)"],
          makes=["25_denovo: decision for every sample, contigs, best contig per segment with length, identity and reference coverage, denovo_genomes.fasta"]),
+    dict(id="amrfinder", phase="modules", title="Bacterial resistance elements in incidental sequence", optional=True, applies=READS, modes=RUNS, widget=None,
+         params=["run_amrfinder", "amrfinder_organism"],
+         gate=dict(param="run_amrfinder", kind="bool"),
+         short="What AMRFinderPlus finds in the assembled contigs",
+         does="Runs AMRFinderPlus (NCBI) over the de novo contigs of every assembled sample and pools what it finds, with the set of samples actually searched "
+              "written down as the denominator. A sample with no assembly was not searched and is never counted as one without resistance genes. These libraries "
+              "are probe-captured for a virus, so any bacterium in them is incidental: a hit is a gene found in an assembly, not a statement about an organism's "
+              "susceptibility or a person's infection, and no panel reads it as one.",
+         needs=["The de novo assembly step (run_denovo), so there are contigs to search", "AMRFinderPlus and its database (the extras environment)"],
+         makes=["32_amrfinder: pooled elements and classes with the searched denominator, a per-sample count, and a status file"]),
     dict(id="epitope", phase="modules", title="Epitope and glycosylation prediction", optional=True, applies=GENOMES, modes=RUNS, widget=None, params=[],
          gate=dict(param="run_epitope", kind="bool"),
          short="Predicted T-cell epitope and sequon changes",

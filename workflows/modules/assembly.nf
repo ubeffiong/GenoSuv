@@ -18,7 +18,7 @@ process DENOVO {
     path "${sid}.denovo_decision.tsv", emit: decision
     path "${sid}.denovo_summary.tsv", optional: true, emit: summary
     path "${sid}.denovo_genomes.fasta", optional: true, emit: genomes
-    path "${sid}.contigs.fasta", optional: true
+    tuple val(sid), path("${sid}.contigs.fasta"), optional: true, emit: contigs
     script:
     def opts = ToolArgs.denovo(params)
     def pe = r2.name != 'NO_FILE' && r2.size() > 0

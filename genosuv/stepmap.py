@@ -30,6 +30,7 @@ STEP_PROCESSES = {
     "gpc": ["GPC", "GPC_SELECTION", "GPC_STRUCTURE"],
     "amr": ["AMR"],
     "posmap": ["POSMAP"],
+    "amrfinder": ["AMRFINDER", "AMRFINDER_MERGE"],
     "nextclade": ["NEXTCLADE", "NEXTCLADE_AUTO"],
     "outputs": ["SUMMARIZE", "SURVEILLANCE", "REPORT", "EXPORT", "NEG_AUDIT"],
     "dashboard": ["DASHBOARD"],

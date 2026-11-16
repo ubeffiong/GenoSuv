@@ -8,6 +8,11 @@
   "--pathogen",
   "--targets"
  ],
+ "amrfinder-summary": [
+  "--k",
+  "--outdir",
+  "--searched-file"
+ ],
  "assays": [
   "--assays",
   "--outdir"

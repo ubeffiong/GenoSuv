@@ -790,6 +790,50 @@ def p_bacterial(S):
                    "gene, and no treatment statement follows from this panel.")
 
 
+def p_bacterial_genes(S):
+    """What AMRFinderPlus found in the assembled contigs, over the samples it was actually run on."""
+    pid, title = "amr_bacterial_genes", "Bacterial resistance elements in the assembled contigs"
+    cap = ("Resistance elements AMRFinderPlus reported in the de novo contigs, as a share of the samples it was run on. "
+           "Bacterial sequence in a virus capture library is incidental; a hit is a gene in an assembly, not a susceptibility result.")
+    elements = S.R.tsv("32_amrfinder/amrfinder_elements.tsv")
+    status = S.R.read_json("32_amrfinder/amrfinder_status.json") or {}
+    if not status:
+        return not_assessed(pid, title, "needs the bacterial resistance-element step (setting run_amrfinder, which also needs the de novo "
+                            "assembly step run_denovo and the AMRFinderPlus database)", "setting: run_amrfinder", cap)
+    searched = int(C.num(status.get("searched")) or 0)
+    if not searched:
+        return not_assessed(pid, title, "the step ran but no sample was searched: nothing was assembled to search", "setting: run_denovo", cap)
+    if not elements:
+        seen = int(C.num(status.get("elements_seen")) or 0)
+        withheld = int(C.num(status.get("elements_withheld")) or 0)
+        need = (f"{seen} element(s) were seen across {searched} searched sample(s), but none reached k={S.k} samples, so none can be shown"
+                if seen else f"no resistance element was reported in the {searched} searched sample(s)")
+        return insufficient(pid, title, withheld or seen, S.k, need, cap)
+    rows, table = [], []
+    for r in elements:
+        n = int(C.num(r.get("samples")) or 0)
+        share = C.num(r.get("share"))
+        label = str(r.get("symbol", ""))
+        rows.append({"label": label, "mean": round(100 * share, 1) if share is not None else 0,
+                     "se": None, "n": n, "note": str(r.get("class", ""))})
+        table.append([label, str(r.get("class", "")), str(r.get("name", "")), n, searched,
+                      share, int(C.num(r.get("complete")) or 0), int(C.num(r.get("partial")) or 0),
+                      C.num(r.get("median_identity")), str(r.get("methods", ""))])
+    hit = status.get("with_a_hit")
+    hit_text = (f"{int(C.num(hit))} of {searched} searched sample(s) carried at least one element. "
+                if hit not in (None, "", "None") else f"How many of the {searched} searched sample(s) carried an element is withheld as a small cell. ")
+    note = (f"The denominator is the {searched} sample(s) AMRFinderPlus was actually run on, not the whole run: a sample with no assembly was "
+            f"not searched and is not a sample without resistance genes. " + hit_text
+            + f"An element found in fewer than k={S.k} samples is not listed ({int(C.num(status.get('elements_withheld')) or 0)} withheld). "
+            "A partial hit is a fragment of an element, not a different element. These libraries are probe-captured for the target virus, so the "
+            "bacteria here are incidental and unlinked to any clinical specimen result: nothing on this panel describes an organism's "
+            "susceptibility, a person's infection or a treatment.")
+    return ok(pid, title, cap, type="bars", rows=rows, unit="% of searched samples",
+              table=table_of(["Element", "Class", "Name", "Samples", "Searched", "Share", "Complete", "Partial",
+                              "Median % identity", "Methods"], table),
+              note=note, searched=searched)
+
+
 def _selection_gene(S) -> tuple:
     """(gene name, site rows) from the selection step, or ('', []).
 
@@ -946,6 +990,7 @@ def build(R, **opts) -> dict:
                            ("amr_spacetime", "When and where each marker was seen", p_spacetime),
                            ("amr_treatment", "Is the variation treatment-emergent?", p_treatment),
                            ("amr_bacterial", "Could co-detected bacteria be screened for resistance genes?", p_bacterial),
+                           ("amr_bacterial_genes", "Bacterial resistance elements in the assembled contigs", p_bacterial_genes),
                            ("amr_selection", "Selection at the drug-target residues", p_selection),
                            ("amr_catalogue", "Where a marker table can come from", p_catalogue),
                            ("amr_limits", "What this page cannot say", p_limits)):
@@ -967,7 +1012,7 @@ def build(R, **opts) -> dict:
          "question": "What would it take to say more: treatment history, a bacterial assay, or a laboratory phenotype?",
          "informs": "Names the data that would turn a blocked question into an answerable one.",
          "limit": "Nothing on this page describes an individual, a treatment outcome or a phenotype.",
-         "kpis": [], "panels": ["amr_spacetime", "amr_spread", "amr_catalogue", "amr_treatment", "amr_bacterial", "amr_limits"]},
+         "kpis": [], "panels": ["amr_spacetime", "amr_spread", "amr_catalogue", "amr_treatment", "amr_bacterial", "amr_bacterial_genes", "amr_limits"]},
     ]
     pack = C.pack_payload("amr", TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])
     pack["tier"] = "public"

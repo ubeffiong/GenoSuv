@@ -53,6 +53,7 @@ AMRSET = "Antiviral drug-target sites"
 DAVT = "DAVT sharing"
 EPIMODELS = "Case-count models (Rt, nowcast, signals, SEIR)"
 DENOVO = "De novo assembly (SPAdes / MEGAHIT)"
+AMRFINDER = "Bacterial resistance elements (AMRFinderPlus)"
 EPITOPE = "Epitope and glycosylation prediction"
 QCGENOME = "Genome QC and nearest-reference screen"
 BEAST = "BEAST (skygrid phylodynamics)"
@@ -362,6 +363,14 @@ TOOL_PARAMS: list[dict] = [
     _p("denovo_timeout_min", DENOVO, "Stop an assembler that runs longer than (minutes; 0 = no limit)", "int", 60, "An assembler that has not finished by then is stopped (with its child programs) and the sample is reported as timed out; MEGAHIT is tried next if SPAdes timed out.", min=0, max=1440, presets=[30, 60, 240]),
     _p("denovo_min_cover", DENOVO, "Share of the nearest reference a contig must cover", "float", 0.5, "A best contig covering less than this is reported as a fragment and not written to denovo_genomes.fasta.", min=0.1, max=1.0, presets=[0.3, 0.5, 0.8, 0.9]),
 
+    _p("run_amrfinder", AMRFINDER, "Screen the assembled contigs for bacterial resistance genes", "bool", False,
+       "Runs AMRFinderPlus (NCBI) over the de novo contigs and pools what it finds, with the set of searched samples written down. "
+       "These libraries are probe-captured for a virus, so any bacterium in them is incidental: a hit is a gene found in an assembly, "
+       "never a statement about an organism's susceptibility or a person's infection. Needs the de novo assembly step and the amrfinder tool."),
+    _p("amrfinder_organism", AMRFINDER, "Organism to use AMRFinderPlus's point-mutation rules for", "str", "",
+       "An AMRFinderPlus organism name (for example Escherichia or Staphylococcus_aureus). Leave empty to report acquired genes only: "
+       "point-mutation rules are organism-specific and applying the wrong organism's rules is worse than reporting none."),
+
     # ---------------------------------------------------------------- Antiviral drug-target sites (optional; the tables are yours, with a source per row)
     _p("posmap_bin", AMRSET, "Positions per bin in the per-position evidence map", "int", 50, "How finely the coverage map is summarised. Smaller bins give a sharper picture and a larger page; the per-sample record is unaffected.", min=1, max=500, presets=[10, 50, 100]),
     _p("resistance_targets", AMRSET, "Drug targets to screen (TSV)", "path", "", "Your own table: target_id, gene, segment, numbering and a source for every row. "
@@ -451,6 +460,7 @@ BY_STEP = {
     "submission": [p["id"] for p in TOOL_PARAMS if p["tool"] == SUBMIT],
     "epimodels": [p["id"] for p in TOOL_PARAMS if p["tool"] == EPIMODELS],
     "denovo": [p["id"] for p in TOOL_PARAMS if p["tool"] == DENOVO],
+    "amrfinder": [p["id"] for p in TOOL_PARAMS if p["tool"] == AMRFINDER],
     "epitope": [p["id"] for p in TOOL_PARAMS if p["tool"] == EPITOPE],
     "beast": [p["id"] for p in TOOL_PARAMS if p["tool"] == BEAST],
     "transmission": [p["id"] for p in TOOL_PARAMS if p["tool"] == TRANSMISSION],

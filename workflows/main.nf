@@ -24,6 +24,7 @@ include { EPI_MODELS } from './modules/epimodels.nf'
 include { BEAST_SKYGRID; TRANSMISSION } from './modules/phylodyn.nf'
 include { AMR } from './modules/amr.nf'
 include { POSMAP } from './modules/posmap.nf'
+include { AMRFINDER; AMRFINDER_MERGE } from './modules/amrfinder.nf'
 include { DENOVO; DENOVO_MERGE; EPITOPE } from './modules/assembly.nf'
 
 def helpMsg() {
@@ -198,6 +199,11 @@ workflow {
     if (Stages.on(plan, 'denovo')) {
         DENOVO(ch_clean.join(MAP_CONSENSUS.out.consensus).join(MAP_CONSENSUS.out.stats.map { sid, fs, sm, th -> tuple(sid, fs) }), ch_refs)
         DENOVO_MERGE(DENOVO.out.decision.mix(DENOVO.out.summary, DENOVO.out.genomes).collect())
+        // Incidental bacterial sequence: only over contigs that exist, so the denominator is what was searched.
+        if (Stages.on(plan, 'amrfinder')) {
+            AMRFINDER(DENOVO.out.contigs)
+            AMRFINDER_MERGE(AMRFINDER.out.report.collect())
+        }
     }
     }   // end of the reads-based branch
 
