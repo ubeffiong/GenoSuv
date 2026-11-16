@@ -64,6 +64,13 @@ panel is drawn and both say what they need.
 `common.wilson(pos, total)` is now the single implementation; the alignment, amr, cohort and operations packs
 call it rather than keeping their own copies.
 
+## Selection read at the drug-target residues
+The AMR pack's `amr_selection` panel lays the HyPhy per-site fit (`21_gpc_selection/selection_sites.tsv`)
+beside the marker positions. It joins only when `dnds.tsv` names the fitted gene as the gene the targets are
+in, and it converts positions with the target table's own numbering offset (`mature:<n>`); otherwise it names
+both genes and joins nothing, because a codon number from one gene says nothing about another. A codon the fit
+did not cover is reported as not covered, never as not under selection.
+
 ## Where a marker catalogue comes from
 `genosuv/amrcatalog.py` registers public sources and, for HIVDB, parses one. `genosuv fetch-catalogue
 --source hivdb` reads Stanford's own mutation list from `hivdb/hivfacts` (The Unlicense): `drms_hiv1.csv` for

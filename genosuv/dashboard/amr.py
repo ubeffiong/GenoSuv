@@ -790,6 +790,95 @@ def p_bacterial(S):
                    "gene, and no treatment statement follows from this panel.")
 
 
+def _selection_gene(S) -> tuple:
+    """(gene name, site rows) from the selection step, or ('', []).
+
+    The selection step fits one gene - the gene of interest named by `ref_gpc` - and numbers its sites by the
+    codons of that gene's alignment. `dnds.tsv` records which gene that was. Nothing here renumbers anything:
+    the name is what lets a marker position be laid beside a site, and without it nothing is joined.
+    """
+    sites = S.R.tsv("21_gpc_selection/selection_sites.tsv")
+    dn = S.R.tsv("21_gpc_selection/dnds.tsv")
+    gene = ""
+    for row in dn:
+        if str(row.get("start", "")).strip() in ("1", ""):
+            gene = str(row.get("region", "") or "").strip()
+            if gene:
+                break
+    return gene, sites
+
+
+def p_selection(S):
+    """Do the drug-target residues sit where the gene is under selection? Only when the same gene was fitted."""
+    pid, title = "amr_selection", "Selection at the drug-target residues"
+    cap = ("Per-site selection from the HyPhy fit, read at the marker positions. Sites are joined only when the "
+           "fitted gene is the gene the targets are in, and positions are converted with the target's own numbering offset.")
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    gene, sites = _selection_gene(S)
+    if not sites:
+        return not_assessed(pid, title, "needs the selection step (setting ref_gpc, which fits the gene of interest with HyPhy): "
+                            "no per-site selection table was written", "setting: ref_gpc", cap)
+    target_genes = {str(t.get("gene", "") or "").strip(): t for t in S.targets.values() if t.get("gene")}
+    matched = next((g for g in target_genes if gene and g.lower() == gene.lower()), "")
+    if not matched:
+        return not_assessed(pid, title,
+                            f"the selection step fitted {gene or 'an unnamed gene'}, and the drug targets are in "
+                            f"{', '.join(sorted(target_genes)) or 'another gene'}. Codon numbers from one gene say nothing about "
+                            "another, so nothing is joined here. Point ref_gpc at the target gene to fill this panel",
+                            "setting: ref_gpc", cap)
+    target = target_genes[matched]
+    tid = target.get("id") or target.get("target_id")
+    # The site table holds one row per method per codon. A marker is reported against each method that
+    # covered its codon; a codon no method covered is said to be uncovered, never "not under selection".
+    by_site: dict = {}
+    for r in sites:
+        try:
+            codon = int(str(r.get("site", "")).strip())
+        except ValueError:
+            continue
+        by_site.setdefault(codon, []).append(r)
+    # The status file records the numbering as written in the target table ('reference' or 'mature:<offset>'),
+    # so the offset is read from it here rather than assumed to be zero.
+    numbering = str(target.get("numbering", "reference") or "reference").lower()
+    offset = 0
+    if numbering.startswith("mature:"):
+        try:
+            offset = int(numbering.split(":", 1)[1])
+        except ValueError:
+            offset = 0
+    rows, flagged, covered = [], 0, 0
+    for mid, m in sorted(S.markers.items(), key=lambda kv: (str(kv[1].get("target_id")), int(kv[1].get("position", 0) or 0))):
+        if str(m.get("target_id")) != str(tid):
+            continue
+        pos = int(m.get("position", 0) or 0)
+        codon = pos + offset
+        hits = by_site.get(codon, [])
+        if not hits:
+            rows.append([mid, pos, codon, "not covered by the fit", "", "", ""])
+            continue
+        covered += 1
+        for h in hits:
+            verdict = str(h.get("verdict", "") or "")
+            if verdict and verdict != "not_significant":
+                flagged += 1
+            rows.append([mid, pos, codon, str(h.get("method", "")), verdict or "not reported",
+                         C.num(h.get("dn_ds")), C.num(h.get("q"))])
+    if not rows:
+        return insufficient(pid, title, 0, 1, f"no marker is on {matched}, so there is nothing to read the fit at", cap)
+    note = (f"The fit covers {matched}; {covered} of {sum(1 for m in S.markers.values() if str(m.get('target_id')) == str(tid))} "
+            f"marker position(s) on it were fitted. "
+            + (f"Positions are converted with this target's numbering offset ({offset:+d}). " if offset else "")
+            + "A site the fit did not cover is reported as not covered, never as not under selection. Selection at a residue is "
+            "about the gene's history, not about a drug: a site under selection is a site worth a laboratory question, and a site "
+            "that is not is no reassurance about any treatment.")
+    return ok(pid, title, cap, type="table",
+              table=table_of(["Marker", "Position (marker numbering)", "Codon (fitted gene)", "Method", "Verdict", "dN/dS", "q"], rows),
+              table_status_cols=[4], note=note,
+              summary={"gene": matched, "markers_fitted": covered, "calls_flagged": flagged})
+
+
 def p_catalogue(S):
     """Where a marker table could come from, when this run has none."""
     pid, title = "amr_catalogue", "Where a marker table can come from"
@@ -857,6 +946,7 @@ def build(R, **opts) -> dict:
                            ("amr_spacetime", "When and where each marker was seen", p_spacetime),
                            ("amr_treatment", "Is the variation treatment-emergent?", p_treatment),
                            ("amr_bacterial", "Could co-detected bacteria be screened for resistance genes?", p_bacterial),
+                           ("amr_selection", "Selection at the drug-target residues", p_selection),
                            ("amr_catalogue", "Where a marker table can come from", p_catalogue),
                            ("amr_limits", "What this page cannot say", p_limits)):
         panels[pid] = _guard(fn, pid, title)(S)
@@ -872,7 +962,7 @@ def build(R, **opts) -> dict:
          "question": "Where do these genomes differ from the reference inside the drug-target regions, including sites not in the marker table?",
          "informs": "Points to residues worth a laboratory question; it does not answer one.",
          "limit": "A difference from the reference is variation, not resistance, and small cells are withheld.",
-         "kpis": [], "panels": ["amr_grid", "amr_novel", "amr_regions", "amr_minor"]},
+         "kpis": [], "panels": ["amr_grid", "amr_novel", "amr_regions", "amr_minor", "amr_selection"]},
         {"id": "context", "title": "3 · Context and limits",
          "question": "What would it take to say more: treatment history, a bacterial assay, or a laboratory phenotype?",
          "informs": "Names the data that would turn a blocked question into an answerable one.",
