@@ -6,6 +6,8 @@ rather than counted as the reference; and nothing here describes an individual p
 """
 from __future__ import annotations
 
+from . import generic as G
+
 NOT_RESISTANCE = "Variation at a drug-target site is not resistance: whether a change alters susceptibility is measured in a laboratory, not read off a sequence."
 UNCALLABLE = "A residue that could not be read is uncallable: it is left out of the denominator and is never counted as the reference residue."
 NOT_A_PERSON = "This describes the sequenced samples as a group. It says nothing about an individual's infection, treatment or outcome."
@@ -81,6 +83,70 @@ QUESTIONS = {
     "amr_bacterial": "Could the bacteria co-detected here be screened for resistance genes at all?",
     "amr_limits": "What can this page not establish, whatever its numbers show?",
 }
+
+
+def r_bacterial_genes(p, ctx):
+    """One denominator, not a sum of element counts.
+
+    The generic reading adds the sample counts of every element together and divides by that sum; a sample
+    carrying two elements is then counted twice and the share is over nothing real. The denominator here is
+    the samples the tool was run on, which the panel carries.
+    """
+    searched = p.get("searched") or 0
+    rows = (p.get("table") or {}).get("rows", [])
+    if not rows or not searched:
+        return []
+    cols = {c: i for i, c in enumerate((p.get("table") or {}).get("columns", []))}
+    def cell(r, name):
+        i = cols.get(name)
+        return r[i] if i is not None and i < len(r) else None
+    top = max(rows, key=lambda r: (cell(r, "Samples") or 0))
+    n = cell(top, "Samples") or 0
+    lo, hi = G.wilson(n, searched)
+    out = [f"{len(rows)} element(s) reached the small-cell limit out of {G.n_fmt(searched)} sample(s) searched. "
+           f"The most widespread is {cell(top, 'Element')} ({cell(top, 'Class')}) in {G.n_fmt(n)} of them, "
+           f"{G.pct(n / searched)} (95% CI {G.pct(lo)} to {G.pct(hi)})."]
+    partial = sum(int(cell(r, "Partial") or 0) for r in rows)
+    if partial:
+        out.append(f"{G.n_fmt(partial)} hit(s) were partial: a fragment of an element, not another element.")
+    return out
+
+
+def r_selection(p, ctx):
+    """How many marker codons the fit covered, and how many it flagged - not a median of position numbers."""
+    summary = p.get("summary") or {}
+    rows = (p.get("table") or {}).get("rows", [])
+    if not rows:
+        return []
+    cols = {c: i for i, c in enumerate((p.get("table") or {}).get("columns", []))}
+    vi, mi = cols.get("Verdict"), cols.get("Marker")
+    flagged = sorted({r[mi] for r in rows if vi is not None and r[vi] not in ("", "not_significant", "not reported")})
+    uncovered = sorted({r[mi] for r in rows if r[cols.get("Method", 0)] == "not covered by the fit"})
+    out = [f"The fit covers {summary.get('gene', 'the gene')}: {G.n_fmt(summary.get('markers_fitted', 0))} marker position(s) "
+           f"were fitted and {G.n_fmt(summary.get('calls_flagged', 0))} call(s) came back other than not significant"
+           + (f" ({', '.join(flagged)})." if flagged else ".")]
+    if uncovered:
+        out.append(f"{len(uncovered)} marker position(s) were not covered by the fit, which is not the same as not under selection: "
+                   + ", ".join(uncovered[:6]) + ("..." if len(uncovered) > 6 else "") + ".")
+    return out
+
+
+def r_catalogue(p, ctx):
+    """What ships and what can be fetched - not a median of a two-row status table."""
+    rows = {str(r[0]): r for r in (p.get("table") or {}).get("rows", [])}
+    tier = next((r[1] for k, r in rows.items() if k.lower().startswith("catalogue tier")), "")
+    supplied = next((r[1] for k, r in rows.items() if k.lower().startswith("markers supplied")), 0)
+    shipped = next((r[1] for k, r in rows.items() if k.lower().startswith("markers shipped")), 0)
+    sources = (p.get("sources") or {}).get("rows", [])
+    fetchable = [f"{r[0]} ({r[2]})" for r in sources if len(r) > 4 and str(r[4]).lower() == "yes"]
+    out = [f"{G.n_fmt(supplied)} marker(s) were supplied for this run and {G.n_fmt(shipped)} ship with GenoSuv for this pathogen"
+           + (f"; catalogue tier {tier}." if tier else ".")]
+    if fetchable:
+        out.append(f"{len(fetchable)} registered source(s) have a parser in this build and can be fetched as draft rows, "
+                   f"for the pathogen named beside each: {', '.join(fetchable)}.")
+    elif sources:
+        out.append(f"{len(sources)} public source(s) are registered; none has a parser in this build, so a catalogue is downloaded by hand.")
+    return out
 
 
 ENTRIES = {
@@ -189,6 +255,7 @@ ENTRIES = {
         "cautions": ["These libraries are probe-captured for the target virus, so any bacterium in them arrived by accident and need have nothing to do with the illness.",
                      "A gene in an assembly is not a susceptibility result and says nothing about a person's infection or treatment.",
                      "Point-mutation rules are organism-specific; without an organism set, acquired genes are reported and point mutations are not."],
+        "reading": r_bacterial_genes,
     },
     "amr_selection": {
         "what": "The per-site selection fit read at each marker position, when the fitted gene is the gene the targets are in.",
@@ -201,6 +268,7 @@ ENTRIES = {
         "cautions": ["Selection describes the gene's history in these genomes, not a drug effect.",
                      "A site that is not flagged is not reassurance about any treatment.",
                      "Genomes from one outbreak are a sample of polymorphism, so a site-level fit on a short, closely related set has little to work with."],
+        "reading": r_selection,
     },
     "amr_minor": {
         "what": "What was seen below the consensus at the marker sites, how many samples had the depth to look, and what a given depth could have found at all.",
@@ -278,6 +346,7 @@ ENTRIES = {
                          "Even a reviewed catalogue only says where to look: it does not say what a drug will do."],
         "informs": "Can inform which table to supply, and which public database to take it from with its licence.",
         "cautions": [NOT_RESISTANCE, SOURCED, "A catalogue is a snapshot of a database that keeps changing: the fetch date travels with the rows."],
+        "reading": r_catalogue,
     },
     "amr_limits": {
         "what": "The limits of this page, stated beside its numbers.",

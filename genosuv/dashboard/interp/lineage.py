@@ -204,6 +204,50 @@ def r_cases(p, ctx):
             + (f" (95% CI {G.pct(ci[0])} to {G.pct(ci[1])})" if ci and c >= 10 else "") + "."]
 
 
+def r_cases_place(p, ctx):
+    """Coverage by place, as shares of reported cases - not 'intervals that exclude 0'.
+
+    Every one of these intervals excludes zero, because every place shown has genomes. Saying so says nothing.
+    What the reader wants is the spread: which place is best covered, which worst, and by how much.
+    """
+    rows = _rows(p)
+    if not rows:
+        return []
+    def share(r):
+        return _n(r.get("Share sequenced")) or 0
+    best, worst = max(rows, key=share), min(rows, key=share)
+    g = sum(_n(r.get("Genomes")) or 0 for r in rows)
+    c = sum(_n(r.get("Reported cases")) or 0 for r in rows)
+    out = [f"{G.n_fmt(g)} genomes against {G.n_fmt(c)} reported cases across {len(rows)} place(s): "
+           f"{G.pct(g / c) if c else 'no share'} of the cases reported in them were sequenced."]
+    if len(rows) > 1:
+        out.append(f"Coverage runs from {G.pct(share(best))} in {best.get('Place')} down to {G.pct(share(worst))} in "
+                   f"{worst.get('Place')}; the interval on each is in the table.")
+    return out
+
+
+def r_structure(p, ctx):
+    """The structure panel's own reading.
+
+    The generic one reads the table as counts by group and says things like "111 genomes in total across 17
+    groups", which is adding up the same genomes once per residue. The numbers that mean something here are
+    the residues drawn, how many of them varied, and the denominator the shares are over.
+    """
+    points = p.get("points") or []
+    varied = [pt for pt in points if pt.get("f")]
+    if not points:
+        return []
+    total = p.get("samples")
+    where = ""
+    if varied:
+        top = max(varied, key=lambda pt: pt["f"])
+        shown = f"{G.pct(top['f'])} of genomes" + (f" ({top['n']})" if top.get("n") is not None else ", count withheld")
+        where = f" The most variable residue drawn is {top.get('a') or 'residue'} {top['p']}, at {shown}."
+    over = f", over {G.n_fmt(total)} genomes with this gene" if total else " in these genomes"
+    return [f"{G.n_fmt(len(points))} residues of chain {p.get('chain', '?')} are drawn, {G.n_fmt(len(varied))} of them "
+            f"carrying a substitution{over}.{where}"]
+
+
 def r_mantel(p, ctx):
     rows = _rows(p)
     return [f"Segment {r.get('Segment')}: Mantel r = {r.get('r')} (one-sided p = {r.get('p (one-sided)')}) over {G.n_fmt(_n(r.get('Genomes')))} genomes; mean distance {r.get('Mean distance, same place')} within a state against {r.get('Mean distance, different place')} between states." for r in rows]
@@ -434,6 +478,7 @@ ENTRIES = {
         "cautions": ["The structure is the one you supplied and is evidence about the protein, not about these genomes.",
                      "Where a residue sits says nothing about what a substitution there does.",
                      "A position with no residue in this chain is not drawn, and the note says how many."],
+        "reading": r_structure,
     },
     "gpc_sites": {
         "what": "The share of genomes carrying a substitution at the most variable positions of the gene of interest, by group.",
@@ -593,6 +638,7 @@ ENTRIES = {
         "cautions": ["Case reporting completeness differs between places, so a high share can also mean cases were under-reported.",
                      "The two counts come from different systems and may cover different dates; this is coverage, not a linked record.",
                      "Needs a case-count file with a place column; without one the panel says so rather than guessing."],
+        "reading": r_cases_place,
     },
     "migration": {
         "what": "The expected number of place changes along the tree between each pair of states.",

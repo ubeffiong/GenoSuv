@@ -938,8 +938,8 @@ def p_catalogue(S):
     sources = [[sid, src["name"], src["pathogen"], src["licence"],
                 "yes" if amrcatalog._PARSERS.get(sid) else "by hand"] for sid, src in sorted(amrcatalog.SOURCES.items())]
     note = (shipped["empty_reason"] or "") + (" " if shipped["empty_reason"] else "")
-    note += (f"Tier {tier}: {why}. " + amrcatalog.TIER_MEANING[tier][0].upper() + amrcatalog.TIER_MEANING[tier][1:] + ". "
-             "The tier is read off what this build holds, so it changes when a catalogue is fetched or reviewed, not when anyone's opinion does. "
+    note += (f"Tier {tier}: {why}. The tier is read off what this build holds, so it changes when a catalogue is fetched or "
+             "reviewed, not when anyone's opinion does. "
              "A catalogue row is a citable claim about a drug and a residue, so GenoSuv ships none written from memory. "
              "`genosuv fetch-catalogue --list` shows the public sources registered in this build; a fetched row stays draft until a person checks it "
              "against the source. Variation at a drug-target site is not resistance, whatever the catalogue says.")

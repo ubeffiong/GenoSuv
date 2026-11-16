@@ -696,11 +696,16 @@ function boot(){const el=$('#gs-data');GS.data=JSON.parse(el.textContent);const 
   GS.packCsv=packCsv;
   function showTab(id){curTab=id;[...$('#nav').children].forEach(b=>{const on=b.id==='tb-'+id;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;});[...$('#main').children].forEach(s=>s.classList.toggle('on',s.id==='tab-'+id));hashSet();}
   sel.onchange=()=>showPack(sel.value);
-  const raw=(location.hash||'').replace('#','');const qi=raw.indexOf('?');
-  if(qi>=0){raw.slice(qi+1).split('&').forEach(pair=>{const [k,v]=pair.split('=');if(k)GS.options[decodeURIComponent(k)]=decodeURIComponent(v||'');});}
-  Object.keys(GS.options).forEach(k=>{if(GS.carry[k])GS.state[k]=GS.options[k];});
-  const h=(qi>=0?raw.slice(0,qi):raw).split('/');showPack(h[0],h[1]);
-  addEventListener('hashchange',()=>{const r=(location.hash||'').replace('#','');const q=(r.indexOf('?')>=0?r.slice(0,r.indexOf('?')):r).split('/');if(q[0]!==curPack)showPack(q[0],q[1]);else if(q[1]&&q[1]!==curTab)showTab(q[1]);});
+  function readHash(){const raw=(location.hash||'').replace('#','');const qi=raw.indexOf('?');
+    const opts={};if(qi>=0)raw.slice(qi+1).split('&').forEach(pair=>{const [k,v]=pair.split('=');if(k)opts[decodeURIComponent(k)]=decodeURIComponent(v||'');});
+    return {route:(qi>=0?raw.slice(0,qi):raw).split('/'),opts:opts};}
+  function applyOptions(opts){GS.options=opts;Object.keys(opts).forEach(k=>{if(GS.carry[k])GS.state[k]=opts[k];});}
+  const first=readHash();applyOptions(first.opts);showPack(first.route[0],first.route[1]);
+  addEventListener('hashchange',()=>{const got=readHash(),q=got.route;
+    const changed=JSON.stringify(got.opts)!==JSON.stringify(GS.options);
+    if(changed)applyOptions(got.opts);
+    if(q[0]!==curPack||changed)showPack(q[0]||curPack,q[1]||curTab);
+    else if(q[1]&&q[1]!==curTab)showTab(q[1]);});
   const ft=$('#foot');ft.textContent='Provenance: parameters hash '+M.params_hash+' · pathogen profile '+M.pathogen.id+' · k = '+M.k+' · place detail: '+M.geo_level+' · sample rows '+(M.show_ids?'show sample IDs (do not share this file)':'use anonymous labels (the key is dashboard_id_map.tsv, kept by the lab)')+(M.versions.length?' · tools: '+M.versions.join('; '):'')+'.';
   const root=document.documentElement;const tb=$('#themeBtn');const modes=['auto','light','dark'];let mi=0;try{const s=localStorage.getItem('gs-theme');if(s&&modes.indexOf(s)>=0)mi=modes.indexOf(s);}catch(e){}
   function applyTheme(){const m=modes[mi];if(m==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',m);tb.textContent='Theme: '+m;tb.setAttribute('aria-label','Colour theme: '+m+'. Activate to change.');try{localStorage.setItem('gs-theme',m);}catch(e){}}
