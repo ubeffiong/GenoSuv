@@ -1096,3 +1096,16 @@ Panel 5 of the AMR specification. Its whole job is to keep two different stateme
 **Context and caveats, kept visible.** Treatment or ribavirin exposure is reported only where it was recorded, never inferred from sequence. The mandatory caveats stay on the panel: capture and amplification distort within-host frequencies, the consensus caller rarely reports alleles in the lowest few percent, and absence here is not evidence of absence.
 
 **Fixture.** The synthetic run now plants minority alleles at the marker codon: eight deep enough to assess, six below the depth gate and five the strand gate excluded, each placed through the alignment rather than by assuming reference and gene positions line up.
+
+## Addendum 44 - spread: lineages and how many separate origins (2026-11-17)
+Panel 6 of the AMR specification, and the first use of the parsimony code the engine had been carrying unused.
+
+**Lineage distribution.** Carriers over readable genomes in each lineage, with Wilson 95% intervals, shown only where carriers and non-carriers both reach k.
+
+**Carriers against origins.** A dumbbell per marker: how many readable tips carry it, and the fewest separate origins a parsimony reconstruction on the segment's tree needs to explain them, with the ratio. Many carriers from few origins is consistent with one change spreading; about one origin per carrier is consistent with the change arising repeatedly. A marker with fewer than ten readable tips, or fewer carriers than k, carries no count and is listed with the reason instead.
+
+**Wired through.** `genosuv amr --tree` (and the Nextflow process, which now receives the tree) writes `30_amr/amr_origins.tsv`. Clicking a dumbbell pins the marker, which the target map and the marker screen follow.
+
+**Two corrections this exposed.** `amr.origins` had been written, tested and never called, and it treated a tip nobody could read as a non-carrier: it is gone, and the screen uses `phylo.fitch_states`, which lets a tip take no part at all. That function resolved ambiguous ancestors alphabetically, which for carrier-versus-other quietly made "carrier" the ancestral state and turned two scattered origins into one; it now takes a `prefer` state, and the screen passes the non-carrier, so the reconstruction never decides on its own that the ancestor already carried the change.
+
+**Language.** An origin is a change along a branch of one tree. It is not a transmission event, nothing here says one case infected another, and the count is a minimum one topology allows rather than a count of events.

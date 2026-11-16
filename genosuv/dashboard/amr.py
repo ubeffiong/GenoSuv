@@ -609,6 +609,64 @@ def p_minor(S):
               table=table_of(["Marker", "Samples deep enough"] + labels, tab), note=note)
 
 
+def p_spread(S):
+    """Panel 6: how the variation sits across lineages, and how many separate origins the tree needs."""
+    pid, title = "amr_spread", "How the variation sits across lineages"
+    cap = ("Carriers over readable genomes in each lineage, and, where a tree exists, how many carriers each marker has against the fewest separate "
+           "origins that explain them. Many carriers from few origins is consistent with one change spreading; as many origins as carriers is consistent "
+           "with the change arising again and again.")
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    lineages = _grid(S, "lineage")
+    rows, tab = [], []
+    for row in lineages["rows"]:
+        for cell, group in zip(row["cells"], lineages["groups"]):
+            if cell["state"] != "ok":
+                continue
+            lo, hi = _wilson(cell["carriers"], cell["n"])
+            rows.append({"label": f"{row['marker_id']} · {group}", "marker_id": row["marker_id"], "lineage": group,
+                         "value": cell["value"], "lo": round(100 * lo, 2), "hi": round(100 * hi, 2),
+                         "n": cell["n"], "hits": cell["carriers"]})
+            tab.append([row["marker_id"], group, cell["carriers"], cell["n"], cell["value"], round(100 * lo, 1), round(100 * hi, 1)])
+    origins_rows = S.R.tsv("30_amr/amr_origins.tsv")
+    dumbbell, waiting = [], []
+    for r in origins_rows:
+        mid = r.get("marker_id", "")
+        carriers = int(C.num(r.get("carriers")) or 0)
+        tips = int(C.num(r.get("tips")) or 0)
+        m = C.num(r.get("origins"))
+        if r.get("note") or m is None:
+            waiting.append([mid, tips, r.get("note") or "no origin count"])
+            continue
+        if carriers and carriers < S.k:
+            waiting.append([mid, tips, f"fewer than k={S.k} carriers on the tree: withheld"])
+            continue
+        if not carriers:
+            waiting.append([mid, tips, "no readable tip carries it"])
+            continue
+        dumbbell.append({"marker_id": mid, "carriers": carriers, "origins": int(m), "tips": tips,
+                         "ratio": round(carriers / m, 2) if m else None,
+                         "reading": ("consistent with one change spreading" if m and carriers / m >= 3 else
+                                     "consistent with the change arising repeatedly" if m and carriers / m <= 1.5 else "mixed")})
+    if not rows and not dumbbell:
+        need = "needs a lineage for the genomes, or a tree for the segment (07_phylo) and the antiviral target-site step run with it"
+        return not_assessed(pid, title, need, "step: alignment and tree", cap)
+    note = (f"Lineage shares are carriers over readable genomes in that lineage, with Wilson 95% intervals; a lineage is shown only where carriers and "
+            f"non-carriers both reach k={S.k}. "
+            + (f"Origins are counted by parsimony on the tree of {origins_rows[0].get('tips', '?')} readable tip(s): a tip nobody could read takes no part, "
+               "and where the reconstruction cannot choose it prefers the non-carrier state rather than deciding the ancestor already carried the change. "
+               if dumbbell else "")
+            + (f"{len(waiting)} marker(s) carry no origin count yet. " if waiting else "")
+            + "An origin is a change along a branch of one tree. It is not a transmission event, and nothing here says one case infected another.")
+    return ok(pid, title, cap, type="amr_spread", rows=rows, dumbbell=dumbbell,
+              waiting=table_of(["Marker", "Readable tips", "Why there is no count"], waiting) if waiting else None,
+              table=table_of(["Marker", "Lineage", "Carriers", "Readable genomes", "Share %", "Low", "High"], tab),
+              origins_table=table_of(["Marker", "Carriers", "Fewest origins", "Carriers per origin", "Readable tips", "Consistent with"],
+                                     [[d["marker_id"], d["carriers"], d["origins"], d["ratio"], d["tips"], d["reading"]] for d in dumbbell]),
+              note=note)
+
+
 def p_treatment(S):
     pid, title = "amr_treatment", "Is the variation treatment-emergent?"
     cap = "Whether this run can say anything about variation appearing under treatment."
@@ -722,6 +780,7 @@ def build(R, **opts) -> dict:
                            ("amr_regions", "Variation inside the target regions", p_regions),
                            ("amr_novel", "Variation across the target regions", p_novel),
                            ("amr_minor", "Minority variants at the marker sites", p_minor),
+                           ("amr_spread", "How the variation sits across lineages", p_spread),
                            ("amr_treatment", "Is the variation treatment-emergent?", p_treatment),
                            ("amr_bacterial", "Could co-detected bacteria be screened for resistance genes?", p_bacterial),
                            ("amr_catalogue", "Where a marker table can come from", p_catalogue),
@@ -744,7 +803,7 @@ def build(R, **opts) -> dict:
          "question": "What would it take to say more: treatment history, a bacterial assay, or a laboratory phenotype?",
          "informs": "Names the data that would turn a blocked question into an answerable one.",
          "limit": "Nothing on this page describes an individual, a treatment outcome or a phenotype.",
-         "kpis": [], "panels": ["amr_catalogue", "amr_treatment", "amr_bacterial", "amr_limits"]},
+         "kpis": [], "panels": ["amr_spread", "amr_catalogue", "amr_treatment", "amr_bacterial", "amr_limits"]},
     ]
     pack = C.pack_payload("amr", TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])
     pack["tier"] = "public"

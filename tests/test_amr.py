@@ -216,14 +216,19 @@ def test_entropy_is_zero_when_every_readable_genome_agrees():
 
 # ---------------------------------------------------------------- spread (W5)
 def test_fitch_counts_one_origin_for_a_clade_and_several_for_scattered_carriers():
-    # ((t1,t2)n1,(t3,t4)n2)root
-    parents = {"root": None, "n1": "root", "n2": "root", "t1": "n1", "t2": "n1", "t3": "n2", "t4": "n2"}
-    one_clade = amr.origins(parents, {"t1": True, "t2": True, "t3": False, "t4": False})
-    assert one_clade == {"carriers": 2, "origins": 1}
-    scattered = amr.origins(parents, {"t1": True, "t2": False, "t3": True, "t4": False})
-    assert scattered["carriers"] == 2 and scattered["origins"] == 2
-    none = amr.origins(parents, {"t1": False, "t2": False, "t3": False, "t4": False})
-    assert none == {"carriers": 0, "origins": 0}
+    """The screen counts origins with genosuv.phylo.fitch_states, which can say 'this tip could not be read'."""
+    from genosuv import phylo
+    root, nodes = phylo.parse_newick("((t1:1,t2:1)n1:1,(t3:1,t4:1)n2:1);")
+    one_clade = phylo.fitch_states(root, nodes, {"t1": "carrier", "t2": "carrier", "t3": "other", "t4": "other"}, prefer="other")
+    assert one_clade["introductions"]["carrier"] == 1
+    # 'other' breaks the ties, so the reconstruction never quietly decides the ancestor already carried it.
+    scattered = phylo.fitch_states(root, nodes, {"t1": "carrier", "t2": "other", "t3": "carrier", "t4": "other"}, prefer="other")
+    assert scattered["introductions"]["carrier"] == 2
+    none = phylo.fitch_states(root, nodes, {t: "other" for t in ("t1", "t2", "t3", "t4")}, prefer="other")
+    assert none["introductions"].get("carrier", 0) == 0
+    # A tip nobody could read takes no part: it is not counted as a non-carrier.
+    unread = phylo.fitch_states(root, nodes, {"t1": "carrier", "t2": "carrier", "t3": "other"}, prefer="other")
+    assert unread["introductions"]["carrier"] <= one_clade["introductions"]["carrier"]
 
 
 # ---------------------------------------------------------------- minority variants (W4)
@@ -645,3 +650,67 @@ def test_the_minority_panel_names_no_sample(minor_run):
     for sid in fx["samples"]:
         assert sid not in blob
     assert "LAB/SECRET" not in blob
+
+
+# ---------------------------------------------------------------- spread (panel 6)
+@pytest.fixture(scope="module")
+def tree_run(tmp_path_factory):
+    fx = F.make_amr_run(tmp_path_factory.mktemp("amrtree"), with_tree=True)
+    R = C.Results(fx["results"], fx["run"])
+    return fx, R, PACK.build(R)
+
+
+def test_the_planted_single_origin_is_recovered(tree_run):
+    _, _, pack = tree_run
+    panel = pack["panels"]["amr_spread"]
+    assert panel["status"] == "ok"
+    got = next(d for d in panel["dumbbell"] if d["marker_id"] == F.MARKER_ID)
+    assert got["carriers"] == F.N_CARRIERS                          # every carrier sits in one clade in this fixture
+    assert got["origins"] == 1 and got["ratio"] == float(F.N_CARRIERS)
+    assert "one change spreading" in got["reading"]
+
+
+def test_a_marker_nobody_carries_gets_no_origin_count(tree_run):
+    _, _, pack = tree_run
+    waiting = {r[0]: r[2] for r in pack["panels"]["amr_spread"]["waiting"]["rows"]}
+    assert "SYN-2" in waiting and "no readable tip carries it" in waiting["SYN-2"]
+
+
+def test_an_unreadable_tip_is_not_counted_as_a_non_carrier():
+    from genosuv import phylo
+    root, nodes = phylo.parse_newick("((t1:1,t2:1)n1:1,(t3:1,t4:1)n2:1);")
+    all_read = phylo.fitch_states(root, nodes, {"t1": "carrier", "t2": "other", "t3": "other", "t4": "other"}, prefer="other")
+    partly = phylo.fitch_states(root, nodes, {"t1": "carrier", "t3": "other"}, prefer="other")
+    assert all_read["introductions"]["carrier"] == 1
+    assert partly["introductions"]["carrier"] == 1                  # dropping unread tips cannot invent an origin
+
+
+def test_lineage_shares_carry_intervals_and_respect_k(tree_run):
+    _, R, pack = tree_run
+    for row in pack["panels"]["amr_spread"]["rows"]:
+        assert row["lo"] <= row["value"] <= row["hi"]
+        assert row["hits"] == 0 or (row["hits"] >= R.k and row["n"] - row["hits"] >= R.k)
+
+
+def test_the_spread_panel_claims_no_transmission(tree_run):
+    _, _, pack = tree_run
+    text = json.dumps(pack["panels"]["amr_spread"]).lower()
+    for phrase in ("infected", "transmission event occurred", "spread from", "outbreak"):
+        assert phrase not in text or "not a transmission event" in text
+    assert "not a transmission event" in text
+
+
+def test_the_spread_panel_names_no_sample(tree_run):
+    fx, _, pack = tree_run
+    blob = json.dumps(pack["panels"]["amr_spread"])
+    for sid in fx["samples"]:
+        assert sid not in blob
+
+
+def test_without_a_tree_the_origins_half_is_simply_absent(run):
+    _, _, pack = run
+    panel = pack["panels"]["amr_spread"]
+    if panel["status"] == "ok":
+        assert not panel["dumbbell"]
+    else:
+        assert panel["status"] in ("not_assessed", "insufficient")

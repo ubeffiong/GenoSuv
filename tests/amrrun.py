@@ -89,7 +89,7 @@ def make_amr_inputs(tmp, with_markers=True, with_source=True, with_regions=True)
             "ref_protein": tmp / "ref_target.faa"}
 
 
-def make_amr_run(tmp, with_markers=True, with_screen=True, k=5, seed=3, with_isnv=False):
+def make_amr_run(tmp, with_markers=True, with_screen=True, k=5, seed=3, with_isnv=False, with_tree=False):
     """A results folder with genomes, a sample table and (optionally) the 30_amr outputs the dashboard pack reads.
 
     `with_isnv` also plants a within-host variant table at the marker codon: N_MINOR samples carry a minority
@@ -148,8 +148,21 @@ def make_amr_run(tmp, with_markers=True, with_screen=True, k=5, seed=3, with_isn
             isnv_path = res / "16_isnv" / "isnv_calls.tsv"
             isnv_path.parent.mkdir(parents=True, exist_ok=True)
             metadata.write_tsv(isnv_rows, isnv_path)
+        tree_path = None
+        if with_tree:
+            # Carriers of the planted marker sit in one clade and non-carriers in another, so the origin count
+            # has a known answer: one origin, not one per carrier.
+            carriers = [sid for sid in sorted(samples) if truth[sid] == "carrier"]
+            others = [sid for sid in sorted(samples) if truth[sid] in ("reference", "ambig_same")]
+            def clade(names):
+                return "(" + ",".join(f"{n}|{SEGMENT}:0.01" for n in names) + ")" if len(names) > 1 else f"{names[0]}|{SEGMENT}:0.01"
+            tree_path = res / "07_phylo" / f"{SEGMENT}.treefile"
+            tree_path.parent.mkdir(parents=True, exist_ok=True)
+            tree_path.write_text(f"({clade(carriers)}:0.05,{clade(others)}:0.05);" + chr(10), encoding="utf-8")
         args = ["amr", str(consensus), "--targets", str(fx["targets"]), "--markers", str(fx["markers"]),
                 "--regions", str(fx["regions"]), "--outdir", str(res / "30_amr")]
+        if tree_path:
+            args += ["--tree", str(tree_path)]
         if isnv_path:
             args += ["--isnv", str(isnv_path), "--minor-min-depth", "100", "--minor-min-af", "0.03"]
         code = main(args)

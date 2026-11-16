@@ -286,7 +286,8 @@ workflow {
     if (Stages.on(plan, 'amr') && params.resistance_markers && params.resistance_targets) {
         AMR(ch_fa, file(params.resistance_targets, checkIfExists: true), file(params.resistance_markers, checkIfExists: true),
             params.resistance_regions ? file(params.resistance_regions) : file('NO_FILE'),
-            (params.resistance_use_isnv && Stages.on(plan, 'read_evidence')) ? ISNV.out.tables.collect() : file('NO_FILE'))
+            (params.resistance_use_isnv && Stages.on(plan, 'read_evidence')) ? ISNV.out.tables.collect() : file('NO_FILE'),
+            ch_trees.map { it[1] }.first().ifEmpty(file('NO_FILE')))
     } else if (params.resistance_markers && !Stages.on(plan, 'amr')) {
         log.warn "--resistance_markers is set but the antiviral target-site screen does not run here: skipped"
     }

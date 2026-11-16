@@ -2,7 +2,7 @@
 GS.pack({id:'amr',title:'Antiviral target-site variation',tabs:[
  {id:'screen',panels:[{id:'amr_track',wide:12},{id:'amr_funnel',wide:6},{id:'amr_markers',wide:6},{id:'amr_targets',wide:12}]},
  {id:'variation',panels:[{id:'amr_grid',wide:12},{id:'amr_novel',wide:12},{id:'amr_regions',wide:7},{id:'amr_minor',wide:5}]},
- {id:'context',panels:[{id:'amr_catalogue',wide:12},{id:'amr_treatment',wide:6},{id:'amr_bacterial',wide:6},{id:'amr_limits',wide:12}]}
+ {id:'context',panels:[{id:'amr_spread',wide:12},{id:'amr_catalogue',wide:12},{id:'amr_treatment',wide:6},{id:'amr_bacterial',wide:6},{id:'amr_limits',wide:12}]}
 ]});
 
 (function(){
@@ -470,5 +470,52 @@ GS.renderer('amr_minor',(el,d,c)=>{
   }
   H('div',{class:'note warn',style:'margin-top:10px'},el,
     'Capture and amplification distort within-host frequencies; the consensus caller rarely reports alleles in the lowest few percent; and a site below the depth gate cannot be assessed at all. Absence here is not evidence of absence, and nothing on this panel infers drug exposure from sequence.');
+});
+})();
+
+/* Panel 6: how the variation sits across lineages, and how many separate origins the tree needs.
+   The dumbbell puts carriers and origins on one line per marker, because the gap between them is the whole
+   point: many carriers from few origins is one change spreading, as many origins as carriers is the change
+   arising again and again. Neither is a transmission claim, and the panel says so. */
+(function(){
+const D=GS.draw,H=D.H,S=D.S,fmt=D.fmt,hover=D.hover,esc=D.esc,linear=D.linear;
+GS.renderer('amr_spread',(el,d,c)=>{
+  const rows=d.rows||[],dumb=d.dumbbell||[];
+  if(rows.length){
+    H('div',{class:'mut',style:'font-weight:700;margin:2px 0 4px'},el,'Carriers in each lineage');
+    D.dotwhisker(el,c,rows.map(r=>({label:r.label,value:r.value,lo:r.lo,hi:r.hi,n:r.n})),
+      {unit:'% of readable genomes in that lineage',aria:'carriers by lineage'});
+    H('div',{class:'mut',style:'font-size:11.5px;margin-top:2px'},el,
+      'Each row is one marker in one lineage, with its 95% interval; a lineage appears only where carriers and non-carriers both reach k.');
+  }
+  if(dumb.length){
+    H('div',{class:'mut',style:'font-weight:700;margin:12px 0 4px'},el,'Carriers against the fewest origins the tree needs');
+    D.legend(el,[{color:'var(--bar)',label:'carriers on the tree'},{color:'var(--c4)',label:'fewest separate origins'}]);
+    const W=660,lm=170,rm=150,rh=34,Ht=dumb.length*rh+28;
+    const svg=c.svg(el,W,Ht,'carriers against origins per marker');
+    const mx=Math.max(2,...dumb.map(x=>x.carriers));
+    const x=linear(0,mx,lm,W-rm);
+    [0,Math.round(mx/2),mx].forEach(v=>{S('line',{x1:x(v),x2:x(v),y1:6,y2:Ht-20,class:'grid'},svg);
+      S('text',{x:x(v),y:Ht-6,'text-anchor':'middle',class:'mut'},svg,String(v));});
+    dumb.forEach((m,i)=>{const y=i*rh+20,g=S('g',null,svg);g.setAttribute('tabindex','0');g.style.cursor='pointer';
+      S('text',{x:lm-10,y:y+4,'text-anchor':'end',class:'lbl'},g,m.marker_id);
+      S('line',{x1:x(Math.min(m.origins,m.carriers)),x2:x(Math.max(m.origins,m.carriers)),y1:y,y2:y,
+        style:'stroke:var(--line);stroke-width:3'},g);
+      S('circle',{cx:x(m.origins),cy:y,r:5,style:'fill:var(--c4);stroke:var(--panel);stroke-width:1.2'},g);
+      S('circle',{cx:x(m.carriers),cy:y,r:5,style:'fill:var(--bar);stroke:var(--panel);stroke-width:1.2'},g);
+      S('text',{x:W-rm+8,y:y+4,class:'mut'},g,m.carriers+' from '+m.origins+(m.ratio!=null?' ('+m.ratio+' each)':''));
+      g.onclick=()=>GS.emit('amr_marker',GS.state.amr_marker===m.marker_id?null:m.marker_id);
+      hover(g,()=>'<b>'+esc(m.marker_id)+'</b><br>'+m.carriers+' carrier(s) among '+m.tips+' readable tip(s)'
+        +'<br>fewest separate origins: '+m.origins
+        +(m.ratio!=null?'<br>'+m.ratio+' carrier(s) per origin':'')
+        +'<br>'+esc(m.reading)
+        +'<br><i>an origin is a change along a branch of one tree, not a transmission event</i>');});
+    if(d.origins_table&&d.origins_table.rows&&d.origins_table.rows.length)D.table(el,d.origins_table,{});
+  }
+  if(d.waiting&&d.waiting.rows&&d.waiting.rows.length){
+    H('div',{class:'mut',style:'font-size:11.5px;margin:10px 0 2px;font-weight:700'},el,'Markers with no origin count');
+    D.table(el,d.waiting,{collapsible:false});
+  }
+  if(!rows.length&&!dumb.length)H('div',{class:'empty'},el,'Nothing can be shown without lineages or a tree.');
 });
 })();

@@ -427,7 +427,7 @@ def beast_input(aln: dict, dates: dict, clock: dict | None, min_tips: int = 10, 
 
 
 # ---------------------------------------------------------------- places on a tree: parsimony
-def fitch_states(root, nodes, tip_states: dict) -> dict:
+def fitch_states(root, nodes, tip_states: dict, prefer: str | None = None) -> dict:
     """Fitch parsimony over a discrete trait (a place) on an unrooted-but-stored-rooted tree.
 
     Returns {'states': {node index: the resolved state}, 'changes': n, 'root': the root's state,
@@ -436,6 +436,10 @@ def fitch_states(root, nodes, tip_states: dict) -> dict:
     A change counted here is a change along a branch of ONE tree: the fewest the topology can be explained
     with. It is not a transmission event and not a measured migration rate. A tip whose state is unknown
     contributes nothing: it takes whatever its neighbours imply rather than inventing a place.
+
+    `prefer` breaks ties the reconstruction cannot settle, which matters when the states are not symmetric:
+    with carrier and non-carrier, preferring the non-carrier keeps it from quietly deciding that the ancestor
+    already carried the change. Without it, ties fall alphabetically.
     """
     from collections import Counter as _Counter
 
@@ -466,7 +470,7 @@ def fitch_states(root, nodes, tip_states: dict) -> dict:
         if parent_state is not None and parent_state in options:
             states[node.idx] = parent_state
         elif options:
-            states[node.idx] = sorted(options)[0]
+            states[node.idx] = prefer if (prefer is not None and prefer in options) else sorted(options)[0]
         else:
             states[node.idx] = parent_state
         for kid in node.children:
@@ -494,7 +498,7 @@ def fitch_states(root, nodes, tip_states: dict) -> dict:
             "transitions": transitions, "introductions": dict(introductions)}
 
 
-def fitch_subsample(root, nodes, tip_states: dict, per_place: int, replicates: int = 20, seed: int = 7) -> dict:
+def fitch_subsample(root, nodes, tip_states: dict, per_place: int, replicates: int = 20, seed: int = 7, prefer: str | None = None) -> dict:
     """Repeat the parsimony reconstruction on subsamples balanced across places.
 
     Sampling effort drives every place-based result: a place that was sequenced more looks like a source.
@@ -520,7 +524,7 @@ def fitch_subsample(root, nodes, tip_states: dict, per_place: int, replicates: i
         sub = {n: s for n, s in tip_states.items() if n in keep}
         if len({s for s in sub.values() if s}) < 2:
             continue
-        got = fitch_states(root, nodes, sub)
+        got = fitch_states(root, nodes, sub, prefer=prefer)
         done += 1
         for pair in got["transitions"]:
             seen_t[pair] += 1

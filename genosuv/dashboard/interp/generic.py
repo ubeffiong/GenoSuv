@@ -429,7 +429,8 @@ TYPE_HOW = {
     "amr_track": "The protein runs along the axis: regions above it, a lollipop per marker showing carriers over readable genomes, and the readable fraction underneath.",
     "amr_grid": "Rows are markers and columns are groups; each cell is carriers over readable genomes in that group, in whichever view is selected.",
     "amr_novel": "Each bar is one residue of the screened regions; the band underneath is how many genomes could read it, and opening one shows the residues seen there.",
-    "amr_minor": "Bars for how many samples could be assessed, bands for the frequencies seen, and curves for what a given depth could have found at all."
+    "amr_minor": "Bars for how many samples could be assessed, bands for the frequencies seen, and curves for what a given depth could have found at all.",
+    "amr_spread": "Each lineage row is a carrier share with its interval; the dumbbell puts a marker's carriers and its fewest origins on one line."
 }
 
 GENERIC_CAUTIONS = [
