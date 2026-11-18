@@ -174,6 +174,7 @@ def cmd_fetch_catalogue(a):
             print(f"      licence: {src['licence']}")
             print(f"      covers:  {src['covers']}")
             print(f"      fetch:   {'yes, this build has a parser' if amrcatalog._PARSERS.get(sid) else 'not in this build; download it by hand and supply it with resistance_markers'}")
+            print(f"      shipping: {'the licence permits redistribution, with its attribution terms' if src.get('redistributable') else 'NOT established: fetch it to a folder of your own with --dest; it is not written into the shipped catalogue'}")
             if src.get("note"):
                 print(f"      note:    {src['note']}")
         print()

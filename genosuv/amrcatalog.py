@@ -42,6 +42,7 @@ SOURCES = {
         "url": "https://github.com/hivdb/hivfacts",
         "landing": "https://hivdb.stanford.edu/",
         "licence": "The Unlicense (hivdb/hivfacts, public domain); cite the HIVDB publications",
+        "redistributable": True,
         "covers": "capsid, protease, reverse transcriptase and integrase mutations HIVDB lists as drug-resistance mutations, by drug class",
         "format": "data/drms_hiv1.csv (drug_class, gene, position, aa), data/genes_hiv1.json (reference residue per "
                   "position) and data/drug-classes_hiv1.json (class full names), from the repository's main branch",
@@ -52,13 +53,33 @@ SOURCES = {
     "cov-rdb": {
         "pathogen": "sars-cov-2",
         "name": "Stanford Coronavirus Antiviral Resistance Database (CoV-RDB)",
-        "url": "https://covdb.stanford.edu/",
+        "url": "https://github.com/hivdb/covid-drdb-payload",
         "landing": "https://covdb.stanford.edu/",
-        "licence": "CC BY-SA 4.0 (database release)",
-        "covers": "spike substitutions against monoclonal antibodies, convalescent and vaccinee plasma; antiviral-target "
-                  "coverage must be checked in the release before it is relied on",
-        "format": "a SQLite database published as a release",
-        "note": "Check in the release which genes are covered before mapping rows onto nsp5 or nsp12 targets.",
+        "licence": "CC BY-SA 4.0 (hivdb/covid-drdb-payload); attribution and share-alike required",
+        "redistributable": True,
+        "covers": "substitutions selected in vitro under a named antiviral compound, in the gene the study reported them in",
+        "format": "tables/invitro_selection_results/*.csv (ref_name, rx_name, gene, position, amino_acid), "
+                  "tables/compounds.csv (which rx_name values are antiviral compounds) and tables/ref_amino_acid.csv "
+                  "(the reference residue at each position), from the repository's master branch",
+        "note": "Only the in-vitro selection tables are read. The database also records fold changes for whole isolates, "
+                "which carry many substitutions at once: attributing an isolate's fold change to one of them would be "
+                "inventing a claim the source does not make. Antibody data are left alone, since this screen is for "
+                "antiviral target sites.",
+    },
+    "hcv-glue": {
+        "pathogen": "hcv",
+        "name": "HCV-GLUE geno2pheno resistance rules",
+        "url": "https://github.com/giffordlabcvr/HCV-GLUE",
+        "landing": "http://hcv-glue.cvr.gla.ac.uk/",
+        "licence": "not stated in the repository; fetch it yourself and check with the authors before redistributing",
+        "redistributable": False,
+        "covers": "NS3, NS5A and NS5B substitutions the geno2pheno rule set associates with direct-acting antivirals, "
+                  "with the subtype each rule applies to and the study behind it",
+        "format": "tabular/geno2Pheno/geno2PhenoDrugResistance.txt (Drugs, Region, Rule Definitions, Rule for Subtype, "
+                  "Predictions, Reference), tab-separated",
+        "note": "Rules naming more than one substitution, a deletion, or any residue at a position are reported as "
+                "problems rather than split into single markers, because a combination rule is not a set of independent "
+                "markers. The licence is unstated, so GenoSuv will fetch this for you but will not ship it.",
     },
 }
 
@@ -179,6 +200,19 @@ def write_catalogue(pathogen: str, rows: list, source_id: str, dest=None) -> dic
     """Write draft catalogue rows for review. Never marks anything reviewed; that is a person's decision."""
     src = SOURCES.get(source_id, {})
     d = Path(dest) if dest else (DATA / str(pathogen).lower())
+    # Shipping is a different act from fetching. A source whose licence does not clearly permit redistribution
+    # may be fetched into a folder of the user's choosing, but never written into the data GenoSuv ships.
+    if src and not src.get("redistributable", False):
+        try:
+            inside = d.resolve().is_relative_to(DATA.resolve())
+        except AttributeError:                                     # Python without is_relative_to
+            inside = str(d.resolve()).startswith(str(DATA.resolve()))
+        if inside:
+            return {"dir": str(d), "written": 0, "problems": [{
+                "line": 0, "code": "not_redistributable",
+                "message": (f"{src.get('name', source_id)}: {src.get('licence', 'the licence is unstated')}. "
+                            "It can be fetched to a folder you choose with --dest, but it is not written into the "
+                            "catalogue GenoSuv ships.")}]}
     d.mkdir(parents=True, exist_ok=True)
     usable, problems = validate(rows)
     today = date.today().isoformat()
@@ -193,7 +227,8 @@ def write_catalogue(pathogen: str, rows: list, source_id: str, dest=None) -> dic
         f"- Licence: {src.get('licence', 'see the source')}\n"
         f"- Covers: {src.get('covers', '')}\n"
         f"- Fetched: {today}\n"
-        f"- Rows: {len(usable)} (all written as `draft`)\n\n"
+        f"- Rows: {len(usable)} (all written as `draft`)\n"
+        f"- Redistribution: {'permitted by the licence above, with its attribution terms' if src.get('redistributable') else 'NOT established - this copy is for your own use; check with the source before passing it on'}\n\n"
         f"{src.get('note', '')}\n\n"
         "Every row carries its citation. Rows stay `draft` until a person checks them against the source and sets `reviewed`;\n"
         "the dashboard shows draft rows with a badge and keeps them out of any headline.\n\n"
@@ -219,10 +254,14 @@ def fetch(source_id: str, get=None, dest=None) -> dict:
                                                      "resistance_markers setting; every row still needs a citation."}],
                 "source": src}
     from . import fetchacc
-    rows = parser(get or fetchacc._get, src)
+    got = parser(get or fetchacc._get, src)
+    # A parser may hand back problems of its own: rows of the source it could read but not turn into a marker.
+    rows, parser_problems = got if isinstance(got, tuple) else (got, [])
     usable, problems = validate(rows)
+    problems = list(parser_problems) + problems
     if dest:
-        write_catalogue(src["pathogen"], usable, source_id, dest)
+        written = write_catalogue(src["pathogen"], usable, source_id, dest)
+        problems += written.get("problems", [])
     return {"rows": usable, "problems": problems, "source": src}
 
 
@@ -323,4 +362,215 @@ def protein_lengths(get=None) -> dict:
     return out
 
 
-_PARSERS: dict = {"hivdb": _parse_hivdb}     # source id -> callable(get, source) -> rows. Per source, never generic.
+COVDB_RAW = "https://raw.githubusercontent.com/hivdb/covid-drdb-payload/master/"
+COVDB_TREE = "https://api.github.com/repos/hivdb/covid-drdb-payload/git/trees/master?recursive=1"
+HCVGLUE_RULES = ("https://raw.githubusercontent.com/giffordlabcvr/HCV-GLUE/master/"
+                 "tabular/geno2Pheno/geno2PhenoDrugResistance.txt")
+
+
+def _csv_rows(text) -> list:
+    """Rows of a CSV, tolerating a byte-order mark and blank trailing lines."""
+    import csv
+    import io
+    if isinstance(text, bytes):
+        text = text.decode("utf-8", "replace")
+    return [r for r in csv.DictReader(io.StringIO(text.lstrip("\ufeff"))) if any((v or "").strip() for v in r.values())]
+
+
+def _parse_covdb(get, src) -> list:
+    """CoV-RDB's in-vitro selection tables: substitutions that arose under a named antiviral in culture.
+
+    This reads the one part of the database that speaks about a single substitution. The fold-change tables
+    describe whole isolates, which carry many substitutions at once, so attributing an isolate's fold change
+    to one of them would be inventing a claim the source does not make; those tables are left alone, as are
+    the antibody tables, since this screen is for antiviral target sites.
+
+    Three files do the work: the selection tables say which substitution arose under which treatment, the
+    compound table says which of those treatments are antiviral compounds rather than antibodies or plasma,
+    and the reference-residue table gives the wildtype residue and the length of each gene.
+    """
+    import json as _json
+
+    compounds, by_abbrev = {}, {}
+    for row in _csv_rows(get(COVDB_RAW + "tables/compounds.csv")):
+        name = (row.get("drug_name") or "").strip()
+        if not name:
+            continue
+        compounds[name.lower()] = name
+        abbrev = (row.get("abbreviation_name") or "").strip()
+        if abbrev:
+            by_abbrev[abbrev.lower()] = name
+    if not compounds:
+        raise ValueError("CoV-RDB compounds.csv listed no antiviral compound; the layout has changed")
+
+    # The database names some genes more than once (nsp5, 3CL and 3CLpro are one gene). Without resolving the
+    # synonyms the same residue arrives twice under two names, and the wildtype lookup misses for one of them.
+    canonical = {}
+    for row in _csv_rows(get(COVDB_RAW + "tables/gene_synonyms.csv")):
+        gene = (row.get("gene") or "").strip()
+        syn = (row.get("synonym") or "").strip()
+        if gene and syn:
+            canonical[syn.lower()] = gene
+
+    ref_aa, lengths = {}, {}
+    for row in _csv_rows(get(COVDB_RAW + "tables/ref_amino_acid.csv")):
+        gene = (row.get("gene") or "").strip()
+        aa = (row.get("amino_acid") or "").strip()
+        try:
+            pos = int((row.get("position") or "").strip())
+        except ValueError:
+            continue
+        if gene and aa:
+            ref_aa[(gene, pos)] = aa
+            lengths[gene] = max(lengths.get(gene, 0), pos)
+    if not ref_aa:
+        raise ValueError("CoV-RDB ref_amino_acid.csv gave no reference residue; the layout has changed")
+
+    tree = _json.loads(get(COVDB_TREE))
+    files = sorted(t["path"] for t in tree.get("tree", [])
+                   if str(t.get("path", "")).startswith("tables/invitro_selection_results/")
+                   and str(t.get("path", "")).endswith(".csv"))
+    if not files:
+        raise ValueError("CoV-RDB holds no tables/invitro_selection_results/*.csv; the layout has changed")
+
+    seen, order = {}, []
+    for path in files:
+        for row in _csv_rows(get(COVDB_RAW + path)):
+            gene = (row.get("gene") or "").strip()
+            gene = canonical.get(gene.lower(), gene)
+            aa = (row.get("amino_acid") or "").strip()
+            rx = (row.get("rx_name") or "").strip()
+            ref = (row.get("ref_name") or "").strip()
+            try:
+                pos = int((row.get("position") or "").strip())
+            except ValueError:
+                continue
+            drug = compounds.get(rx.lower()) or by_abbrev.get(rx.lower())
+            if not gene or not aa or not drug:
+                continue                                           # an antibody or plasma arm: not a target-site drug
+            key = (gene, pos, aa)
+            if key not in seen:
+                seen[key] = {"drugs": [], "refs": [], "files": []}
+                order.append(key)
+            got = seen[key]
+            if drug not in got["drugs"]:
+                got["drugs"].append(drug)
+            if ref and ref not in got["refs"]:
+                got["refs"].append(ref)
+            name = path.rsplit("/", 1)[-1]
+            if name not in got["files"]:
+                got["files"].append(name)
+
+    rows = []
+    for i, (gene, pos, aa) in enumerate(order, start=2):
+        got = seen[(gene, pos, aa)]
+        wild = ref_aa.get((gene, pos), "")
+        drugs = ", ".join(sorted(got["drugs"]))
+        rows.append({
+            "_line": i,
+            "marker_id": f"{gene}:{wild or 'X'}{pos}{aa}",
+            "target_id": gene,
+            "position": pos,
+            "wildtype": wild,
+            "alt": aa,
+            "drug": drugs,
+            "effect": f"selected in culture under {drugs}",
+            "evidence": "in_vitro_selection",
+            "source": ("CoV-RDB in-vitro selection (hivdb/covid-drdb-payload, "
+                       + ", ".join(f"tables/invitro_selection_results/{f}" for f in sorted(got["files"])[:3])
+                       + "), " + ("; ".join(sorted(got["refs"])) or "reference not named")),
+            "status": "draft",
+        })
+    if not rows:
+        raise ValueError("CoV-RDB in-vitro selection tables parsed to no antiviral row; the layout has changed")
+    return rows
+
+
+def covdb_protein_lengths(get=None) -> dict:
+    """Residue counts per SARS-CoV-2 gene, from the same table the parser takes wildtype residues from."""
+    if get is None:
+        from . import fetchacc
+        get = fetchacc._get
+    lengths = {}
+    for row in _csv_rows(get(COVDB_RAW + "tables/ref_amino_acid.csv")):
+        gene = (row.get("gene") or "").strip()
+        try:
+            pos = int((row.get("position") or "").strip())
+        except ValueError:
+            continue
+        if gene:
+            lengths[gene] = max(lengths.get(gene, 0), pos)
+    return lengths
+
+
+def _parse_hcvglue(get, src) -> list:
+    """HCV-GLUE's geno2pheno rule table: one row per rule, most of them a single substitution.
+
+    A rule naming two substitutions together, a deletion, or any residue at a position is not a set of
+    independent markers, and splitting it into one would change what the source says. Those rules come back as
+    problems, with their line number, so they appear in the report instead of disappearing.
+
+    Returns (rows, problems): a parser may report problems of its own beside the rows it could read.
+    """
+    import csv
+    import io
+    import re
+
+    text = get(HCVGLUE_RULES)
+    if isinstance(text, bytes):
+        text = text.decode("utf-8", "replace")
+    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")), delimiter="\t")
+    simple = re.compile(r"^(\d+)([A-Z])$")
+    seen, order, problems = {}, [], []
+    for i, row in enumerate(reader, start=2):
+        rule = (row.get("Rule Definitions") or "").strip()
+        region = (row.get("Region") or "").strip()
+        drug = (row.get("Drugs") or "").strip()
+        subtype = (row.get("Rule for Subtype") or "").strip()
+        prediction = (row.get("Predictions") or "").strip()
+        reference = (row.get("Reference") or "").strip()
+        if not rule and not region:
+            continue                                               # a blank spacer row
+        m = simple.match(rule)
+        if not region or not m:
+            problems.append({"line": i, "code": "rule_not_a_single_substitution",
+                             "message": f"'{rule or 'blank'}' ({region or 'no region'}, {drug or 'no drug'}) names more than "
+                                        "one substitution, a deletion or any residue, so it is not a marker on its own"})
+            continue
+        pos, aa = int(m.group(1)), m.group(2)
+        key = (region, pos, aa)
+        if key not in seen:
+            seen[key] = {"drugs": [], "subtypes": [], "refs": [], "predictions": []}
+            order.append((key, i))
+        got = seen[key]
+        for field, value in (("drugs", drug), ("subtypes", subtype), ("refs", reference), ("predictions", prediction)):
+            if value and value not in got[field]:
+                got[field].append(value)
+
+    rows = []
+    for (region, pos, aa), line in order:
+        got = seen[(region, pos, aa)]
+        drugs = ", ".join(sorted(got["drugs"])) or "an unnamed direct-acting antiviral"
+        subtypes = ", ".join(sorted(got["subtypes"]))
+        worst = "resistant" if any(p.lower() == "resistant" for p in got["predictions"]) else \
+                ("possibly resistant" if got["predictions"] else "association stated without a level")
+        rows.append({
+            "_line": line,
+            "marker_id": f"{region}:X{pos}{aa}",
+            "target_id": region,
+            "position": pos,
+            "wildtype": "",                                        # the rule table states the change, not the residue it replaces
+            "alt": aa,
+            "drug": drugs,
+            "effect": f"geno2pheno rule: {worst} to {drugs}" + (f" in subtype {subtypes}" if subtypes else ""),
+            "evidence": "catalogue_listed",
+            "source": ("HCV-GLUE geno2pheno rules (giffordlabcvr/HCV-GLUE, tabular/geno2Pheno/"
+                       "geno2PhenoDrugResistance.txt), " + ("; ".join(sorted(got["refs"])) or "reference not named")),
+            "status": "draft",
+        })
+    if not rows:
+        raise ValueError("the HCV-GLUE rule table parsed to no single-substitution rule; the layout has changed")
+    return rows, problems                                          # a parser may return its own problems beside the rows
+
+
+_PARSERS: dict = {"hivdb": _parse_hivdb, "cov-rdb": _parse_covdb, "hcv-glue": _parse_hcvglue}     # source id -> callable(get, source) -> rows. Per source, never generic.

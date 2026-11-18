@@ -115,12 +115,17 @@ def test_fetch_writes_draft_rows_with_their_licence_and_a_sources_note(tmp_path)
     assert "reviewed" not in written.split("\n")[1].split("\t")[A.COLUMNS.index("status")]
 
 
-def test_an_unregistered_source_is_refused_and_a_parserless_one_says_so():
+def test_an_unregistered_source_is_refused_and_a_parserless_one_says_where_to_look(monkeypatch):
+    """Every registered source has a parser today; a future one without must still say where to get it."""
     with pytest.raises(ValueError):
         A.fetch("not-a-source")
-    got = A.fetch("cov-rdb")
+    assert set(A.SOURCES) <= set(A._PARSERS), "a registered source has no parser and no test covers it"
+
+    monkeypatch.setitem(A.SOURCES, "future-db", dict(A.SOURCES["hivdb"], name="A Future Database",
+                                                     url="https://example.org/future-db"))
+    got = A.fetch("future-db", get=lambda *a, **k: (_ for _ in ()).throw(AssertionError("nothing may be fetched")))
     assert got["rows"] == [] and got["problems"][0]["code"] == "no_parser"
-    assert A.SOURCES["cov-rdb"]["url"] in got["problems"][0]["message"]
+    assert "https://example.org/future-db" in got["problems"][0]["message"]
 
 
 # ---------------------------------------------------------------- tiers, read off the build

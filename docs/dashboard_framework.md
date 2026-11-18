@@ -144,6 +144,20 @@ one marker carrying both. The list states no per-row evidence, so every row is w
 throwing a real catalogue away — and with status `draft` until a person checks it. A release that changes
 shape raises rather than returning a short list.
 
+Two more sources are parsed, each against its own published shape. **CoV-RDB** (`hivdb/covid-drdb-payload`,
+CC BY-SA 4.0) is read only through `tables/invitro_selection_results/*.csv`, which name a single substitution
+selected in culture under a named antiviral; its fold-change tables describe whole isolates carrying many
+substitutions at once, so reading a fold change as belonging to one of them would invent a claim the source
+does not make. Gene synonyms are resolved (`3CLpro`, `nsp5` and `_3CLpro` are one gene) and the wildtype
+residue comes from `tables/ref_amino_acid.csv`. **HCV-GLUE** (`giffordlabcvr/HCV-GLUE`) is read through the
+geno2pheno rule table; rules naming two substitutions, a deletion or any residue at a position come back as
+problems rather than being split into markers the source never stated.
+
+**Licences decide shipping, not fetching.** Each source records `redistributable`. A source whose licence does
+not clearly permit redistribution - HCV-GLUE states none - can be fetched to a folder the user names, and
+`write_catalogue` refuses to write it into the catalogue GenoSuv ships, saying why. The written `SOURCES.md`
+repeats whether the copy may be passed on, and the CLI listing and the AMR catalogue panel both show it.
+
 `amrcatalog.tier_of(pathogen)` derives a tier from what the build holds: **A** when a reviewed row ships,
 **B** when sourced rows ship unreviewed or a registered source can be fetched, **C** when neither. The AMR
 pack's "Where a marker table can come from" panel prints the tier with its reason, and `fetch-catalogue

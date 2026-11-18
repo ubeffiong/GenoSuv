@@ -1203,3 +1203,21 @@ the onset-versus-collection comparison that says what using the fuller column co
 filtering, sorting, pinning and tab switches announce what the page now shows.
 
 Status is unchanged: tested on simulated truth, not validated on real data.
+
+## Addendum 51 - two more catalogue sources, parsed not guessed (2026-11-18)
+`genosuv fetch-catalogue` gains parsers for CoV-RDB and the HCV-GLUE geno2pheno rules, each written against
+the format the source actually publishes and checked against the live release by a network-gated test.
+
+CoV-RDB is read only where it speaks about a single substitution: the in-vitro selection tables. Its
+fold-change tables are about whole isolates carrying many substitutions at once, and attributing one isolate's
+fold change to one of its substitutions would be inventing a claim. Gene synonyms are resolved so one gene
+does not arrive under three names, and the wildtype residue is taken from the same release. 107 rows at the
+time of writing, every one with a reference residue, nothing rejected by validation.
+
+The HCV rule table gives 101 single-substitution markers and 13 rules that are not markers on their own -
+combinations, deletions, "any residue at this position" - which are reported as problems with their line
+numbers rather than split into something the source never said.
+
+Licences decide what may be shipped rather than merely fetched. HCV-GLUE states none, so it is fetched to a
+folder the user names and refused a place in the shipped catalogue, with the reason given. Nothing is marked
+reviewed without a person's sign-off, as before.

@@ -1132,7 +1132,8 @@ def p_catalogue(S):
     tier, why = amrcatalog.tier_of(pathogen, shipped)
     rows.append(["Catalogue tier for " + (pathogen or "this pathogen"), tier, why])
     sources = [[sid, src["name"], src["pathogen"], src["licence"],
-                "yes" if amrcatalog._PARSERS.get(sid) else "by hand"] for sid, src in sorted(amrcatalog.SOURCES.items())]
+                "yes" if amrcatalog._PARSERS.get(sid) else "by hand",
+                "yes" if src.get("redistributable") else "fetch only"] for sid, src in sorted(amrcatalog.SOURCES.items())]
     note = (shipped["empty_reason"] or "") + (" " if shipped["empty_reason"] else "")
     note += (f"Tier {tier}: {why}. The tier is read off what this build holds, so it changes when a catalogue is fetched or "
              "reviewed, not when anyone's opinion does. "
@@ -1140,7 +1141,7 @@ def p_catalogue(S):
              "`genosuv fetch-catalogue --list` shows the public sources registered in this build; a fetched row stays draft until a person checks it "
              "against the source. Variation at a drug-target site is not resistance, whatever the catalogue says.")
     return ok(pid, title, cap, type="table", table=table_of(["What", "Markers", "Note"], rows),
-              sources=table_of(["Source id", "Database", "Pathogen", "Licence", "Fetchable here"], sources), note=note)
+              sources=table_of(["Source id", "Database", "Pathogen", "Licence", "Fetchable here", "May be shipped"], sources), note=note)
 
 
 def p_limits(S):
