@@ -359,9 +359,27 @@ QUESTIONS = {
     "o_coef": "What are the model's coefficients, with their intervals?",
     "o_bias": "Who is missing from this analysis, and which way would that push the result?",
     "o_sens": "How much would the result change if the undecided outcomes all went one way?",
+    "o_tipping": "How many of the unknown outcomes would have to be deaths before a group difference disappears?",
     "o_power": "What size of association could a cohort this small have detected at all?",
     "o_limits": "What can this outcome analysis not say, at this number of events?",
 }
+
+
+def r_tipping(p, ctx):
+    """The weakest comparison first: that is the number that decides how much the page can claim."""
+    rows = (p.get("table") or {}).get("rows", [])
+    if not rows:
+        return ["Every positive case has a recorded outcome, so no comparison here rests on missing data."]
+    numeric = [r for r in rows if isinstance(r[2], int)]
+    out = [f"{len(rows)} group comparison(s) were checked against the cases whose outcome was never recorded."]
+    if numeric:
+        weakest = min(numeric, key=lambda r: r[2])
+        out.append(f"The one that turns on fewest missing cases is {weakest[1]} ({weakest[0]}): {weakest[2]} of its "
+                   f"{weakest[3]} unrecorded case(s) would have to have died for the difference to disappear.")
+    unreachable = [r for r in rows if not isinstance(r[2], int)]
+    if unreachable:
+        out.append(f"{len(unreachable)} comparison(s) could not be overturned even if every unrecorded case in the lower group had died.")
+    return out
 
 
 ENTRIES = {
@@ -561,6 +579,19 @@ ENTRIES = {
         "informs": "It can inform which data to collect to reduce selection, by programme managers.",
         "cautions": ["Deaths among test-negative and never-tested patients are outside this analysis.", "'Unknown' is not 'survived'.", CAV_SELECT],
         "reading": r_bias,
+    },
+    "o_tipping": {
+        "what": "For each group comparison, the smallest number of cases with an unknown outcome that, if they had all died, would level the groups.",
+        "why": "Saying the unknown outcomes could change everything is true and useless. This turns it into a number: a comparison that survives only until three missing cases go the other way is not a finding, and one that would need forty is worth reporting.",
+        "how": ["The groups are taken from the cases whose outcome is known, keeping only groups that reach the small-cell limit.",
+                "Unknown cases are added to the lower group as deaths one at a time until it reaches the higher group's share; the count is the answer, and where the unknown cases run out first the panel says so.",
+                "Only unknown cases belonging to that group are available to add, since a case cannot be moved between states."],
+        "significance": ["Compare the number needed with the number of unknown cases available in that group: a small number out of many is fragile, a large number out of few is as firm as this data gets."],
+        "informs": "It can inform how much weight to put on a group difference, and how much chasing the missing outcomes would be worth.",
+        "cautions": ["This is a what-if over the cases that exist, not an imputation; it says nothing about whether the missing outcomes do differ.",
+                     "Levelling the shares is not a formal test: the intervals on both groups usually overlap long before that point.",
+                     "Groups below the small-cell limit are left out, so a grouping can be missing here while appearing elsewhere."],
+        "reading": r_tipping,
     },
     "o_sens": {
         "what": "The share who died if the unknown outcomes were all survivors, all deaths, or left out.",

@@ -28,6 +28,8 @@ REGISTER = {
     "overview": ["genome_readiness", "pack_status", "next_steps", "gate_sensitivity"],
     "cohort": ["delay_collection", "delay_admission", "ct_agreement", "ct_time", "positivity_time",
                "outcome_selection", "sequencing_selection", "metadata_missingness", "cohort_limits"],
+    "outcomes": ["o_sens", "o_tipping", "o_power", "o_bias", "o_limits"],
+    "evolution": ["isnv_capture", "isnv_load", "gate_bias", "val_status"],
     "operations": ["trace", "plan", "demux", "readqc", "gates", "idmatch", "versions",
                    "run_history", "run_interruptions", "run_latency", "run_drift"],
     "amr": ["amr_funnel", "amr_track", "amr_markers", "amr_grid", "amr_targets", "amr_novel", "amr_regions",
@@ -44,6 +46,8 @@ REGISTER = {
 }
 FIXTURES = {
     "overview": ("dashrun", "make_results", "results"),
+    "outcomes": ("outrun", "make_outcomes_run", "results"),
+    "evolution": ("evorun", "make_results", "results"),
     "cohort": ("cohortrun", "make_cohort_run", "results"),
     "operations": ("opsrun", "make_ops_run", "results"),
     "amr": ("amrrun", "make_amr_run", "results"),

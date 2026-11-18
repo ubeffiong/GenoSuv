@@ -769,6 +769,72 @@ def p_sens(S):
               type="sharebars", groups=groups, table=table_of(["Assumption", "Cases", "Died", "Died (%)", "95% interval"], tab))
 
 
+def p_tipping(S):
+    """Q32: how many of the unknown outcomes would have to be deaths before an association disappears?
+
+    The extreme-case panel already shows what happens if every unknown outcome went one way. That is a bound,
+    and a bound that wide is easy to dismiss. The question a reader actually has is narrower: how far from the
+    observed pattern would the missing cases have to be before the finding stops holding? Counting that is one
+    loop, and it turns 'the unknowns could change everything' into a number.
+    """
+    pid, title = "o_tipping", "How many unknown outcomes would it take to overturn the comparison?"
+    cap = ("For each group comparison, the smallest number of cases with an unknown outcome that, if they had all "
+           "died, would remove the difference between the groups. A small number means the comparison rests on the "
+           "missing data as much as on the observed data.")
+    if not S.known:
+        return not_assessed(pid, title, "needs PCR-positive cases with a known outcome", "outcome column in the metadata", cap)
+    if not S.unknown:
+        return ok(pid, title, cap, type="table", table=table_of(["Grouping", "Comparison", "Cases needed", "Of unknown"], []),
+                  note="Every positive case has a recorded outcome, so there is nothing missing that could overturn anything. "
+                       "The comparisons still rest on the numbers of cases involved, which the other panels state.")
+
+    field, _curated = S.R.lineage_field()
+    groupings = [("State", "state"), ("Sex", "sex"), ("Lineage" if _curated else "Reference group", field)]
+    unknown_by = {}
+    for r in S.unknown:
+        for label, col in groupings:
+            unknown_by.setdefault(label, Counter())[str(r.get(col, "") or "").strip() or "Unknown"] += 1
+
+    rows = []
+    for label, col in groupings:
+        dead_by, total_by = Counter(), Counter()
+        for r in S.known:
+            g = str(r.get(col, "") or "").strip() or "Unknown"
+            total_by[g] += 1
+            if r["outcome"] == DEAD:
+                dead_by[g] += 1
+        groups = [g for g in total_by if total_by[g] >= S.k and g != "Unknown"]
+        if len(groups) < 2:
+            continue
+        groups.sort(key=lambda g: -(dead_by[g] / total_by[g]))
+        high, low = groups[0], groups[-1]
+        p_high, p_low = dead_by[high] / total_by[high], dead_by[low] / total_by[low]
+        if p_high <= p_low:
+            continue
+        spare = unknown_by.get(label, Counter()).get(low, 0)
+        # Add unknown cases of the lower group as deaths, one at a time, until it catches the higher group.
+        needed, d, n = None, dead_by[low], total_by[low]
+        for extra in range(1, spare + 1):
+            if (d + extra) / (n + extra) >= p_high:
+                needed = extra
+                break
+        rows.append([label, f"{high} against {low}", (needed if needed is not None else f"more than {spare}"),
+                     spare, f"{100 * p_high:.0f}% against {100 * p_low:.0f}%"])
+    if not rows:
+        return insufficient(pid, title, 0, 2, f"no grouping has two groups with at least k={S.k} cases of known outcome and a difference to overturn", cap)
+    fragile = [r for r in rows if isinstance(r[2], int) and r[2] <= 3]
+    note = (f"{len(S.unknown)} of {len(S.pos)} positive case(s) have no recorded outcome. Each row asks how many of the lower group's unknown cases would "
+            "have to have died for the two groups to level. ")
+    note += (f"{len(fragile)} comparison(s) turn on three cases or fewer, which is not a finding so much as a reminder of what is missing. "
+             if fragile else "No comparison here turns on three cases or fewer. ")
+    note += ("This is a what-if over the cases that exist, not an imputation: it says how much the missing outcomes would have to differ from the observed "
+             "ones, and says nothing about whether they do. Groups below the small-cell limit are left out, so a grouping can be missing here while appearing "
+             "elsewhere on the page.")
+    return ok(pid, title, cap, type="table",
+              table=table_of(["Grouping", "Comparison", "Cases needed", "Unknown outcomes available", "Observed shares"], rows),
+              note=note)
+
+
 def p_power(S):
     pid, title = "o_power", "What size of association could this data detect"
     n = len(S.known)
@@ -818,7 +884,7 @@ def build(R, **opts) -> dict:
              ("o_lin_tab", p_lin_tab), ("o_lin_share", p_lin_share), ("o_lin_or", p_lin_or),
              ("o_var_tab", p_var_tab), ("o_var_forest", p_var_forest), ("o_var_focus", p_var_focus),
              ("o_models", p_models), ("o_adj_forest", p_adj_forest), ("o_vif", p_vif), ("o_coef", p_coef),
-             ("o_bias", p_bias), ("o_sens", p_sens), ("o_power", p_power), ("o_limits", p_limits)]
+             ("o_bias", p_bias), ("o_sens", p_sens), ("o_tipping", p_tipping), ("o_power", p_power), ("o_limits", p_limits)]
     panels = {pid: _guard(fn, pid, pid[2:].replace("_", " ").capitalize())(S) for pid, fn in funcs}
     kp = _kpis(S)
     tabs = [
@@ -827,7 +893,7 @@ def build(R, **opts) -> dict:
         {"id": "lineage", "title": "3 · " + ("Lineage" if S.lin_curated else "Reference group"), "kpis": [], "panels": ["o_lin_tab", "o_lin_share", "o_lin_or"]},
         {"id": "variants", "title": "4 · Variants", "kpis": [], "panels": ["o_var_tab", "o_var_forest", "o_var_focus"]},
         {"id": "models", "title": "5 · Multivariable", "kpis": [], "panels": ["o_models", "o_adj_forest", "o_vif", "o_coef"]},
-        {"id": "bias", "title": "6 · Sensitivity & bias", "kpis": [], "panels": ["o_bias", "o_sens", "o_power"]},
+        {"id": "bias", "title": "6 · Sensitivity & bias", "kpis": [], "panels": ["o_bias", "o_sens", "o_tipping", "o_power"]},
         {"id": "limits", "title": "7 · Limitations", "kpis": [], "panels": ["o_limits"]},
     ]
     pack = C.pack_payload("outcomes", TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])

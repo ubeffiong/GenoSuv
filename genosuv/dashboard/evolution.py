@@ -402,6 +402,88 @@ def p_capture(S):
               note="Spearman rank correlation per segment is shown on the chart (n = %d). A positive value fits detection power or capture bias; it does not show real diversity differs." % len(A))
 
 
+def p_load_diversity(S):
+    """Q35: is within-host diversity higher where the laboratory found more virus, once depth is held still?
+
+    Burden rises with depth because deeper reads find more. Comparing Ct bands without holding depth still
+    therefore measures sequencing effort as much as biology, which is exactly the trap the capture panel warns
+    about. So the comparison is made inside depth bins and only reported where a bin holds both bands.
+    """
+    pid, title = "isnv_load", "Is within-host diversity higher when there was more virus?"
+    cap = ("Passing iSNVs per sample by the Ct the laboratory measured, compared only within bins of similar "
+           "sequencing depth. Depth is held still because deeper reads find more variants whatever the biology.")
+    na = _need_isnv(S, pid, title, cap)
+    if na:
+        return na
+    A = S.analysis
+    rows = {r["sample_id"]: r for r in S.R.table}
+    bands = ((0, 25, "Ct under 25"), (25, 30, "Ct 25 to 29"), (30, 100, "Ct 30 and above"))
+
+    def band_of(sample):
+        r = rows.get(sample, {})
+        ct = C.num(r.get("ct_l"))
+        if ct is None:
+            ct = C.num(r.get("ct_gpc"))
+        if ct is None or ct >= 40:
+            return None
+        return next((lab for lo, hi, lab in bands if lo <= ct < hi), None)
+
+    points = []
+    for seg in S.segs:
+        for sample in A:
+            band = band_of(sample)
+            depth = S.depth.get(sample, {}).get(seg)
+            if band is None or depth is None:
+                continue
+            points.append({"seg": seg, "band": band, "depth": float(depth), "burden": S.burden(sample, seg)})
+    if len(points) < max(2 * S.k, 10):
+        return not_assessed(pid, title, "needs a Ct value, a mean depth and an iSNV count for the same samples "
+                            "(columns ct_gpc / ct_l in the sample table)", "sample metadata", cap)
+
+    # Depth bins are quartiles of the observed depths, so the bins exist in this run rather than being invented.
+    depths = sorted(p_["depth"] for p_ in points)
+    cuts = [depths[int(len(depths) * f)] for f in (0.25, 0.5, 0.75)]
+
+    def depth_bin(v):
+        for i, c in enumerate(cuts):
+            if v < c:
+                return i
+        return len(cuts)
+
+    labels = [f"depth under {cuts[0]:.0f}x", f"depth {cuts[0]:.0f} to {cuts[1]:.0f}x",
+              f"depth {cuts[1]:.0f} to {cuts[2]:.0f}x", f"depth {cuts[2]:.0f}x and above"]
+    cells, tab, shown = {}, [], 0
+    for i, dlabel in enumerate(labels):
+        for _, _, blabel in bands:
+            vals = [p_["burden"] for p_ in points if depth_bin(p_["depth"]) == i and p_["band"] == blabel]
+            if len(vals) < S.k:
+                continue
+            arr = np.asarray(vals, float)
+            cells[(dlabel, blabel)] = float(np.median(arr))
+            tab.append([dlabel, blabel, len(vals), round(float(np.median(arr)), 1),
+                        round(float(np.percentile(arr, 25)), 1), round(float(np.percentile(arr, 75)), 1)])
+            shown += 1
+    usable_bins = [d for d in labels if sum(1 for (dd, _) in cells if dd == d) >= 2]
+    if not usable_bins:
+        return insufficient(pid, title, shown, 2, f"no depth bin holds at least k={S.k} samples in two different Ct bands, so Ct cannot be "
+                            "compared with depth held still", cap)
+    grid = [[cells.get((d, b)) for _, _, b in bands] for d in labels]
+    # Within each usable bin, does burden rise as Ct falls? Report the direction, counted, not a p-value.
+    rising = 0
+    for d in usable_bins:
+        got = [cells.get((d, b)) for _, _, b in bands]
+        pair = [v for v in got if v is not None]
+        if len(pair) >= 2 and pair[0] > pair[-1]:
+            rising += 1
+    return ok(pid, title, cap, type="matrix", rows=labels, cols=[b for _, _, b in bands], cells=grid,
+              row_title="Sequencing depth", col_title="Ct band", numeric=True,
+              table=table_of(["Depth bin", "Ct band", "Samples", "Median iSNVs", "Lower quartile", "Upper quartile"], tab),
+              note=f"{len(usable_bins)} depth bin(s) hold two or more Ct bands and can be read across; in {rising} of them the median burden is higher at "
+                   "the lower Ct. Reading down a column mixes depth back in, which is what this panel exists to avoid. Even within a bin, a lower Ct means more "
+                   "target material and so better odds of seeing a minority allele, so a difference here is still partly detection and not only biology. Cells "
+                   f"with fewer than k={S.k} samples are not shown.")
+
+
 # ================================================================= tab 3: reassortment
 def _reassort_rows(S):
     return S.R.tsv("15_evolution/reassortment/reassortment_screen.tsv")
@@ -755,7 +837,7 @@ def build(R, **opts) -> dict:
         return lineage.p_tree(L, shared)
 
     funcs = [("depth_gate", p_depth), ("gate_breakdown", p_gate_breakdown), ("gate_bias", p_gate_bias),
-             ("isnv_burden", p_burden), ("isnv_spectrum", p_spectrum), ("isnv_cascade", p_cascade), ("isnv_segments", p_segments), ("isnv_density", p_density), ("isnv_capture", p_capture),
+             ("isnv_burden", p_burden), ("isnv_spectrum", p_spectrum), ("isnv_cascade", p_cascade), ("isnv_segments", p_segments), ("isnv_density", p_density), ("isnv_capture", p_capture), ("isnv_load", p_load_diversity),
              ("_tree", tree), ("tanglegram", lambda s: lineage.p_tangle(L, shared)), ("segment_concordance", lambda s: lineage.p_concord_matrix(L)),
              ("reassort_flags", p_reassort_flags), ("reassort_hits", p_reassort_table),
              ("recomb_flags", p_recomb_flags), ("recomb_table", p_recomb_table), ("recomb_map", p_recomb_map),
@@ -769,7 +851,7 @@ def build(R, **opts) -> dict:
     ks = _kpis(S, panels)
     tabs = [
         {"id": "gate", "title": "1 · Depth gate", "kpis": [ks["samples"], ks["gate"]], "panels": ["depth_gate", "gate_breakdown", "gate_bias"]},
-        {"id": "isnv", "title": "2 · iSNV burden", "kpis": [ks["isnv"]], "panels": ["isnv_burden", "isnv_spectrum", "isnv_cascade", "isnv_segments", "isnv_density", "isnv_capture"]},
+        {"id": "isnv", "title": "2 · iSNV burden", "kpis": [ks["isnv"]], "panels": ["isnv_burden", "isnv_spectrum", "isnv_cascade", "isnv_segments", "isnv_density", "isnv_capture", "isnv_load"]},
         {"id": "reassort", "title": "3 · Reassortment", "kpis": [ks["hits"]], "panels": ["tanglegram", "segment_concordance", "reassort_flags", "reassort_hits"]},
         {"id": "recomb", "title": "4 · Recombination", "kpis": [], "panels": ["recomb_flags", "recomb_map", "recomb_table"]},
         {"id": "validation", "title": "5 · Read-level validation", "kpis": [ks["val"]], "panels": ["val_status", "val_detail", "val_howto"]},
