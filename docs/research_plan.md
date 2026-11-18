@@ -1218,6 +1218,12 @@ The HCV rule table gives 101 single-substitution markers and 13 rules that are n
 combinations, deletions, "any residue at this position" - which are reported as problems with their line
 numbers rather than split into something the source never said.
 
-Licences decide what may be shipped rather than merely fetched. HCV-GLUE states none, so it is fetched to a
+A third parser reads the BU-ISCIII influenza tables: 127 markers across NA, PA, PB2, M2, NP, HA and PB1,
+with 196 records reported as problems because they name substitutions seen together rather than independent
+markers. The evidence tier comes from each record's own account of how the substitution was observed, and the
+inhibition level is passed through as the source's code rather than expanded into words it does not use.
+
+Licences decide what may be shipped rather than merely fetched. HCV-GLUE states none, the influenza tables are
+GPL-3.0 whose terms this project has not adopted, so it is fetched to a
 folder the user names and refused a place in the shipped catalogue, with the reason given. Nothing is marked
 reviewed without a person's sign-off, as before.

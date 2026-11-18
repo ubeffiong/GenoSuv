@@ -153,6 +153,12 @@ residue comes from `tables/ref_amino_acid.csv`. **HCV-GLUE** (`giffordlabcvr/HCV
 geno2pheno rule table; rules naming two substitutions, a deletion or any residue at a position come back as
 problems rather than being split into markers the source never stated.
 
+**Influenza** (`BU-ISCIII/flu_resistance`, GPL-3.0) is read from `data/mutations_data.json`: one record per
+observed substitution under a named antiviral. A record filling two gene columns, or a cell reading
+`E119D + H275Y`, describes substitutions seen together and is reported as a problem rather than split. The
+evidence tier comes from the record's own `mutation_origin` - clinical samples, serial passaging, reverse
+genetics - and the inhibition level is passed through as the source's own code, never expanded.
+
 **Licences decide shipping, not fetching.** Each source records `redistributable`. A source whose licence does
 not clearly permit redistribution - HCV-GLUE states none - can be fetched to a folder the user names, and
 `write_catalogue` refuses to write it into the catalogue GenoSuv ships, saying why. The written `SOURCES.md`

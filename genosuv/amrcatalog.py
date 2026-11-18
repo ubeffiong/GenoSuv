@@ -66,6 +66,23 @@ SOURCES = {
                 "inventing a claim the source does not make. Antibody data are left alone, since this screen is for "
                 "antiviral target sites.",
     },
+    "flu-resistance": {
+        "pathogen": "influenza-a",
+        "name": "BU-ISCIII influenza antiviral resistance tables",
+        "url": "https://github.com/BU-ISCIII/flu_resistance",
+        "landing": "https://github.com/BU-ISCIII/flu_resistance",
+        "licence": "GPL-3.0. Redistribution is permitted under that licence's terms, which this project has not "
+                   "adopted, so GenoSuv fetches it for you rather than shipping it",
+        "redistributable": False,
+        "covers": "substitutions in PB2, PB1, PA, HA, NP, NA and M2 that the compiled tables associate with a named "
+                  "influenza antiviral, with the strain, the inhibition level and how the substitution was observed",
+        "format": "data/mutations_data.json (one record per observation: a mutation column per gene, strain, "
+                  "antiviral_resistance, resistance_level, mutation_origin, references)",
+        "note": "A record naming substitutions in two genes, or two substitutions together, is not a set of independent "
+                "markers and is reported as a problem. The evidence tier is read from the record's own mutation_origin "
+                "(clinical samples, serial passaging, reverse genetics), never assumed. The inhibition level is the "
+                "source's own code and is passed through unexpanded.",
+    },
     "hcv-glue": {
         "pathogen": "hcv",
         "name": "HCV-GLUE geno2pheno resistance rules",
@@ -573,4 +590,108 @@ def _parse_hcvglue(get, src) -> list:
     return rows, problems                                          # a parser may return its own problems beside the rows
 
 
-_PARSERS: dict = {"hivdb": _parse_hivdb, "cov-rdb": _parse_covdb, "hcv-glue": _parse_hcvglue}     # source id -> callable(get, source) -> rows. Per source, never generic.
+FLU_MUTATIONS = "https://raw.githubusercontent.com/BU-ISCIII/flu_resistance/main/data/mutations_data.json"
+FLU_GENES = ("PB2", "PB1", "PA", "HA", "NP", "NA", "M2")
+# How the record says the substitution was observed, mapped to the tiers this schema already has. The strongest
+# wins when a record names several, and anything unrecognised falls to the weakest rather than being guessed up.
+FLU_ORIGIN_TIERS = (("clinical", "clinical"), ("serial passaging", "in_vitro_selection"),
+                    ("reverse genetics", "in_vitro_phenotype"))
+
+
+def _parse_flu(get, src) -> list:
+    """The BU-ISCIII influenza tables: one record per observed substitution under a named antiviral.
+
+    Each record names the gene by which mutation column it fills, so a record filling two columns describes two
+    substitutions seen together, not two markers; the same is true of a cell reading "E119D + H275Y". Those
+    come back as problems with the record number, because splitting them would say something the source does
+    not. The evidence tier is read from the record's own account of how the substitution was observed.
+
+    Returns (rows, problems).
+    """
+    import json as _json
+    import re
+
+    text = get(FLU_MUTATIONS)
+    if isinstance(text, bytes):
+        text = text.decode("utf-8", "replace")
+    try:
+        records = _json.loads(text)
+    except ValueError as e:
+        raise ValueError(f"the influenza mutation table is not readable JSON: {e}")
+    if not isinstance(records, list) or not records:
+        raise ValueError("the influenza mutation table holds no records; the layout has changed")
+    if not any(f"mutation_{g}" in (records[0] or {}) for g in FLU_GENES):
+        raise ValueError("the influenza mutation table has no per-gene mutation column; the layout has changed")
+
+    simple = re.compile(r"^([A-Z])(\d+)([A-Z])$")
+    seen, order, problems = {}, [], []
+    for i, rec in enumerate(records, start=1):
+        filled = [(g, (rec.get(f"mutation_{g}") or "").strip()) for g in FLU_GENES]
+        filled = [(g, v) for g, v in filled if v]
+        drug = (rec.get("antiviral_resistance") or "").strip()
+        strain = (rec.get("strain") or "").strip()
+        if not filled:
+            continue                                               # a spacer or header artefact: nothing named
+        if len(filled) > 1:
+            problems.append({"line": i, "code": "substitutions_in_two_genes",
+                             "message": f"record {i} ({drug or 'no drug'}, {strain or 'no strain'}) names substitutions in "
+                                        + " and ".join(g for g, _ in filled)
+                                        + ", which were seen together and are not independent markers"})
+            continue
+        gene, value = filled[0]
+        m = simple.match(" ".join(value.split()))
+        if not m:
+            problems.append({"line": i, "code": "not_a_single_substitution",
+                             "message": f"record {i} ({gene}, {drug or 'no drug'}) reads '{' '.join(value.split())}', which names "
+                                        "more than one substitution or is not a plain residue change"})
+            continue
+        wild, pos, alt = m.group(1), int(m.group(2)), m.group(3)
+        origin = " ".join((rec.get("mutation_origin") or "").split()).lower()
+        tier = "catalogue_listed"
+        for word, mapped in FLU_ORIGIN_TIERS:
+            if word in origin:
+                tier = mapped
+                break                                              # the tuple is ordered strongest first
+        key = (gene, pos, alt)
+        if key not in seen:
+            seen[key] = {"_line": i, "wild": wild, "drugs": [], "strains": [], "levels": [], "refs": [], "tier": tier}
+            order.append(key)
+        got = seen[key]
+        if TIERS.index(tier) < TIERS.index(got["tier"]):
+            got["tier"] = tier                                     # the strongest evidence across records wins
+        for field, value_ in (("drugs", drug), ("strains", strain),
+                              ("levels", (rec.get("resistance_level") or "").strip())):
+            if value_ and value_ not in got[field]:
+                got[field].append(value_)
+        for ref in re.findall(r"\d+", str(rec.get("references") or "")):
+            if ref not in got["refs"]:
+                got["refs"].append(ref)
+
+    rows = []
+    for gene, pos, alt in order:
+        got = seen[(gene, pos, alt)]
+        drugs = ", ".join(sorted(got["drugs"])) or "an unnamed influenza antiviral"
+        levels = "/".join(sorted(got["levels"]))
+        strains = ", ".join(sorted(got["strains"]))
+        rows.append({
+            "_line": got["_line"],
+            "marker_id": f"{gene}:{got['wild']}{pos}{alt}",
+            "target_id": gene,
+            "position": pos,
+            "wildtype": got["wild"],
+            "alt": alt,
+            "drug": drugs,
+            "effect": (f"reported against {drugs}"
+                       + (f" at the source's inhibition level {levels}" if levels else "")
+                       + (f", in {strains}" if strains else "")),
+            "evidence": got["tier"],
+            "source": ("BU-ISCIII influenza resistance tables (BU-ISCIII/flu_resistance, data/mutations_data.json)"
+                       + (", references " + ", ".join(sorted(got["refs"], key=int)[:8]) if got["refs"] else "")),
+            "status": "draft",
+        })
+    if not rows:
+        raise ValueError("the influenza mutation table parsed to no single-substitution record; the layout has changed")
+    return rows, problems
+
+
+_PARSERS: dict = {"hivdb": _parse_hivdb, "cov-rdb": _parse_covdb, "hcv-glue": _parse_hcvglue, "flu-resistance": _parse_flu}     # source id -> callable(get, source) -> rows. Per source, never generic.

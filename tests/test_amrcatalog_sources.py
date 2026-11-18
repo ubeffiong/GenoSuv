@@ -156,6 +156,77 @@ def test_a_rule_table_with_no_usable_rule_raises():
         A._parse_hcvglue(hcv_get(only_combinations), A.SOURCES["hcv-glue"])
 
 
+# ---------------------------------------------------------------- influenza
+FLU = json.dumps([
+    {"mutation_NA": "H275Y", "mutation_PA": "", "mutation_PB2": "", "mutation_PB1": "", "mutation_HA": "",
+     "mutation_NP": "", "mutation_M2": "", "strain": "A(H1N1)pdm09", "antiviral_resistance": "Oseltamivir",
+     "resistance_level": "HRI", "mutation_origin": "Clinical samples; " + chr(10) + "Reverse Genetics", "references": "['12,', '34']"},
+    {"mutation_NA": "H275Y", "mutation_PA": "", "mutation_PB2": "", "mutation_PB1": "", "mutation_HA": "",
+     "mutation_NP": "", "mutation_M2": "", "strain": "A(H1N1)", "antiviral_resistance": "Peramivir",
+     "resistance_level": "RI", "mutation_origin": "Reverse Genetics", "references": "['56']"},
+    {"mutation_NA": "", "mutation_PA": "I38T", "mutation_PB2": "", "mutation_PB1": "", "mutation_HA": "",
+     "mutation_NP": "", "mutation_M2": "", "strain": "A(H3N2)", "antiviral_resistance": "Baloxavir",
+     "resistance_level": "RI", "mutation_origin": "Serial passaging" + chr(10) + "in the presence of baloxavir", "references": "['7']"},
+    {"mutation_NA": "E119D + H275Y", "mutation_PA": "", "mutation_PB2": "", "mutation_PB1": "", "mutation_HA": "",
+     "mutation_NP": "", "mutation_M2": "", "strain": "A(H1N1)", "antiviral_resistance": "Oseltamivir",
+     "resistance_level": "HRI", "mutation_origin": "Clinical samples", "references": "[]"},
+    {"mutation_NA": "E119V", "mutation_PA": "", "mutation_PB2": "", "mutation_PB1": "", "mutation_HA": "T148I",
+     "mutation_NP": "", "mutation_M2": "", "strain": "A(H3N2)", "antiviral_resistance": "Oseltamivir",
+     "resistance_level": "RI", "mutation_origin": "Clinical samples", "references": "[]"},
+    {"mutation_NA": "", "mutation_PA": "", "mutation_PB2": "", "mutation_PB1": "", "mutation_HA": "",
+     "mutation_NP": "", "mutation_M2": "", "strain": "", "antiviral_resistance": "", "resistance_level": "",
+     "mutation_origin": "", "references": ""},
+])
+
+
+def flu_get(text=FLU):
+    def get(url):
+        assert url == A.FLU_MUTATIONS, url
+        return text
+    return get
+
+
+def test_influenza_records_become_one_marker_per_substitution():
+    rows, problems = A._parse_flu(flu_get(), A.SOURCES["flu-resistance"])
+    ids = {r["marker_id"] for r in rows}
+    assert ids == {"NA:H275Y", "PA:I38T"}
+    got = {r["marker_id"]: r for r in rows}["NA:H275Y"]
+    assert got["target_id"] == "NA" and got["position"] == 275
+    assert got["wildtype"] == "H" and got["alt"] == "Y"
+    assert "Oseltamivir" in got["drug"] and "Peramivir" in got["drug"]  # two records, one marker
+    assert "12" in got["source"] and "34" in got["source"]
+
+
+def test_the_evidence_tier_is_read_from_how_the_source_says_it_was_observed():
+    rows = {r["marker_id"]: r for r in A._parse_flu(flu_get(), A.SOURCES["flu-resistance"])[0]}
+    assert rows["NA:H275Y"]["evidence"] == "clinical"               # seen in clinical samples, by the record
+    assert rows["PA:I38T"]["evidence"] == "in_vitro_selection"      # selected by passaging, by the record
+    assert all(r["evidence"] in A.TIERS for r in rows.values())
+
+
+def test_substitutions_seen_together_are_problems_not_markers():
+    rows, problems = A._parse_flu(flu_get(), A.SOURCES["flu-resistance"])
+    codes = {p["code"] for p in problems}
+    assert codes == {"not_a_single_substitution", "substitutions_in_two_genes"}
+    assert not any("E119D" in r["marker_id"] for r in rows)
+    assert not any(r["marker_id"].startswith("HA:") for r in rows)   # the two-gene record contributes nothing
+    assert all(p["line"] >= 1 for p in problems)
+
+
+def test_the_inhibition_level_is_passed_through_as_the_sources_own_code():
+    rows = {r["marker_id"]: r for r in A._parse_flu(flu_get(), A.SOURCES["flu-resistance"])[0]}
+    effect = rows["NA:H275Y"]["effect"]
+    assert "HRI" in effect and "RI" in effect
+    assert "highly reduced" not in effect.lower()                    # never expanded from memory
+    assert "resistant" not in effect.lower()
+
+
+def test_an_influenza_table_that_changed_shape_raises():
+    for broken in ("[]", "{}", json.dumps([{"strain": "A(H1N1)"}]), "not json"):
+        with pytest.raises(ValueError):
+            A._parse_flu(flu_get(broken), A.SOURCES["flu-resistance"])
+
+
 # ---------------------------------------------------------------- licence and shipping
 def test_a_source_without_a_stated_licence_is_fetched_but_never_shipped(tmp_path, monkeypatch):
     monkeypatch.setattr(A, "DATA", tmp_path / "shipped")
@@ -209,3 +280,11 @@ def test_the_real_hcv_rule_table_still_parses():
     assert len(got["rows"]) > 50
     assert {r["target_id"] for r in got["rows"]} <= {"NS3", "NS5A", "NS5B"}
     assert any(p["code"] == "rule_not_a_single_substitution" for p in got["problems"])
+
+@pytest.mark.skipif(not os.environ.get("GENOSUV_NETWORK_TESTS"), reason="set GENOSUV_NETWORK_TESTS to fetch the real releases")
+def test_the_real_influenza_table_still_parses():
+    got = A.fetch("flu-resistance")
+    assert len(got["rows"]) > 50
+    assert {r["target_id"] for r in got["rows"]} <= set(A.FLU_GENES)
+    assert all(r["wildtype"] for r in got["rows"])
+    assert any(p["code"] == "substitutions_in_two_genes" for p in got["problems"])
