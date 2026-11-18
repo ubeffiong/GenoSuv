@@ -76,6 +76,22 @@ reader turns by dragging, residues coloured by the share of genomes carrying a s
 depth, with the view (turn, tilt, what to draw) carried in the address. No structure library and no network -
 only the coordinates the builder put in the file.
 
+## The screen's readings against the evidence map
+The AMR pack's `amr_evidence` panel is the one place the page takes a denominator from outside the AMR step.
+It crosses the screen's own per-marker readability (from the codon found in the target gene) with the
+per-position evidence map's view of how much of the reference each genome could be read at all
+(`31_posmap/posmap_summary.tsv`), weighting segments by their own lengths rather than averaging their shares.
+The cell it exists for is "read over less than half the reference, readable at every marker", which the note
+and the reading name in words. Counts below k are withheld along with the row total, so a withheld cell cannot
+be recovered by subtraction. Without the posmap step the panel asks for it rather than falling back to the
+screen's own numbers.
+
+**A panel the builder computes but the layout never places is invisible**, and nothing else notices: the
+builder's tests check the payload, not the page. `tests/test_panels_are_placed.py` holds every pack's Python
+panel ids against the ids in its `pack_<kind>.js` tab list, in both directions, and checks no panel is placed
+in two tabs. A pack whose panel names depend on the user's data (the assay pack) builds its layout from the
+payload and is skipped with that reason.
+
 ## Bacterial resistance elements in incidental sequence
 `genosuv amrfinder-summary` (Nextflow processes `AMRFINDER` and `AMRFINDER_MERGE`, step `amrfinder`, gated on
 `run_amrfinder` and needing the de novo assembly, outputs `32_amrfinder/`) pools AMRFinderPlus reports from a

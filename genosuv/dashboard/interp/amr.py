@@ -76,6 +76,7 @@ QUESTIONS = {
     "amr_minor": "What sits below the consensus at the marker sites, and how much of the run had the depth to look?",
     "amr_selection": "At the drug-target residues, does the gene show the marks of selection in these genomes?",
     "amr_bacterial_genes": "Which bacterial resistance elements turn up in the assembled contigs, and out of how many samples that were actually searched?",
+    "amr_evidence": "Does the screen report readable residues in genomes the evidence map says were barely read at all?",
     "amr_spread": "Are a marker's carriers explained by one change spreading, or by the change arising repeatedly?",
     "amr_spacetime": "When and where was each marker seen, over the genomes readable in each place and quarter?",
     "amr_catalogue": "Where can a sourced marker table for this pathogen come from?",
@@ -128,6 +129,28 @@ def r_selection(p, ctx):
     if uncovered:
         out.append(f"{len(uncovered)} marker position(s) were not covered by the fit, which is not the same as not under selection: "
                    + ", ".join(uncovered[:6]) + ("..." if len(uncovered) > 6 else "") + ".")
+    return out
+
+
+def r_evidence(p, ctx):
+    """Where the two accounts disagree, said as a count rather than left for the reader to spot."""
+    rows = (p.get("table") or {}).get("rows", [])
+    cols = {c: i for i, c in enumerate((p.get("table") or {}).get("columns", []))}
+    if not rows:
+        return []
+    out = [f"{G.n_fmt(p.get('genomes', 0))} genome(s) are in both the evidence map and the screen, over "
+           f"{G.n_fmt(p.get('markers', 0))} marker(s), in {len(rows)} coverage band(s)."]
+    low = next((r for r in rows if str(r[0]).startswith("Under 50%")), None)
+    if low is not None and "All readable" in cols:
+        v = low[cols["All readable"]]
+        if isinstance(v, int) and v:
+            out.append(f"{G.n_fmt(v)} genome(s) were read over less than half the reference and still came back readable at "
+                       "every marker; look at the target's alignment in those before reading their calls.")
+        elif isinstance(v, str) and v.startswith("<"):
+            out.append("Fewer than k genomes were read over less than half the reference and still came back readable at "
+                       "every marker; the count is withheld, but it is not zero.")
+        else:
+            out.append("No genome was read over less than half the reference while coming back readable at every marker.")
     return out
 
 
@@ -242,6 +265,19 @@ ENTRIES = {
         "reading": _region_reading,
         "informs": "Can inform which residues to add to a sourced marker table, and which regions need better coverage.",
         "cautions": [NOT_RESISTANCE, UNCALLABLE, "Differences from one reference depend on that reference; a different reference moves which residues look unusual."],
+    },
+    "amr_evidence": {
+        "what": "Genomes grouped by how much of the reference the per-position evidence map could read, crossed with how many marker residues the screen could read in them.",
+        "why": "The screen judges readability from the codon it finds in the target gene; the evidence map judges it per nucleotide against the whole-genome reference. Neither can check itself. Crossing them catches the case the screen cannot see: a gene aligned confidently in a genome that has very little sequence to align.",
+        "how": ["The evidence map's per-sample summary gives, per genome, how many reference positions were called; segments are weighted by their own lengths rather than averaged, so one long unread segment is not offset by one short complete one.",
+                "The screen's per-sample rows give, per genome, how many marker residues came back readable.",
+                "Both are per-sample and stay in the run folder; what reaches the page is the crossed count, pooled so that no cell and no row total falls between 1 and the small-cell limit."],
+        "significance": ["Read the top-left cell first: genomes read over less than half the reference, yet readable at every marker. Anything there is a reason to look at the target's alignment before reading its calls."],
+        "informs": "It can inform whether the screen's denominators can be taken at face value for this run.",
+        "cautions": ["Agreement between the two does not make either correct; it means they do not contradict each other.",
+                     "A genome missing from the evidence map is not counted here, so this panel speaks only to the genomes both steps saw.",
+                     "Coverage of the whole reference is not coverage of the target gene: a genome can be well read overall and unread exactly where the target sits."],
+        "reading": r_evidence,
     },
     "amr_bacterial_genes": {
         "what": "Resistance elements AMRFinderPlus reported in the de novo contigs, as a share of the samples it was run on.",

@@ -20,6 +20,8 @@ from collections import Counter, defaultdict
 from . import common as C
 from .common import insufficient, not_assessed, ok, table_of
 
+CALLED_STATES = ("reference", "variant", "marker_alt", "other_variant", "deletion")
+
 TITLE = "Antiviral target-site variation"
 MIN_GENOMES = 10
 NEED_MARKERS = "needs a marker table with a source on every row (setting: resistance_markers), and the amr step run on this results folder"
@@ -790,6 +792,93 @@ def p_bacterial(S):
                    "gene, and no treatment statement follows from this panel.")
 
 
+def p_evidence(S):
+    """Does the screen read markers in genomes the evidence map says were barely read at all?
+
+    The screen decides for itself whether a residue could be read, from the codon it finds in the consensus.
+    The evidence map decides, independently and per nucleotide, how much of the reference each genome could
+    speak to at all. The two should agree in direction: a genome that is mostly unread should not be coming
+    back readable at every marker. Crossing them is the check that neither can do alone, and it is the only
+    place the AMR page takes a denominator from outside its own step.
+    """
+    pid, title = "amr_evidence", "The screen's readings against the evidence map"
+    cap = ("Genomes grouped by how much of the reference the per-position evidence map could read, crossed with how "
+           "many marker residues the screen could read in them.")
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    summary = S.R.tsv("31_posmap/posmap_summary.tsv")
+    if not summary:
+        return not_assessed(pid, title, "needs the per-position evidence map (step posmap, 31_posmap), which is what gives "
+                            "this panel its independent denominator", "step: per-position evidence map (31_posmap)", cap)
+    # A genome may appear once per segment; the share that matters is the one over the whole genome, so the
+    # segments are weighted by their own lengths rather than averaged.
+    called, length = Counter(), Counter()
+    for row in summary:
+        sample = str(row.get("sample", "") or "")
+        n, L = C.num(row.get("called")), C.num(row.get("length"))
+        if not sample or n is None or not L:
+            continue
+        called[sample] += n
+        length[sample] += L
+    if not length:
+        return insufficient(pid, title, 0, 1, "the evidence map holds no genome with a length to divide by", cap)
+
+    markers = sorted({str(r.get("marker_id")) for r in S.sites if r.get("marker_id")})
+    readable: dict = defaultdict(int)
+    seen: dict = defaultdict(int)
+    for r in S.sites:
+        sample = str(r.get("sample", "") or "")
+        if not sample:
+            continue
+        seen[sample] += 1
+        if r.get("state") in CALLED_STATES:
+            readable[sample] += 1
+
+    both = [s for s in length if s in seen]
+    if len(both) < S.k:
+        return insufficient(pid, title, len(both), S.k,
+                            "fewer than k genomes appear in both the evidence map and the screen, so the two cannot be "
+                            "crossed without showing a small cell", cap)
+
+    bands = [("Under 50% read", 0.0, 0.5), ("50-80% read", 0.5, 0.8), ("80-95% read", 0.8, 0.95), ("95% or more read", 0.95, 1.01)]
+    how = [("None readable", lambda n, t: n == 0), ("Some readable", lambda n, t: 0 < n < t), ("All readable", lambda n, t: n == t and t > 0)]
+    grid: dict = defaultdict(lambda: Counter())
+    for sample in both:
+        share = called[sample] / length[sample] if length[sample] else 0.0
+        band = next(b for b, lo, hi in bands if lo <= share < hi)
+        n, total = readable.get(sample, 0), seen.get(sample, 0)
+        label = next((lab for lab, rule in how if rule(n, total)), "None readable")
+        grid[band][label] += 1
+
+    rows, withheld = [], 0
+    for band, _, _ in bands:
+        counts = grid.get(band)
+        if not counts:
+            continue
+        total = sum(counts.values())
+        kept, pooled, hidden = C.pool_small(dict(counts), S.k)
+        withheld += len(hidden)
+        rows.append([band, total if total >= S.k else f"<{S.k}"]
+                    + [(kept.get(lab) if lab in kept else (f"<{S.k}" if counts.get(lab) else 0)) for lab, _ in how])
+    if not rows:
+        return insufficient(pid, title, len(both), S.k, "no coverage band holds enough genomes to show", cap)
+
+    # The finding this panel exists to surface: a genome the map could barely read, yet every marker readable.
+    suspect = grid.get("Under 50% read", Counter()).get("All readable", 0)
+    note = (f"{len(both)} genome(s) appear in both the evidence map and the screen; {len(markers)} marker(s) were screened. "
+            "The two were computed independently - the map per nucleotide against the reference, the screen per codon in "
+            "the target gene - so this is a check, not a restatement. ")
+    note += ("A genome that is mostly unread but readable at every marker would sit in the top-left cell: there "
+             + (f"are {suspect if suspect >= S.k else 'fewer than k'} such genome(s), which is worth a look at the target's alignment."
+                if suspect else "are none.") + " ")
+    note += (f"Counts below k={S.k} are withheld, with the band's own total pooled on the same rule, so a withheld cell "
+             "cannot be recovered by subtraction.")
+    return ok(pid, title, cap, type="table",
+              table=table_of(["Genome read by the evidence map", "Genomes"] + [lab for lab, _ in how], rows),
+              note=note, genomes=len(both), markers=len(markers))
+
+
 def p_bacterial_genes(S):
     """What AMRFinderPlus found in the assembled contigs, over the samples it was actually run on."""
     pid, title = "amr_bacterial_genes", "Bacterial resistance elements in the assembled contigs"
@@ -990,6 +1079,7 @@ def build(R, **opts) -> dict:
                            ("amr_spacetime", "When and where each marker was seen", p_spacetime),
                            ("amr_treatment", "Is the variation treatment-emergent?", p_treatment),
                            ("amr_bacterial", "Could co-detected bacteria be screened for resistance genes?", p_bacterial),
+                           ("amr_evidence", "The screen's readings against the evidence map", p_evidence),
                            ("amr_bacterial_genes", "Bacterial resistance elements in the assembled contigs", p_bacterial_genes),
                            ("amr_selection", "Selection at the drug-target residues", p_selection),
                            ("amr_catalogue", "Where a marker table can come from", p_catalogue),
@@ -1002,7 +1092,7 @@ def build(R, **opts) -> dict:
          "informs": "Shows how much of each target the data can speak to, and which supplied table produced the screen.",
          "limit": "A residue that could not be read is excluded from every share on this page; it is never counted as the reference residue.",
          "kpis": [C.kpi("Targets", len(S.targets)), C.kpi("Markers", len(S.markers)), C.kpi("Readable readings", readable)],
-         "panels": ["amr_track", "amr_funnel", "amr_markers", "amr_targets"]},
+         "panels": ["amr_track", "amr_funnel", "amr_markers", "amr_targets", "amr_evidence"]},
         {"id": "variation", "title": "2 · Variation seen",
          "question": "Where do these genomes differ from the reference inside the drug-target regions, including sites not in the marker table?",
          "informs": "Points to residues worth a laboratory question; it does not answer one.",
