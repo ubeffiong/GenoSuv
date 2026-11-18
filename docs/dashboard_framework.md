@@ -76,6 +76,30 @@ reader turns by dragging, residues coloured by the share of genomes carrying a s
 depth, with the view (turn, tilt, what to draw) carried in the address. No structure library and no network -
 only the coordinates the builder put in the file.
 
+## The questions the plan named, and the panels that answer them
+`tests/test_plan_register.py` holds the plan's panel register: for each pack, the panels the dashboard plan
+named, asserted to exist, to sit on a tab, and to carry a research question ending in a question mark. It does
+not assert a panel is `ok` — whether a panel has data depends on the run, and a panel that honestly reports
+what it needs is still delivered. Adding a panel needs no entry here; removing one the plan named does.
+
+Panels added to close that register: **alignment** — `al_discordant` (abundant by PCR, poorly recovered, with
+the reason taken from the evidence map), `al_segments` (each segment against the Ct of its own assay, plus how
+often one segment arrived alone), `al_batch` (recovery by run and quarter, with a permutation test of whether
+near-identical genomes share a run), `al_mixed` (positions called as a change while reads still read the
+reference), `al_reference` (identity to the reference by lineage), `al_oligo` (what share of genomes read each
+primer and probe window at all) and `al_carriers` (are a marker's carriers closer to each other than to
+readable non-carriers); **phylodynamics** — `pg_onset_sensitivity` (the same date summaries from onset and from
+collection dates, with the delay between them); **evolution** — `isnv_load` (within-host diversity by Ct, inside
+bins of similar depth); **outcomes** — `o_tipping` (how many unrecorded outcomes would have to be deaths to level
+a group difference); **overview** — `gate_sensitivity` (the usable-genome count recomputed at several QC gates).
+
+## Announcing what changed
+The page carries one polite live region (`#live`), and `GS.announce(text)` writes to it. The controls the
+framework owns call it, so a pack gets this without doing anything: pinning or clearing a carried selection,
+paging a table, filtering it, sorting it, and switching tab. Announcements describe the result rather than the
+control ("Rows 61–120 of 148", "Showing Bauchi; linked panels updated"), because a screen-reader user needs to
+know what the page now shows, not which button moved.
+
 ## The screen's readings against the evidence map
 The AMR pack's `amr_evidence` panel is the one place the page takes a denominator from outside the AMR step.
 It crosses the screen's own per-marker readability (from the codon found in the target gene) with the

@@ -9,6 +9,13 @@ const $=(s,r)=>(r||document).querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function H(tag,attrs,parent,text){const e=document.createElement(tag);if(attrs)for(const k in attrs){if(k==='class')e.className=attrs[k];else if(k==='html')e.innerHTML=attrs[k];else e.setAttribute(k,attrs[k]);}if(text!==undefined)e.textContent=text;if(parent)parent.appendChild(e);return e;}
 function S(tag,attrs,parent,text){const e=document.createElementNS(NS,tag);if(attrs)for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!==undefined)e.textContent=text;if(parent)parent.appendChild(e);return e;}
+/* A chart control that redraws without saying so leaves a screen-reader user with a page that silently
+   changed. One polite live region carries those announcements; the controls the framework owns call it, so a
+   pack gets this without doing anything. Announcements are short and describe the result, not the control. */
+GS.announce=msg=>{if(!msg||typeof document==='undefined'||!document.getElementById)return;
+  const el=document.getElementById('live');if(!el)return;
+  /* The same text twice is not re-announced by most readers, so a marker is appended and removed. */
+  el.textContent='';setTimeout(()=>{el.textContent=String(msg);},30);};
 GS.pack=def=>{GS.packs[def.id]=def;};
 /* A panel's own choices, carried in the address. `GS.option('amr.marker','SYN-1')` records one; reading it
    back with one argument restores it after a reload. Values are small strings, never data. */
@@ -21,7 +28,9 @@ GS.on=(ev,fn)=>{(GS.listeners[ev]=GS.listeners[ev]||[]).push(fn);};
 /* Choices on the bus that belong in the address: pinning a marker or drilling into a group changes what
    the whole page shows, so a link should bring that view back. Transient chatter stays out of it. */
 GS.carry={amr_marker:1,drill:1};
-GS.emit=(ev,v)=>{GS.state[ev]=v;if(GS.carry[ev]&&GS.option)GS.option(ev,v==null?null:v);(GS.listeners[ev]||[]).forEach(f=>f(v));};
+GS.emit=(ev,v)=>{GS.state[ev]=v;if(GS.carry[ev]&&GS.option)GS.option(ev,v==null?null:v);
+  if(GS.carry[ev]&&GS.announce)GS.announce(v==null?('Selection cleared; every '+ev.replace(/_/g,' ')+' shown again'):('Showing '+v+'; linked panels updated'));
+  (GS.listeners[ev]||[]).forEach(f=>f(v));};
 
 /* ---------- formatting and scales ---------- */
 const fmt={
@@ -80,11 +89,11 @@ function table(el,t,opts){opts=opts||{};if(!t||!t.rows||!t.rows.length){H('div',
   if(big){const bar=H('div',{class:'tablebar'},host);const lab=H('label',{class:'chk'},bar);H('span',null,lab,'Filter');
     const inp=H('input',{type:'search',placeholder:'type to narrow the rows','aria-label':'Filter the table'},lab);
     count=H('span',{class:'mut'},bar,'');
-    inp.oninput=()=>{query=inp.value.toLowerCase();draw();};}
+    inp.oninput=()=>{query=inp.value.toLowerCase();draw();if(GS.announce&&count)GS.announce(count.textContent);};}
   const wrap=H('div',{class:'scroll'},host);const tb=H('table',{class:'t'},wrap);const hr=H('tr',null,H('thead',null,tb));
   const heads=t.columns.map((c,i)=>{const th=H('th',{scope:'col'},hr,c);
     if(big){th.classList.add('sortable');th.tabIndex=0;th.setAttribute('role','columnheader');th.setAttribute('aria-sort','none');
-      const go=()=>{if(sortCol===i)sortDir=-sortDir;else{sortCol=i;sortDir=1;}draw();};
+      const go=()=>{if(sortCol===i)sortDir=-sortDir;else{sortCol=i;sortDir=1;}draw();if(GS.announce)GS.announce('Sorted by '+c+', '+(sortDir>0?'ascending':'descending'));};
       th.onclick=go;th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}};}
     return th;});
   const body=H('tbody',null,tb);
@@ -95,8 +104,8 @@ function table(el,t,opts){opts=opts||{};if(!t||!t.rows||!t.rows.length){H('div',
     prevBtn=H('button',{type:'button','aria-label':'Previous page of rows'},pager,'\u2039 Previous');
     pageInfo=H('span',{class:'mut','aria-live':'polite'},pager,'');
     nextBtn=H('button',{type:'button','aria-label':'Next page of rows'},pager,'Next \u203a');
-    prevBtn.onclick=()=>{if(page>0){page--;draw(true);}};
-    nextBtn.onclick=()=>{if(page<pages-1){page++;draw(true);}};}
+    prevBtn.onclick=()=>{if(page>0){page--;draw(true);if(GS.announce)GS.announce(pageInfo.textContent);}};
+    nextBtn.onclick=()=>{if(page<pages-1){page++;draw(true);if(GS.announce)GS.announce(pageInfo.textContent);}};}
   let printing=false;
   if(big&&typeof addEventListener==='function'){
     addEventListener('beforeprint',()=>{printing=true;draw(true);});
@@ -694,7 +703,7 @@ function boot(){const el=$('#gs-data');GS.data=JSON.parse(el.textContent);const 
     if(!text){alert('This page has no pooled table to export.');return;}
     saveBlob(new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'}),'genosuv_'+curPack+'.csv');}
   GS.packCsv=packCsv;
-  function showTab(id){curTab=id;[...$('#nav').children].forEach(b=>{const on=b.id==='tb-'+id;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;});[...$('#main').children].forEach(s=>s.classList.toggle('on',s.id==='tab-'+id));hashSet();}
+  function showTab(id){curTab=id;if(GS.announce){const b=document.getElementById('tb-'+id);if(b)GS.announce(b.textContent.trim()+' tab shown');}[...$('#nav').children].forEach(b=>{const on=b.id==='tb-'+id;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;});[...$('#main').children].forEach(s=>s.classList.toggle('on',s.id==='tab-'+id));hashSet();}
   sel.onchange=()=>showPack(sel.value);
   function readHash(){const raw=(location.hash||'').replace('#','');const qi=raw.indexOf('?');
     const opts={};if(qi>=0)raw.slice(qi+1).split('&').forEach(pair=>{const [k,v]=pair.split('=');if(k)opts[decodeURIComponent(k)]=decodeURIComponent(v||'');});

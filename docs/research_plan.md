@@ -1176,3 +1176,30 @@ no network, no per-sample data.
 once per residue, adding sample counts across elements and dividing by the sum, taking a median of codon
 numbers, announcing that four intervals exclude zero. Each now has its own reading built from the numbers that
 mean something, including the denominator the panel actually used.
+
+## Addendum 50 - closing the plan's register (2026-11-18)
+An audit of the dashboard against the plan found the packs present and most analytics built, with a tail of
+named panels that were not. They are now built, and the register itself is a test (`tests/test_plan_register.py`)
+so the document and the repository cannot drift apart again: each named panel must exist, sit on a tab, and
+carry a research question.
+
+**Coverage and PCR (Appendix B).** Q12 asks where the laboratory found plenty of virus and sequencing still
+failed; the reason now comes from the evidence map rather than a guess. Q14 compares each segment with the Ct
+of the assay that targets it, which is the only like-for-like way to read the two. Q17 and Q23 ask whether
+recovery is a run effect or a time effect, and whether near-identical genomes share a run more often than
+chance - a contamination check answered as one permutation test, with runs numbered rather than named. Q22
+counts positions where the consensus called a change while reads still read the reference. Q24 reports identity
+to the reference by lineage, which is how a reference choice quietly shapes every distance on the page. Q13
+adds what the coverage evidence says about the primer and probe windows, leaving the mismatch analysis to the
+assay pack. Q19 asks whether a marker's carriers sit closer to each other than to readable non-carriers.
+
+**Elsewhere.** Q29 recomputes the usable-genome count at several QC gates and reports the spread, saying which
+rule was actually applied. Q32 replaces "the unknown outcomes could change everything" with the number of
+unrecorded cases it would take to level each group difference. Q35 compares within-host diversity across Ct
+bands only inside bins of similar depth, since burden follows depth whatever the biology. Appendix G's P7 adds
+the onset-versus-collection comparison that says what using the fuller column costs.
+
+**Accessibility (M6 item 6).** One polite live region, written by the controls the framework owns, so paging,
+filtering, sorting, pinning and tab switches announce what the page now shows.
+
+Status is unchanged: tested on simulated truth, not validated on real data.
