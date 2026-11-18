@@ -68,6 +68,7 @@ class _S:
         self.ready = R.genome_ready()
         self._seqs = None
         self._tracks = None
+        self._refs = None
 
     def _load(self):
         """Read the alignments once: the sequences the comparisons need, and the evidence track per genome.
@@ -80,7 +81,7 @@ class _S:
             return
         self._seqs, self._tracks = {}, {}
         from ..seqio import read_fasta
-        refs = {}
+        refs = self._refs = {}
         for path in self.R.glob("07_phylo/*.aln.fasta"):
             seg = path.name.split(".")[0]
             seqs = read_fasta(str(path))
@@ -96,6 +97,11 @@ class _S:
                 per[name.split("|")[0]] = seq
             self._seqs[seg] = per
             self._tracks[seg] = posmap.classify(refs[seg], per)
+
+    def reference_for(self, seg):
+        """The reference sequence this segment's tracks were classified against, or '' when there is none."""
+        self._load()
+        return (self._refs or {}).get(seg, "")
 
     @property
     def tracks(self) -> dict:
@@ -741,6 +747,59 @@ def p_carrier_distance(S):
                    "drug-target page; this panel is the distance view of the same question.")
 
 
+def p_callrisk(S):
+    """A6: what the reference sequence itself says about where coverage will fail."""
+    pid, title = "al_callrisk", "Which stretches are likely to be hard to read, and why"
+    cap = ("A model of callability against the reference sequence itself: GC content, the longest homopolymer "
+           "and distance from the ends. The prediction is a hint about where to expect trouble, never a measurement.")
+    from .. import callrisk
+    segs = S.segment_rows()
+    if not segs:
+        return not_assessed(pid, title, "needs an alignment per segment from the tree step", "step: alignment and tree", cap)
+    results, tab = [], []
+    refused = []
+    for seg, tracks, seqs in segs:
+        reference = S.reference_for(seg)
+        if not reference:
+            refused.append(f"{seg}: no reference sequence to read features from")
+            continue
+        bins = [dict(b) for b in posmap.site_matrix(tracks, bin_size=50)]
+        got = callrisk.run({"reference": reference, "bins": bins})
+        if got["status"] != "ok":
+            refused.append(f"{seg}: {got['need']}")
+            continue
+        results.append({"segment": seg, **got})
+        for name, field in (("GC content", "gc"), ("Longest homopolymer", "homopolymer"), ("Within 500 bases of an end", "near_edge")):
+            coef = got["coefficients"][field]
+            tab.append([seg, name, coef["coef"], coef["odds_ratio"],
+                        ("rises" if coef["coef"] > 0 else "falls"), got["bins"], got["risky"],
+                        got["calibration"]["mean_absolute_error"]])
+    if not results:
+        return insufficient(pid, title, 0, 1, "; ".join(refused) or "no segment could be modelled", cap)
+    worst = []
+    for r in results:
+        risky = sorted((row for row in r["rows"] if row["risk"] != "low"), key=lambda row: row["predicted"])[:5]
+        for row in risky:
+            worst.append([r["segment"], f"{row['start']}-{row['end']}", round(100 * row["observed"], 1),
+                          round(100 * row["predicted"], 1), row["risk"], row["gc"], row["homopolymer"],
+                          "yes" if row["near_edge"] else "no"])
+    note = ("Fitted on this run's own evidence map, so it describes this protocol rather than sequencing in general. "
+            "The observed share is what happened and is on every row beside the prediction; the prediction is a reason "
+            "to check a site before trusting a count there, never a reason to discount what was actually read. ")
+    for r in results:
+        cal = r["calibration"]
+        note += (f"Segment {r['segment']}: {r['bins']} bin(s), {r['risky']} predicted harder than most, "
+                 f"average error {100 * cal['mean_absolute_error']:.1f} percentage points. ")
+    if refused:
+        note += "Not modelled: " + "; ".join(refused) + ". "
+    note += "Exploratory."
+    return ok(pid, title, cap, type="table",
+              table=table_of(["Segment", "Feature", "Coefficient", "Odds ratio", "Callability", "Bins", "Predicted hard", "Mean error"], tab),
+              worst=table_of(["Segment", "Stretch", "Observed % read", "Predicted % read", "Risk", "GC", "Longest homopolymer", "Near an end"], worst),
+              segments=[{"segment": r["segment"], "rows": r["rows"], "calibration": r["calibration"]} for r in results],
+              note=note)
+
+
 def p_limits(S):
     pid, title = "al_limits", "What these comparisons cannot say"
     rows = [
@@ -787,6 +846,7 @@ def build(R, **opts) -> dict:
                            ("al_reference", "Does the choice of reference flatter some lineages?", p_reference_bias),
                            ("al_oligo", "Could the genomes even read the PCR target sites?", p_oligo_windows),
                            ("al_carriers", "Are carriers of a marker related to each other?", p_carrier_distance),
+                           ("al_callrisk", "Which stretches are likely to be hard to read, and why", p_callrisk),
                            ("al_limits", "What these comparisons cannot say", p_limits)):
         panels[pid] = _guard(fn, pid, title)(S)
     genomes = sum(len(t) for t in S.tracks.values())
@@ -796,7 +856,7 @@ def build(R, **opts) -> dict:
          "informs": "Shows whether a conserved-looking stretch is really conserved or simply unread, and where sequencing needs work.",
          "limit": "Masked and missing positions are excluded everywhere on this page; they are never counted as agreement with the reference.",
          "kpis": [C.kpi("Genomes with a track", genomes), C.kpi("Usable genomes", S.ready["ready"], f"at least {USABLE:.0%} called")],
-         "panels": ["al_coverage", "al_usable", "al_diversity", "al_batch", "al_mixed"]},
+         "panels": ["al_coverage", "al_usable", "al_diversity", "al_callrisk", "al_batch", "al_mixed"]},
         {"id": "pcr", "title": "2 · PCR against sequencing",
          "question": "Does the laboratory's PCR result predict what sequencing recovered, and where do the two disagree?",
          "informs": "Separates a sample problem from a sequencing problem, and points at identity checks when the two disagree.",

@@ -1,7 +1,7 @@
 /* Pack 'alignment': coverage truth, PCR against sequencing, and relatedness. Layout plus three renderers;
    every number comes from the builder, which computes over positions the genomes actually called. */
 GS.pack({id:'alignment',title:'Coverage truth and relatedness',tabs:[
- {id:'coverage',panels:[{id:'al_coverage',wide:12},{id:'al_usable',wide:6},{id:'al_diversity',wide:6},{id:'al_batch',wide:7},{id:'al_mixed',wide:5}]},
+ {id:'coverage',panels:[{id:'al_coverage',wide:12},{id:'al_usable',wide:6},{id:'al_diversity',wide:6},{id:'al_callrisk',wide:12},{id:'al_batch',wide:7},{id:'al_mixed',wide:5}]},
  {id:'pcr',panels:[{id:'al_ct_recovery',wide:7},{id:'al_result_usable',wide:5},{id:'al_discordant',wide:5},{id:'al_segments',wide:7},{id:'al_oligo',wide:12}]},
  {id:'relatedness',panels:[{id:'al_neighbours',wide:6},{id:'al_clusters',wide:6},{id:'al_within_between',wide:7},{id:'al_reference',wide:7},{id:'al_carriers',wide:12},{id:'al_limits',wide:5}]}
 ]});

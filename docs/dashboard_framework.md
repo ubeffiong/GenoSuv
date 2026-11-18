@@ -76,6 +76,26 @@ reader turns by dragging, residues coloured by the share of genomes carrying a s
 depth, with the view (turn, tilt, what to draw) carried in the address. No structure library and no network -
 only the coordinates the builder put in the file.
 
+## Models, and the gates that stop them
+The modelling programme's Phase 1 ships four estimators, each a pure-Python module with a `run(inputs, params)`
+entry point, a gate that returns `insufficient` with a sentence saying what to add, and simulate-and-recover
+tests against planted truth with a calibration check. Every output carries `exploratory: True`.
+
+- **`sparse.zero_carrier_bound`** - the exact (Clopper-Pearson) upper limit a count of zero is consistent
+  with, plus how many readable genomes it would take to rule out 1% or 5%. It appears beside every zero on the
+  AMR marker table, because "0 of 48" and "0 of 500" are different statements and neither is absence.
+- **`sparse.shrink`** - a beta-binomial fitted across groups, giving each group's share pulled toward the
+  common rate by as much as its own count allows, with a likelihood-ratio test of whether the spread is more
+  than sampling noise. Surfaced as `amr_pooled`. The observed x/n stays beside every pooled value, and a
+  group whose count is withheld has its pooled value withheld too.
+- **`recovery`** - the chance of a usable genome against Ct, with the sequencing run held as a separate
+  penalised effect, reporting the Ct at which that chance passes a half and four in five. Surfaced as
+  `recovery_curve` in the cohort pack. A cut-off outside the Ct range the run holds is labelled an
+  extrapolation; where recovery does not fall with Ct, no cut-off is reported at all.
+- **`callrisk`** - callability against the reference sequence itself (GC, longest homopolymer, distance from
+  the ends), fitted on the run's own evidence map. Surfaced as `al_callrisk`. Its output is a prediction and
+  is labelled as one: a reason to check a site, never a reason to discount what was read there.
+
 ## The questions the plan named, and the panels that answer them
 `tests/test_plan_register.py` holds the plan's panel register: for each pack, the panels the dashboard plan
 named, asserted to exist, to sit on a tab, and to carry a research question ending in a question mark. It does

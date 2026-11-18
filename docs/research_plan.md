@@ -1227,3 +1227,30 @@ Licences decide what may be shipped rather than merely fetched. HCV-GLUE states 
 GPL-3.0 whose terms this project has not adopted, so it is fetched to a
 folder the user names and refused a place in the shipped catalogue, with the reason given. Nothing is marked
 reviewed without a person's sign-off, as before.
+
+## Addendum 52 - the modelling programme, Phase 1 (2026-11-18)
+Four models, each built to the programme's contract: a module of pure functions with a `run(inputs, params)`
+entry point, a gate that refuses rather than fits noise, uncertainty on every estimate, and a
+simulate-and-recover test with a calibration check.
+
+**What a zero rules out.** Most markers in most runs are seen in nobody, and a share of 0% is not what that
+means. The exact upper limit now travels with every zero, together with how many readable genomes would be
+needed before 1% or 5% could be ruled out. Writing the interval exposed a trap worth recording: the two
+Clopper-Pearson limits move in opposite directions, and reading the direction off the sign alone returns a
+lower bound of 1.0 for 5 of 100.
+
+**How much of a group difference is real.** A beta-binomial across places, periods or lineages, with the
+spread tested against a single common rate and each group pulled toward it by as much as its own count
+allows. Where the spread is no more than sampling noise, the panel says so first.
+
+**Where sequencing stops being worth the reagents.** Recovery against Ct with the run held separately, giving
+the Ct for an even chance and for four in five. The delta-method interval needed the covariance between the
+coefficients: with only their standard errors, the interval on a cut-off of 28 ran from 21 to 36. Both shipped
+fixtures refuse the fit honestly, so a panel test plants a known curve to cover the fitted path.
+
+**Where coverage will fail.** Callability against the reference's own sequence features, fitted on the run's
+evidence map. The site matrix reports genomes per position and a share, not a raw total over a bin; dividing
+the raw total by the per-position count inflates the share by the bin width, which is how the first version
+reported a share of 12.3.
+
+Status unchanged: tested on simulated truth, not validated on real data.

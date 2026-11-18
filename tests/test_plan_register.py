@@ -39,7 +39,7 @@ REGISTER = {
     "alignment": ["al_coverage", "al_usable", "al_ct_recovery", "al_result_usable", "al_neighbours",
                   "al_clusters", "al_within_between", "al_diversity", "al_limits",
                   "al_discordant", "al_segments", "al_batch", "al_mixed", "al_reference",
-                  "al_oligo", "al_carriers"],
+                  "al_oligo", "al_carriers", "al_callrisk"],
     "lineage": ["cases_vs_seq", "cases_by_place", "gpc_baseline", "gpc_structure", "ct_scatter",
                 "novelty", "rarefaction", "pairdist", "tanglegram", "segment_concordance",
                 "metadata_completeness", "quality_tiers", "cross_tool"],
