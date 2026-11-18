@@ -15,10 +15,22 @@ QUESTIONS = {
     "genome_readiness": "How many samples are usable for genomic analysis, and where are the rest lost?",
     "pack_status": "How much of the planned analysis can this run actually support?",
     "next_steps": "Which single missing input or setting would unlock the most analysis?",
+    "gate_sensitivity": "How much of the usable-genome count is the data, and how much is where the quality gate was drawn?",
 }
 
 
 ENTRIES = {
+    "gate_sensitivity": {
+        "what": "The number of usable genomes recomputed at several completeness and depth gates, with this run's gate marked.",
+        "why": "The usable count is the denominator of nearly every other page, and it is a choice rather than a fact. Showing it at several gates is the cheapest honest way to say how much of a headline is the data and how much is where the line was drawn.",
+        "how": ["The same readiness rule is applied at each gate; nothing else changes.",
+                "The rule actually applied is stated, because a run whose sample table records no per-segment depth cannot have a depth gate applied to it.",
+                "The panel reports the spread between the gates, not a recommended gate."],
+        "significance": ["A count that barely moves rests on the data. A count that collapses between two neighbouring gates should always be quoted with its gate attached."],
+        "informs": "It can inform which gate to quote alongside a headline, and whether a looser gate would change a conclusion.",
+        "cautions": ["Relaxing the gate admits genomes with more unread positions; it does not add information, and it weakens every comparison downstream.",
+                     "A gate that cannot be applied, because the column it needs is missing, leaves that part of the sweep flat for a reason that has nothing to do with the samples."],
+    },
     "genome_readiness": {
         "what": "How many samples survive each step from the sample table to a genome usable for analysis.",
         "why": "Most empty panels in a surveillance dashboard come from one place: too few usable genomes. This shows where they are lost.",
