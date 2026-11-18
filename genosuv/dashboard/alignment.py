@@ -371,6 +371,261 @@ def p_diversity(S):
                    "not evidence of selection.")
 
 
+def _run_labels(S) -> dict:
+    """sample -> 'Run 1..n'. A sequencing run name can identify a laboratory's work and a date; the number
+    carries everything these panels need, which is only that two samples were on the same run."""
+    order, labels = [], {}
+    for r in S.rows:
+        run = str(r.get("sequencing_run", "") or r.get("sequencing_platform", "") or "").strip()
+        if run and run not in order:
+            order.append(run)
+    numbers = {name: f"Run {i}" for i, name in enumerate(sorted(order), start=1)}
+    for r in S.rows:
+        run = str(r.get("sequencing_run", "") or r.get("sequencing_platform", "") or "").strip()
+        if run:
+            labels[r["sample_id"]] = numbers[run]
+    return labels
+
+
+def p_discordant(S):
+    """Q12: the laboratory said there was plenty of virus, and sequencing still did not read it."""
+    pid, title = "al_discordant", "Plenty of virus by PCR, little genome recovered"
+    cap = ("Samples whose Ct says the target was abundant but whose genome was poorly recovered, counted by what the "
+           "evidence map says went wrong. A laboratory question, not a contradiction.")
+    gate_ct, gate_rec = 30.0, USABLE
+    reasons = Counter()
+    eligible = 0
+    for r in S.rows:
+        ct = C.num(r.get("ct_l"))
+        if ct is None:
+            ct = C.num(r.get("ct_gpc"))
+        if ct is None or ct >= gate_ct:
+            continue
+        eligible += 1
+        rec = S.recovered(r["sample_id"])
+        if rec is not None and rec >= gate_rec:
+            continue
+        sample = r["sample_id"]
+        # The evidence classes say which kind of loss it was; without a track, only that there is no genome.
+        track = next((t[sample] for t in S.tracks.values() if sample in t), None)
+        if track is None:
+            reasons["no genome was produced at all"] += 1
+            continue
+        row = posmap.summarise({sample: track})[0]
+        if row["absent"] > row["masked"] and (row["truncated_5prime"] or row["truncated_3prime"]):
+            reasons["the genome stops short at one or both ends"] += 1
+        elif row["masked"] >= row["length"] * 0.2:
+            reasons["long unread stretches inside the genome"] += 1
+        elif row["ambiguous"] >= row["length"] * 0.05:
+            reasons["too many ambiguous positions"] += 1
+        else:
+            reasons["partly read, with no single dominant reason"] += 1
+    if eligible < max(2 * S.k, 10):
+        return not_assessed(pid, title, f"needs a Ct value and a measured genome for the same samples, with at least {max(2 * S.k, 10)} "
+                            f"samples under Ct {gate_ct:.0f}", "sample metadata", cap)
+    total = sum(reasons.values())
+    if not total:
+        return ok(pid, title, cap, type="bars", rows=[], unit="samples",
+                  table=table_of(["Why the genome was poor", "Samples"], []),
+                  note=f"None of the {eligible} sample(s) under Ct {gate_ct:.0f} failed to reach a usable genome. Where the laboratory found plenty "
+                       "of target, sequencing read it.")
+    kept, pooled, hidden = C.pool_small(dict(reasons), S.k)
+    rows = [[lab, n] for lab, n in sorted(kept.items(), key=lambda kv: -kv[1])]
+    if pooled:
+        rows.append(["Other reasons, pooled", pooled])
+    return ok(pid, title, cap, type="bars", rows=[{"label": r[0], "mean": r[1], "se": None, "n": r[1]} for r in rows], unit="samples",
+              table=table_of(["Why the genome was poor", "Samples"], rows),
+              note=f"{total} of {eligible} sample(s) under Ct {gate_ct:.0f} did not reach {gate_rec:.0%} of the genome. The reason comes from the evidence map, "
+                   f"not from a guess: a genome that stops short is a different problem from one full of holes. Reasons carried by fewer than k={S.k} samples are "
+                   "pooled. A high Ct is not needed to explain a poor genome; this panel is about the cases where it cannot.")
+
+
+def p_segments(S):
+    """Q14: each segment against its own assay, and which segments were recovered alone."""
+    pid, title = "al_segments", "Do the two PCR targets and the two segments agree?"
+    cap = "For each segment, the share of samples that recovered it, by the Ct of the assay that targets it; and how often one segment came without the other."
+    assay_of = {"S": "ct_gpc", "L": "ct_l"}
+    segs = [s for s in S.R.segments if s in assay_of]
+    if len(segs) < 2:
+        return not_assessed(pid, title, "needs a pathogen with two segments, each with its own Ct column (ct_gpc for S, ct_l for L)",
+                            "sample metadata", cap)
+    rows, tab = [], []
+    for seg in segs:
+        pairs = []
+        for r in S.rows:
+            band = _ct_band(C.num(r.get(assay_of[seg])))
+            got = C.num(r.get(f"completeness_{seg}"))
+            if band and got is not None:
+                pairs.append((band, got))
+        for _, _, label in CT_BANDS:
+            got = [v for b, v in pairs if b == label]
+            if len(got) < S.k:
+                continue
+            hits = sum(1 for v in got if v >= USABLE)
+            lo, hi = _wilson(hits, len(got))
+            value = 100 * hits / len(got)
+            rows.append({"label": f"{seg}, Ct {label}", "value": value, "lo": min(100 * lo, value), "hi": max(100 * hi, value), "n": len(got)})
+            tab.append([seg, f"Ct {label}", len(got), hits, round(value, 1), f"{100 * lo:.1f} to {100 * hi:.1f}"])
+    # One segment without the other: the count that says the two assays and the two libraries disagree.
+    only = Counter()
+    for r in S.rows:
+        have = {seg: (C.num(r.get(f"completeness_{seg}")) or 0) >= USABLE for seg in segs}
+        if all(have.values()):
+            only["both segments"] += 1
+        elif any(have.values()):
+            only[", ".join(seg for seg in segs if have[seg]) + " only"] += 1
+        else:
+            only["neither segment"] += 1
+    if not rows:
+        return insufficient(pid, title, 0, S.k, f"no segment has a Ct band holding at least k={S.k} samples", cap)
+    pair_rows = [[lab, (n if n >= S.k or n == 0 else f"<{S.k}")] for lab, n in sorted(only.items(), key=lambda kv: -kv[1])]
+    return ok(pid, title, cap, type="dotwhisker", rows=rows, unit=f"% recovering that segment ({USABLE:.0%} called)",
+              table=table_of(["Segment", "Ct band", "Samples", "Recovered", "Share %", "95% interval"], tab),
+              pairs=table_of(["Segments recovered", "Samples"], pair_rows),
+              note="Each segment is read against the Ct of the assay that targets it, so the comparison is like for like. If one segment recovers far better at "
+                   "the same Ct, the difference is in the library or the capture, not in how much virus the laboratory found. Segment counts below k are withheld.")
+
+
+def p_batch(S):
+    """Q23 and Q17: is recovery a property of the run or of the time, and do near-identical genomes share a run?"""
+    pid, title = "al_batch", "Is recovery a run effect or a time effect?"
+    cap = ("Share of samples reaching a usable genome, by sequencing run and by quarter, with Wilson intervals. Runs are "
+           "numbered, never named.")
+    labels = _run_labels(S)
+    by_run, by_period = defaultdict(list), defaultdict(list)
+    for r in S.rows:
+        rec = S.recovered(r["sample_id"])
+        if rec is None:
+            continue
+        usable = rec >= USABLE
+        if r["sample_id"] in labels:
+            by_run[labels[r["sample_id"]]].append(usable)
+        month = C.month_of(r.get("collection_date") or r.get("sequencing_date"))
+        if month:
+            by_period[C.period_of(month, "quarter")].append(usable)
+    rows, tab = [], []
+    for group, store, kind in (("run", by_run, "Run"), ("period", by_period, "Quarter")):
+        for label in sorted(store):
+            vals = store[label]
+            if len(vals) < S.k:
+                continue
+            hits = sum(1 for v in vals if v)
+            lo, hi = _wilson(hits, len(vals))
+            value = 100 * hits / len(vals)
+            rows.append({"label": label, "value": value, "lo": min(100 * lo, value), "hi": max(100 * hi, value), "n": len(vals), "group": kind})
+            tab.append([kind, label, len(vals), hits, round(value, 1), f"{100 * lo:.1f} to {100 * hi:.1f}"])
+    if len(rows) < 2:
+        return insufficient(pid, title, len(rows), 2, f"fewer than two runs or quarters hold at least k={S.k} samples with a measured genome", cap)
+
+    # Q17: do near-identical genomes share a sequencing run more often than chance? A contamination question,
+    # answered as one number with a permutation p, never as a list of samples or plates.
+    assort = None
+    if labels:
+        for seg, tracks, seqs in S.segment_rows():
+            m = S.pair_matrix(seg)
+            names = m["names"]
+            idx = [i for i, n in enumerate(names) if n in labels]
+            close = [(i, j) for a, i in enumerate(idx) for j in idx[a + 1:] if m["ok"][i][j] and m["diffs"][i][j] <= 1]
+            if len(close) < S.k:
+                continue
+            same = sum(1 for i, j in close if labels[names[i]] == labels[names[j]])
+            rng = np.random.default_rng(7)
+            pool = [labels[names[i]] for i in idx]
+            null = []
+            for _ in range(500):
+                shuffled = list(rng.permutation(pool))
+                pos = {names[i]: shuffled[a] for a, i in enumerate(idx)}
+                null.append(sum(1 for i, j in close if pos[names[i]] == pos[names[j]]))
+            pval = (1 + sum(1 for v in null if v >= same)) / (len(null) + 1)
+            assort = {"segment": seg, "pairs": len(close), "same_run": same,
+                      "expected": round(float(np.mean(null)), 1), "p": round(float(pval), 4)}
+            break
+    note = (f"Runs are numbered in name order, so no laboratory or date appears. A run or quarter with fewer than k={S.k} samples is not shown. "
+            "A difference between runs is a laboratory question; a difference between quarters can be either the laboratory or the specimens.")
+    if assort:
+        note += (f" Of {assort['pairs']} near-identical pair(s) on segment {assort['segment']}, {assort['same_run']} were on the same run against "
+                 f"{assort['expected']} expected by chance (permutation p = {assort['p']}). More than expected is a reason to check for carry-over "
+                 "between wells; it is not evidence of contamination on its own.")
+    else:
+        note += " There were too few near-identical pairs to ask whether they share a run."
+    return ok(pid, title, cap, type="dotwhisker", rows=rows, unit=f"% reaching a usable genome ({USABLE:.0%} called)",
+              table=table_of(["Grouping", "Group", "Samples", "Usable genomes", "Share %", "95% interval"], tab),
+              assortativity=assort, note=note)
+
+
+def p_mixed(S):
+    """Q22: positions the consensus called as a change, where reads still support the reference."""
+    pid, title = "al_mixed", "Where the consensus call is not the whole story"
+    cap = ("Positions called as a difference from the reference where a minority of reads still support the reference, "
+           "from the within-host variant step. Counted per genome, never listed per position.")
+    calls = S.R.tsv("16_isnv/isnv_calls.tsv")
+    if not calls:
+        return not_assessed(pid, title, "needs the within-host variant step (16_isnv/isnv_calls.tsv), which is what records the reads behind a call",
+                            "step: within-host variants", cap)
+    per_sample = Counter()
+    seen = set()
+    for row in calls:
+        sample = str(row.get("sample", "") or "")
+        if not sample:
+            continue
+        seen.add(sample)
+        if str(row.get("status", "")).upper() != "PASS":
+            continue
+        if str(row.get("reason", "")) == "reference_supporting_minor_allele":
+            per_sample[sample] += 1
+    if len(seen) < S.k:
+        return insufficient(pid, title, len(seen), S.k, f"fewer than k={S.k} genomes have a within-host variant table", cap)
+    bands = [("None", 0, 1), ("1 to 4", 1, 5), ("5 to 19", 5, 20), ("20 or more", 20, 10 ** 9)]
+    counts = Counter()
+    for sample in seen:
+        n = per_sample.get(sample, 0)
+        counts[next(lab for lab, lo, hi in bands if lo <= n < hi)] += 1
+    kept, pooled, hidden = C.pool_small(dict(counts), S.k)
+    rows = [[lab, kept[lab]] for lab, _, _ in bands if lab in kept]
+    if pooled:
+        rows.append(["Other bands, pooled", pooled])
+    total = sum(per_sample.values())
+    return ok(pid, title, cap, type="bars", rows=[{"label": r[0], "mean": r[1], "se": None, "n": r[1]} for r in rows],
+              unit="genomes", table=table_of(["Positions with reference support", "Genomes"], rows),
+              note=f"{len(seen)} genome(s) have a variant table; {total} position(s) in all were called as a difference while a minority of reads still read the "
+                   "reference. A few such positions are ordinary; many in one genome point at a mixture, a contaminated well or a poorly resolved region, and the "
+                   f"consensus there should not be read as certain. Bands below k={S.k} genomes are pooled.")
+
+
+def p_reference_bias(S):
+    """Q24: does the reference we chose make some lineages look further away than others?"""
+    pid, title = "al_reference", "Does the choice of reference flatter some lineages?"
+    cap = "Identity to the reference by lineage, over positions each genome called. A reference closer to one lineage makes the others look more divergent."
+    field, curated = S.R.lineage_field()
+    rows, tab = [], []
+    for seg, tracks, _ in S.segment_rows():
+        by_group = defaultdict(list)
+        for sample, track in tracks.items():
+            row = posmap.summarise({sample: track})[0]
+            if row["called"] < 500:
+                continue                                           # too little read to compare identity honestly
+            group = str(S.by_sample.get(sample, {}).get(field, "") or "").strip()
+            by_group[group or "Unassigned"].append(row["identity_to_reference"])
+        kept, pooled, hidden = C.pool_small({g: len(v) for g, v in by_group.items()}, S.k)
+        rng = np.random.default_rng(13)
+        for group in sorted(kept):
+            vals = np.asarray(by_group[group], float)
+            boots = np.median(rng.choice(vals, size=(400, len(vals)), replace=True), axis=1)
+            lo, hi = np.percentile(boots, [2.5, 97.5])
+            rows.append({"label": f"{seg}: {group}", "value": float(100 * np.median(vals)),
+                         "lo": float(100 * lo), "hi": float(100 * hi), "n": len(vals)})
+            tab.append([seg, group, len(vals), round(float(100 * np.median(vals)), 3), round(float(100 * lo), 3), round(float(100 * hi), 3)])
+    if len(rows) < 2:
+        return insufficient(pid, title, len(rows), 2, f"fewer than two groups have at least k={S.k} genomes with enough sequence read to compare", cap)
+    spread = max(r["value"] for r in rows) - min(r["value"] for r in rows)
+    return ok(pid, title, cap, type="dotwhisker", rows=rows, unit="% identical to the reference",
+              table=table_of(["Segment", ("Lineage" if curated else "Reference group"), "Genomes", "Median identity %", "Low", "High"], tab),
+              note=f"Identity spans {spread:.2f} percentage points between the groups shown. A group further from the reference is not more variable: it is "
+                   "further from the one sequence everything here is measured against, which moves distances, the diversity track and anything built on them. "
+                   "Re-anchoring to a second reference is the way to test it, and needs a reference you supply."
+                   + ("" if curated else " These are nearest-reference groups, not curated lineages."))
+
+
 def p_limits(S):
     pid, title = "al_limits", "What these comparisons cannot say"
     rows = [
@@ -410,6 +665,11 @@ def build(R, **opts) -> dict:
                            ("al_clusters", "How many groups form, and how much that depends on the threshold", p_clusters),
                            ("al_within_between", "Are genomes from the same place more alike?", p_withinbetween),
                            ("al_diversity", "Where along the genome do the genomes differ?", p_diversity),
+                           ("al_discordant", "Plenty of virus by PCR, little genome recovered", p_discordant),
+                           ("al_segments", "Do the two PCR targets and the two segments agree?", p_segments),
+                           ("al_batch", "Is recovery a run effect or a time effect?", p_batch),
+                           ("al_mixed", "Where the consensus call is not the whole story", p_mixed),
+                           ("al_reference", "Does the choice of reference flatter some lineages?", p_reference_bias),
                            ("al_limits", "What these comparisons cannot say", p_limits)):
         panels[pid] = _guard(fn, pid, title)(S)
     genomes = sum(len(t) for t in S.tracks.values())
@@ -419,17 +679,17 @@ def build(R, **opts) -> dict:
          "informs": "Shows whether a conserved-looking stretch is really conserved or simply unread, and where sequencing needs work.",
          "limit": "Masked and missing positions are excluded everywhere on this page; they are never counted as agreement with the reference.",
          "kpis": [C.kpi("Genomes with a track", genomes), C.kpi("Usable genomes", S.ready["ready"], f"at least {USABLE:.0%} called")],
-         "panels": ["al_coverage", "al_usable", "al_diversity"]},
+         "panels": ["al_coverage", "al_usable", "al_diversity", "al_batch", "al_mixed"]},
         {"id": "pcr", "title": "2 · PCR against sequencing",
          "question": "Does the laboratory's PCR result predict what sequencing recovered, and where do the two disagree?",
          "informs": "Separates a sample problem from a sequencing problem, and points at identity checks when the two disagree.",
          "limit": "Ct depends on specimen and assay as well as on the amount of virus; these are associations in the sequenced set.",
-         "kpis": [], "panels": ["al_ct_recovery", "al_result_usable"]},
+         "kpis": [], "panels": ["al_ct_recovery", "al_result_usable", "al_discordant", "al_segments"]},
         {"id": "relatedness", "title": "3 · Relatedness",
          "question": "How closely are these genomes related over the positions they share, and how stable are the groups that form?",
          "informs": "Can inform which genomes to look at together; it cannot establish a transmission link.",
          "limit": "Distances are computed only over positions both genomes called, and pairs without enough shared sequence are refused.",
-         "kpis": [], "panels": ["al_neighbours", "al_clusters", "al_within_between", "al_limits"]},
+         "kpis": [], "panels": ["al_neighbours", "al_clusters", "al_within_between", "al_reference", "al_limits"]},
     ]
     pack = C.pack_payload("alignment", TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])
     pack["tier"] = "public"

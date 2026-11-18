@@ -747,6 +747,55 @@ def p_cluster_cards(S):
                    f"k={S.k} of its genomes are there.")
 
 
+def p_onset_sensitivity(S):
+    """P7: every date-based statement, computed twice, so the reader can see what the missing onsets cost."""
+    pid, title = "pg_onset_sensitivity", "Onset dates or collection dates: does the answer change?"
+    cap = ("The same date-based summaries computed from onset dates and from collection dates, side by side, over the "
+           "genomes that have each. Where they disagree, the missing onsets are doing the disagreeing.")
+    coll = [(s_, S.date(s_)) for s_ in S.by_sample]
+    coll = [(s_, d) for s_, d in coll if d is not None]
+    onset = [(s_, S.date(s_, "onset_date")) for s_ in S.by_sample]
+    onset = [(s_, d) for s_, d in onset if d is not None]
+    if len(coll) < S.k:
+        return not_assessed(pid, title, f"needs at least k={S.k} genomes with a collection date", "sample metadata", cap)
+    if len(onset) < S.k:
+        return not_assessed(pid, title, f"only {len(onset)} genome(s) carry an onset date, fewer than k={S.k}: there is nothing to compare the "
+                            "collection-based view against. Record onset_date to fill this panel", "sample metadata", cap)
+
+    def summarise(pairs):
+        vals = sorted(d for _, d in pairs)
+        n = len(vals)
+        rng = np.random.default_rng(17)
+        arr = np.asarray(vals, float)
+        boots = np.median(rng.choice(arr, size=(400, n), replace=True), axis=1)
+        lo, hi = np.percentile(boots, [2.5, 97.5])
+        return {"n": n, "earliest": vals[0], "latest": vals[-1], "median": float(np.median(arr)),
+                "lo": float(lo), "hi": float(hi), "span_months": round((vals[-1] - vals[0]) * 12, 1)}
+
+    both = [s_ for s_, _ in onset if S.date(s_) is not None]
+    rows, tab = [], []
+    for label, pairs in (("Onset dates", onset), ("Collection dates", coll)):
+        got = summarise(pairs)
+        rows.append({"label": label, "value": got["median"], "lo": got["lo"], "hi": got["hi"], "n": got["n"]})
+        tab.append([label, got["n"], round(got["earliest"], 2), round(got["latest"], 2), got["span_months"], round(got["median"], 3)])
+    # The delay itself, where both dates exist: the quantity that makes the two views differ at all.
+    delays = [(S.date(s_) - S.date(s_, "onset_date")) * 365.25 for s_ in both]
+    delay_note = ""
+    if len(delays) >= S.k:
+        arr = np.asarray(delays, float)
+        delay_note = (f" Where both dates exist ({len(delays)} genome(s)), collection follows onset by a median of "
+                      f"{np.median(arr):.0f} day(s) (quartiles {np.percentile(arr, 25):.0f} to {np.percentile(arr, 75):.0f}).")
+    covered = round(100 * len(onset) / len(S.by_sample), 0) if S.by_sample else 0
+    return ok(pid, title, cap, type="dotwhisker", rows=rows, unit="sampling date (decimal year)",
+              table=table_of(["Dates used", "Genomes", "Earliest", "Latest", "Months spanned", "Median"], tab),
+              coverage={"onset": len(onset), "collection": len(coll), "both": len(both), "share_with_onset": covered},
+              note=f"{len(onset)} of {len(S.by_sample)} genome(s) carry an onset date ({covered:.0f}%), against {len(coll)} with a collection date. "
+                   "Any time-scaled estimate on this page uses collection dates, because they are the more complete column; this panel is what that choice "
+                   "costs. If the two medians sit far apart relative to their intervals, read every dated result on this page as describing when samples were "
+                   "taken rather than when people fell ill." + delay_note +
+                   " The genomes with an onset date are not a random subset of the rest, so this is a comparison of two views, not a correction of one.")
+
+
 def p_ancestral(S):
     pid, title = "ancestral", "Ancestral location at the root and at clusters"
     cap = "Posterior probability of each place at the root and at the common ancestor of each cluster. A probability above 0.8 supports a specific origin; diffuse probabilities are uncertainty, not a finding."
@@ -1266,7 +1315,7 @@ def build(R, **opts) -> dict:
     funcs = [("framing", p_framing), ("tree", lambda s: p_tree(s, shared)), ("sampling", p_sampling), ("onset", p_onset),
              ("dating_gate", p_gate), ("tmrca", p_tmrca), ("timeline", p_timeline), ("clades", p_clades),
              ("perm", p_perm), ("mantel", p_mantel), ("within_between", p_within_between), ("ancestral", p_ancestral),
-             ("pg_introductions", p_introductions), ("pg_route_stability", p_route_stability), ("pg_cluster_cards", p_cluster_cards),
+             ("pg_introductions", p_introductions), ("pg_route_stability", p_route_stability), ("pg_cluster_cards", p_cluster_cards), ("pg_onset_sensitivity", p_onset_sensitivity),
              ("routes", p_routes), ("jumps", p_jumps), ("transitions", p_transitions), ("external", p_external),
              ("skygrid", p_skygrid), ("ne_summary", p_ne_summary), ("season", p_season),
              ("cluster_struct", p_cluster_struct), ("years", p_years),
@@ -1285,7 +1334,7 @@ def build(R, **opts) -> dict:
         {"id": "direction", "title": "4 · Directionality", "kpis": [], "panels": ["routes", "jumps", "transitions", "external", "beast_card"]},
         {"id": "demography", "title": "5 · Demographic history", "kpis": [C.kpi("BEAST chains converged", k["conv"])], "panels": ["skygrid", "ne_summary", "season"]},
         {"id": "clusters", "title": "6 · Cluster structure", "kpis": [C.kpi("Clusters of 2+", k["clusters"], f"segment {S.primary()}")], "panels": ["cluster_struct", "pg_cluster_cards", "years"]},
-        {"id": "h2h", "title": "7 · Spillover vs person-to-person", "kpis": [], "panels": ["evidence", "pairs", "transmission", "epi_models"]},
+        {"id": "h2h", "title": "7 · Spillover vs person-to-person", "kpis": [], "panels": ["evidence", "pairs", "transmission", "epi_models", "pg_onset_sensitivity"]},
         {"id": "limits", "title": "8 · Limitations", "kpis": [], "panels": ["missing", "cancannot"]},
     ]
     pack = C.pack_payload(KIND, TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])
