@@ -41,6 +41,7 @@ PATHS = re.compile(r"[A-Za-z]:[\\/]|/home/|/Users/|/mnt/|\\\\[A-Za-z0-9]")
 # A stretch of sample sequence would be long. A primer or probe from the user's own assay table is short
 # and is the subject of its panel, so the line sits above any oligo and below any genome fragment.
 SEQUENCE = re.compile(r"^[ACGTN]{60,}$", re.I)
+TAB, NL = chr(9), chr(10)
 
 
 def _build(pack, module, fn, key, tmp):
@@ -48,7 +49,69 @@ def _build(pack, module, fn, key, tmp):
     m = importlib.import_module(module)
     maker = getattr(m, fn)
     fx = maker(tmp, "converged") if module == "phyrun" else maker(tmp)
+    _enrich(pack, fx)
     return dashboard.build(fx[key], kind=pack, generated=FIXED), C.Results(fx[key])
+
+
+def _enrich(pack: str, fx: dict) -> None:
+    """Give the fixtures the optional inputs the newer panels need.
+
+    A panel that reports "not assessed" has no table, so it passes every rule here by having nothing to
+    disclose. That is not the same as being safe. These inputs turn the panels that read optional steps - the
+    case-count denominators, the structure view, the selection fit and the bacterial elements - into panels
+    with real tables, so the four rules below actually look at them.
+    """
+    import json
+
+    res = Path(fx.get("results", ""))
+    if pack in ("lineage", "alignment"):
+        run = Path(fx.get("run", res.parent))
+        # Reported cases with a place column, so the by-place coverage panel has a denominator to divide by.
+        lines = ["date,cases,state"]
+        for month in range(1, 13):
+            for place, n in (("Bauchi", 60), ("Plateau", 90), ("Gombe", 25), ("Taraba", 10), ("Yobe", 40)):
+                lines.append(f"2023-{month:02d}-15,{n},{place}")
+        (run / "cases.csv").write_text(NL.join(lines) + NL, encoding="utf-8")
+        params_file = run / "params_used.json"
+        if params_file.is_file():
+            params = json.loads(params_file.read_text(encoding="utf-8"))
+            params["case_counts"] = str(run / "cases.csv")
+            params_file.write_text(json.dumps(params), encoding="utf-8")
+        # A backbone trace, with one residue carried by a small cell so the mask has something to hide.
+        d = res / "10_gpc" / "structure"
+        d.mkdir(parents=True, exist_ok=True)
+        rows = []
+        for i in range(1, 41):
+            n = "9" if i % 7 == 0 else ("2" if i % 13 == 0 else "")
+            f = "0.3" if i % 7 == 0 else ("0.07" if i % 13 == 0 else "")
+            rows.append(TAB.join([str(i), str(i + 7), "ALA", f"{i}.0", "0.0", "0.0", n, f]))
+        (d / "gpc_structure_trace.tsv").write_text(
+            TAB.join(["pos", "res", "name", "x", "y", "z", "n", "f"]) + NL + NL.join(rows) + NL, encoding="utf-8")
+        (d / "gpc_structure_status.json").write_text(json.dumps(
+            {"chain": "A", "residues": 40, "sites_matched": 8, "sites_unmatched": [], "skipped_insertions": [],
+             "offset": 7, "k": 5, "samples": 30, "source": "fixture.pdb"}), encoding="utf-8")
+    if pack == "amr":
+        import amrrun
+        sel = res / "21_gpc_selection"
+        sel.mkdir(parents=True, exist_ok=True)
+        site_rows = [TAB.join(["FEL", str(amrrun.MARKER_POS), "0.21", "4.80", "22.8", "0.004", "0.01", "positive"]),
+                     TAB.join(["MEME", str(amrrun.MARKER_POS), "0.21", "4.80", "22.8", "0.004", "0.01", "not_significant"])]
+        (sel / "selection_sites.tsv").write_text(
+            TAB.join(["method", "site", "alpha_dS", "beta_dN", "dn_ds", "p", "q", "verdict"]) + NL
+            + NL.join(site_rows) + NL, encoding="utf-8")
+        (sel / "dnds.tsv").write_text(TAB.join(["region", "start", "end", "dn_ds", "pairs_used"]) + NL
+                                      + TAB.join(["synthetic polymerase", "1", "400", "0.42", "100"]) + NL,
+                                      encoding="utf-8")
+        af = res / "32_amrfinder"
+        af.mkdir(parents=True, exist_ok=True)
+        (af / "amrfinder_elements.tsv").write_text(
+            TAB.join(["symbol", "class", "subtype", "name", "samples", "searched", "share", "complete", "partial",
+                      "median_identity", "methods"]) + NL
+            + TAB.join(["blaTEM-156", "BETA-LACTAM", "AMR", "class A beta-lactamase", "9", "12", "0.75", "9", "1",
+                        "99.8", "ALLELEP (9)"]) + NL, encoding="utf-8")
+        (af / "amrfinder_status.json").write_text(json.dumps(
+            {"searched": 12, "k": 5, "with_a_hit": 10, "elements_seen": 4, "elements_shown": 1,
+             "elements_withheld": 3}), encoding="utf-8")
 
 
 @pytest.fixture(scope="module", params=PACKS, ids=[p[0] for p in PACKS])
@@ -72,6 +135,29 @@ def _cells(table):
     for row in table["rows"]:
         for value in row:
             yield value
+
+
+# The panels the enrichment above exists to switch on. A rule that silently stops looking at a panel is worse
+# than no rule, so this is checked before the rules are applied rather than left to be noticed later.
+ENRICHED = {
+    "lineage": ("cases_vs_seq", "cases_by_place", "gpc_structure"),
+    "amr": ("amr_selection", "amr_bacterial_genes"),
+}
+
+
+def test_the_optional_panels_are_switched_on_so_the_rules_below_look_at_them(page):
+    pack, built, R = page
+    want = ENRICHED.get(pack)
+    if not want:
+        pytest.skip(f"{pack} has no optional panel to switch on")
+    panels = {pid: p for pk in built["packs"] for pid, p in pk["panels"].items()}
+    missing = [pid for pid in want if pid not in panels]
+    assert not missing, f"{pack}: the pack no longer has {missing}"
+    blocked = {pid: panels[pid].get("need") for pid in want if panels[pid]["status"] != "ok"}
+    assert not blocked, f"{pack}: the fixture no longer feeds these panels: {blocked}"
+    for pid in want:
+        table = panels[pid].get("table") or {}
+        assert table.get("rows"), f"{pack}/{pid}: ok with no rows, so the rules have nothing to check"
 
 
 def test_no_panel_names_a_person_or_a_place_on_disk(page):
