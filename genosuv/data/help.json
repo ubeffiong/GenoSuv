@@ -1056,6 +1056,28 @@
    "learnMore": ""
   },
   {
+   "id": "step.posmap",
+   "group": "Pipeline steps",
+   "title": "Per-position evidence map",
+   "summary": "Turns each alignment into a per-position record of what every genome can speak to: a called base, a masked position, an ambiguous one, a called deletion, or nothing at all. It is the denominator the coverage, relatedness and drug-target pages take their shares from, so that a stretch nobody sequenced is never read as agreement with the reference.",
+   "whatYouDo": [
+    "Open the step from the left-hand list.",
+    "Check or change its settings.",
+    "Press Review & start when the steps above look right."
+   ],
+   "whatYouGet": "31_posmap: per-sample tracks, a per-sample summary, and a site matrix that carries no sample identifier",
+   "needs": [
+    "An alignment per segment (the tree step builds one)"
+   ],
+   "watchOutFor": [
+    "Not part of 'Check files' mode, which only validates your inputs."
+   ],
+   "relatedIds": [
+    "app.modes"
+   ],
+   "learnMore": ""
+  },
+  {
    "id": "step.evolution",
    "group": "Pipeline steps",
    "title": "Evolution & diversity",
@@ -1181,6 +1203,31 @@
    "learnMore": ""
   },
   {
+   "id": "step.amrfinder",
+   "group": "Pipeline steps",
+   "title": "Bacterial resistance elements in incidental sequence",
+   "summary": "Runs AMRFinderPlus (NCBI) over the de novo contigs of every assembled sample and pools what it finds, with the set of samples actually searched written down as the denominator. A sample with no assembly was not searched and is never counted as one without resistance genes.",
+   "whatYouDo": [
+    "Switch the step on or off with the switch beside its name in the left-hand list.",
+    "Open the step to read its settings; each one is explained where you change it.",
+    "Press Review & start when the steps above look right."
+   ],
+   "whatYouGet": "32_amrfinder: pooled elements and classes with the searched denominator, a per-sample count, and a status file",
+   "needs": [
+    "The de novo assembly step (run_denovo), so there are contigs to search",
+    "AMRFinderPlus and its database (the extras environment)"
+   ],
+   "watchOutFor": [
+    "Off until you switch it on.",
+    "Not used when your input is FASTA genomes (it needs reads).",
+    "Not part of 'Check files' mode, which only validates your inputs."
+   ],
+   "relatedIds": [
+    "app.modes"
+   ],
+   "learnMore": ""
+  },
+  {
    "id": "step.epitope",
    "group": "Pipeline steps",
    "title": "Epitope and glycosylation prediction",
@@ -1295,7 +1342,7 @@
     "Open the step to read its settings; each one is explained where you change it.",
     "Press Review & start when the steps above look right."
    ],
-   "whatYouGet": "10_gpc: mutations, glycosylation, selection tables and structure scripts",
+   "whatYouGet": "10_gpc: mutations, glycosylation, selection tables, structure scripts and, with a structure file, the backbone trace the dashboard draws",
    "needs": [
     "A reference protein: your own, or the one in the pathogen profile",
     "Optional: curated epitope table"
