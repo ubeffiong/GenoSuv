@@ -116,6 +116,27 @@ def fisher_exact(a, b, c, d):
     return {"p": min(1.0, p), "odds_ratio": (aa * dd) / (bb * cc)}
 
 
+def mcnemar_exact(b: int, c: int) -> dict:
+    """Exact McNemar for paired before-and-after data: `b` and `c` are the discordant pairs.
+
+    Only the pairs that changed carry information. A pair that was a carrier both times, or neither time,
+    says nothing about change, so the test is a two-sided binomial on b against b + c with p = 0.5. The exact
+    form is used rather than the chi-square approximation because the discordant counts here are small, which
+    is exactly where the approximation is worst.
+
+    Returns p, the discordant counts, and the odds ratio b/c (Haldane-corrected when either is zero), which
+    describes direction only: it is a ratio of changes, not a risk.
+    """
+    n = b + c
+    if n == 0:
+        return {"p": 1.0, "b": 0, "c": 0, "discordant": 0, "odds_ratio": None}
+    k = min(b, c)
+    tail = sum(math.exp(_logc(n, i) - n * math.log(2)) for i in range(0, k + 1))
+    p = min(1.0, 2 * tail)
+    bb, cc = (b, c) if min(b, c) > 0 else (b + .5, c + .5)
+    return {"p": p, "b": b, "c": c, "discordant": n, "odds_ratio": bb / cc}
+
+
 def wilson(k, n, z=1.96):
     if n == 0:
         return (float("nan"), float("nan"))

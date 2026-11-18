@@ -754,11 +754,118 @@ def p_treatment(S):
     if len(present) < 2:
         return not_assessed(pid, title, "needs treatment exposure and sample timing in the sample table: " + "; ".join(missing), "sample metadata", cap)
     timing = present.get("when the sample was taken relative to treatment")
-    paired = sum(1 for r in S.R.table if timing and not C.blank(r.get(timing)))
     have = ", ".join(f"{label} ({col})" for label, col in present.items())
-    return insufficient(pid, title, paired, max(2 * S.k, 10),
-                        f"this run records {have}" + (f", but still needs {'; '.join(missing)}" if missing else "") +
-                        "; a before-and-after comparison needs paired samples from the same patients, and this run does not have enough", cap)
+    pairs, problems = _treatment_pairs(S, timing)
+    needed = max(2 * S.k, 10)
+    if len(pairs) < needed:
+        return insufficient(pid, title, len(pairs), needed,
+                            f"this run records {have}" + (f", but still needs {'; '.join(missing)}" if missing else "") +
+                            f"; a before-and-after comparison needs paired samples from the same patient, and this run has {len(pairs)}"
+                            + (f" ({problems})" if problems else ""), cap)
+
+    # One row per marker: of the patients sampled before and after, how many changed, and in which direction.
+    from ..stats import mcnemar_exact
+    rows, raw = [], []
+    for marker in sorted(S.markers):
+        b = c = both = neither = 0
+        for before, after in pairs:
+            was = _carrier_state(S, before, marker)
+            now = _carrier_state(S, after, marker)
+            if was is None or now is None:
+                continue                                           # the residue could not be read on one side
+            if was and now:
+                both += 1
+            elif not was and not now:
+                neither += 1
+            elif now and not was:
+                c += 1                                             # gained after treatment started
+            else:
+                b += 1                                             # lost
+        n = both + neither + b + c
+        if n < S.k:
+            continue
+        # The two directions, their total and the p-value are one fact in four shapes: the total minus one
+        # direction gives the other, and the exact p inverts to (b, c) once the total is known. So a row is
+        # either shown whole or withheld whole. A direction of exactly zero is safe, since it names nobody.
+        small = [v for v in (b, c) if 0 < v < S.k]
+        if small:
+            rows.append([marker, n, f"<{S.k}", f"<{S.k}", (both if (both == 0 or both >= S.k) else f"<{S.k}"),
+                         f"<{S.k}", "", ""])
+            continue
+        got = mcnemar_exact(b, c)
+        raw.append((marker, got["p"]))
+        rows.append([marker, n, c, b,
+                     (both if (both == 0 or both >= S.k) else f"<{S.k}"),
+                     got["discordant"], round(got["p"], 4)])
+    if not rows:
+        return insufficient(pid, title, len(pairs), S.k,
+                            f"{len(pairs)} paired patient(s) were found, but no marker could be read on both sides in at least k={S.k} of them", cap)
+    adjusted = _holm([p_ for _, p_ in raw]) if raw else []
+    tested = [row for row in rows if isinstance(row[-1], (int, float))]
+    for row, q in zip(tested, adjusted):
+        row.append(round(q, 4))
+    for row in rows:
+        if len(row) < 8:
+            row.append("")
+    return ok(pid, title, cap, type="table",
+              table=table_of(["Marker", "Paired patients", "Gained after", "Lost after", "Present both times",
+                              "Pairs that changed", "p (exact McNemar)", "Holm-adjusted p"], rows),
+              table_status_cols=[], pairs=len(pairs),
+              note=f"{len(pairs)} patient(s) have a sample from before and a sample from after treatment started, and this run records {have}. "
+                   "Only the pairs that changed carry information, so the test is an exact binomial on those; the adjustment is Holm across the markers "
+                   "shown. A marker whose two directions cannot both be shown is withheld whole, because the total and the exact p each give the "
+                   "withheld direction back. A change after treatment began is a change in time, not a change caused by the drug: these samples were not randomised, the "
+                   "second sample is taken because someone decided to take it, and a residue that could not be read on either side is left out of that "
+                   f"marker's pairs rather than counted as unchanged. Counts below k={S.k} are withheld.")
+
+
+def _treatment_pairs(S, timing):
+    """[(before_sample, after_sample)] for patients sampled on both sides, and a note about what was dropped.
+
+    A patient is paired only on an identifier the two rows share. Where the sample table carries no patient
+    identifier of its own, nothing is paired: guessing that two samples belong to one person is exactly the
+    mistake that turns a surveillance table into a clinical claim.
+    """
+    if not timing:
+        return [], ""
+    keys = ("patient_id", "case_id", "person_id", "epid", "subject_id")
+    key = next((k for k in keys if any(not C.blank(r.get(k)) for r in S.R.table)), None)
+    if key is None:
+        return [], "the sample table carries no patient identifier, so samples cannot be paired"
+    before_words = ("pre", "before", "baseline", "day0", "d0", "t0")
+    after_words = ("post", "after", "follow", "day7", "d7", "t1", "on_treatment")
+    by_patient = defaultdict(lambda: {"before": [], "after": []})
+    unclear = 0
+    for r in S.R.table:
+        pid_ = str(r.get(key, "") or "").strip()
+        when = str(r.get(timing, "") or "").strip().lower().replace("-", "_")
+        if not pid_ or not when:
+            continue
+        if any(w in when for w in before_words):
+            by_patient[pid_]["before"].append(r["sample_id"])
+        elif any(w in when for w in after_words):
+            by_patient[pid_]["after"].append(r["sample_id"])
+        else:
+            unclear += 1
+    pairs = []
+    for pid_, got in sorted(by_patient.items()):
+        if got["before"] and got["after"]:
+            pairs.append((sorted(got["before"])[0], sorted(got["after"])[0]))
+    note = f"{unclear} sample(s) had a timing value this panel could not read as before or after" if unclear else ""
+    return pairs, note
+
+
+def _carrier_state(S, sample, marker):
+    """True (carries), False (reference) or None (the residue could not be read in that sample)."""
+    for r in S.sites:
+        if r.get("sample") == sample and r.get("marker_id") == marker:
+            state = r.get("state")
+            if state in ("marker_alt", "variant", "other_variant"):
+                return True
+            if state in ("reference", "deletion"):
+                return False            # read, and not carrying the listed change
+            return None
+    return None
 
 
 def p_bacterial(S):
