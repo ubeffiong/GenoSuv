@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 
 from . import common as C
+from .. import sparse
 from .common import insufficient, not_assessed, ok, table_of
 
 CALLED_STATES = ("reference", "variant", "marker_alt", "other_variant", "deletion")
@@ -138,7 +139,7 @@ def p_markers(S):
     blocked = _blocked(S, pid, title, cap)
     if blocked:
         return blocked
-    rows, tab, masked = [], [], 0
+    rows, tab, masked, zeros = [], [], 0, 0
     for mid, m in sorted(S.markers.items(), key=lambda x: (x[1].get("target_id", ""), x[1].get("position", 0))):
         sites = S.callable_rows(mid)
         total = len(sites)
@@ -146,29 +147,91 @@ def p_markers(S):
         other = sum(1 for r in sites if r.get("state") == "other_variant")
         label = f"{m.get('target_id', '')} {m.get('position', '')} ({mid})"
         if total < MIN_GENOMES:
-            tab.append([label, m.get("drug", ""), m.get("effect", ""), m.get("evidence", ""), total, "too few readable genomes", "", "", "; ".join(m.get("sources", []))[:120]])
+            tab.append([label, m.get("drug", ""), m.get("effect", ""), m.get("evidence", ""), total, "too few readable genomes", "", "", "", "; ".join(m.get("sources", []))[:120]])
             continue
         # A zero count is shown exactly: 'no readable genome carried it' is honest and discloses nobody.
         # A count between 1 and k-1, or a non-carrier count that small, is withheld, because it would point at individuals.
         if carrying and (carrying < S.k or total - carrying < S.k):
             masked += 1
-            tab.append([label, m.get("drug", ""), m.get("effect", ""), m.get("evidence", ""), total, f"<{S.k}", "", "", "; ".join(m.get("sources", []))[:120]])
+            tab.append([label, m.get("drug", ""), m.get("effect", ""), m.get("evidence", ""), total, f"<{S.k}", "", "", "", "; ".join(m.get("sources", []))[:120]])
             continue
         lo, hi = _wilson(carrying, total)
+        # What a zero rules out is the question a zero actually raises, so the exact upper limit travels with
+        # it. Wilson is kept for the estimate itself; at zero carriers it has nothing to say.
+        bound = sparse.zero_carrier_bound(carrying, total)
+        if carrying == 0:
+            zeros += 1
         rows.append({"label": label, "value": 100 * carrying / total, "lo": 100 * lo, "hi": 100 * hi, "n": total, "hits": carrying,
-                     "evidence": m.get("evidence", ""), "effect": m.get("effect", ""), "other": other})
+                     "evidence": m.get("evidence", ""), "effect": m.get("effect", ""), "other": other,
+                     "upper": round(100 * bound["high"], 2) if bound["high"] is not None else None,
+                     "bound_note": bound["sentence"]})
         tab.append([label, m.get("drug", ""), m.get("effect", ""), m.get("evidence", ""), total, carrying, round(100 * carrying / total, 2),
-                    f"{100 * lo:.1f} to {100 * hi:.1f}", "; ".join(m.get("sources", []))[:120]])
+                    f"{100 * lo:.1f} to {100 * hi:.1f}",
+                    (f"up to {100 * bound['high']:.1f}%" if carrying == 0 and bound["high"] is not None else ""),
+                    "; ".join(m.get("sources", []))[:120]])
     if not tab:
         return insufficient(pid, title, 0, 1, "no marker could be screened on these genomes", cap)
     note = (f"Share is carriers over readable genomes, printed as x/n. Markers with fewer than {MIN_GENOMES} readable genomes are listed without an estimate; "
             f"a carrier count below k={S.k} (or a non-carrier count below k) is shown as <{S.k}. " +
             (f"{masked} marker(s) are masked this way. " if masked else "") +
             "A marker being present says nothing about whether a drug would work: that needs a laboratory measurement.")
+    if zeros:
+        smallest = min(r["n"] for r in rows if r["hits"] == 0)
+        note += (f" {zeros} marker(s) were seen in nobody. That is not absence: the column beside each gives the highest prevalence still "
+                 f"consistent with the number of genomes read, which for the thinnest of them ({smallest} genome(s)) leaves a good deal open. "
+                 f"Ruling out a prevalence of 1% takes about {sparse.genomes_needed(0.01)} readable genomes, and 5% about "
+                 f"{sparse.genomes_needed(0.05)}.")
     if not rows:
         return insufficient(pid, title, 0, S.k, f"no marker reached k={S.k} carriers and k non-carriers among readable genomes", cap)
     return ok(pid, title, cap, type="dotwhisker", rows=rows, unit="% of readable genomes carrying the change",
-              table=table_of(["Marker", "Drug", "Reported effect", "Evidence", "Readable genomes", "Carriers", "Share %", "95% interval", "Source"], tab), note=note)
+              table=table_of(["Marker", "Drug", "Reported effect", "Evidence", "Readable genomes", "Carriers", "Share %",
+                              "95% interval", "If none seen, consistent with up to", "Source"], tab), note=note)
+
+
+def p_pooled(S):
+    """A2: how much of the spread between groups survives as a real difference."""
+    pid, title = "amr_pooled", "How much of the difference between groups is real?"
+    cap = ("Carrier share by group, shown as observed and after partial pooling. Pooling borrows strength across "
+           "groups, so a small group's extreme share is pulled toward the others by as much as the data allow.")
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    best = None
+    for how, label in (("state", "place"), ("period", "quarter"), ("lineage", "lineage")):
+        groups = {}
+        for r in S.callable_rows():
+            g = S.group_of(r.get("sample"), how)
+            if g in ("Unknown", "Unassigned"):
+                continue
+            carriers, total = groups.get(g, (0, 0))
+            groups[g] = (carriers + (1 if r.get("state") in ("marker_alt", "variant", "other_variant") else 0), total + 1)
+        got = sparse.shrink(groups)
+        if got["status"] == "ok" and (best is None or got["groups"] > best[1]["groups"]):
+            best = (label, got)
+    if best is None:
+        return insufficient(pid, title, 0, sparse.MIN_GROUPS,
+                            f"no grouping has at least {sparse.MIN_GROUPS} groups with {sparse.MIN_PER_GROUP} or more "
+                            "readable genomes each, so there is nothing to pool across; the raw counts are the honest view", cap)
+    label, got = best
+    rows, tab = [], []
+    for r in got["rows"]:
+        if r["carriers"] and (r["carriers"] < S.k or r["callable"] - r["carriers"] < S.k):
+            tab.append([r["group"], f"<{S.k}", r["callable"], "", "", ""])
+            continue                                               # the shrunk value of a withheld cell is withheld too
+        rows.append({"label": str(r["group"]), "value": 100 * r["shrunk"], "lo": 100 * r["low"], "hi": 100 * r["high"],
+                     "n": r["callable"], "raw": round(100 * r["raw"], 2)})
+        tab.append([r["group"], r["carriers"], r["callable"], round(100 * r["raw"], 2),
+                    round(100 * r["shrunk"], 2), f"{100 * r['low']:.1f} to {100 * r['high']:.1f}"])
+    if len(rows) < 2:
+        return insufficient(pid, title, len(rows), 2, f"fewer than two groups can be shown without a cell below k={S.k}", cap)
+    spread = "more than sampling noise" if got["lrt_p"] < 0.05 else "no more than sampling noise"
+    note = (f"Grouped by {label}: {got['groups']} group(s), pooled share {100 * got['pooled']:.1f}%. The spread between them is {spread} "
+            f"(likelihood-ratio p = {got['lrt_p']:.3g}); the share of the spread that survives as real difference is {100 * got['icc']:.0f}%. "
+            "The observed x/n is in the table beside every pooled value, and a group whose own count is withheld has its pooled value withheld "
+            "too. Pooling is for reading the pattern across groups; it is not a statement about any one of them, and it is exploratory.")
+    return ok(pid, title, cap, type="dotwhisker", rows=rows, unit="% of readable genomes (pooled)",
+              table=table_of(["Group", "Carriers", "Readable genomes", "Observed %", "Pooled %", "95% credible interval"], tab),
+              grouping=label, icc=round(got["icc"], 4), lrt_p=got["lrt_p"], note=note)
 
 
 def p_targets(S):
@@ -1187,6 +1250,7 @@ def build(R, **opts) -> dict:
                            ("amr_spacetime", "When and where each marker was seen", p_spacetime),
                            ("amr_treatment", "Is the variation treatment-emergent?", p_treatment),
                            ("amr_bacterial", "Could co-detected bacteria be screened for resistance genes?", p_bacterial),
+                           ("amr_pooled", "How much of the difference between groups is real?", p_pooled),
                            ("amr_evidence", "The screen's readings against the evidence map", p_evidence),
                            ("amr_bacterial_genes", "Bacterial resistance elements in the assembled contigs", p_bacterial_genes),
                            ("amr_selection", "Selection at the drug-target residues", p_selection),
@@ -1205,7 +1269,7 @@ def build(R, **opts) -> dict:
          "question": "Where do these genomes differ from the reference inside the drug-target regions, including sites not in the marker table?",
          "informs": "Points to residues worth a laboratory question; it does not answer one.",
          "limit": "A difference from the reference is variation, not resistance, and small cells are withheld.",
-         "kpis": [], "panels": ["amr_grid", "amr_novel", "amr_regions", "amr_minor", "amr_selection"]},
+         "kpis": [], "panels": ["amr_grid", "amr_pooled", "amr_novel", "amr_regions", "amr_minor", "amr_selection"]},
         {"id": "context", "title": "3 · Context and limits",
          "question": "What would it take to say more: treatment history, a bacterial assay, or a laboratory phenotype?",
          "informs": "Names the data that would turn a blocked question into an answerable one.",

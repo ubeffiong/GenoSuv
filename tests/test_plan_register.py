@@ -34,7 +34,7 @@ REGISTER = {
                    "run_history", "run_interruptions", "run_latency", "run_drift"],
     "amr": ["amr_funnel", "amr_track", "amr_markers", "amr_grid", "amr_targets", "amr_novel", "amr_regions",
             "amr_minor", "amr_spread", "amr_spacetime", "amr_catalogue", "amr_treatment", "amr_bacterial",
-            "amr_limits", "amr_selection", "amr_bacterial_genes", "amr_evidence"],
+            "amr_limits", "amr_selection", "amr_bacterial_genes", "amr_evidence", "amr_pooled"],
     "alignment": ["al_coverage", "al_usable", "al_ct_recovery", "al_result_usable", "al_neighbours",
                   "al_clusters", "al_within_between", "al_diversity", "al_limits",
                   "al_discordant", "al_segments", "al_batch", "al_mixed", "al_reference",

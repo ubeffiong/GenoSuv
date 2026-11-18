@@ -77,6 +77,7 @@ QUESTIONS = {
     "amr_selection": "At the drug-target residues, does the gene show the marks of selection in these genomes?",
     "amr_bacterial_genes": "Which bacterial resistance elements turn up in the assembled contigs, and out of how many samples that were actually searched?",
     "amr_evidence": "Does the screen report readable residues in genomes the evidence map says were barely read at all?",
+    "amr_pooled": "How much of the difference in carrier share between places, periods or lineages is more than sampling noise?",
     "amr_spread": "Are a marker's carriers explained by one change spreading, or by the change arising repeatedly?",
     "amr_spacetime": "When and where was each marker seen, over the genomes readable in each place and quarter?",
     "amr_catalogue": "Where can a sourced marker table for this pathogen come from?",
@@ -129,6 +130,24 @@ def r_selection(p, ctx):
     if uncovered:
         out.append(f"{len(uncovered)} marker position(s) were not covered by the fit, which is not the same as not under selection: "
                    + ", ".join(uncovered[:6]) + ("..." if len(uncovered) > 6 else "") + ".")
+    return out
+
+
+def r_pooled(p, ctx):
+    """Whether the groups differ at all comes first; the per-group numbers are only worth reading after that."""
+    icc, pval = p.get("icc"), p.get("lrt_p")
+    rows = (p.get("table") or {}).get("rows", [])
+    if icc is None or not rows:
+        return []
+    verdict = ("more than sampling noise would produce" if (pval is not None and pval < 0.05)
+               else "no more than sampling noise would produce")
+    out = [f"Across {len(rows)} {p.get('grouping', 'group')}(s), the spread in carrier share is {verdict} "
+           f"(p = {pval:.3g}); {G.pct(icc)} of it survives as real difference between groups."]
+    shown = [r for r in rows if isinstance(r[4], (int, float))]
+    if shown:
+        moved = max(shown, key=lambda r: abs((r[4] or 0) - (r[3] or 0)))
+        out.append(f"The group pulled furthest by pooling is {moved[0]}: {moved[3]}% observed in {moved[2]} readable "
+                   f"genome(s), {moved[4]}% after pooling. The observed count is the one to quote about that group.")
     return out
 
 
@@ -206,6 +225,7 @@ ENTRIES = {
         "how": ["Carriers over readable genomes, printed as x/n, with a Wilson 95% interval.",
                 "A marker with fewer than ten readable genomes is listed without an estimate.",
                 "A carrier count between one and the small-cell limit, or a non-carrier count that small, is withheld; a count of zero is shown exactly, since it points at nobody.",
+                "A marker seen in nobody carries the highest prevalence still consistent with the number of genomes read (an exact Clopper-Pearson upper limit), because 0 of 50 and 0 of 500 are different statements and neither is absence.",
                 "Effect and evidence are reproduced from the supplied table, never inferred."],
         "significance": ["Read the interval, not the point: with few readable genomes it spans most of the range.",
                          "Evidence level describes the published claim behind the marker, not the strength of what this run observed.",
@@ -265,6 +285,20 @@ ENTRIES = {
         "reading": _region_reading,
         "informs": "Can inform which residues to add to a sourced marker table, and which regions need better coverage.",
         "cautions": [NOT_RESISTANCE, UNCALLABLE, "Differences from one reference depend on that reference; a different reference moves which residues look unusual."],
+    },
+    "amr_pooled": {
+        "what": "Carrier share by group, shown as observed and after partial pooling, with how much of the spread between groups survives as real difference.",
+        "why": "Split a run by place or quarter and the cells become small, and small cells swing. Before reading a group difference it is worth knowing whether there is a difference to read: pooling asks that question and, where the answer is no, pulls the extremes back toward the common rate.",
+        "how": ["A beta-binomial is fitted across the groups by marginal likelihood; each group's estimate is its own count combined with that fitted prior, so a large group moves little and a small one moves a lot.",
+                "The spread is tested against a single common rate with a likelihood-ratio test, corrected for the null sitting on the boundary; the share of spread that is real is reported as an intraclass correlation.",
+                "A group whose own count is withheld under the small-cell rule has its pooled value withheld too, and groups below the minimum size are left out of the fit rather than dragging it.",
+                "The grouping shown is whichever of place, period or lineage has the most groups that clear the gate."],
+        "significance": ["Read the test first. If the spread is no more than sampling noise, the differences between these groups are not a finding, however different the raw shares look."],
+        "informs": "It can inform whether a group difference is worth following up, and which groups have enough data to speak for themselves.",
+        "cautions": ["Pooling is for reading the pattern across groups; a pooled value is never the number to quote about one group, and the observed count sits beside it for that reason.",
+                     "The fit assumes groups are exchangeable, which they are not: a place sequenced for a different reason is not a draw from the same urn.",
+                     "This is exploratory, and says nothing about why the groups differ."],
+        "reading": r_pooled,
     },
     "amr_evidence": {
         "what": "Genomes grouped by how much of the reference the per-position evidence map could read, crossed with how many marker residues the screen could read in them.",
