@@ -76,6 +76,12 @@ def logistic(X: list, y: list, names: list | None = None, ridge: float = 1e-4, i
         z = beta[i] / se[i] if se[i] and se[i] == se[i] else float("nan")
         out[nm] = {"coef": beta[i], "se": se[i], "odds_ratio": math.exp(max(-30, min(30, beta[i]))),
                    "p": _norm_p(z) if z == z else float("nan")}
+    # The covariance matrix, in the fitted order, for callers that need more than the standard errors: a
+    # cut-off read off two coefficients has a variance the two errors alone cannot give.
+    try:
+        out["_cov"] = {"names": list(names), "matrix": cov}
+    except NameError:
+        out["_cov"] = None
     return out
 
 

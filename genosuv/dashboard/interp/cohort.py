@@ -23,6 +23,7 @@ QUESTIONS = {
     "delay_collection": "How many days pass between a case's reported onset and the sample that was sequenced, and does that differ by place or period?",
     "delay_admission": "How long after onset do cases reach care, among the ones that were sequenced?",
     "ct_agreement": "Do the two PCR targets agree on the same specimen, and by how much?",
+    "recovery_curve": "At what Ct does sequencing stop being likely to produce a usable genome in this laboratory?",
     "ct_time": "Is the amount of target detected drifting over the study window, in a way that would change how later results read?",
     "positivity_time": "What share of the tested records were positive in each period?",
     "outcome_selection": "Are the cases with a decided outcome different from those without, so that any outcome analysis is drawn from a selected subset?",
@@ -33,6 +34,21 @@ QUESTIONS = {
 
 
 ENTRIES = {
+    "recovery_curve": {
+        "what": "The fitted chance of reaching a usable genome against the Ct the laboratory measured, with the Ct at which that chance passes a half and four in five.",
+        "why": "Everyone knows a sample with very little virus rarely sequences well. Where the line falls is a local number that decides which samples are worth reagents, and it can only be answered by fitting this laboratory's own results.",
+        "how": ["A ridge-stabilised logistic regression of success on Ct, with the sequencing run carried as a separate penalised effect so one bad run is not read as a Ct effect.",
+                "Success is this run's own genome gate: the completeness threshold the readiness rule uses, on at least one segment.",
+                "The cut-offs come from the fitted curve with a delta-method interval that uses the covariance between the two coefficients, not just their standard errors.",
+                "A run below the events-per-variable gate is refused rather than fitted, and a cut-off outside the Ct range the run holds is labelled an extrapolation.",
+                "A sequencing run with only a handful of samples is pooled rather than given its own effect, and a Ct of 40 or more is treated as 'never crossed the threshold' rather than a reading."],
+        "significance": ["Read the interval and the observed range together: a cut-off of 30 means little if the run never sequenced anything above 25."],
+        "informs": "It can inform which samples are worth sequencing, and whether a disappointing run was the samples or the run.",
+        "cautions": ["Ct is assay-specific: this curve belongs to this assay, protocol and laboratory, and moves when any of them does.",
+                     "This describes what happened here; it is not a validated threshold and nothing here is a clinical cut-off.",
+                     "Samples are not sequenced at random, so the relationship is observed in a selected set."],
+    },
+
     "delay_collection": {
         "what": "How many days passed between reported symptom onset and the collection of the sequenced sample.",
         "why": "A long delay means the genome describes an infection that started well before the sample, which matters for reading time trends and clusters.",

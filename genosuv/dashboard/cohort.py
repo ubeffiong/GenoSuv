@@ -321,11 +321,59 @@ def _cannot(R):
               note="These limits are generated from this run's own counts; they change when more cases, more decided outcomes or a sampling frame are added.")
 
 
+def _recovery(R):
+    """C3: the Ct at which sequencing stops being worth the reagents, fitted rather than asserted."""
+    from .. import recovery as M
+    pid, title = "recovery_curve", "What Ct is needed for a usable genome?"
+    cap = ("The chance of reaching a usable genome against the Ct the laboratory measured, fitted with the "
+           "sequencing run held as a separate effect so one bad run is not read as a Ct effect.")
+    ready = R.genome_ready()
+    completeness = ready.get("completeness", 0.9)
+
+    def success(row):
+        best = None
+        for seg in R.segments:
+            v = C.num(row.get(f"completeness_{seg}"))
+            if v is not None:
+                best = v if best is None else max(best, v)
+        return None if best is None else best >= completeness
+
+    got = M.run({"rows": R.primary(), "success": success}, {})
+    if got["status"] == "insufficient":
+        return C.insufficient(pid, title, got.get("n", 0), M.MIN_SAMPLES, got["need"], cap)
+    cut50, cut80 = got["cut50"], got["cut80"]
+    rows = [["Samples with a Ct and a genome measurement", got["n"]],
+            [f"Reached {completeness:.0%} of a segment", got["successes"]],
+            ["Did not", got["failures"]],
+            ["Odds of success per extra cycle", got["odds_ratio_per_cycle"]],
+            ["Ct observed", f"{got['observed_ct'][0]} to {got['observed_ct'][1]}"]]
+    for label, cut in (("Ct for an even chance", cut50), ("Ct for four chances in five", cut80)):
+        if cut["ct"] is None:
+            rows.append([label, "not identifiable: " + cut["why"]])
+        else:
+            rows.append([label, f"{cut['ct']} ({cut['low']} to {cut['high']})"
+                                + ("" if cut["inside_observed"] else " — outside the observed range")])
+    dropped = got.get("dropped", {})
+    note = (f"Fitted on {got['n']} sample(s) with both a Ct and a genome measurement"
+            + (f"; {dropped.get('no Ct', 0)} had no Ct and {dropped.get('no genome measurement', 0)} no genome measurement"
+               if any(dropped.values()) else "") + ". ")
+    if got.get("batch_spread"):
+        note += (f"The {got['batch_spread']['batches']} sequencing run(s) span {got['batch_spread']['log_odds_range']} in log-odds, "
+                 "which is held separately so a bad run is not read as a Ct effect. ")
+    if got.get("pooled_batches"):
+        note += f"{len(got['pooled_batches'])} run(s) were too small to carry their own effect and were pooled. "
+    note += ("Ct is assay-specific: this curve belongs to this assay, this protocol and this laboratory, and moves when any of them "
+             "does. A cut-off outside the Ct range the run actually holds is an extrapolation and is labelled as one. Exploratory: "
+             "it describes what happened here, and is not a validated threshold.")
+    return C.ok(pid, title, cap, type="recovery", curve=got["curve"], cut50=cut50, cut80=cut80,
+                observed=got["observed_ct"], table=C.table_of(["What", "Value"], rows), note=note)
+
+
 def build(R, **opts):
     panels={"delay_collection":_delay(R,"onset_date","collection_date","Onset to collection delay"),
             "delay_admission":_delay(R,"onset_date","hosp_date","Onset to admission delay"),
             "ct_agreement":_correlation(R),"ct_time":_ct_time(R),"positivity_time":_positivity(R),
-            "outcome_selection":_selection(R),"sequencing_selection":_sequenced(R),"metadata_missingness":_missing(R),"cohort_limits":_cannot(R)}
+            "outcome_selection":_selection(R),"sequencing_selection":_sequenced(R),"recovery_curve":_recovery(R),"metadata_missingness":_missing(R),"cohort_limits":_cannot(R)}
     n = len(R.table)
     pos = [r for r in R.table if str(r.get("result", "")).upper() == "POSITIVE"]
     decided = [r for r in pos if str(r.get("outcome", "")).strip().lower() in ("dead", "alive")]
@@ -341,7 +389,7 @@ def build(R, **opts):
            "informs":"Which fields to collect next, and which analyses are valid at this sample size.",
            "limit":"Completeness is measured among the records in this sample table, which are not all eligible patients.",
            "kpis":[],
-           "panels":["outcome_selection","sequencing_selection","metadata_missingness","cohort_limits"]}]
+           "panels":["outcome_selection","sequencing_selection","recovery_curve","metadata_missingness","cohort_limits"]}]
     pack=C.pack_payload("cohort",TITLE,tabs,panels,[{"title":"Association, not cause","text":"Metadata comparisons describe association in the observed sequenced cohort. They do not show that a field caused a sequencing or diagnostic result."},{"title":"Cohort limits","text":"Sequencing is selective. This dashboard cannot generalize these percentages to all infections without a sampling frame and denominator."}])
     pack["tier"]="public"
     pack["strip"]=[C.kpi("Cases",n),C.kpi("PCR positive",len(pos)),C.kpi("Decided outcomes",len(decided)),C.kpi("With a collection date",dated)]

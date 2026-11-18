@@ -27,7 +27,8 @@ from genosuv import dashboard                                           # noqa: 
 REGISTER = {
     "overview": ["genome_readiness", "pack_status", "next_steps", "gate_sensitivity"],
     "cohort": ["delay_collection", "delay_admission", "ct_agreement", "ct_time", "positivity_time",
-               "outcome_selection", "sequencing_selection", "metadata_missingness", "cohort_limits"],
+               "outcome_selection", "sequencing_selection", "metadata_missingness", "cohort_limits",
+               "recovery_curve"],
     "outcomes": ["o_sens", "o_tipping", "o_power", "o_bias", "o_limits"],
     "evolution": ["isnv_capture", "isnv_load", "gate_bias", "val_status"],
     "operations": ["trace", "plan", "demux", "readqc", "gates", "idmatch", "versions",
