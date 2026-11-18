@@ -367,9 +367,10 @@ TOOL_PARAMS: list[dict] = [
        "Runs AMRFinderPlus (NCBI) over the de novo contigs and pools what it finds, with the set of searched samples written down. "
        "These libraries are probe-captured for a virus, so any bacterium in them is incidental: a hit is a gene found in an assembly, "
        "never a statement about an organism's susceptibility or a person's infection. Needs the de novo assembly step and the amrfinder tool."),
-    _p("amrfinder_organism", AMRFINDER, "Organism to use AMRFinderPlus's point-mutation rules for", "str", "",
+    _p("amrfinder_organism", AMRFINDER, "Organism to use AMRFinderPlus's point-mutation rules for", "text", "",
        "An AMRFinderPlus organism name (for example Escherichia or Staphylococcus_aureus). Leave empty to report acquired genes only: "
-       "point-mutation rules are organism-specific and applying the wrong organism's rules is worse than reporting none."),
+       "point-mutation rules are organism-specific and applying the wrong organism's rules is worse than reporting none.",
+       pattern=r"^[A-Za-z_]{0,60}$"),
 
     # ---------------------------------------------------------------- Antiviral drug-target sites (optional; the tables are yours, with a source per row)
     _p("posmap_bin", AMRSET, "Positions per bin in the per-position evidence map", "int", 50, "How finely the coverage map is summarised. Smaller bins give a sharper picture and a larger page; the per-sample record is unaffected.", min=1, max=500, presets=[10, 50, 100]),
