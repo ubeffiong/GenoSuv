@@ -626,6 +626,121 @@ def p_reference_bias(S):
                    + ("" if curated else " These are nearest-reference groups, not curated lineages."))
 
 
+def p_oligo_windows(S):
+    """Q13: before asking whether the primers match, ask whether the genomes could read where they sit."""
+    pid, title = "al_oligo", "Could the genomes even read the PCR target sites?"
+    cap = ("For each primer and probe, how many genomes read its whole window, and how many of those differ from it. "
+           "A window nobody could read is not a matching window.")
+    rows_in = S.R.tsv("09_assays/assay_oligo_mismatches.tsv")
+    if not rows_in:
+        return not_assessed(pid, title, "needs the assay step and an oligo table of your own (settings assay_table / primer and probe sequences), "
+                            "which is what says where the PCR targets sit", "setting: assay table", cap)
+    per_oligo = {}
+    for r in rows_in:
+        key = (str(r.get("assay", "")), str(r.get("oligo", "")), str(r.get("role", "")), str(r.get("segment", "")))
+        got = per_oligo.setdefault(key, {"readable": 0, "unreadable": 0, "mismatched": 0, "three_prime": 0, "total": 0})
+        got["total"] += 1
+        unknown = C.num(r.get("n_unknown"))
+        mism = C.num(r.get("mismatches"))
+        if unknown is None or unknown > 0:
+            got["unreadable"] += 1
+            continue                                               # a window with unread bases cannot be scored for mismatches
+        got["readable"] += 1
+        if mism:
+            got["mismatched"] += 1
+        if C.num(r.get("n_unknown_3prime")) or 0:
+            got["three_prime"] += 1
+    rows, tab = [], []
+    for (assay, oligo, role, seg), got in sorted(per_oligo.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+        if got["total"] < S.k:
+            continue
+        lo, hi = _wilson(got["readable"], got["total"])
+        value = 100 * got["readable"] / got["total"]
+        label = f"{assay} {oligo}" + (f" ({role})" if role else "")
+        rows.append({"label": label, "value": value, "lo": min(100 * lo, value), "hi": max(100 * hi, value), "n": got["total"]})
+        mism = got["mismatched"]
+        tab.append([assay, oligo, role, seg, got["total"], got["readable"], round(value, 1),
+                    (mism if (mism == 0 or mism >= S.k) else f"<{S.k}")])
+    if not rows:
+        return insufficient(pid, title, len(per_oligo), S.k, f"no oligo window was looked at in at least k={S.k} genomes", cap)
+    worst = min(rows, key=lambda r: r["value"])
+    return ok(pid, title, cap, type="dotwhisker", rows=rows, unit="% of genomes that read the whole window",
+              table=table_of(["Assay", "Oligo", "Role", "Segment", "Genomes", "Read the whole window", "Share %", "Genomes differing"], tab),
+              note=f"The least readable window is {worst['label']}, read in full by {worst['value']:.0f}% of the genomes looked at. A mismatch count is only "
+                   "meaningful over genomes that read the window, so the two columns belong together: a window that is rarely readable tells you nothing "
+                   "reassuring about the assay, and a mismatch share computed over a handful of readable genomes is a small number dressed as a rate. "
+                   "The mismatch counts themselves, the 3' weighting and the predicted effect on detection are in the assay pack; this panel adds only "
+                   f"what the coverage evidence says about whether those windows could be seen. Mismatch counts below k={S.k} are withheld.")
+
+
+def p_carrier_distance(S):
+    """Q19: are the genomes carrying a marker close to each other, or scattered through the set?"""
+    pid, title = "al_carriers", "Are carriers of a marker related to each other?"
+    cap = ("Median difference between two carriers of the same drug-target marker, against the difference between a "
+           "carrier and a non-carrier, over shared callable positions.")
+    sites = S.R.tsv("30_amr/amr_sites.tsv")
+    if not sites:
+        return not_assessed(pid, title, "needs the drug-target screen (step amr, 30_amr), which is what says who carries a marker",
+                            "step: antiviral target sites (30_amr)", cap)
+    segs = S.segment_rows()
+    if not segs:
+        return not_assessed(pid, title, "needs an alignment per segment from the tree step", "step: alignment and tree", cap)
+    carriers = defaultdict(set)
+    readable = defaultdict(set)
+    for r in sites:
+        sample, marker, state = str(r.get("sample", "")), str(r.get("marker_id", "")), str(r.get("state", ""))
+        if not sample or not marker or state == "uncallable":
+            continue
+        readable[marker].add(sample)
+        if state in ("marker_alt", "variant", "other_variant"):
+            carriers[marker].add(sample)
+    rows, tab = [], []
+    rng = np.random.default_rng(23)
+    for marker in sorted(carriers):
+        have = carriers[marker]
+        if len(have) < S.k:
+            continue
+        for seg, tracks, _seqs in segs:
+            m = S.pair_matrix(seg)
+            names = m["names"]
+            idx_c = [i for i, n in enumerate(names) if n in have]
+            idx_o = [i for i, n in enumerate(names) if n in readable[marker] and n not in have]
+            if len(idx_c) < S.k or len(idx_o) < S.k:
+                continue
+            within = [int(m["diffs"][i][j]) for a, i in enumerate(idx_c) for j in idx_c[a + 1:] if m["ok"][i][j]]
+            across = [int(m["diffs"][i][j]) for i in idx_c for j in idx_o if m["ok"][i][j]]
+            if len(within) < S.k or len(across) < S.k:
+                continue
+            obs = float(np.median(across) - np.median(within))
+            # Permutation: keep the pairs, shuffle which genomes are carriers. A difference that survives this
+            # is a difference in who the carriers are, not in how many of them there are.
+            pool = idx_c + idx_o
+            null = []
+            for _ in range(400):
+                perm = list(rng.permutation(pool))
+                c, o = set(perm[:len(idx_c)]), set(perm[len(idx_c):])
+                w = [int(m["diffs"][i][j]) for a, i in enumerate(sorted(c)) for j in sorted(c)[a + 1:] if m["ok"][i][j]]
+                x = [int(m["diffs"][i][j]) for i in c for j in o if m["ok"][i][j]]
+                if w and x:
+                    null.append(float(np.median(x) - np.median(w)))
+            pval = ((1 + sum(1 for v in null if v >= obs)) / (len(null) + 1)) if null else None
+            rows.append({"label": f"{marker} ({seg})", "value": obs, "lo": None, "hi": None, "n": len(have)})
+            tab.append([marker, seg, len(have), len(readable[marker]) - len(have),
+                        round(float(np.median(within)), 1), round(float(np.median(across)), 1),
+                        round(obs, 1), ("" if pval is None else round(pval, 4))])
+    if not rows:
+        return insufficient(pid, title, len(carriers), S.k,
+                            f"no marker has at least k={S.k} carriers and k={S.k} readable non-carriers with enough shared sequence to compare", cap)
+    return ok(pid, title, cap, type="dotwhisker", rows=rows, unit="extra differences to a non-carrier",
+              table=table_of(["Marker", "Segment", "Carriers", "Non-carriers", "Median within carriers",
+                              "Median carrier to non-carrier", "Difference", "Permutation p"], tab),
+              note="A positive difference means carriers are closer to each other than to non-carriers, which is consistent with the change having arisen once "
+                   "and spread; a difference near zero is consistent with it arising repeatedly. The permutation keeps the genomes and the distances fixed and "
+                   "shuffles who counts as a carrier, so it asks only whether the carriers sit together. It is not a test of the marker's effect, it says nothing "
+                   f"about resistance, and markers with fewer than k={S.k} carriers are not shown. The number of separate origins is counted on the tree in the "
+                   "drug-target page; this panel is the distance view of the same question.")
+
+
 def p_limits(S):
     pid, title = "al_limits", "What these comparisons cannot say"
     rows = [
@@ -670,6 +785,8 @@ def build(R, **opts) -> dict:
                            ("al_batch", "Is recovery a run effect or a time effect?", p_batch),
                            ("al_mixed", "Where the consensus call is not the whole story", p_mixed),
                            ("al_reference", "Does the choice of reference flatter some lineages?", p_reference_bias),
+                           ("al_oligo", "Could the genomes even read the PCR target sites?", p_oligo_windows),
+                           ("al_carriers", "Are carriers of a marker related to each other?", p_carrier_distance),
                            ("al_limits", "What these comparisons cannot say", p_limits)):
         panels[pid] = _guard(fn, pid, title)(S)
     genomes = sum(len(t) for t in S.tracks.values())
@@ -684,12 +801,12 @@ def build(R, **opts) -> dict:
          "question": "Does the laboratory's PCR result predict what sequencing recovered, and where do the two disagree?",
          "informs": "Separates a sample problem from a sequencing problem, and points at identity checks when the two disagree.",
          "limit": "Ct depends on specimen and assay as well as on the amount of virus; these are associations in the sequenced set.",
-         "kpis": [], "panels": ["al_ct_recovery", "al_result_usable", "al_discordant", "al_segments"]},
+         "kpis": [], "panels": ["al_ct_recovery", "al_result_usable", "al_discordant", "al_segments", "al_oligo"]},
         {"id": "relatedness", "title": "3 · Relatedness",
          "question": "How closely are these genomes related over the positions they share, and how stable are the groups that form?",
          "informs": "Can inform which genomes to look at together; it cannot establish a transmission link.",
          "limit": "Distances are computed only over positions both genomes called, and pairs without enough shared sequence are refused.",
-         "kpis": [], "panels": ["al_neighbours", "al_clusters", "al_within_between", "al_reference", "al_limits"]},
+         "kpis": [], "panels": ["al_neighbours", "al_clusters", "al_within_between", "al_reference", "al_carriers", "al_limits"]},
     ]
     pack = C.pack_payload("alignment", TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])
     pack["tier"] = "public"
