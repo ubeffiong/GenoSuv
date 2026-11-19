@@ -835,6 +835,75 @@ def p_tipping(S):
               note=note)
 
 
+def p_survival(S):
+    """C4: how long cases take to resolve, and the fatality share once unresolved cases are allowed for."""
+    from .. import survival as SV
+    pid, title = "o_survival", "How long until an outcome, and what the share who died becomes"
+    cap = ("Time from onset to a recorded outcome, using every case for as long as it was observed, with the "
+           "share who died recomputed against the cases that have had time to resolve.")
+    if not S.pos:
+        return not_assessed(pid, title, "needs PCR-positive cases", "PCR result column in the metadata", cap)
+    cases, delays = [], []
+    for r in S.pos:
+        onset = C.month_of(r.get("onset_date")) and _date(r.get("onset_date"))
+        last = _date(r.get("outcome_date")) or _date(r.get("hosp_date")) or _date(r.get("collection_date"))
+        if onset is None or last is None:
+            continue
+        days = (last - onset).days
+        if days < 0 or days > 365:
+            continue                                               # an implausible interval is a data error, not a duration
+        outcome = str(r.get("outcome", "")).strip().lower()
+        resolved = outcome in ("dead", "alive")
+        cases.append({"duration": float(days), "event": 1 if resolved else 0,
+                      "died": outcome == "dead", "group": str(r.get("state", "") or "unknown")})
+        if resolved:
+            delays.append(float(days))
+    if len(cases) < 10:
+        return insufficient(pid, title, len(cases), 10,
+                            "fewer than ten cases have an onset date and a later date to measure to", cap)
+    got = SV.run({"cases": cases, "all_cases": len(S.pos), "delays": delays}, {})
+    if got["status"] != "ok":
+        return insufficient(pid, title, got.get("resolved", 0), SV.MIN_RESOLVED, got["need"], cap)
+    curve, fatality = got["curve"], got["fatality"]
+    rows = [["Cases with a measurable interval", got["cases"]],
+            ["Reached a recorded outcome", got["resolved"]],
+            ["Still unresolved at their last date", got["censored"]],
+            ["Median days to an outcome", curve["median"] if curve["median"] is not None else "not reached"]]
+    if fatality.get("status") == "ok":
+        rows.append(["Share who died, complete cases", round(100 * fatality["naive"], 1)])
+        rows.append(["Share who died, allowing for unresolved cases", round(100 * fatality["adjusted"], 1)])
+        rows.append(["Median onset-to-outcome days", fatality["median_delay_days"]])
+    comparison = got.get("comparison") or {}
+    note = (f"{got['cases']} case(s) could be measured; {got['censored']} were still unresolved at their last "
+            "recorded date and are counted for as long as they were observed rather than dropped. ")
+    if fatality.get("status") == "ok":
+        note += (f"The complete-case share is {100 * fatality['naive']:.0f}%; allowing for the "
+                 f"{100 * (1 - fatality['resolved_share']):.0f}% of cases not yet resolved gives "
+                 f"{100 * fatality['adjusted']:.0f}%. ")
+    else:
+        note += fatality.get("need", "") + " "
+    if comparison.get("status") == "ok":
+        note += (f"Between {comparison['groups'][0]} and {comparison['groups'][1]} the pace of resolution differs with "
+                 f"log-rank p = {comparison['p']:.3g}. ")
+    note += ("None of this is a case-fatality rate for the population: these are cases that were tested, sequenced and "
+             "recorded, which is a selected set, and the interval measured is between recorded dates rather than "
+             "clinical events. Exploratory.")
+    return ok(pid, title, cap, type="survival", curve=curve["points"], fatality=fatality, comparison=comparison,
+              table=table_of(["What", "Value"], rows), note=note)
+
+
+def _date(value):
+    """A date from the usual formats, or None. Shared by the survival panel."""
+    import datetime as _dt
+    text = str(value or "").strip()[:10]
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%Y/%m/%d"):
+        try:
+            return _dt.datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
 def p_bias_bounds(S):
     """C5: how strong an unmeasured difference would have to be to explain each association away."""
     from .. import bias
@@ -937,7 +1006,7 @@ def build(R, **opts) -> dict:
              ("o_lin_tab", p_lin_tab), ("o_lin_share", p_lin_share), ("o_lin_or", p_lin_or),
              ("o_var_tab", p_var_tab), ("o_var_forest", p_var_forest), ("o_var_focus", p_var_focus),
              ("o_models", p_models), ("o_adj_forest", p_adj_forest), ("o_vif", p_vif), ("o_coef", p_coef),
-             ("o_bias", p_bias), ("o_sens", p_sens), ("o_tipping", p_tipping), ("o_evalue", p_bias_bounds), ("o_power", p_power), ("o_limits", p_limits)]
+             ("o_bias", p_bias), ("o_survival", p_survival), ("o_sens", p_sens), ("o_tipping", p_tipping), ("o_evalue", p_bias_bounds), ("o_power", p_power), ("o_limits", p_limits)]
     panels = {}
     for pid, fn in funcs:
         # Panels are built in order and each sees the ones before it through `S.built`, which is how the
@@ -951,7 +1020,7 @@ def build(R, **opts) -> dict:
         {"id": "lineage", "title": "3 · " + ("Lineage" if S.lin_curated else "Reference group"), "kpis": [], "panels": ["o_lin_tab", "o_lin_share", "o_lin_or"]},
         {"id": "variants", "title": "4 · Variants", "kpis": [], "panels": ["o_var_tab", "o_var_forest", "o_var_focus"]},
         {"id": "models", "title": "5 · Multivariable", "kpis": [], "panels": ["o_models", "o_adj_forest", "o_vif", "o_coef"]},
-        {"id": "bias", "title": "6 · Sensitivity & bias", "kpis": [], "panels": ["o_bias", "o_sens", "o_tipping", "o_evalue", "o_power"]},
+        {"id": "bias", "title": "6 · Sensitivity & bias", "kpis": [], "panels": ["o_bias", "o_survival", "o_sens", "o_tipping", "o_evalue", "o_power"]},
         {"id": "limits", "title": "7 · Limitations", "kpis": [], "panels": ["o_limits"]},
     ]
     pack = C.pack_payload("outcomes", TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])

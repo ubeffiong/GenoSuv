@@ -361,6 +361,7 @@ QUESTIONS = {
     "o_sens": "How much would the result change if the undecided outcomes all went one way?",
     "o_tipping": "How many of the unknown outcomes would have to be deaths before a group difference disappears?",
     "o_evalue": "How strong would an unmeasured difference have to be to explain away each association on this page?",
+    "o_survival": "How long do cases take to reach an outcome, and what does the share who died become once unresolved cases are allowed for?",
     "o_power": "What size of association could a cohort this small have detected at all?",
     "o_limits": "What can this outcome analysis not say, at this number of events?",
 }
@@ -400,6 +401,27 @@ def r_evalue(p, ctx):
     elif rows:
         out.append("Every interval here already includes no effect, so there is nothing for a hidden difference to "
                    "explain away.")
+    return out
+
+
+def r_survival(p, ctx):
+    """The gap between the two shares is the finding; the median is the operational number."""
+    fatality = p.get("fatality") or {}
+    curve = p.get("curve") or []
+    out = []
+    median = next((pt["t"] for pt in curve if pt.get("survival", 1.0) <= 0.5), None)
+    if median is not None:
+        out.append(f"Half the cases had reached a recorded outcome by day {median:.0f}.")
+    if fatality.get("status") == "ok":
+        gap = abs(fatality["adjusted"] - fatality["naive"])
+        out.append(f"The share who died is {G.pct(fatality['naive'])} over resolved cases and "
+                   f"{G.pct(fatality['adjusted'])} once the {G.pct(1 - fatality['resolved_share'])} not yet resolved "
+                   "are allowed for"
+                   + (", which is close enough that the complete-case figure is not being driven by who has resolved so far."
+                      if gap < 0.03 else ", a gap wide enough that the complete-case figure should not be quoted alone."))
+    elif fatality.get("naive") is not None:
+        out.append(f"The share who died over resolved cases is {G.pct(fatality['naive'])}; too few onset-to-outcome "
+                   "times were observed to adjust it.")
     return out
 
 
@@ -600,6 +622,20 @@ ENTRIES = {
         "informs": "It can inform which data to collect to reduce selection, by programme managers.",
         "cautions": ["Deaths among test-negative and never-tested patients are outside this analysis.", "'Unknown' is not 'survived'.", CAV_SELECT],
         "reading": r_bias,
+    },
+    "o_survival": {
+        "what": "Time from onset to a recorded outcome, using every case for as long as it was observed, with the share who died recomputed against the cases that have had time to resolve.",
+        "why": "A share computed over resolved cases is biased while cases are still unresolved, and biased in a direction that changes during an outbreak: early on deaths are recorded faster than recoveries, later the reverse. Waiting fixes it and is no use to someone reading the page now.",
+        "how": ["Kaplan-Meier counts a case still unresolved at its last recorded date as censored there, rather than dropping it, which is the difference between 'not yet' and 'did not happen'.",
+                "The interval is Greenwood's, so it widens as fewer cases remain at risk.",
+                "The adjustment needs an observed distribution of onset-to-outcome times; with too few it declines and says the complete-case share stands.",
+                "An interval below zero or beyond a year is treated as a data error rather than a duration."],
+        "significance": ["Compare the two shares. A wide gap means the complete-case figure is being driven by who has resolved so far rather than by the disease."],
+        "informs": "It can inform how long to expect a case to take to resolve, and how much to trust a fatality share quoted today.",
+        "cautions": ["This is not a case-fatality rate for the population: these cases were tested, sequenced and recorded, which is a selected set.",
+                     "The interval measured is between recorded dates, not clinical events, and a recorded date can be the day someone entered it.",
+                     "The log-rank comparison describes the pace of resolution between two groups, not a treatment effect."],
+        "reading": r_survival,
     },
     "o_evalue": {
         "what": "For each association on this page, the smallest association an unmeasured difference would need with both the group and the outcome to account for the whole effect; and how far the share who died could move once the unrecorded outcomes are sent each way.",

@@ -1300,3 +1300,20 @@ Two wiring faults are worth recording, since both fail silently. Tree tips are w
 the screen keys on the sample, so matching the whole string finds nothing and reads as "no marker could be
 tested". And the odds ratios on the outcomes page are carried on a field named `or`, not `value`; reading the
 wrong one leaves the panel empty, which looks the same as a run with no associations in it.
+
+## Addendum 55 - lineage share over time, and time to an outcome (2026-11-19)
+**Lineage growth.** A multinomial fit of share on quarter against the most common lineage, with intervals and
+a test of whether the lineages differ at all. The restraint is the design: it reports slopes and stops. A
+share of what was sequenced is not a share of infections, since sequencing follows where the laboratories are
+and which outbreaks drew attention, so a rising share can mean a lineage spread or that its places started
+sequencing more. No forecast, no doubling time, no wording about transmissibility.
+
+**Survival and the fatality share.** A share computed over resolved cases is biased while cases are still
+unresolved, and biased in a direction that reverses during an outbreak. Kaplan-Meier uses every case for as
+long as it was observed, censoring rather than dropping the unresolved ones, and the fatality share is
+recomputed against the cases that have had time to resolve. Where too few onset-to-outcome times exist to
+estimate the delay distribution the adjustment declines and says the complete-case share stands with its
+bias - an adjustment resting on three observations is worse than the number it replaces.
+
+Both carry hand-checkable references in their tests: the chi-square tail at its critical values, a
+Kaplan-Meier curve on six patients, and a log-rank between two identical groups.

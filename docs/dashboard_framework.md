@@ -124,6 +124,17 @@ Phase 3 begins with two sensitivity models:
   p-values are reported, because D is a position on a scale and means nothing without its ends. Surfaced as
   `amr_signal`.
 
+Two more from Phase 3:
+
+- **`growth`** - a multinomial logistic fit of lineage share on quarter, against the most common lineage, with
+  a likelihood-ratio test of whether the shares move at all. Surfaced as `lineage_advantage`. It yields slopes
+  and intervals and deliberately nothing else: a share of what was sequenced is not a growth rate, and the
+  panel says why.
+- **`survival`** - Kaplan-Meier with Greenwood intervals, a log-rank between the two largest groups, and a
+  fatality share recomputed against the cases that have had time to resolve. Surfaced as `o_survival`. A case
+  unresolved at its last recorded date is censored there rather than dropped, and the delay adjustment
+  declines when too few onset-to-outcome times have been observed to estimate from.
+
 ## The questions the plan named, and the panels that answer them
 `tests/test_plan_register.py` holds the plan's panel register: for each pack, the panels the dashboard plan
 named, asserted to exist, to sit on a tab, and to carry a research question ending in a question mark. It does

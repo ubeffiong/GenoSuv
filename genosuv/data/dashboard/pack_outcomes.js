@@ -81,6 +81,6 @@ GS.pack({id:'outcomes',title:'Outcome associations',tabs:[
   {id:'lineage',panels:[{id:'o_lin_tab',wide:6},{id:'o_lin_share',wide:6},{id:'o_lin_or',wide:12}]},
   {id:'variants',panels:[{id:'o_var_tab',wide:12},{id:'o_var_forest',wide:12},{id:'o_var_focus',wide:6}]},
   {id:'models',panels:[{id:'o_models',wide:12},{id:'o_adj_forest',wide:7},{id:'o_vif',wide:5},{id:'o_coef',wide:12}]},
-  {id:'bias',panels:[{id:'o_bias',wide:12},{id:'o_sens',wide:6},{id:'o_tipping',wide:12},{id:'o_evalue',wide:12},{id:'o_power',wide:6}]},
+  {id:'bias',panels:[{id:'o_bias',wide:12},{id:'o_survival',wide:12},{id:'o_sens',wide:6},{id:'o_tipping',wide:12},{id:'o_evalue',wide:12},{id:'o_power',wide:6}]},
   {id:'limits',panels:[{id:'o_limits',wide:12}]}]});
 })();

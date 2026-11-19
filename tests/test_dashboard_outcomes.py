@@ -23,7 +23,7 @@ def test_every_panel_is_built_and_json_safe(run):
     _, _, _, pack = run
     ids = [p for t in pack["tabs"] for p in t["panels"]]
     # The count is pinned so a panel cannot be dropped silently; raise it deliberately when one is added.
-    assert len(ids) == len(set(ids)) == 24 and set(ids) == set(pack["panels"])
+    assert len(ids) == len(set(ids)) == 25 and set(ids) == set(pack["panels"])
     json.dumps(pack, allow_nan=False)
     for p in pack["panels"].values():
         assert p["status"] in ("ok", "not_assessed", "insufficient")

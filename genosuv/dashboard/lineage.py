@@ -1101,6 +1101,53 @@ def _read_case_counts(S):
     return cc["rows"] if cc["found"] and cc["rows"] else None
 
 
+def p_advantage(S):
+    """B11: are some lineages taking a larger share of what gets sequenced than others?"""
+    from .. import growth as GM
+    pid, title = "lineage_advantage", "Is any lineage taking a larger share over time?"
+    cap = ("Each lineage's change in share against the most common one, per quarter, from a multinomial fit. "
+           "A share of what was sequenced, which is not a share of infections.")
+    field, curated = S.R.lineage_field()
+    counts = {}
+    for r in S.rows:
+        month = C.month_of(r.get("collection_date", ""))
+        lineage = str(r.get(field, "") or "").strip()
+        if not month or not lineage:
+            continue
+        key = (C.period_of(month, "quarter"), lineage)
+        counts[key] = counts.get(key, 0) + 1
+    if not counts:
+        return not_assessed(pid, title, "needs a collection date and a lineage or group call for the same genomes",
+                            "sample metadata", cap)
+    got = GM.run({"counts": counts}, {})
+    if got["status"] != "ok":
+        return insufficient(pid, title, got.get("lineages", 0), GM.MIN_LINEAGES, got["need"], cap)
+    rows, tab = [], []
+    for r in got["rows"]:
+        if r["genomes"] < S.k:
+            continue                                               # a lineage below k is not shown on its own
+        rows.append({"label": r["lineage"], "value": r["slope"], "lo": r["low"], "hi": r["high"], "n": r["genomes"]})
+        tab.append([r["lineage"], r["genomes"], r["slope"], r["low"], r["high"], r["odds_per_period"],
+                    "no" if r["crosses_zero"] else "yes"])
+    if len(rows) < 2:
+        return insufficient(pid, title, len(rows), 2, f"fewer than two lineages have at least k={S.k} genomes", cap)
+    moving = sum(1 for r in got["rows"] if r["crosses_zero"] is False)
+    note = (f"Measured over {got['periods']} quarter(s) against {got['reference']}, the most common "
+            f"{'lineage' if curated else 'group'}. "
+            + (f"{moving} of {len(got['rows'])} move at a rate whose interval clears zero; " if moving else
+               "No lineage's share moves at a rate whose interval clears zero; ")
+            + f"taken together the lineages differ in how their shares move with p = {got['lrt_p']:.3g}. ")
+    if got["pooled_lineages"]:
+        note += f"{len(got['pooled_lineages'])} lineage(s) had too few genomes to fit and were left out. "
+    note += ("This is a share of what was sequenced. Sequencing follows where the laboratories are and which "
+             "outbreaks drew attention, so a rising share can mean a lineage spread or that its places started "
+             "sequencing more. Nothing here is a growth rate, a transmissibility estimate or a forecast. Exploratory.")
+    return ok(pid, title, cap, type="dotwhisker", rows=rows, unit="change in log-odds per quarter",
+              table=table_of([("Lineage" if curated else "Group"), "Genomes", "Slope", "Low", "High",
+                              "Odds per quarter", "Interval clears zero"], tab),
+              reference=got["reference"], lrt_p=got["lrt_p"], note=note)
+
+
 def p_cases(S):
     pid, title = "cases_vs_seq", "Sampling coverage against reported cases"
     cap = "Genomes sequenced per period (bars) against reported cases (line), and the share of cases that were sequenced, with its 95% interval in the tooltip and the table."
@@ -1525,7 +1572,7 @@ def build(R, **opts) -> dict:
         ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("gpc_structure", p_structure), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
         ("segment_concordance", p_concord_matrix), ("mod_epitopes", p_mod_epitope), ("gpc_baseline", p_baseline),
         ("completeness", p_completeness), ("ct_scatter", p_ct), ("temporal_signal", p_clock), ("method_perf", p_method), ("depth_profile", p_depth), ("mod_denovo", p_mod_denovo),
-        ("growth", p_growth), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
+        ("growth", p_growth), ("lineage_advantage", p_advantage), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
         ("metadata_completeness", p_metadata), ("quality_tiers", p_tiers), ("cross_tool", p_cross_tool), ("qc_fail", p_qc_fail),
     ]
     panels = {}
@@ -1556,7 +1603,7 @@ def build(R, **opts) -> dict:
          "informs": "Highlights gaps in surveillance coverage and differences in the sampled set that may warrant additional sequencing.",
          "limit": "Counts describe sampling effort; they are not incidence estimates or routes of spread.",
          "kpis": [C.kpi("Sampling window", k["span"] or "not dated")],
-         "panels": ["growth", "cases_vs_seq", "cases_by_place", "migration", "mantel", "mod_beast", "mod_transmission", "mod_epimodels"]},
+         "panels": ["growth", "lineage_advantage", "cases_vs_seq", "cases_by_place", "migration", "mantel", "mod_beast", "mod_transmission", "mod_epimodels"]},
         {"id": "metadata", "title": "5 · Metadata & QC",
          "question": "Which missing fields, QC failures or tool disagreements limit interpretation of this run?",
          "informs": "Makes data gaps and failed checks visible before results are compared or shared.",
