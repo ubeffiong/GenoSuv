@@ -1293,6 +1293,85 @@ def p_selection(S):
               summary={"gene": matched, "markers_fitted": covered, "calls_flagged": flagged})
 
 
+def p_variant_rank(S):
+    """A language model's ordering of the substitutions this run found - and whether it knows anything."""
+    from .. import variantscore as VS
+    pid, title = "amr_variant_rank", "Which observed substitutions are most unlike the protein family?"
+    cap = ("A protein language model's score for each substitution seen here, used only to put them in an "
+           "order. Shown only where the model can separate the positions the catalogue already names from "
+           "the rest of the protein.")
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    pathogen = str((S.R.profile.id if hasattr(S.R, "profile") else "") or S.R.params.get("pathogen") or "").lower()
+    shipped = VS.load(pathogen)
+    if not shipped["rows"]:
+        return not_assessed(pid, title, shipped["empty_reason"] or "no variant-score table ships for this "
+                            "pathogen", "tools/esm_precompute.py", cap)
+    observed, pooled = [], 0
+    for r in S.regions:
+        alt = str(r.get("alt_aa", "")).strip().upper()
+        position = int(C.num(r.get("position")) or 0)
+        n = int(C.num(r.get("alt_n")) or 0)
+        if not alt or position < 1:
+            continue
+        if n < S.k:
+            pooled += 1                                            # a substitution carried by fewer than k is not named
+            continue
+        observed.append({"target_id": str(r.get("target_id", "")).strip(), "position": position,
+                         "alt": alt, "genomes": n})
+    if not observed:
+        return insufficient(pid, title, 0, 1,
+                            f"no substitution is carried by at least k={S.k} genomes, so none can be named", cap)
+    markers = [{"target_id": m.get("target_id", ""), "position": m.get("position", 0)}
+               for m in S.markers.values()]
+    got = VS.run({"scores": shipped["rows"], "provenance": shipped["provenance"],
+                  "markers": markers, "observed": observed},
+                 {"replicates": int(S.R.params.get("variant_score_replicates", 999)), "limit": 25})
+    sep = got.get("separation") or {}
+    if got["status"] != "ok":
+        note = (got.get("need", "") + " ")
+        if sep.get("status") == "ok":
+            note += (f"The check was made against {sep['known_positions']} scored substitution(s) at "
+                     f"positions the catalogue names: a known position outscores a random other one "
+                     f"{sep['auc']:.0%} of the time (p = {sep['p']:.3g}). ")
+        note += ("The ranking is withheld rather than shown under a caveat, because a list of numbers on a "
+                 "page gets acted on. " + _SCORE_LIMITS)
+        return insufficient(pid, title, got.get("scored", 0), VS.MIN_SCORED, note, cap)
+    rows = [{"label": f"{r['target_id']} {r['position']}{r['alt']}", "value": r["score"],
+             "n": r.get("genomes"), "note": ("already in the marker table" if r["already_known"] else "")}
+            for r in got["ranked"]]
+    tab = [[r["target_id"], r["position"], r["alt"], r.get("genomes"), round(r["score"], 3),
+            "yes" if r["already_known"] else "no"] for r in got["ranked"]]
+    note = (f"Scored with {got['provenance'].get('model', 'an unnamed model')}, computed "
+            f"{got['provenance'].get('computed', 'at an unrecorded date')} "
+            f"({got['provenance'].get('licence', 'licence not stated')}). "
+            f"On this protein, {sep['reading']}. "
+            f"{got['observed']} substitution(s) carried by at least k={S.k} genomes were ranked")
+    if got["unscored"]:
+        note += (f", of which {got['unscored']} had no score in the table and are left out of the order "
+                 "rather than placed at the bottom: a gap in the table is not evidence that a variant is "
+                 "unremarkable")
+    note += ". "
+    if pooled:
+        note += f"{pooled} substitution(s) are carried by fewer than k={S.k} genomes and are not named. "
+    note += _SCORE_LIMITS
+    return ok(pid, title, cap, type="dotwhisker", rows=rows,
+              unit="log-likelihood ratio against the wildtype residue",
+              auc=sep.get("auc"), p=sep.get("p"), model=got["provenance"].get("model", ""),
+              table=table_of(["Target", "Position", "Substitution", "Genomes", "Score",
+                              "Already in the marker table"], tab),
+              note=note)
+
+
+_SCORE_LIMITS = (
+    "A high score means the substitution is unusual for this protein family, which includes everything the "
+    "protein needs in order to work and has nothing to do with any drug: the model has no notion of drugs, "
+    "and a substitution at a position no drug touches can score as high as one in a binding pocket. This is "
+    "an order to look in, not evidence, not a phenotype and not resistance; it is the weakest tier the "
+    "catalogue has, and it never adds a row to the marker table. Exploratory.")
+
+
 def p_catalogue(S):
     """Where a marker table could come from, when this run has none."""
     pid, title = "amr_catalogue", "Where a marker table can come from"
@@ -1367,6 +1446,7 @@ def build(R, **opts) -> dict:
                            ("amr_evidence", "The screen's readings against the evidence map", p_evidence),
                            ("amr_bacterial_genes", "Bacterial resistance elements in the assembled contigs", p_bacterial_genes),
                            ("amr_selection", "Selection at the drug-target residues", p_selection),
+                           ("amr_variant_rank", "Which observed substitutions are most unlike the protein family?", p_variant_rank),
                            ("amr_catalogue", "Where a marker table can come from", p_catalogue),
                            ("amr_limits", "What this page cannot say", p_limits)):
         panels[pid] = _guard(fn, pid, title)(S)
@@ -1382,7 +1462,7 @@ def build(R, **opts) -> dict:
          "question": "Where do these genomes differ from the reference inside the drug-target regions, including sites not in the marker table?",
          "informs": "Points to residues worth a laboratory question; it does not answer one.",
          "limit": "A difference from the reference is variation, not resistance, and small cells are withheld.",
-         "kpis": [], "panels": ["amr_grid", "amr_pooled", "amr_cooccur", "amr_novel", "amr_regions", "amr_minor", "amr_selection"]},
+         "kpis": [], "panels": ["amr_grid", "amr_pooled", "amr_cooccur", "amr_novel", "amr_variant_rank", "amr_regions", "amr_minor", "amr_selection"]},
         {"id": "context", "title": "3 · Context and limits",
          "question": "What would it take to say more: treatment history, a bacterial assay, or a laboratory phenotype?",
          "informs": "Names the data that would turn a blocked question into an answerable one.",

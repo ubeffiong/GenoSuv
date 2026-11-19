@@ -182,6 +182,13 @@ Two more from Phase 3:
   year to repeat in. Where an exposure is supplied the fit carries it as an offset, which is what separates
   a seasonal pathogen from a seasonal laboratory.
 
+- **`variantscore`** - a protein language model's score for every substitution, precomputed offline by
+  `tools/esm_precompute.py` and shipped as a table beside the catalogue. Surfaced as `amr_variant_rank`.
+  Nothing in a run loads a model and the install stays `numpy` alone. Scores never enter `markers.tsv`, and
+  the ranking is shown only where the positions the catalogue already names score above the rest of that
+  protein - a rank-based AUC against a permutation null. Where they do not, the ranking is withheld rather
+  than printed under a caveat.
+
 ## The questions the plan named, and the panels that answer them
 `tests/test_plan_register.py` holds the plan's panel register: for each pack, the panels the dashboard plan
 named, asserted to exist, to sit on a tab, and to carry a research question ending in a question mark. It does

@@ -33,7 +33,7 @@ REGISTER = {
     "evolution": ["isnv_capture", "isnv_load", "isnv_floor", "gate_bias", "val_status"],
     "operations": ["trace", "plan", "demux", "readqc", "gates", "idmatch", "versions",
                    "run_history", "run_interruptions", "run_latency", "run_drift"],
-    "amr": ["amr_funnel", "amr_track", "amr_markers", "amr_grid", "amr_targets", "amr_novel", "amr_regions",
+    "amr": ["amr_funnel", "amr_track", "amr_markers", "amr_grid", "amr_targets", "amr_novel", "amr_variant_rank", "amr_regions",
             "amr_minor", "amr_spread", "amr_spacetime", "amr_catalogue", "amr_treatment", "amr_bacterial",
             "amr_limits", "amr_selection", "amr_bacterial_genes", "amr_evidence", "amr_pooled", "amr_cooccur", "amr_signal"],
     "alignment": ["al_coverage", "al_usable", "al_ct_recovery", "al_result_usable", "al_neighbours",

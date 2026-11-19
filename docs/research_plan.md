@@ -1478,3 +1478,37 @@ exists and says which it used.
 On the fixture's own case file, twenty-four months give p = 0.37: no season, which is the right answer for a
 file with two years in it and nothing planted.
 
+## Addendum 62 - a language model, kept in its place (2026-11-19)
+A protein language model scores every possible substitution in a protein by how unlike the protein family it
+is. That is useful here for exactly one thing: putting the substitutions a run found into an order, so the
+ones worth opening come first. Three decisions keep it to that.
+
+**The model runs offline, not in the pipeline.** `tools/esm_precompute.py` is run once by a maintainer with
+PyTorch installed and writes a table that ships beside the catalogue. Nothing in `genosuv/` imports it, and
+the only runtime dependency is still `numpy`. A run stays analysable on a laptop with no GPU, and the scores
+are a fixed versioned artefact rather than something that could come out differently on two machines.
+
+**A score is never a marker.** Scores live in their own file and are never merged into `markers.tsv`.
+Merging them would manufacture catalogue rows no source ever made, which is the failure the whole catalogue
+workstream exists to prevent. A table whose provenance is incomplete has every row rejected: a number from
+an unnamed model at an unrecorded version cannot be reproduced, and an unreproducible number has no place in
+a catalogue.
+
+**The score has to earn its place on this protein.** A model trained on everything knows nothing in
+particular about Lassa GPC, and whether it is informative here has an answer: do the positions the catalogue
+already calls drug-associated score above the rest of the protein? That is measured as the probability a
+known position outscores a random other one - the rank-based AUC - against a permutation null. Where it
+fails, the ranking is withheld rather than shown with a caveat under it, because a list of numbers on a page
+gets acted on. The suite asks the model to fail that test as well as pass it.
+
+What the panel says it is not: a high score means unusual for the protein family, which includes everything
+the protein needs in order to work and has nothing to do with any drug. The model has no notion of drugs, so
+a substitution where nothing binds can score as high as one in a binding pocket. It is the weakest tier the
+catalogue has.
+
+This is the first of the AI/ML proposals to be built, and it was chosen because it is the only one whose
+data this project holds. The others need paired genome-and-susceptibility results, compound bioactivity, or
+climate reanalysis, none of which exists here; and a retrieval-based research assistant would need network
+access inside a dashboard whose content security policy permits none, which is the property that lets the
+file be emailed.
+
