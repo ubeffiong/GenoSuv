@@ -218,6 +218,182 @@ def step_for(item_id: str) -> dict:
     raise ValueError(f"nothing to install for '{item_id}'")
 
 
+# ---------------------------------------------------------------- removing and updating
+# Installing is additive and a mistake costs disk space. Removing is not: it can take the program apart
+# from underneath itself, or delete a three-gigabyte environment somebody waited ten minutes for. So each
+# item says whether it can be removed from here and, when it cannot, what to do instead - the same shape
+# `status` already uses for auto/manual, and for the same reason.
+NEVER_REMOVE = {
+    "python": "GenoSuv is running on this Python. Removing it from here would stop the program part-way "
+              "through removing it.",
+    "numpy": "GenoSuv reads sequencing data through numpy. Removing it would leave the program installed "
+             "and unable to run, which is worse than either state.",
+}
+REMOVE_MANUAL = {
+    "wsl": "WSL is a Windows feature, and removing it takes Docker, the tool environments and the whole "
+           "pipeline with it. Use Settings > Apps > Optional features to remove the feature, or "
+           "'wsl --unregister <distribution>' to remove one distribution's data.",
+}
+
+
+def removable(item_id: str, st: list[dict] | None = None) -> tuple:
+    """(can it be removed from here, why not). Independent of whether it is currently installed."""
+    if item_id in NEVER_REMOVE:
+        return False, NEVER_REMOVE[item_id]
+    if item_id in REMOVE_MANUAL:
+        return False, REMOVE_MANUAL[item_id]
+    if item_id in WINGET:
+        if not IS_WIN:
+            return False, MANUAL.get(item_id, {}).get(sys.platform, "remove it with your system's package manager")
+        if not shutil.which("winget"):
+            return False, "winget is not available, so this has to be removed from Settings > Apps."
+        return True, ""
+    if item_id in ("image", "tools_env", "nextflow", "basespace") or item_id.startswith("extras_"):
+        return True, ""
+    return False, "GenoSuv did not install this and will not remove it."
+
+
+def _home_posix() -> str:
+    """$HOME as the shell that does the removing sees it; on Windows that shell is inside WSL."""
+    return "$HOME"
+
+
+def removal_for(item_id: str) -> dict:
+    """The one step that removes this item, plus `deletes`: what the user is about to lose, in words.
+
+    Every path is written out rather than globbed. A remove step that expands a pattern is a remove step
+    that can delete something nobody named.
+    """
+    if item_id in WINGET:
+        return {"title": f"Remove {BY_ID[item_id]['label']} (Windows may ask for administrator approval)",
+                "argv": ["winget", "uninstall", "--id", WINGET[item_id], "-e", "--silent"],
+                "progress": None, "deletes": f"{BY_ID[item_id]['label']}, through winget"}
+    if item_id == "image":
+        tag = wizard.IMAGE
+        return dict(_bash_step(f"Remove the container image {tag}",
+                               f"#!/usr/bin/env bash\nset -e\ndocker image rm -f {tag}\necho REMOVE_OK\n",
+                               "remove_image.sh"),
+                    deletes=f"the Docker image {tag} (about 1.3 GB); rebuilding it takes roughly ten minutes")
+    if item_id == "tools_env":
+        from . import envinfo
+        d = f"{_home_posix()}/.genosuv/envs/{envinfo.TOOLS_ENV_NAME}"
+        return dict(_bash_step("Remove the conda tool environment",
+                               f"#!/usr/bin/env bash\nset -e\nrm -rf {d}\necho REMOVE_OK\n",
+                               "remove_tools_env.sh"),
+                    deletes=f"{d} (about 3 GB); rebuilding it takes roughly ten minutes")
+    if item_id == "nextflow":
+        return dict(_bash_step("Remove Java + Nextflow",
+                               f"#!/usr/bin/env bash\nset -e\nrm -rf {_home_posix()}/tools/jdk "
+                               f"{_home_posix()}/tools/nextflow\necho REMOVE_OK\n",
+                               "remove_nextflow.sh"),
+                    deletes=f"{_home_posix()}/tools/jdk and {_home_posix()}/tools/nextflow (about 250 MB)")
+    if item_id.startswith("extras_"):
+        from . import envinfo
+        g = item_id[len("extras_"):]
+        if envinfo.effective_mode() == "conda":
+            d = f"{_home_posix()}/.genosuv/envs/genosuv-{g}"
+            return dict(_bash_step(f"Remove the conda environment for {envinfo.EXTRAS[g]['label']}",
+                                   f"#!/usr/bin/env bash\nset -e\nrm -rf {d}\necho REMOVE_OK\n",
+                                   f"remove_extras_{g}.sh"),
+                        deletes=f"{d}")
+        tag = envinfo.extras_image(g)
+        return dict(_bash_step(f"Remove the container image for {envinfo.EXTRAS[g]['label']}",
+                               f"#!/usr/bin/env bash\nset -e\ndocker image rm -f {tag}\necho REMOVE_OK\n",
+                               f"remove_extras_{g}.sh"),
+                    deletes=f"the Docker image {tag}")
+    if item_id == "basespace":
+        # This one lives on the host, not inside WSL, so it is removed by this Python rather than by a shell.
+        code = ("import pathlib,sys;"
+                "p=[pathlib.Path(sys.argv[1])/n for n in ('bs','bs.exe')];"
+                "[q.unlink() for q in p if q.exists()];"
+                "print('REMOVE_OK')")
+        return {"title": "Remove the BaseSpace CLI", "progress": None,
+                "argv": [sys.executable, "-c", code, str(workspace.home_dir() / "bin")],
+                "deletes": str(workspace.home_dir() / "bin" / ("bs.exe" if IS_WIN else "bs"))}
+    raise ValueError(f"nothing to remove for '{item_id}'")
+
+
+def uninstall_plan(selected: list[str], st: list[dict] | None = None) -> dict:
+    """Ordered removal steps, dependents first, with everything that will be deleted named.
+
+    Two refusals matter more than the steps. An item nothing installed is not removed, because a remove
+    step that runs on nothing still reports success and teaches the reader to trust it. And an item another
+    INSTALLED item depends on is not removed unless that one is going too, because the alternative is a
+    Docker image with no Docker under it.
+    """
+    st = st if st is not None else status()
+    by = {s["id"]: s for s in st}
+    unknown = [i for i in selected if i not in by]
+    if unknown:
+        raise ValueError("unknown item: " + ", ".join(unknown))
+    chosen = set(selected)
+    steps, skipped, deletes = [], [], []
+    for iid in [i for i in reversed(ORDER) if i in chosen]:        # dependents before dependencies
+        s = by[iid]
+        can, why = removable(iid, st)
+        if not can:
+            skipped.append({"id": iid, "reason": why})
+            continue
+        if not s["ok"]:
+            skipped.append({"id": iid, "reason": "not installed"})
+            continue
+        needed_by = [o["id"] for o in st
+                     if iid in o["depends"] and o["ok"] and o["id"] not in chosen]
+        if needed_by:
+            skipped.append({"id": iid, "reason": "still needed by " + ", ".join(BY_ID[n]["label"] for n in needed_by)
+                            + " (select those too, or remove them first)"})
+            continue
+        step = removal_for(iid)
+        deletes.append({"id": iid, "label": BY_ID[iid]["label"], "what": step.pop("deletes", "")})
+        steps.append(step)
+    return {"steps": steps, "skipped": skipped, "deletes": deletes, "needs_restart": False}
+
+
+def update_for(item_id: str) -> dict:
+    """The one step that updates this item in place.
+
+    For most items updating is installing again: the conda scripts run `install -f` over an existing
+    environment, and a container image rebuilds. Only the system package managers need a different verb.
+    """
+    if item_id in NEVER_REMOVE and item_id != "numpy":
+        raise ValueError(f"'{item_id}' cannot be updated from here")
+    if item_id in WINGET:
+        return {"title": f"Update {BY_ID[item_id]['label']} (Windows may ask for administrator approval)",
+                "progress": None,
+                "argv": ["winget", "upgrade", "--id", WINGET[item_id], "-e", "--silent",
+                         "--accept-package-agreements", "--accept-source-agreements"]}
+    if item_id == "wsl":
+        return {"title": "Update the WSL2 kernel",
+                "argv": ["powershell", "-NoProfile", "-NonInteractive", "-Command", "wsl.exe --update"],
+                "progress": None}
+    step = dict(step_for(item_id))
+    step["title"] = step["title"].replace("Install ", "Update ").replace("Create ", "Update ").replace("Build ", "Rebuild ").replace("Download ", "Re-download ")
+    return step
+
+
+def update_plan(selected: list[str], st: list[dict] | None = None) -> dict:
+    """Update what is installed. Nothing here installs something that was not there before."""
+    st = st if st is not None else status()
+    by = {s["id"]: s for s in st}
+    unknown = [i for i in selected if i not in by]
+    if unknown:
+        raise ValueError("unknown item: " + ", ".join(unknown))
+    steps, skipped = [], []
+    for iid in [i for i in ORDER if i in selected]:
+        s = by[iid]
+        if not s["ok"]:
+            skipped.append({"id": iid, "reason": "not installed: install it rather than update it"})
+            continue
+        if not s["auto"]:
+            skipped.append({"id": iid, "reason": s["manual"] or "cannot be updated from here"})
+            continue
+        try:
+            steps.append(update_for(iid))
+        except ValueError as e:
+            skipped.append({"id": iid, "reason": str(e)})
+    return {"steps": steps, "skipped": skipped, "needs_restart": False}
+
+
 def plan(selected: list[str], st: list[dict] | None = None) -> dict:
     """Ordered steps for the selected items. Skips what is ready, honours dependencies, and stops at a required restart."""
     st = st if st is not None else status()

@@ -133,6 +133,72 @@ def test_setup_endpoints(tmp_path):
         srv.shutdown()
 
 
+def test_setup_says_per_item_whether_it_can_be_removed(tmp_path):
+    srv, base = _start(tmp_path)
+    try:
+        code, s = call(base, "/api/setup")
+        assert code == 200
+        by = {i["id"]: i for i in s["items"]}
+        for iid in ("python", "numpy", "wsl", "docker", "tools_env"):
+            assert "removable" in by[iid] and "remove_reason" in by[iid], iid
+        # The page draws a Remove button from this flag, so the two that must never be removed have to say
+        # so here rather than relying on the page to know.
+        assert by["python"]["removable"] is False and by["python"]["remove_reason"]
+        assert by["numpy"]["removable"] is False and by["numpy"]["remove_reason"]
+    finally:
+        srv.shutdown()
+
+
+def test_removing_previews_before_it_deletes_anything(tmp_path):
+    """Without `confirm` the endpoint answers with what WOULD go, from the code that does the going."""
+    srv, base = _start(tmp_path)
+    try:
+        code, r = call(base, "/api/setup/uninstall", {"ids": ["tools_env"]})
+        assert code == 200
+        assert r["id"] is None                                   # no job was started
+        assert r.get("preview") is True
+        assert "deletes" in r and "skipped" in r
+    finally:
+        srv.shutdown()
+
+
+def test_removing_what_is_not_installed_starts_no_job(tmp_path):
+    srv, base = _start(tmp_path)
+    try:
+        code, s = call(base, "/api/setup")
+        absent = [i["id"] for i in s["items"] if not i["ok"] and i["removable"]]
+        if not absent:
+            pytest.skip("everything removable is installed on this machine")
+        code, r = call(base, "/api/setup/uninstall", {"ids": absent, "confirm": True})
+        assert code == 200 and r["id"] is None
+        assert all(x["reason"] == "not installed" for x in r["skipped"]), r["skipped"]
+    finally:
+        srv.shutdown()
+
+
+def test_updating_what_is_not_installed_starts_no_job(tmp_path):
+    srv, base = _start(tmp_path)
+    try:
+        code, s = call(base, "/api/setup")
+        absent = [i["id"] for i in s["items"] if not i["ok"]]
+        if not absent:
+            pytest.skip("everything is installed on this machine")
+        code, r = call(base, "/api/setup/update", {"ids": absent})
+        assert code == 200 and r["id"] is None
+        assert r["skipped"]
+    finally:
+        srv.shutdown()
+
+
+def test_both_new_endpoints_refuse_an_invented_item(tmp_path):
+    srv, base = _start(tmp_path)
+    try:
+        assert call(base, "/api/setup/uninstall", {"ids": ["rm -rf /"], "confirm": True})[0] == 400
+        assert call(base, "/api/setup/update", {"ids": ["rm -rf /"]})[0] == 400
+    finally:
+        srv.shutdown()
+
+
 def test_git_is_confined_to_the_working_folder(tmp_path):
     """The Git panel used to default to the GenoSuv source checkout, so Initialise acted on the
     program's own code instead of the user's run. Anything outside the working folder is now

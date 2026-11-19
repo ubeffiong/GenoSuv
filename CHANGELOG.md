@@ -95,6 +95,21 @@ Ten models, each a pure-Python module with its own gates, uncertainty and simula
   one-liners, the clone route, both conda routes, what lands where, and why the private repository makes
   the anonymous one-liner answer 404.
 
+### Added — the setup page manages tools, not just installs them
+
+- Every installed tool now carries **Update** and **Remove** on the "Set up this computer" card, with bulk
+  actions for several at once, run as the same streamed background job that installs do.
+- `installer.removable()` classifies each item: Python and numpy are never removed, because that leaves the
+  program installed and unable to start; WSL is a Windows feature whose removal takes Docker and the whole
+  pipeline with it, so the reason names what to use instead. The flag travels on `/api/setup`, so the page
+  draws the button from the same judgement rather than its own guess.
+- `installer.uninstall_plan()` refuses to remove something an installed item still depends on, refuses to
+  remove what is not installed, orders dependents first, and returns a `deletes` list naming every path and
+  what it costs to rebuild. `/api/setup/uninstall` without `confirm` returns that list and starts nothing,
+  which is what the page shows in its confirmation; the same function then performs it.
+- `installer.update_plan()` and `/api/setup/update` update what is installed and never install what is not.
+  Updating reuses the install step, so the two cannot drift; winget and the WSL kernel get their own verbs.
+
 ### Known gaps before a release
 
 - **The copyright owner is unnamed.** `NOTICE` says "GenoSuv contributors" and `CITATION.cff` carries a git

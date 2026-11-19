@@ -230,6 +230,28 @@ vendor download, with the live log in the footer console; Windows shows its own 
 dependencies are handled (WSL > Docker > container image; WSL > Nextflow): WSL and Docker need a restart, the page says so, and pressing
 the same button afterwards continues with what is left. If a required item is missing the panel opens by itself.
 
+The same card **updates and removes** tools, not only installs them. Each installed item carries *Update* and
+*Remove* beside it, with **Update selected** and **Remove selected** for several at once. Updating reuses the
+install step rather than a second code path: the conda scripts install over the existing environment, a
+container image rebuilds, and only winget needs a different verb. Removing is treated as the destructive
+thing it is:
+
+* **Three things are never removed from here**, and each says why rather than leaving a button that fails.
+  Python and numpy would leave GenoSuv installed and unable to start, which is worse than either end of the
+  operation. WSL is a Windows feature whose removal takes Docker, the tool environments and the whole
+  pipeline with it, so the card points at Settings > Apps > Optional features and `wsl --unregister`.
+* **Nothing is removed out from under something that needs it.** Removing Docker while the container image
+  is still there would leave an image with no Docker; the card refuses unless the image is going too, and
+  names what is holding it.
+* **Nothing is removed that was not there.** A remove step that runs on an absent tool still reports
+  success, which teaches you to trust a message that means nothing.
+* **You are told exactly what will be deleted before anything is**, with sizes and what it costs to get
+  back — "about 3 GB; rebuilding it takes roughly ten minutes" — from the same code that does the deleting,
+  so the confirmation cannot drift from the action. Dependents are removed first, and no step contains a
+  wildcard: a remove step that expands a pattern can delete something nobody named.
+
+GenoSuv itself is never removed by this card; only the tools around it.
+
 **Version control (Git)** opens as an inline panel that can be minimised. It works on the project folder by default (any folder can be chosen):
 *Start tracking with Git* (adds a protective `.gitignore` for run data, FASTQ/BAM/BCL, spreadsheets, logs, credentials), or clone an existing
 repository. **Track changes:** a live count of changed files (badge and summary, refreshed every few seconds), staged / changed / new files with

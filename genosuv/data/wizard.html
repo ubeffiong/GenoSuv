@@ -1255,16 +1255,25 @@ function renderSetup(){
      <span class="dot ${i.ok?'ok':'bad'}"></span><div style="flex:1"><b>${esc(i.label)}</b> <span class="mut">· ${esc(i.why)}</span>
       <div class="mut">${i.ok?esc(i.detail):esc(i.note||'')}</div>
       ${!i.ok&&blocked.length?`<div class="warn">needs ${blocked.map(d=>esc(lab(d))).join(', ')} first</div>`:''}
-      ${!i.ok&&!i.auto&&i.manual?`<div class="warn">${esc(i.manual)}</div>`:''}</div>
-     ${!i.ok&&i.auto&&!SU.running?`<button class="sec" data-one="${i.id}">Install</button>`:''}</div>`};
+      ${!i.ok&&!i.auto&&i.manual?`<div class="warn">${esc(i.manual)}</div>`:''}
+      ${i.ok&&!i.removable&&i.remove_reason?`<div class="mut">Kept: ${esc(i.remove_reason)}</div>`:''}</div>
+     ${!i.ok&&i.auto&&!SU.running?`<button class="sec" data-one="${i.id}">Install</button>`:''}
+     ${i.ok&&i.auto&&i.id!=='python'&&!SU.running?`<button class="sec" data-upd="${i.id}">Update</button>`:''}
+     ${i.ok&&i.removable&&!SU.running?`<button class="sec" data-rm="${i.id}">Remove</button>`:''}</div>`};
   const grp=g=>SU.items.filter(i=>i.group===g).map(row).join('');
   const n=[...SU.sel].filter(id=>SU.items.find(i=>i.id===id&&!i.ok)).length;
+  const nUp=[...SU.sel].filter(id=>SU.items.find(i=>i.id===id&&i.ok&&i.auto&&i.id!=='python')).length;
+  const nRm=[...SU.sel].filter(id=>SU.items.find(i=>i.id===id&&i.ok&&i.removable)).length;
   b.innerHTML=`<p class="mut" style="margin-top:0">Tick what you want installed and press the button. Items already installed are skipped. Windows may ask for administrator approval; WSL and Docker need a restart, after which you press the same button again for the rest.</p>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button id="su_go" ${n&&!SU.running?'':'disabled'}>Install selected (${n})</button><button class="sec" id="su_all" ${SU.running?'disabled':''}>Select everything missing</button><button class="sec" id="su_req" ${SU.running?'disabled':''}>Select required only</button><button class="sec" id="su_re" ${SU.running?'disabled':''}>Re-check</button></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button id="su_go" ${n&&!SU.running?'':'disabled'}>Install selected (${n})</button><button class="sec" id="su_all" ${SU.running?'disabled':''}>Select everything missing</button><button class="sec" id="su_req" ${SU.running?'disabled':''}>Select required only</button><button class="sec" id="su_upd" ${nUp&&!SU.running?'':'disabled'}>Update selected (${nUp})</button><button class="sec" id="su_rm" ${nRm&&!SU.running?'':'disabled'}>Remove selected (${nRm})</button><button class="sec" id="su_re" ${SU.running?'disabled':''}>Re-check</button></div>
    <div class="gh2">Required to run analyses</div>${grp('required')}<div class="gh2">Optional extras</div>${grp('optional')}<div id="wslcard"></div><div id="su_job" style="margin-top:12px"></div>`;
   b.querySelectorAll('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SU.sel.add(c.dataset.sel):SU.sel.delete(c.dataset.sel);renderSetup()});
   b.querySelectorAll('[data-one]').forEach(x=>x.onclick=()=>installSetup([x.dataset.one]));
+  b.querySelectorAll('[data-upd]').forEach(x=>x.onclick=()=>updateSetup([x.dataset.upd]));
+  b.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>removeSetup([x.dataset.rm]));
   $('#su_go').onclick=()=>installSetup([...SU.sel]);
+  $('#su_upd').onclick=()=>updateSetup([...SU.sel]);
+  $('#su_rm').onclick=()=>removeSetup([...SU.sel]);
   wslUi();
   $('#su_all').onclick=()=>{SU.items.forEach(i=>{if(!i.ok&&i.auto)SU.sel.add(i.id)});renderSetup()};
   $('#su_req').onclick=()=>{SU.sel.clear();SU.items.forEach(i=>{if(i.group==='required'&&!i.ok&&i.auto)SU.sel.add(i.id)});renderSetup()};
@@ -1283,6 +1292,31 @@ async function installSetup(ids){
    SU.running=true;SU.last={label:'Installing',state:'running',log:'',elapsed:0,step:''};renderSetup();showConsole();
    watchJob(r.id,j=>{showSetupJob(j);},j=>{SU.running=false;showSetupJob(j);toast(j.state==='done'?'Installation finished':'Installation stopped: see the log');SU.sel.clear();loadSetup()})}
   catch(e){toast(e.message)}}
+async function runSetupJob(url,body,label,verb){
+  if(SU.running)return;
+  try{const r=await post(url,body);SU.skipped=r.skipped||[];SU.restart=r.needs_restart||false;
+   if(!r.id){SU.last={label:'Nothing to '+verb,state:'done',log:(SU.skipped||[]).map(s=>s.id+': '+s.reason).join('\n'),elapsed:0,step:''};renderSetup();return}
+   SU.running=true;SU.last={label:label,state:'running',log:'',elapsed:0,step:''};renderSetup();showConsole();
+   watchJob(r.id,j=>{showSetupJob(j)},j=>{SU.running=false;showSetupJob(j);toast(j.state==='done'?label+' finished':label+' stopped: see the log');SU.sel.clear();loadSetup()})}
+  catch(e){toast(e.message)}}
+function updateSetup(ids){
+  if(!ids.length)return;
+  runSetupJob('/api/setup/update',{ids},'Updating','update')}
+async function removeSetup(ids){
+  if(SU.running||!ids.length)return;
+  let pre;
+  try{pre=await post('/api/setup/uninstall',{ids})}catch(e){toast(e.message);return}
+  const facts=(pre.deletes||[]).map(d=>d.label+(d.what?' — '+d.what:''));
+  const blocked=(pre.skipped||[]);
+  if(!facts.length){
+    SU.skipped=blocked;SU.last={label:'Nothing to remove',state:'done',log:blocked.map(s=>s.id+': '+s.reason).join('\n'),elapsed:0,step:''};renderSetup();return}
+  const ok=await askConfirm({tone:'danger',title:'Remove '+(facts.length===1?'this tool?':facts.length+' tools?'),
+    body:'This deletes what is listed below. Nothing is kept aside, and reinstalling downloads it again.',
+    facts:facts.concat(blocked.map(s=>'kept: '+s.id+' — '+s.reason)),
+    note:'GenoSuv itself stays installed. Only these tools are removed.',
+    ok:'Remove',cancel:'Keep them'});
+  if(!ok)return;
+  runSetupJob('/api/setup/uninstall',{ids,confirm:true},'Removing','remove')}
 $('#sc_open').onclick=()=>{panelOpen('p_setup');loadSetup()};
 panelInit('p_setup');
 loadSetup();

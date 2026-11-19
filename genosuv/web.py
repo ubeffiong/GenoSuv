@@ -963,6 +963,9 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 return self.jsend(200, ncbi.status())                  # whether a key is set and where from: never the key
             if path == "/api/setup":
                 st = installer.status()
+                for i in st:
+                    can, why = installer.removable(i["id"], st)
+                    i["removable"], i["remove_reason"] = can, why
                 req = [i for i in st if i["group"] == "required"]
                 return self.jsend(200, {"items": st, "required_ok": sum(1 for i in req if i["ok"]), "required_total": len(req),
                                         "platform": "windows" if os.name == "nt" else sys.platform})
@@ -1443,6 +1446,30 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 home.mkdir(exist_ok=True)
                 jid = start_job("install " + ", ".join(body.get("ids") or []), plan["steps"], home, root)
                 return self.jsend(200, {"id": jid, "skipped": plan["skipped"], "needs_restart": plan["needs_restart"]})
+            if path == "/api/setup/uninstall":
+                # Removing is destructive, so the page asks first and the answer travels with the request.
+                # A plan is also returned WITHOUT confirm, which is how the page knows what to show: the
+                # same code decides what would be deleted and what actually is.
+                st = installer.status()
+                plan = installer.uninstall_plan(list(body.get("ids") or []), st)
+                if not body.get("confirm"):
+                    return self.jsend(200, {"id": None, "preview": True, "deletes": plan["deletes"],
+                                            "skipped": plan["skipped"]})
+                if not plan["steps"]:
+                    return self.jsend(200, {"id": None, "deletes": [], "skipped": plan["skipped"]})
+                home = workspace.home_dir() / "setup"
+                home.mkdir(exist_ok=True)
+                jid = start_job("remove " + ", ".join(body.get("ids") or []), plan["steps"], home, root)
+                return self.jsend(200, {"id": jid, "deletes": plan["deletes"], "skipped": plan["skipped"]})
+            if path == "/api/setup/update":
+                st = installer.status()
+                plan = installer.update_plan(list(body.get("ids") or []), st)
+                if not plan["steps"]:
+                    return self.jsend(200, {"id": None, "skipped": plan["skipped"]})
+                home = workspace.home_dir() / "setup"
+                home.mkdir(exist_ok=True)
+                jid = start_job("update " + ", ".join(body.get("ids") or []), plan["steps"], home, root)
+                return self.jsend(200, {"id": jid, "skipped": plan["skipped"]})
             if path == "/api/viewers/install":
                 from . import viewers
                 tool = str(body.get("tool") or "")
