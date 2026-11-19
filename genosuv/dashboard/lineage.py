@@ -614,6 +614,120 @@ def p_structure(S):
               note=note, samples=status.get("samples"))
 
 
+def _first_tree_with_alignment(S):
+    """The first segment that has both a readable tree and an alignment, with their shared genomes."""
+    for seg in S.R.segments:
+        tree = S.tree(seg)
+        aln = S.aln(seg)
+        if not tree or not aln:
+            continue
+        root, nodes = tree
+        tips = {n.name for n in nodes if not n.children and n.name}
+        shared = sorted(tips & set(aln))
+        if len(shared) >= 8:
+            return seg, root, nodes, {n: aln[n] for n in shared}
+    return None
+
+
+def p_recurrent(S):
+    """B1: did this change arise once and get inherited, or arise over and over?"""
+    from .. import ancestry as AC
+    pid, title = "recurrent_sites", "Which changes arose once, and which arose again and again?"
+    cap = ("Fitch parsimony on the segment tree: the fewest changes along its branches that explain the "
+           "genomes, against the fewest any tree would need. A site costing more than its minimum arose more "
+           "than once.")
+    got = _first_tree_with_alignment(S)
+    if not got:
+        return not_assessed(pid, title, "needs a tree and its alignment for one segment (07_phylo/<segment>.treefile "
+                            "and .aln.fasta)", "step: tree and evolution", cap)
+    seg, root, nodes, aln = got
+    width = min(len(v) for v in aln.values())
+    columns, names = {}, sorted(aln)
+    limit = int(S.R.params.get("homoplasy_sites", 120))
+    for pos in range(width):
+        col = {n: aln[n][pos] for n in names if aln[n][pos] in "ACGT"}
+        counts: dict = {}
+        for base in col.values():
+            counts[base] = counts.get(base, 0) + 1
+        if len(counts) < 2 or min(counts.values()) < S.k:
+            continue                                               # a minority carried by fewer than k is withheld
+        columns[str(pos + 1)] = col
+    if not columns:
+        return insufficient(pid, title, 0, 1,
+                            f"no position has two bases each carried by at least k={S.k} genomes", cap)
+    ordered = sorted(columns, key=lambda n: -min(
+        sum(1 for v in columns[n].values() if v == b) for b in set(columns[n].values())))[:limit]
+    out = AC.homoplasy(root, {n: columns[n] for n in ordered},
+                       replicates=int(S.R.params.get("homoplasy_replicates", 99)), min_state_count=S.k)
+    if out["status"] != "ok":
+        return insufficient(pid, title, 0, 1, out["need"], cap)
+    flagged = AC.recurrent(out["rows"])
+    rows = [[r["site"], r["called"], r["steps"], r["minimum"], r["ci"], r["ri"],
+             ("yes" if r["structured"] else "no"), f"{r['p']:.3g}"] for r in flagged[:40]]
+    once = [r["site"] for r in out["rows"] if r["extra"] == 0]
+    note = (f"Over {out['sites']} position(s) on the {seg} tree, the alignment needs {out['steps']} change(s) "
+            f"where descent alone would need {out['minimum']}: a consistency index of {out['ci']}. "
+            f"{len(once)} position(s) arose once and were inherited; {len(flagged)} cost more than that. ")
+    if not out["exact"]:
+        note += ("The tree has branches ending in more than two children, so these counts are upper bounds "
+                 "rather than exact minima. ")
+    note += ("A position that arose more than once is as often a mapping or alignment artefact as a biological "
+             "convergence - a repeated indel, a primer-binding region, a paralogous read - so this names the "
+             "pattern and leaves the cause to someone with the reads in front of them. Counts are minima: "
+             "parsimony cannot see a change that was reversed on the same branch. Positions whose minority "
+             f"base is carried by fewer than k={S.k} genomes are not shown. Exploratory.")
+    return ok(pid, title, cap, type="table", segment=seg, consistency=out["ci"], retention=out["ri"],
+              table=table_of(["Position", "Genomes called", "Changes needed", "Fewest possible",
+                              "Consistency", "Retention", "Carriers still grouped", "p"], rows),
+              note=note)
+
+
+def p_tree_support(S):
+    """B2: would the groupings this tree draws survive a different tree?"""
+    from .. import treesupport as TU
+    pid, title = "tree_support", "Which groupings would survive a different tree?"
+    cap = ("Each internal branch divides the genomes into two, and that division is the claim. Here is how "
+           "much of the evidence stands behind each one.")
+    got = _first_tree_with_alignment(S)
+    if not got:
+        return not_assessed(pid, title, "needs a tree for one segment (07_phylo/<segment>.treefile)",
+                            "step: tree and evolution", cap)
+    seg, root, nodes, aln = got
+    out = TU.from_labels(root, nodes)
+    source = "the tree step's own branch support"
+    if out["status"] != "ok":
+        built = TU.bootstrap_trees(aln, replicates=int(S.R.params.get("tree_support_replicates", 30)),
+                                   max_tips=int(S.R.params.get("tree_support_max_tips", 80)))
+        if built["status"] != "ok":
+            return insufficient(pid, title, built.get("tips", 0), TU.MIN_TIPS,
+                                out["need"] + ", and " + built["need"], cap)
+        out = TU.support(built["reference"], built["trees"], min_trees=10)
+        source = (f"neighbour-joining trees rebuilt from {built['replicates']} resamplings of the "
+                  f"{built['columns']} alignment columns, because this tree carries no support values")
+        if out["status"] != "ok":
+            return insufficient(pid, title, built["replicates"], 10, out["need"], cap)
+    shown = [r for r in out["rows"] if r["size"] >= S.k]
+    if not shown:
+        return insufficient(pid, title, len(out["rows"]), 1,
+                            f"no grouping on this tree holds at least k={S.k} genomes", cap)
+    rows = [{"label": f"{r['size']} genomes: " + ", ".join(r["tips"][:3]) + ("..." if r["size"] > 3 else ""),
+             "value": 100 * r["support"], "n": r["size"]} for r in shown[:30]]
+    weak = [r for r in shown if r["support"] < TU.WELL_SUPPORTED]
+    note = (f"Support comes from {source}. Of the {len(shown)} grouping(s) on the {seg} tree holding at least "
+            f"k={S.k} genomes, {len(weak)} sit below {int(TU.WELL_SUPPORTED * 100)}% and "
+            f"{sum(1 for r in shown if r['support'] >= TU.STRONG)} at {int(TU.STRONG * 100)}% or above. ")
+    note += ("A grouping below that line is the tree's drawing rather than the data's, so a cluster, a date or "
+             "a route read off it carries that fragility whether or not the figure shows it. Support says how "
+             "stable a grouping is under resampling, not whether it is right: every tree here was built the "
+             "same way, and a shared mistake is invisible to all of them. Groupings holding fewer than "
+             f"k={S.k} genomes are not shown. Exploratory.")
+    return ok(pid, title, cap, type="dotwhisker", rows=rows, unit="% of the tree sample holding this grouping",
+              segment=seg, weak=len(weak), median_support=out["median_support"],
+              table=table_of(["Genomes in the grouping", "Support", "Members"],
+                             [[r["size"], r["support"], ", ".join(r["tips"])] for r in shown[:30]]),
+              note=note)
+
+
 def p_gpc_sites(S):
     pid, title = "gpc_sites", "Gene of interest: substitution frequency by group"
     cap = "Share of genomes in each group carrying a substitution at the most variable positions of the gene of interest (reference numbering)."
@@ -1705,7 +1819,7 @@ def build(R, **opts) -> dict:
     funcs = [
         ("lineage_by_place", p_lineage_by_place), ("tile_map", p_tile_map), ("explore", p_explore), ("lineage_drill", p_lineage_drill), ("temporal", p_temporal), ("diversity", p_diversity),
         ("tree", lambda s: p_tree(s, shared)), ("novelty", p_novelty), ("candidates", p_candidates), ("rarefaction", p_rarefaction), ("pairdist", p_pairdist),
-        ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("gpc_structure", p_structure), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
+        ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("recurrent_sites", p_recurrent), ("tree_support", p_tree_support), ("gpc_structure", p_structure), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
         ("segment_concordance", p_concord_matrix), ("mod_epitopes", p_mod_epitope), ("gpc_baseline", p_baseline),
         ("completeness", p_completeness), ("ct_scatter", p_ct), ("temporal_signal", p_clock), ("method_perf", p_method), ("depth_profile", p_depth), ("mod_denovo", p_mod_denovo),
         ("growth", p_growth), ("lineage_advantage", p_advantage), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("case_clusters", p_case_clusters), ("place_structure", p_place_structure), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
@@ -1728,7 +1842,7 @@ def build(R, **opts) -> dict:
          "informs": "Helps decide whether to strengthen sequencing, reference coverage or follow-up analysis before drawing conclusions.",
          "limit": "Tree and distance patterns describe the submitted genomes; they do not establish direct transmission or the cause of a pattern.",
          "kpis": [C.kpi("Clusters of 2 or more", k["clusters"], "SNP-distance clusters")],
-         "panels": ["tanglegram", "gpc_sites", "gpc_structure", "gpc_baseline", "epitope_sites", "dnds", "epitope_burden", "segment_concordance", "mod_epitopes"]},
+         "panels": ["tanglegram", "tree_support", "recurrent_sites", "gpc_sites", "gpc_structure", "gpc_baseline", "epitope_sites", "dnds", "epitope_burden", "segment_concordance", "mod_epitopes"]},
         {"id": "quality", "title": "3 · Quality & operations",
          "question": "Which samples and sequencing stages are producing complete, analysable genomes for each segment?",
          "informs": "Prioritizes sample-level QC review and helps locate where laboratory workflow improvements may have the greatest yield.",

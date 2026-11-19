@@ -43,6 +43,7 @@ REGISTER = {
     "lineage": ["cases_vs_seq", "cases_by_place", "lineage_advantage", "gpc_baseline", "gpc_structure", "ct_scatter",
                 "novelty", "rarefaction", "pairdist", "tanglegram", "segment_concordance",
                 "case_clusters", "place_structure",
+                "recurrent_sites", "tree_support",
                 "metadata_completeness", "quality_tiers", "cross_tool"],
     "phylodynamics": ["pg_introductions", "pg_route_stability", "pg_cluster_cards", "pg_onset_sensitivity",
                       "skygrid", "season", "mantel"],

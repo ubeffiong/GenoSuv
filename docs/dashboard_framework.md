@@ -143,6 +143,16 @@ Two more from Phase 3:
   administrative layer by shared boundary; with no population denominator held, the panel shows counts and
   says so.
 
+- **`ancestry`** - Fitch parsimony per site, with the consistency and retention indices and each site's own
+  shuffled null. Surfaced as `recurrent_sites`. A site costing exactly its minimum arose once and was
+  inherited; one costing more arose again, and the null separates that from a site whose carriers the tree
+  does not group at all. Counts are minima, and on a tree with multifurcations they are upper bounds, which
+  the panel states.
+- **`treesupport`** - splits of a tree counted over a sample of trees. Surfaced as `tree_support`. Where the
+  tree step wrote branch support those values are read rather than recomputed; where it wrote none, a sample
+  is rebuilt by resampling the alignment's columns and the panel says which of the two it used. `across`
+  recomputes any tree statistic over the sample, which is how a single-tree number gets an interval.
+
 ## The questions the plan named, and the panels that answer them
 `tests/test_plan_register.py` holds the plan's panel register: for each pack, the panels the dashboard plan
 named, asserted to exist, to sit on a tab, and to carry a research question ending in a question mark. It does

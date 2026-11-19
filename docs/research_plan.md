@@ -1339,3 +1339,36 @@ Two cautions are carried on the panel rather than buried: no population denomina
 counts and a large state reports more because more people live there; and neighbouring states can look alike
 because they share a reporting system rather than because disease is shared.
 
+## Addendum 57 - once or again, and would it survive another tree (2026-11-19)
+**Ancestral states and homoplasy.** Two genomes carrying the same change either inherited it from one
+ancestor or acquired it separately, and the alignment cannot tell those apart. The tree can: inheritance
+leaves the carriers on one branch, recurrence scatters them. Fitch parsimony counts the fewest changes the
+topology needs, and against it sit the fewest any tree would need and the most a site of that composition
+could cost, which makes the consistency and retention indices ratios a reader can recompute by hand.
+
+Steps alone would still mislead, which is the part worth recording. A site with four bases costs at least
+three steps however cleanly it was inherited, and a site with one odd tip costs one however it arose. So each
+site is also shuffled across the tips: a site far below that distribution is structured, one inside it is
+not, whatever its raw count. The tests plant the answer rather than assert plausibility - one clade costs one
+step, two clades cost two, eight scattered tips cost eight - and the p-value's own type-I error is measured
+on shuffled sites rather than assumed.
+
+**Tree-sample uncertainty.** Every result read off a phylogeny is read off one estimate of it, and the
+branches it is least certain about are the shallow ones that clusters and transmission claims rest on. A tree
+is, for this purpose, its set of splits, and support is how much of a sample of trees holds each one. Two
+traps make a support value silently wrong, and both are tested: a split and its mirror image are one claim,
+so counting both doubles every grouping; and trivial splits are in every tree, so including them pulls every
+summary toward 100%.
+
+Where the tree step wrote branch support, those values are read rather than recomputed - they came from the
+full substitution model and nothing here could improve on them. Where it wrote none, a sample is rebuilt by
+resampling the alignment's columns and rebuilding neighbour-joining trees, which is a screen for fragility
+rather than a re-estimate of the phylogeny; the panel names which of the two it used, because the reader
+should not have to guess. On the fixture that separates a clade with forty fixed differences behind it,
+which survives every resampling, from the groupings drawn among genomes that differ only by noise, which do
+not.
+
+The caution carried on the panel is the one that matters most: support says how stable a grouping is under
+resampling, not whether it is right. Every tree in the sample was built the same way, and a shared mistake is
+invisible to all of them.
+
