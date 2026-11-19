@@ -122,10 +122,104 @@ Sections with problems open by default; Expand all / Collapse all, Refresh, Copy
 - **Your data can be a BCL run, FASTQ files or FASTA genomes.** Point the page (or `genosuv detect PATH`) at a folder or file; GenoSuv recognises paired/single-end reads with any
   naming, merges lanes, and for FASTA tells S from L segments. No SampleSheet is needed for FASTQ/FASTA; an optional sample-information table (xlsx/csv/tsv) is column-mapped on screen.
   Command line: `genosuv ingest --input PATH --outdir RUN [--metadata FILE] [--map "Their column=lab_id"]`.
-- **Windows, WSL, Linux, macOS.** `genosuv doctor` says what this computer is and how to run here. Install: `./install.sh` (Linux/macOS/WSL; add `--conda` if `python3-venv` is
-  missing) or `powershell -File install.ps1` (Windows). The pipeline's tools run from Docker **or** a conda environment (setting "How the analysis tools run": auto/docker/conda);
-  conda mode needs no Docker (`Set up this computer` creates it with micromamba). On Windows the pipeline runs inside WSL2; macOS is supported by design but not yet verified on hardware.
+- **Windows, WSL, Linux, macOS.** `genosuv doctor` says what this computer is and how to run here. See **Install** below. The pipeline's tools run from Docker **or** a conda
+  environment (setting "How the analysis tools run": auto/docker/conda); conda mode needs no Docker. On Windows the pipeline runs inside WSL2; macOS is supported by design but not
+  yet verified on hardware.
 - **WSL memory and CPUs** (Windows): the setup panel has a card to read and change your `.wslconfig` limits (memory, CPUs, swap, give-back-idle-memory). Other lines and comments are kept, a backup is made, and restarting WSL (needed to apply) is refused while anything is running inside it.
+
+## Install
+
+**One command, no version number.** You never name a release and never need to know which one is current:
+the installer resolves whatever GitHub calls the latest release at the moment you run it.
+
+Linux, macOS or WSL:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ubeffiong/GenoSuv/main/install.sh | bash
+```
+
+Windows PowerShell:
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/ubeffiong/GenoSuv/main/install.ps1 | iex
+```
+
+From a clone — installs that working copy, editable, so your edits take effect without reinstalling:
+
+```bash
+cd GenoSuv && ./install.sh
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+Afterwards, `./run.sh` (or `run.bat`) starts the web page, and `genosuv doctor` reports what this computer
+can run.
+
+### The analysis tools come with it
+
+GenoSuv itself is Python plus NumPy; on its own that gives you the toolkit, the web page and the dashboards.
+The analysis pipeline also needs fastp, minimap2, samtools, bcftools, mosdepth, kraken2, mafft, iqtree,
+treetime, nextclade and hyphy. **The installer installs those too, by default** — from
+`containers/environment.yml` with every version pinned, about 3 GB and roughly ten minutes — because an
+install that cannot run the pipeline it documents is not an install.
+
+* `--no-tools` (shell) or `-NoTools` (PowerShell) skips them: use it for a viewer-only install, or if you
+  intend to run the tools from Docker.
+* On Windows the tools cannot run natively, so they are installed **inside WSL**. The installer does that
+  for you when WSL is working; when WSL is missing it says so and leaves the job to **Set up this computer**,
+  which installs WSL first.
+* If the tools step fails, the program install still stands: GenoSuv is installed and usable, and the
+  message says how to retry or to use Docker instead.
+
+### Installing with conda
+
+The default route uses `python3 -m venv`. Two conda paths exist instead:
+
+**The installer's own conda mode** — downloads micromamba into `~/.genosuv`, so it works where `python3` is
+missing, too old, or has no `venv` module. It touches no existing conda installation:
+
+```bash
+./install.sh --conda
+```
+
+**Your own conda** — if you would rather keep GenoSuv in an environment you manage:
+
+```bash
+conda create -n genosuv -c conda-forge python=3.11 numpy pip -y
+```
+
+```bash
+conda activate genosuv && pip install -e /path/to/GenoSuv
+```
+
+Either way, the pipeline's tool environment is the same pinned one, and can be (re)built on its own:
+
+```bash
+bash tools/setup_conda_env.sh /path/to/GenoSuv
+```
+
+That writes `~/.genosuv/envs/genosuv-tools`. It installs the **tools only** — GenoSuv itself comes from one
+of the steps above.
+
+### Where things go
+
+| Path | What |
+| --- | --- |
+| `~/.genosuv/venv` or `~/.genosuv/pyenv` | the Python environment GenoSuv runs in |
+| `~/.genosuv/envs/genosuv-tools` | the pinned bioinformatics tools |
+| `~/.genosuv/bin/micromamba` | the environment manager, when conda mode is used |
+| `~/.genosuv/src/` | the release source, when installed from a release rather than a clone |
+
+Nothing needs sudo, and nothing is installed outside your home directory.
+
+### A note on the private repository
+
+While `ubeffiong/GenoSuv` is private, the one-liners above cannot fetch a release anonymously: GitHub answers
+404, which looks identical to a repository that has no releases yet. The installer says both possibilities
+and how to resolve either — sign in with `gh auth login`, or set `GITHUB_TOKEN`, or clone and install from
+the clone. Set `GENOSUV_REPO` to install from a fork.
 
 ## Set up this computer, and Git, from the page
 

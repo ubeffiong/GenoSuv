@@ -74,6 +74,27 @@ Ten models, each a pure-Python module with its own gates, uncertainty and simula
   not the reference data: the HIV-1 rows are public domain, the SARS-CoV-2 rows are CC BY-SA 4.0 and stay
   that way if you pass them on, and the boundary files are CC BY 4.0.
 
+### Changed — installation
+
+- **No version numbers, ever.** Run the installer from a clone and it installs that working copy, editable;
+  run the one-liner and it resolves whatever GitHub currently calls the latest release, at install time.
+  There is no version flag in either script and no tag written into them, and a test fails if one appears.
+  `GENOSUV_REPO` installs from a fork.
+- **The analysis tools are installed alongside GenoSuv by default** — the pinned environment from
+  `containers/environment.yml`, about 3 GB. `--no-tools` / `-NoTools` opts out. On Windows they go inside
+  WSL, since they cannot run natively; where WSL is missing the installer says so and leaves it to the
+  setup page. A failed tools install no longer reads as a failed install: the program still works and the
+  message says how to retry or to use Docker.
+- **Fixed: the conda tool environment never contained GenoSuv.** `envinfo.tools_env_ready()` proves the
+  environment by looking for both `minimap2` and `genosuv` inside it, and in conda engine mode the
+  pipeline's steps call `genosuv` from in there — but nothing installed it, because the environment file
+  lists tools only and the `sed` that once rewrote a pip entry had no entry left to rewrite. A complete
+  3 GB environment therefore reported itself as missing, forever. `tools/setup_conda_env.sh` now installs
+  GenoSuv into the environment the way the Dockerfile does.
+- `install.ps1` gained the same two behaviours, and the README has an **Install** section covering the
+  one-liners, the clone route, both conda routes, what lands where, and why the private repository makes
+  the anonymous one-liner answer 404.
+
 ### Known gaps before a release
 
 - **The copyright owner is unnamed.** `NOTICE` says "GenoSuv contributors" and `CITATION.cff` carries a git

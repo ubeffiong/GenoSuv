@@ -36,7 +36,10 @@ fi
 
 SRC="${GENOSUV_ENV_FILE:-$REPO/containers/environment.yml}"
 LOCAL="$HOME_DIR/environment.local.yml"
-# the shipped file installs GenoSuv from /opt/genosuv (the Docker build path): point it at this repository
+# The environment file lists the bioinformatics tools and nothing else. It once carried a pip entry
+# installing GenoSuv from /opt/genosuv (the Docker build path), which this sed rewrote to point here; that
+# entry is gone, so the rewrite is kept only for an older or custom file that still has one. GenoSuv itself
+# is installed into the environment further down, the way the Dockerfile does it.
 sed "s#/opt/genosuv#$REPO#" "$SRC" > "$LOCAL"
 
 export MAMBA_ROOT_PREFIX="$HOME_DIR/mamba"
@@ -49,5 +52,18 @@ else
   "$MM" create -y -p "$PREFIX" -f "$LOCAL"
 fi
 "$MM" clean -a -y >/dev/null 2>&1 || true
+
+# GenoSuv goes INTO the environment, not just beside it. In conda engine mode the pipeline's own steps call
+# `genosuv ...` from inside this environment, so without this the first step fails; and envinfo's readiness
+# check looks for exactly this program, so without it the setup page reports "not created" however well the
+# tools installed. --no-deps because numpy is already pinned here, which is what the Dockerfile does too.
+if [ -f "$REPO/pyproject.toml" ]; then
+  echo "installing GenoSuv into the environment ..."
+  "$PREFIX/bin/python" -m pip install --no-deps --no-cache-dir -e "$REPO"
+else
+  echo "warning: $REPO has no pyproject.toml, so GenoSuv was not installed into the environment;" >&2
+  echo "         conda engine mode needs it and the setup page will report the environment as missing." >&2
+fi
+
 if [ -x "$PREFIX/bin/genosuv" ]; then "$PREFIX/bin/genosuv" --version; fi
 echo "CONDA_ENV_OK $PREFIX"
