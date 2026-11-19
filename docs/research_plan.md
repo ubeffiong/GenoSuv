@@ -1281,3 +1281,22 @@ tree-aware p of 1. Getting the clade depth right mattered - descending to single
 the identity and every p-value 1.
 
 Status unchanged: tested on simulated truth, not validated on real data.
+
+## Addendum 54 - the modelling programme, Phase 3 begins (2026-11-19)
+**Bias bounds.** Every estimate on the outcomes page is computed over the patients who were sequenced, which
+is not the patients who were infected. Saying so is a caveat and a caveat cannot be checked; the E-value says
+how much unmeasured difference it would take, in a number comparable with the differences that were measured.
+Death is common among these cases, so an odds ratio overstates a risk ratio and is converted first, which
+lowers the bound honestly rather than inflating it. Where an interval already includes no effect the panel
+says there is nothing to explain away instead of printing a number.
+
+**Phylogenetic signal.** The same carrier share means two opposite things, and where the carriers sit on the
+tree is what separates them. D is scaled between two nulls simulated on that tree, and both p-values are
+reported because D alone is a position on a scale with no ends. On the fixture a single-clade marker reads
+D = -2.7 against random labelling at p = 0.002 and descent at p = 1.0: clustered, and fully explained by
+descent.
+
+Two wiring faults are worth recording, since both fail silently. Tree tips are written `sample|segment` while
+the screen keys on the sample, so matching the whole string finds nothing and reads as "no marker could be
+tested". And the odds ratios on the outcomes page are carried on a field named `or`, not `value`; reading the
+wrong one leaves the panel empty, which looks the same as a run with no associations in it.

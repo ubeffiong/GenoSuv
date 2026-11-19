@@ -835,6 +835,59 @@ def p_tipping(S):
               note=note)
 
 
+def p_bias_bounds(S):
+    """C5: how strong an unmeasured difference would have to be to explain each association away."""
+    from .. import bias
+    pid, title = "o_evalue", "How strong would a hidden difference have to be?"
+    cap = ("For each association on this page, the smallest association an unmeasured difference would need to have "
+           "with both the group and the outcome to account for the whole effect.")
+    if not S.known:
+        return not_assessed(pid, title, "needs PCR-positive cases with a known outcome", "outcome column in the metadata", cap)
+    baseline = (S.dead / len(S.known)) if S.known else None
+    # The estimates come from the panels this pack has already built, which the builder hands over in
+    # `built`. Guessing at an attribute that does not exist leaves the panel quietly empty, which looks the
+    # same as a run with no associations in it.
+    estimates = []
+    for panel_id in ("o_lin_or", "o_ct_or", "o_adj_forest", "o_var_forest"):
+        got = (getattr(S, "built", None) or {}).get(panel_id)
+        if not got or got.get("status") != "ok":
+            continue
+        for row in (got.get("rows") or []):
+            value, lo, hi = row.get("or"), row.get("lo"), row.get("hi")
+            if value and value > 0:
+                estimates.append({"label": f"{got.get('title', panel_id)}: {row.get('label', '')}".strip(": "),
+                                  "odds_ratio": value, "low": lo, "high": hi, "baseline": baseline})
+    got = bias.run({"estimates": estimates,
+                    "outcomes": {"dead": S.dead, "alive": len(S.known) - S.dead, "unknown": len(S.unknown)}}, {})
+    bounds = got.get("outcome_bounds") or {}
+    rows = [[r["label"], round(r["odds_ratio"], 3), r["risk_ratio"], r["e_value"],
+             (r["e_value_limit"] if not r["interval_includes_no_effect"] else "nothing to explain away")]
+            for r in got.get("rows", [])]
+    note = ""
+    if bounds.get("status") == "ok":
+        note += (f"Among {bounds['resolved']} case(s) with a recorded outcome, {100 * bounds['complete_case']:.0f}% died. "
+                 f"With {bounds['unknown']} outcome(s) never recorded, that share could be anywhere from "
+                 f"{100 * bounds['lowest']:.0f}% to {100 * bounds['highest']:.0f}% depending on how they went, so it is "
+                 "not a case-fatality rate. ")
+    if rows:
+        note += ("An E-value is the smallest association an unmeasured difference would need with both the group and "
+                 "the outcome to account for the whole effect. Compare it with the associations that were measured: a "
+                 "difference weaker than those cannot explain the finding on its own. The bound for the interval limit "
+                 "matters more than the one for the estimate, because an interval that already includes no effect needs "
+                 "no explaining away. ")
+        if got.get("weakest"):
+            note += f"The least robust estimate here is {got['weakest']}. "
+    else:
+        note += ("No odds ratio on this page could be read for a bound; the outcome bounds above stand on their own. ")
+    note += ("The outcome is common here, so an odds ratio overstates a risk ratio and is converted before the bound is "
+             "computed. These are bounds, not corrections: nothing here says a confounder exists. Exploratory.")
+    if not rows and bounds.get("status") != "ok":
+        return insufficient(pid, title, 0, 1, "no estimate and no outcome counts to work from", cap)
+    return ok(pid, title, cap, type="table",
+              table=table_of(["Estimate", "Odds ratio", "As a risk ratio", "E-value", "E-value for the limit"], rows),
+              bounds=bounds, note=note)
+
+
 def p_power(S):
     pid, title = "o_power", "What size of association could this data detect"
     n = len(S.known)
@@ -884,8 +937,13 @@ def build(R, **opts) -> dict:
              ("o_lin_tab", p_lin_tab), ("o_lin_share", p_lin_share), ("o_lin_or", p_lin_or),
              ("o_var_tab", p_var_tab), ("o_var_forest", p_var_forest), ("o_var_focus", p_var_focus),
              ("o_models", p_models), ("o_adj_forest", p_adj_forest), ("o_vif", p_vif), ("o_coef", p_coef),
-             ("o_bias", p_bias), ("o_sens", p_sens), ("o_tipping", p_tipping), ("o_power", p_power), ("o_limits", p_limits)]
-    panels = {pid: _guard(fn, pid, pid[2:].replace("_", " ").capitalize())(S) for pid, fn in funcs}
+             ("o_bias", p_bias), ("o_sens", p_sens), ("o_tipping", p_tipping), ("o_evalue", p_bias_bounds), ("o_power", p_power), ("o_limits", p_limits)]
+    panels = {}
+    for pid, fn in funcs:
+        # Panels are built in order and each sees the ones before it through `S.built`, which is how the
+        # bias bounds read the odds ratios this pack has already fitted rather than refitting them.
+        S.built = panels
+        panels[pid] = _guard(fn, pid, pid[2:].replace("_", " ").capitalize())(S)
     kp = _kpis(S)
     tabs = [
         {"id": "cohort", "title": "1 · Cohort", "kpis": [], "panels": ["o_flow", "o_age", "o_sex", "o_state", "o_chars"]},
@@ -893,7 +951,7 @@ def build(R, **opts) -> dict:
         {"id": "lineage", "title": "3 · " + ("Lineage" if S.lin_curated else "Reference group"), "kpis": [], "panels": ["o_lin_tab", "o_lin_share", "o_lin_or"]},
         {"id": "variants", "title": "4 · Variants", "kpis": [], "panels": ["o_var_tab", "o_var_forest", "o_var_focus"]},
         {"id": "models", "title": "5 · Multivariable", "kpis": [], "panels": ["o_models", "o_adj_forest", "o_vif", "o_coef"]},
-        {"id": "bias", "title": "6 · Sensitivity & bias", "kpis": [], "panels": ["o_bias", "o_sens", "o_tipping", "o_power"]},
+        {"id": "bias", "title": "6 · Sensitivity & bias", "kpis": [], "panels": ["o_bias", "o_sens", "o_tipping", "o_evalue", "o_power"]},
         {"id": "limits", "title": "7 · Limitations", "kpis": [], "panels": ["o_limits"]},
     ]
     pack = C.pack_payload("outcomes", TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])

@@ -2,7 +2,7 @@
 GS.pack({id:'amr',title:'Antiviral target-site variation',tabs:[
  {id:'screen',panels:[{id:'amr_track',wide:12},{id:'amr_funnel',wide:6},{id:'amr_markers',wide:6},{id:'amr_targets',wide:12},{id:'amr_evidence',wide:12}]},
  {id:'variation',panels:[{id:'amr_grid',wide:12},{id:'amr_pooled',wide:12},{id:'amr_cooccur',wide:12},{id:'amr_novel',wide:12},{id:'amr_regions',wide:7},{id:'amr_minor',wide:5},{id:'amr_selection',wide:12}]},
- {id:'context',panels:[{id:'amr_spacetime',wide:12},{id:'amr_spread',wide:12},{id:'amr_catalogue',wide:12},{id:'amr_treatment',wide:6},{id:'amr_bacterial',wide:6},{id:'amr_bacterial_genes',wide:12},{id:'amr_limits',wide:12}]}
+ {id:'context',panels:[{id:'amr_spacetime',wide:12},{id:'amr_spread',wide:12},{id:'amr_signal',wide:12},{id:'amr_catalogue',wide:12},{id:'amr_treatment',wide:6},{id:'amr_bacterial',wide:6},{id:'amr_bacterial_genes',wide:12},{id:'amr_limits',wide:12}]}
 ]});
 
 (function(){

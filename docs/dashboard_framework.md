@@ -112,6 +112,18 @@ Phase 2 adds four more, in the same shape:
 - (with Phase 1's four, the modelling programme's M1 tier now covers the sparse-count, recovery, risk,
   noise, burden and co-occurrence models.)
 
+Phase 3 begins with two sensitivity models:
+
+- **`bias`** - E-values: how strong an association an unmeasured difference would need with both the group and
+  the outcome to account for the whole effect, with the bound for the interval limit reported beside the one
+  for the estimate. The outcome is common among these cases, so an odds ratio is converted to a risk ratio
+  before the bound is computed rather than being read as one. Surfaced as `o_evalue`, which also carries the
+  two extremes the unrecorded outcomes allow.
+- **`signal`** - Fritz-Purvis D: how clustered a marker's carriers are on the tree, scaled between two nulls
+  simulated on that same tree - carriers labelled at random, and the change arising once and inherited. Both
+  p-values are reported, because D is a position on a scale and means nothing without its ends. Surfaced as
+  `amr_signal`.
+
 ## The questions the plan named, and the panels that answer them
 `tests/test_plan_register.py` holds the plan's panel register: for each pack, the panels the dashboard plan
 named, asserted to exist, to sit on a tab, and to carry a research question ending in a question mark. It does

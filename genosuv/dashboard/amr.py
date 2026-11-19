@@ -234,6 +234,63 @@ def p_pooled(S):
               grouping=label, icc=round(got["icc"], 4), lrt_p=got["lrt_p"], note=note)
 
 
+def p_signal(S):
+    """B3: is a marker clustered on the tree, or scattered across it?"""
+    from .. import signal
+    pid, title = "amr_signal", "Did this change arise once, or again and again?"
+    cap = ("For each marker, how clustered its carriers are on the tree, against two simulated worlds: one where "
+           "the carriers are labelled at random, and one where the change arose once and was inherited.")
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    tree, segment = "", ""
+    for seg in S.R.segments:
+        text = S.R.text(f"07_phylo/{seg}.treefile", 2_000_000)
+        if text and "(" in text:
+            tree, segment = text, seg
+            break
+    if not tree:
+        return not_assessed(pid, title, "needs a tree for a segment (07_phylo/<segment>.treefile) to measure clustering against",
+                            "step: alignment and tree", cap)
+    # Tree tips are written as "sample|segment"; the screen keys on the sample alone. Matching them by the
+    # whole string silently finds nothing, which reads as "no marker could be tested" rather than as a bug.
+    import re as _re
+    tip_names = set(_re.findall(r"[(,]\s*([^(),:;]+)", tree))
+    by_sample = {}
+    for name in tip_names:
+        by_sample.setdefault(name.split("|")[0].strip(), name.strip())
+    markers = {}
+    for r in S.sites:
+        marker, sample, state = r.get("marker_id"), r.get("sample"), r.get("state")
+        tip = by_sample.get(str(sample or "").strip())
+        if not marker or not tip:
+            continue
+        per = markers.setdefault(marker, {})
+        per[tip] = None if state == "uncallable" else state in ("marker_alt", "variant", "other_variant")
+    if not markers:
+        return insufficient(pid, title, 0, 1, "no screened sample matches a tip of the tree, so clustering cannot be "
+                            "measured; the tree and the screen may come from different runs", cap)
+    got = signal.run({"tree": tree, "markers": markers}, {"simulations": 500, "min_per_state": S.k})
+    if got["status"] != "ok":
+        return insufficient(pid, title, 0, S.k, got.get("need", "no marker could be tested on this tree"), cap)
+    rows = []
+    for r in got["rows"]:
+        if r["status"] != "ok":
+            rows.append([r["marker"], r.get("carriers", ""), r.get("others", ""), "", "", "", r.get("need", "")])
+            continue
+        rows.append([r["marker"], r["carriers"], r["others"], r["d"], r["p_random"], r["p_brownian"], r["reading"]])
+    tested = [r for r in got["rows"] if r["status"] == "ok"]
+    note = (f"Measured on the {segment} tree over {len(tested)} marker(s) that could be tested. D near 1 means the "
+            "carriers are as scattered as random labelling, which fits a change arising more than once; D near 0 means "
+            "as clustered as descent alone would produce, which fits one change spreading. The two p-values are against "
+            "those two worlds, and D is only meaningful because both are reported. "
+            "This is about where the change sits on the tree, not about a drug, and not about whether it does anything. "
+            "Exploratory.")
+    return ok(pid, title, cap, type="table",
+              table=table_of(["Marker", "Carriers", "Non-carriers", "D", "p (vs random)", "p (vs descent)", "Reading"], rows),
+              segment=segment, note=note)
+
+
 def p_cooccur(S):
     """A7: do two markers travel together beyond what descent explains?"""
     pid, title = "amr_cooccur", "Do these changes travel together?"
@@ -1306,6 +1363,7 @@ def build(R, **opts) -> dict:
                            ("amr_bacterial", "Could co-detected bacteria be screened for resistance genes?", p_bacterial),
                            ("amr_pooled", "How much of the difference between groups is real?", p_pooled),
                            ("amr_cooccur", "Do these changes travel together?", p_cooccur),
+                           ("amr_signal", "Did this change arise once, or again and again?", p_signal),
                            ("amr_evidence", "The screen's readings against the evidence map", p_evidence),
                            ("amr_bacterial_genes", "Bacterial resistance elements in the assembled contigs", p_bacterial_genes),
                            ("amr_selection", "Selection at the drug-target residues", p_selection),
@@ -1329,7 +1387,7 @@ def build(R, **opts) -> dict:
          "question": "What would it take to say more: treatment history, a bacterial assay, or a laboratory phenotype?",
          "informs": "Names the data that would turn a blocked question into an answerable one.",
          "limit": "Nothing on this page describes an individual, a treatment outcome or a phenotype.",
-         "kpis": [], "panels": ["amr_spacetime", "amr_spread", "amr_catalogue", "amr_treatment", "amr_bacterial", "amr_bacterial_genes", "amr_limits"]},
+         "kpis": [], "panels": ["amr_spacetime", "amr_spread", "amr_signal", "amr_catalogue", "amr_treatment", "amr_bacterial", "amr_bacterial_genes", "amr_limits"]},
     ]
     pack = C.pack_payload("amr", TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])
     pack["tier"] = "public"

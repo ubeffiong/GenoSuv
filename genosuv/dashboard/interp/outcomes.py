@@ -360,6 +360,7 @@ QUESTIONS = {
     "o_bias": "Who is missing from this analysis, and which way would that push the result?",
     "o_sens": "How much would the result change if the undecided outcomes all went one way?",
     "o_tipping": "How many of the unknown outcomes would have to be deaths before a group difference disappears?",
+    "o_evalue": "How strong would an unmeasured difference have to be to explain away each association on this page?",
     "o_power": "What size of association could a cohort this small have detected at all?",
     "o_limits": "What can this outcome analysis not say, at this number of events?",
 }
@@ -379,6 +380,26 @@ def r_tipping(p, ctx):
     unreachable = [r for r in rows if not isinstance(r[2], int)]
     if unreachable:
         out.append(f"{len(unreachable)} comparison(s) could not be overturned even if every unrecorded case in the lower group had died.")
+    return out
+
+
+def r_evalue(p, ctx):
+    """The weakest bound first: that is the estimate a hidden difference would overturn most easily."""
+    rows = (p.get("table") or {}).get("rows", [])
+    bounds = p.get("bounds") or {}
+    out = []
+    if bounds.get("status") == "ok":
+        out.append(f"{bounds['unknown']} of {bounds['resolved'] + bounds['unknown']} case(s) have no recorded outcome, "
+                   f"so the share who died lies somewhere between {G.pct(bounds['lowest'])} and {G.pct(bounds['highest'])}.")
+    numeric = [r for r in rows if isinstance(r[4], (int, float))]
+    if numeric:
+        weakest = min(numeric, key=lambda r: r[4])
+        out.append(f"{len(numeric)} estimate(s) have an interval clear of no effect. The least robust is {weakest[0]}: "
+                   f"an unmeasured difference associated with both by about {weakest[4]} would be enough to push its "
+                   "interval back past no effect.")
+    elif rows:
+        out.append("Every interval here already includes no effect, so there is nothing for a hidden difference to "
+                   "explain away.")
     return out
 
 
@@ -579,6 +600,19 @@ ENTRIES = {
         "informs": "It can inform which data to collect to reduce selection, by programme managers.",
         "cautions": ["Deaths among test-negative and never-tested patients are outside this analysis.", "'Unknown' is not 'survived'.", CAV_SELECT],
         "reading": r_bias,
+    },
+    "o_evalue": {
+        "what": "For each association on this page, the smallest association an unmeasured difference would need with both the group and the outcome to account for the whole effect; and how far the share who died could move once the unrecorded outcomes are sent each way.",
+        "why": "Every estimate here is computed over the patients who were sequenced, which is not the patients who were infected. Saying so is a caveat, and a caveat cannot be checked. This says how much unmeasured difference it would take, in a number that can be compared with the differences that were measured.",
+        "how": ["The E-value is the published formula applied to the estimate itself, so it needs nothing the page does not already hold.",
+                "The outcome is common among these cases, so an odds ratio overstates a risk ratio; it is converted before the bound is computed, which lowers the bound honestly rather than inflating it.",
+                "The bound for the interval limit is reported beside the one for the estimate; where the interval already includes no effect, there is nothing to explain away and the panel says that instead of a number."],
+        "significance": ["Compare the bound with the associations that were measured here. A confounder weaker than those cannot account for the finding on its own; a bound near one means almost anything could."],
+        "informs": "It can inform how much weight to put on an association, and which of them is least robust.",
+        "cautions": ["These are bounds, not corrections: nothing here says a confounder exists, or names one.",
+                     "A large E-value does not make an association causal; it only says a hidden difference would have to be strong.",
+                     "The bound addresses unmeasured confounding, not selection into being sequenced, which the other panels on this tab cover."],
+        "reading": r_evalue,
     },
     "o_tipping": {
         "what": "For each group comparison, the smallest number of cases with an unknown outcome that, if they had all died, would level the groups.",
