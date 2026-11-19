@@ -4,7 +4,7 @@
 GS.pack({id:'phylodynamics',title:'Phylogeography and transmission',tabs:[
  {id:'overview',panels:[{id:'framing',wide:12},{id:'tree',wide:12},{id:'sampling',wide:6},{id:'onset',wide:6}]},
  {id:'dating',panels:[{id:'dating_gate',wide:12},{id:'tmrca',wide:7},{id:'timeline',wide:5},{id:'clades',wide:12}]},
- {id:'spatial',panels:[{id:'perm',wide:12},{id:'mantel',wide:12},{id:'within_between',wide:6},{id:'ancestral',wide:6},{id:'pg_introductions',wide:7},{id:'pg_route_stability',wide:5}]},
+ {id:'spatial',panels:[{id:'perm',wide:12},{id:'mantel',wide:12},{id:'within_between',wide:6},{id:'ancestral',wide:6},{id:'pg_introductions',wide:7},{id:'pg_dispersal',wide:12},{id:'pg_route_stability',wide:5}]},
  {id:'direction',panels:[{id:'routes',wide:7},{id:'jumps',wide:5},{id:'transitions',wide:12},{id:'external',wide:6},{id:'beast_card',wide:6}]},
  {id:'demography',panels:[{id:'skygrid',wide:12},{id:'ne_summary',wide:7},{id:'season',wide:5}]},
  {id:'clusters',panels:[{id:'cluster_struct',wide:7},{id:'years',wide:5},{id:'pg_cluster_cards',wide:12},{id:'pg_cluster_trend',wide:12}]},

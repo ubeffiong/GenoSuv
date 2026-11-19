@@ -1418,3 +1418,37 @@ was not doubling - 4, 8, 16, 26 of 40 is odds rising by about 2.6 each quarter, 
 returned 0.96 rather than log 2. The fixture now uses 10, 18, 30 and 45 of 90, whose odds are exactly 0.125,
 0.25, 0.5 and 1.0, and the slope comes back at log 2.
 
+## Addendum 60 - distance along the tree, and whether the trend could have called anything (2026-11-19)
+**Continuous phylogeography.** Discrete phylogeography names which sampled place an ancestor was in and can
+say nothing about distance. Treating position as a continuous trait asks a different question, and answers
+it without a sampler: the standard two-pass Brownian reconstruction puts each ancestor between its
+descendants, and the great-circle distances along the branches, over the branch length they were travelled
+over, give a speed.
+
+The null matters more here than usual, and the test for it is the one that keeps the panel honest. A tree
+with any structure at all puts related tips near each other in space whenever related tips came from the
+same place, so a small distance is what the sampling already implies rather than evidence of anything. Only
+the comparison against the same coordinates shuffled across the tips separates the two. On the fixture a
+tree whose clades each come from one place travels 1,899 km per unit of branch length against 13,698 km
+shuffled (p = 0.005), agreeing with the discrete reconstruction already on the page.
+
+Three corrections to my own expectations are worth recording, because each was me being wrong about Brownian
+reconstruction rather than the model misbehaving. An ancestral position is informed by the whole tree, not
+only by what sits below it, so a clade of eight genomes from one state is estimated nearest that state but
+shrunk toward the rest - a reconstruction that planted the node exactly on its descendants would be ignoring
+the branch above it. The node above two places does not keep their shared latitude, because the rest of the
+tree pulls it. And dropping four tips' coordinates does move the estimate, because there is less evidence;
+what the test should guard against is an unpositioned tip entering the average as (0, 0), which is what it
+now asserts.
+
+**Forecast scoring.** Every model here that fits a share against time can be extended one period forward,
+and none of them should be unless something has checked whether the extension would have been right. The fit
+is now walked forward a period at a time and scored by Brier and log score, against two baselines that cost
+nothing: carrying the last period forward, and the average so far. Skill is one minus the ratio.
+
+The result on the fixture is the reason the panel exists. The share of the most common lineage scores 0.295
+against 0.309 for persistence and 0.243 for climatology: the fit beats doing nothing and loses to assuming
+no change, which means the slope above it has no claim on the next quarter. That is printed on the panel.
+A planted trending series beats both baselines and a planted wandering one beats neither, so the model can
+tell the cases apart.
+

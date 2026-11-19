@@ -165,6 +165,16 @@ Two more from Phase 3:
   because the most recent one is always incomplete and every cluster would otherwise end in a decline the
   calendar produced. Where the run supplies no delay the model drops one quarter and says it assumed it.
 
+- **`dispersal`** - position as a continuous trait: ancestral coordinates by the two-pass Brownian
+  reconstruction, the distance travelled along the branches per unit of branch length, and a null from
+  shuffling the same coordinates across the tips. Surfaced as `pg_dispersal`. The branch lengths are
+  substitutions, so the result is distance per substitution and says so rather than calling itself a
+  velocity; every genome from one state sits at that state's centroid.
+- **`scoring`** - the share fit walked forward one period at a time and scored by Brier and log score,
+  against persistence and climatology on exactly the same periods. Surfaced as `forecast_skill`. A model
+  that cannot beat carrying the last period forward has no claim on the next one, and the panel prints that
+  rather than leaving it out.
+
 ## The questions the plan named, and the panels that answer them
 `tests/test_plan_register.py` holds the plan's panel register: for each pack, the panels the dashboard plan
 named, asserted to exist, to sit on a tab, and to carry a research question ending in a question mark. It does

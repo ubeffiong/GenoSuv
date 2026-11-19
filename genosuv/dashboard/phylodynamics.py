@@ -647,6 +647,67 @@ def _place_tree(S):
     return None, None, None, {}
 
 
+def p_dispersal(S):
+    """B7: how far do lineages travel along the tree, and is that less than the places alone would give?"""
+    from .. import dispersal as DSP
+    from .. import spatial as SP
+    pid, title = "pg_dispersal", "How far do lineages travel along the tree?"
+    cap = ("Position treated as a continuous trait: each ancestor is reconstructed between its descendants, "
+           "and the distance travelled along the branches is compared with the distance the same places give "
+           "when shuffled across the genomes.")
+    seg, root, nodes, tips = _place_tree(S)
+    if not seg:
+        return not_assessed(pid, title, "needs a tree whose genomes carry at least two named places "
+                            "(the tree step and a state column in the metadata)", "step: tree and evolution", cap)
+    centroids = {}
+    for b in C.nigeria_boundaries():
+        point = SP.centroid({"type": b["type"], "coordinates": b["coordinates"]})
+        if point:
+            centroids[b["name"]] = point
+    if not centroids:
+        return not_assessed(pid, title, "needs the bundled state boundaries to place each state on the map",
+                            "bundled boundaries", cap)
+    coords, unplaced = {}, set()
+    for name, place in tips.items():
+        point = centroids.get(C.canon_state(place) or place)
+        if point:
+            coords[name] = point
+        else:
+            unplaced.add(place)
+    got = DSP.measure(root, nodes, coords,
+                      replicates=int(S.R.params.get("dispersal_replicates", 199)),
+                      units="substitutions")
+    if got["status"] != "ok":
+        return insufficient(pid, title, got.get("tips", 0), DSP.MIN_TIPS, got["need"], cap)
+    if got["places"] < S.k and got["places"] < 3:
+        return insufficient(pid, title, got["places"], 3, "too few distinct places to measure a distance", cap)
+    rows = [["Genomes placed", got["tips"]],
+            ["Distinct places", got["places"]],
+            ["Distance along the branches (km)", got["km"]],
+            ["Branch length it was travelled over", got["length"]],
+            ["Distance per unit branch length (km)", got["speed"]],
+            ["Same places shuffled, typical", got["null_median"]],
+            ["Same places shuffled, 2.5th percentile", got["null_low"]],
+            ["p", f"{got['p']:.3g}"]]
+    note = (f"Over {got['tips']} genome(s) at {got['places']} distinct state centroid(s) on the {seg} tree, "
+            f"lineages travel {got['speed']} km per unit of branch length. Shuffling the same places across "
+            f"the genomes gives {got['null_median']} km, and {got['reading']} (p = {got['p']:.3g}, "
+            f"{got['replicates']} shuffles). ")
+    if unplaced:
+        note += ("These places matched no state boundary and their genomes were left out: "
+                 + ", ".join(sorted(unplaced)[:6]) + ("..." if len(unplaced) > 6 else "") + ". ")
+    note += (f"The branch lengths on this tree are substitutions, not years, so this is distance per "
+             "substitution and not a velocity; it cannot be read as kilometres per year. Every genome from "
+             "one state sits at that state's centroid, so what is measured is movement between "
+             "administrative centres, not between people. A lineage cannot be reconstructed anywhere nobody "
+             "sequenced, so the sampled places bound the whole reconstruction. This is not a relaxed random "
+             "walk: branch rates do not vary, there is no posterior, and the comparison shown comes from "
+             "shuffling rather than from a model of the data. Exploratory.")
+    return ok(pid, title, cap, type="table", segment=seg, speed=got["speed"], p=got["p"],
+              structured=got["structured"],
+              table=table_of(["What", "Value"], rows), note=note)
+
+
 def p_introductions(S):
     """How many separate times each place appears on the tree: one arrival that spread, or arrivals again and again?"""
     pid, title = "pg_introductions", "How many separate arrivals does each place need?"
@@ -1371,7 +1432,7 @@ def build(R, **opts) -> dict:
     funcs = [("framing", p_framing), ("tree", lambda s: p_tree(s, shared)), ("sampling", p_sampling), ("onset", p_onset),
              ("dating_gate", p_gate), ("tmrca", p_tmrca), ("timeline", p_timeline), ("clades", p_clades),
              ("perm", p_perm), ("mantel", p_mantel), ("within_between", p_within_between), ("ancestral", p_ancestral),
-             ("pg_introductions", p_introductions), ("pg_route_stability", p_route_stability), ("pg_cluster_cards", p_cluster_cards), ("pg_cluster_trend", p_cluster_trend), ("pg_onset_sensitivity", p_onset_sensitivity),
+             ("pg_introductions", p_introductions), ("pg_dispersal", p_dispersal), ("pg_route_stability", p_route_stability), ("pg_cluster_cards", p_cluster_cards), ("pg_cluster_trend", p_cluster_trend), ("pg_onset_sensitivity", p_onset_sensitivity),
              ("routes", p_routes), ("jumps", p_jumps), ("transitions", p_transitions), ("external", p_external),
              ("skygrid", p_skygrid), ("ne_summary", p_ne_summary), ("season", p_season),
              ("cluster_struct", p_cluster_struct), ("years", p_years),
@@ -1386,7 +1447,7 @@ def build(R, **opts) -> dict:
          "panels": ["framing", "tree", "sampling", "onset"]},
         {"id": "dating", "title": "2 · tMRCA & introduction", "kpis": [C.kpi("Root date", k["root"] or "not estimated", "BEAST posterior mean (year)" if k["root"] else "")],
          "panels": ["dating_gate", "tmrca", "timeline", "clades"]},
-        {"id": "spatial", "title": "3 · Spatial structure", "kpis": [C.kpi("Places", k["places"], "with samples")], "panels": ["perm", "mantel", "within_between", "ancestral", "pg_introductions", "pg_route_stability"]},
+        {"id": "spatial", "title": "3 · Spatial structure", "kpis": [C.kpi("Places", k["places"], "with samples")], "panels": ["perm", "mantel", "within_between", "ancestral", "pg_introductions", "pg_dispersal", "pg_route_stability"]},
         {"id": "direction", "title": "4 · Directionality", "kpis": [], "panels": ["routes", "jumps", "transitions", "external", "beast_card"]},
         {"id": "demography", "title": "5 · Demographic history", "kpis": [C.kpi("BEAST chains converged", k["conv"])], "panels": ["skygrid", "ne_summary", "season"]},
         {"id": "clusters", "title": "6 · Cluster structure", "kpis": [C.kpi("Clusters of 2+", k["clusters"], f"segment {S.primary()}")], "panels": ["cluster_struct", "pg_cluster_cards", "pg_cluster_trend", "years"]},

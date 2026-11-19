@@ -1316,6 +1316,67 @@ def p_advantage(S):
               reference=got["reference"], lrt_p=got["lrt_p"], note=note)
 
 
+def p_forecast_skill(S):
+    """C6: could a fit like the one above have called the quarters this run already holds?"""
+    from .. import scoring as SK
+    pid, title = "forecast_skill", "Could this kind of fit have called the quarters already in hand?"
+    cap = ("The share fit, walked forward one quarter at a time over the quarters this run holds, scored "
+           "against what happened and against two baselines that cost nothing: carrying the last quarter "
+           "forward, and the average so far.")
+    field, curated = S.R.lineage_field()
+    per_quarter: dict = {}
+    for r in S.rows:
+        month = C.month_of(r.get("collection_date", ""))
+        lineage = str(r.get(field, "") or "").strip()
+        if not month:
+            continue
+        quarter = C.period_of(month, "quarter")
+        got = per_quarter.setdefault(quarter, {"total": 0, "by": {}})
+        got["total"] += 1
+        if lineage:
+            got["by"][lineage] = got["by"].get(lineage, 0) + 1
+    quarters = [q for q in sorted(per_quarter) if per_quarter[q]["total"] >= S.k]
+    if len(quarters) <= SK.MIN_HISTORY:
+        return insufficient(pid, title, len(quarters), SK.MIN_HISTORY + 1,
+                            f"fewer than {SK.MIN_HISTORY + 1} quarters hold at least k={S.k} genomes, and a "
+                            "forecast cannot be scored on what it was fitted to", cap)
+    totals: dict = {}
+    for q in quarters:
+        for lineage, n in per_quarter[q]["by"].items():
+            totals[lineage] = totals.get(lineage, 0) + n
+    if not totals:
+        return not_assessed(pid, title, "needs a lineage or group call for the dated genomes",
+                            "sample metadata", cap)
+    target = max(totals, key=lambda k_: totals[k_])
+    series = [(per_quarter[q]["by"].get(target, 0), per_quarter[q]["total"]) for q in quarters]
+    got = SK.run({"series": series}, {})
+    if got["status"] != "ok":
+        return insufficient(pid, title, len(quarters), SK.MIN_HISTORY + 1, got["need"], cap)
+    tab = []
+    for row, quarter in zip(got["rows"], quarters[-len(got["rows"]):]):
+        tab.append([quarter, row["trials"], row["observed"], row["forecast"]["model"],
+                    row["forecast"]["persistence"], row["forecast"]["climatology"],
+                    row["brier"]["model"], row["brier"]["persistence"], row["brier"]["climatology"]])
+    mean = got["mean"]["brier"]
+    note = (f"Scored on the share of {target}, the most common "
+            f"{'lineage' if curated else 'group'}, over {got['scored']} quarter(s). "
+            f"The fit's mean Brier score is {mean['model']}, against {mean['persistence']} for carrying the "
+            f"last quarter forward and {mean['climatology']} for the average so far: {got['reading']}. ")
+    if got["calibration"]["status"] == "ok" and got["calibration"]["largest_gap"] is not None:
+        note += (f"Where the forecasts were grouped by size, the largest gap between what was predicted and "
+                 f"what happened is {got['calibration']['largest_gap']}. ")
+    note += ("A model that cannot beat carrying the last quarter forward has no claim on the next quarter, "
+             "whatever its slope looks like, and that is printed here rather than left out. The scores rest "
+             f"on {got['scored']} quarter(s), which is few: scoring well here does not mean the next quarter "
+             "will be called. And the quantity forecast is a share of what was sequenced, so a "
+             "well-calibrated forecast of it is a well-calibrated forecast of sequencing, not of an "
+             f"epidemic. Quarters with fewer than k={S.k} genomes are left out. Exploratory.")
+    return ok(pid, title, cap, type="table", target=target, beats=got["beats"], skill=got["skill"],
+              table=table_of(["Quarter", "Genomes", "Observed share", "Fit", "Last quarter", "Average so far",
+                              "Brier, fit", "Brier, last quarter", "Brier, average"], tab),
+              note=note)
+
+
 def p_cases(S):
     pid, title = "cases_vs_seq", "Sampling coverage against reported cases"
     cap = "Genomes sequenced per period (bars) against reported cases (line), and the share of cases that were sequenced, with its 95% interval in the tooltip and the table."
@@ -1876,7 +1937,7 @@ def build(R, **opts) -> dict:
         ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("recurrent_sites", p_recurrent), ("tree_support", p_tree_support), ("gpc_structure", p_structure), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
         ("segment_concordance", p_concord_matrix), ("reassortment_strength", p_reassortment), ("mod_epitopes", p_mod_epitope), ("gpc_baseline", p_baseline),
         ("completeness", p_completeness), ("ct_scatter", p_ct), ("temporal_signal", p_clock), ("method_perf", p_method), ("depth_profile", p_depth), ("mod_denovo", p_mod_denovo),
-        ("growth", p_growth), ("lineage_advantage", p_advantage), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("case_clusters", p_case_clusters), ("place_structure", p_place_structure), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
+        ("growth", p_growth), ("lineage_advantage", p_advantage), ("forecast_skill", p_forecast_skill), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("case_clusters", p_case_clusters), ("place_structure", p_place_structure), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
         ("metadata_completeness", p_metadata), ("quality_tiers", p_tiers), ("cross_tool", p_cross_tool), ("qc_fail", p_qc_fail),
     ]
     panels = {}
@@ -1907,7 +1968,7 @@ def build(R, **opts) -> dict:
          "informs": "Highlights gaps in surveillance coverage and differences in the sampled set that may warrant additional sequencing.",
          "limit": "Counts describe sampling effort; they are not incidence estimates or routes of spread.",
          "kpis": [C.kpi("Sampling window", k["span"] or "not dated")],
-         "panels": ["growth", "lineage_advantage", "cases_vs_seq", "cases_by_place", "case_clusters", "place_structure", "migration", "mantel", "mod_beast", "mod_transmission", "mod_epimodels"]},
+         "panels": ["growth", "lineage_advantage", "forecast_skill", "cases_vs_seq", "cases_by_place", "case_clusters", "place_structure", "migration", "mantel", "mod_beast", "mod_transmission", "mod_epimodels"]},
         {"id": "metadata", "title": "5 · Metadata & QC",
          "question": "Which missing fields, QC failures or tool disagreements limit interpretation of this run?",
          "informs": "Makes data gaps and failed checks visible before results are compared or shared.",
