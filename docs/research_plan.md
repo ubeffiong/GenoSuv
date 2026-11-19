@@ -1372,3 +1372,49 @@ The caution carried on the panel is the one that matters most: support says how 
 resampling, not whether it is right. Every tree in the sample was built the same way, and a shared mistake is
 invisible to all of them.
 
+## Addendum 58 - Phase 4 begins: a distance with something to compare it against (2026-11-19)
+A segmented genome can swap a whole segment between co-infecting lineages, and when it does the segments
+disagree about who is related to whom. The screen already here measured that disagreement as a
+Robinson-Foulds distance; what it could not say was whether the disagreement was real, because two trees
+built from two halves of the SAME segment also disagree. Each half holds half the evidence, and neighbour
+joining resolves what it cannot see by guessing.
+
+So the distance now has an internal control. The baseline is the distance between trees built from two random
+halves of one segment's columns: whatever that is, one shared history and sampling noise produced it. The
+measured distance is built the same way, a half of one segment against a half of the other, and p is how
+often one history produced a distance as large as two segments produced.
+
+The design trap is worth recording because it is invisible once made. Comparing a full-alignment distance
+against a half-alignment baseline would make every pair of segments look concordant, since half an alignment
+resolves less and disagrees more. A test exists for the fix rather than only for the result: the concordant
+case has to land inside the baseline, not far below it. On the planted fixture, segments telling the same
+story measure 0.54 against a baseline of 0.65 (p = 0.97), and six of eighteen genomes placed in other company
+measure 0.82 against 0.71 at p = 0.03.
+
+What it still cannot do is said on the panel: an assembly chimera, a mixed sample, a contaminated well or a
+mapping error produce the same signal, it is a measurement of disagreement rather than a count of events, and
+it cannot say which segment moved or when.
+
+## Addendum 59 - growing, or just not sequenced yet (2026-11-19)
+A cluster that gained five genomes last quarter and none this one looks like it ended. It looks exactly the
+same when the laboratory fell behind, when the samples are still in the freezer, or when the places feeding
+it stopped sending. Two fixes carry most of the difference, and both are in the model rather than in the
+caption.
+
+**Share, not count.** A cluster's size per quarter is confounded with how much was sequenced that quarter;
+its share is not. The fit is a logistic regression of in-this-cluster against quarter, so a cluster can be
+seen taking a larger share while its raw count falls - the case a size chart gets exactly backwards. The test
+plants that case directly: a cluster whose count quadruples while its share stays at ten per cent must come
+back flat with an interval crossing zero.
+
+**The trailing quarter is not data yet.** Sequencing lags collection, so the most recent quarter is always
+incomplete and every cluster ends in an artefact. The quarters inside the run's delay are set aside; where
+the run supplies no delay, one quarter is dropped and the model says it assumed it. A test plants a cluster
+that is still active but absent from the incomplete edge, and it must read as quiet with the edge included
+and active with it set aside.
+
+One correction worth recording, because it was mine rather than the model's: the first odds-doubling fixture
+was not doubling - 4, 8, 16, 26 of 40 is odds rising by about 2.6 each quarter, and the fit correctly
+returned 0.96 rather than log 2. The fixture now uses 10, 18, 30 and 45 of 90, whose odds are exactly 0.125,
+0.25, 0.5 and 1.0, and the slope comes back at log 2.
+

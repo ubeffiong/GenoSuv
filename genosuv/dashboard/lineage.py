@@ -899,6 +899,60 @@ def p_dnds(S):
               note="A ratio of means over pairs of closely related sequences: with few differences it is unstable. " + ("Site-level selection (HyPhy) is in 21_gpc_selection/." if sites else ""))
 
 
+def p_reassortment(S):
+    """B6: do two segments disagree about who is related to whom, more than one history would make them?"""
+    from .. import reassortment as RE
+    pid, title = "reassortment_strength", "Do the segments disagree more than one shared history would?"
+    cap = ("Topological disagreement between each pair of segments, measured against the disagreement one "
+           "segment produces with itself: half its columns against the other half, which is one history and "
+           "sampling noise alone.")
+    segs = S.R.segments
+    if len(segs) < 2:
+        return not_assessed(pid, title, "this pathogen has one segment", "pathogen profile", cap)
+    alignments = {}
+    for seg in segs:
+        aln = S.aln(seg)
+        if aln:
+            alignments[seg] = {S.sample_of(name): seq for name, seq in aln.items() if seq}
+    if len(alignments) < 2:
+        return not_assessed(pid, title, "needs an alignment for at least two segments "
+                            "(07_phylo/<segment>.aln.fasta)", "step: tree and evolution", cap)
+    got = RE.run({"segments": alignments},
+                 {"replicates": int(S.R.params.get("reassortment_replicates", 12)),
+                  "max_tips": int(S.R.params.get("reassortment_max_tips", RE.MAX_TIPS))})
+    if got["status"] != "ok":
+        return insufficient(pid, title, got.get("tips", 0), RE.MIN_TIPS, got["need"], cap)
+    if got["tips"] < S.k:
+        return insufficient(pid, title, got["tips"], S.k,
+                            f"fewer than k={S.k} genomes are sequenced for every segment", cap)
+    rows, tab = [], []
+    for pair in got["pairs"]:
+        label = " vs ".join(pair["segments"])
+        rows.append({"label": label, "value": 100 * pair["observed"], "ref": 100 * pair["null_high"],
+                     "n": got["tips"]})
+        tab.append([label, pair["observed"], pair["null_median"], pair["null_high"],
+                    f"{pair['p']:.3g}", "yes" if pair["beyond"] else "no"])
+    note = (f"Measured over {got['tips']} genome(s) sequenced for every segment. One segment compared with "
+            f"itself disagrees by {got['null']['median']} on this data, and by {got['null']['high']} at the "
+            f"95th percentile; that is what one shared history looks like here. {got['reading']}. ")
+    if got.get("subsampled"):
+        note += (f"{got['available']} genome(s) were available and {got['tips']} were drawn, with a fixed "
+                 "seed so the number does not move between runs, because rebuilding the trees is cubic in "
+                 "the number of genomes. ")
+    note += ("Both sides of the comparison are built from half an alignment, so the disagreement and its "
+             "baseline rest on the same amount of evidence; comparing a full alignment against a half-"
+             "alignment baseline would make every pair look concordant. A pair beyond its baseline is a "
+             "candidate for reassortment, and an assembly chimera, a mixed sample, a contaminated well or a "
+             "mapping error produce the same signal. It is a measurement of disagreement, not a count of "
+             "events, and it cannot say which segment moved or when; confirmation needs the reads. "
+             "Exploratory.")
+    return ok(pid, title, cap, type="dotwhisker", rows=rows,
+              unit="% of branches the two segments' trees disagree on",
+              table=table_of(["Segments", "Disagreement", "One history, typical", "One history, 95th",
+                              "p", "Beyond one history"], tab),
+              flagged=len(got["flagged"]), note=note)
+
+
 def p_concord_matrix(S):
     pid, title = "segment_concordance", "Segment concordance matrix"
     cap = "Call on the first segment (rows) against the call on the second segment (columns). Off-diagonal cells are reassortment candidates; diagonal is concordant."
@@ -1820,7 +1874,7 @@ def build(R, **opts) -> dict:
         ("lineage_by_place", p_lineage_by_place), ("tile_map", p_tile_map), ("explore", p_explore), ("lineage_drill", p_lineage_drill), ("temporal", p_temporal), ("diversity", p_diversity),
         ("tree", lambda s: p_tree(s, shared)), ("novelty", p_novelty), ("candidates", p_candidates), ("rarefaction", p_rarefaction), ("pairdist", p_pairdist),
         ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("recurrent_sites", p_recurrent), ("tree_support", p_tree_support), ("gpc_structure", p_structure), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
-        ("segment_concordance", p_concord_matrix), ("mod_epitopes", p_mod_epitope), ("gpc_baseline", p_baseline),
+        ("segment_concordance", p_concord_matrix), ("reassortment_strength", p_reassortment), ("mod_epitopes", p_mod_epitope), ("gpc_baseline", p_baseline),
         ("completeness", p_completeness), ("ct_scatter", p_ct), ("temporal_signal", p_clock), ("method_perf", p_method), ("depth_profile", p_depth), ("mod_denovo", p_mod_denovo),
         ("growth", p_growth), ("lineage_advantage", p_advantage), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("case_clusters", p_case_clusters), ("place_structure", p_place_structure), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
         ("metadata_completeness", p_metadata), ("quality_tiers", p_tiers), ("cross_tool", p_cross_tool), ("qc_fail", p_qc_fail),
@@ -1842,7 +1896,7 @@ def build(R, **opts) -> dict:
          "informs": "Helps decide whether to strengthen sequencing, reference coverage or follow-up analysis before drawing conclusions.",
          "limit": "Tree and distance patterns describe the submitted genomes; they do not establish direct transmission or the cause of a pattern.",
          "kpis": [C.kpi("Clusters of 2 or more", k["clusters"], "SNP-distance clusters")],
-         "panels": ["tanglegram", "tree_support", "recurrent_sites", "gpc_sites", "gpc_structure", "gpc_baseline", "epitope_sites", "dnds", "epitope_burden", "segment_concordance", "mod_epitopes"]},
+         "panels": ["tanglegram", "tree_support", "recurrent_sites", "gpc_sites", "gpc_structure", "gpc_baseline", "epitope_sites", "dnds", "epitope_burden", "segment_concordance", "reassortment_strength", "mod_epitopes"]},
         {"id": "quality", "title": "3 · Quality & operations",
          "question": "Which samples and sequencing stages are producing complete, analysable genomes for each segment?",
          "informs": "Prioritizes sample-level QC review and helps locate where laboratory workflow improvements may have the greatest yield.",

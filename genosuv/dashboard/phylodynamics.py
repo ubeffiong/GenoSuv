@@ -708,6 +708,62 @@ def p_route_stability(S):
                    "branch of one tree: it is not a transmission event and not a route between two people.")
 
 
+def p_cluster_trend(S):
+    """B8: is the cluster taking a larger share of what is sequenced, or did the sequencing stop?"""
+    from .. import clusterdynamics as CDyn
+    pid, title = "pg_cluster_trend", "Is a cluster taking a larger share, or did the sequencing stop?"
+    cap = ("Each cluster's share of the genomes sequenced in the same quarter, fitted over time. Periods "
+           "inside the collection-to-sequencing delay are set aside, because the most recent one is always "
+           "incomplete.")
+    seg, rows = _cluster_table(S)
+    if not rows:
+        return not_assessed(pid, title, "needs clusters of two or more genomes (the cluster step writes "
+                            "08_clusters) and a tree", "step: tree and clusters", cap)
+    dates = {}
+    for sid, r in S.by_sample.items():
+        value = str((r or {}).get("collection_date", "") or "").strip()
+        if len(value) >= 7:
+            dates[sid] = value
+    if not dates:
+        return not_assessed(pid, title, "needs a collection date for the sequenced genomes",
+                            "sample metadata: collection_date", cap)
+    clusters = {r["cluster"]: [s for s in r["sids"] if s in dates] for r in rows if r["n"] >= S.k}
+    if not clusters:
+        return insufficient(pid, title, len(rows), 1, f"every cluster has fewer than k={S.k} genomes", cap)
+    delay = S.R.params.get("sequencing_delay_quarters")
+    got = CDyn.run({"clusters": clusters, "dates": dates},
+                   {"granularity": "quarter", "min_members": max(CDyn.MIN_MEMBERS, S.k),
+                    "min_per_period": max(CDyn.MIN_PER_PERIOD, S.k),
+                    "drop_last": (int(delay) if str(delay or "").strip().isdigit() else None)})
+    if got["status"] != "ok":
+        return insufficient(pid, title, len(clusters), 1, got["need"], cap)
+    shown = [r for r in got["rows"] if r["members"] >= S.k and r.get("fitted")]
+    if not shown:
+        return insufficient(pid, title, len(got["rows"]), 1,
+                            "no cluster of at least k genomes could be fitted over enough periods", cap)
+    series = [{"label": r["cluster"], "value": r["slope"], "lo": r["low"], "hi": r["high"],
+               "n": r["members"]} for r in shown]
+    tab = [[r["cluster"], r["members"], len(r["periods"]), r["slope"], r["low"], r["high"],
+            r["odds_per_period"], "no" if r["crosses_zero"] else "yes",
+            r["activity"]["last_seen"] or "", r["activity"]["reading"]] for r in shown]
+    note = (f"Fitted over {len(shown)} cluster(s) of at least k={S.k} genomes on the {seg} segment, as a share "
+            f"of the genomes sequenced in the same quarter. {got['reading']}. ")
+    note += (f"The last {got['dropped_periods']} quarter(s) are set aside as incomplete"
+             + (", a number this run did not supply, so one quarter was assumed. "
+                if got["delay_assumed"] else " using the delay this run was given. "))
+    note += ("A cluster's raw size rises when sequencing rises, with no change in the cluster at all, which is "
+             "why this is fitted on share rather than on count: a cluster can be taking a larger share while "
+             "its count falls. A cluster here is a set of genomes within a SNP distance of one another, not a "
+             "transmission chain, and a rising share is not a reproduction number or an incidence estimate - "
+             "if the cluster's places began sequencing more, its share rises without one extra infection. "
+             "Exploratory.")
+    return ok(pid, title, cap, type="dotwhisker", rows=series, unit="change in log-odds of share per quarter",
+              segment=seg, growing=got["growing"],
+              table=table_of(["Cluster", "Genomes", "Quarters fitted", "Slope", "Low", "High",
+                              "Odds per quarter", "Interval clears zero", "Last seen", "Activity"], tab),
+              note=note)
+
+
 def p_cluster_cards(S):
     """One evidence card per cluster: what is there, what it is consistent with, and what it cannot establish."""
     pid, title = "pg_cluster_cards", "Evidence for each group of close genomes"
@@ -1315,7 +1371,7 @@ def build(R, **opts) -> dict:
     funcs = [("framing", p_framing), ("tree", lambda s: p_tree(s, shared)), ("sampling", p_sampling), ("onset", p_onset),
              ("dating_gate", p_gate), ("tmrca", p_tmrca), ("timeline", p_timeline), ("clades", p_clades),
              ("perm", p_perm), ("mantel", p_mantel), ("within_between", p_within_between), ("ancestral", p_ancestral),
-             ("pg_introductions", p_introductions), ("pg_route_stability", p_route_stability), ("pg_cluster_cards", p_cluster_cards), ("pg_onset_sensitivity", p_onset_sensitivity),
+             ("pg_introductions", p_introductions), ("pg_route_stability", p_route_stability), ("pg_cluster_cards", p_cluster_cards), ("pg_cluster_trend", p_cluster_trend), ("pg_onset_sensitivity", p_onset_sensitivity),
              ("routes", p_routes), ("jumps", p_jumps), ("transitions", p_transitions), ("external", p_external),
              ("skygrid", p_skygrid), ("ne_summary", p_ne_summary), ("season", p_season),
              ("cluster_struct", p_cluster_struct), ("years", p_years),
@@ -1333,7 +1389,7 @@ def build(R, **opts) -> dict:
         {"id": "spatial", "title": "3 · Spatial structure", "kpis": [C.kpi("Places", k["places"], "with samples")], "panels": ["perm", "mantel", "within_between", "ancestral", "pg_introductions", "pg_route_stability"]},
         {"id": "direction", "title": "4 · Directionality", "kpis": [], "panels": ["routes", "jumps", "transitions", "external", "beast_card"]},
         {"id": "demography", "title": "5 · Demographic history", "kpis": [C.kpi("BEAST chains converged", k["conv"])], "panels": ["skygrid", "ne_summary", "season"]},
-        {"id": "clusters", "title": "6 · Cluster structure", "kpis": [C.kpi("Clusters of 2+", k["clusters"], f"segment {S.primary()}")], "panels": ["cluster_struct", "pg_cluster_cards", "years"]},
+        {"id": "clusters", "title": "6 · Cluster structure", "kpis": [C.kpi("Clusters of 2+", k["clusters"], f"segment {S.primary()}")], "panels": ["cluster_struct", "pg_cluster_cards", "pg_cluster_trend", "years"]},
         {"id": "h2h", "title": "7 · Spillover vs person-to-person", "kpis": [], "panels": ["evidence", "pairs", "transmission", "epi_models", "pg_onset_sensitivity"]},
         {"id": "limits", "title": "8 · Limitations", "kpis": [], "panels": ["missing", "cancannot"]},
     ]

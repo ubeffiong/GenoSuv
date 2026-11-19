@@ -153,6 +153,18 @@ Two more from Phase 3:
   is rebuilt by resampling the alignment's columns and the panel says which of the two it used. `across`
   recomputes any tree statistic over the sample, which is how a single-tree number gets an interval.
 
+- **`reassortment`** - the topological distance between two segments' trees, measured against the distance
+  one segment's own two halves produce. Surfaced as `reassortment_strength`. Both sides are half against
+  half, because comparing a full-alignment distance against a half-alignment baseline makes every pair look
+  concordant. Where more genomes are available than the trees can be rebuilt on, a fixed-seed subsample is
+  taken and the panel says so.
+
+- **`clusterdynamics`** - each cluster's share of what was sequenced in the same quarter, fitted over time by
+  logistic regression. Surfaced as `pg_cluster_trend`. Fitted on share rather than count, because a cluster's
+  size rises when sequencing rises; and the quarters inside the collection-to-sequencing delay are set aside,
+  because the most recent one is always incomplete and every cluster would otherwise end in a decline the
+  calendar produced. Where the run supplies no delay the model drops one quarter and says it assumed it.
+
 ## The questions the plan named, and the panels that answer them
 `tests/test_plan_register.py` holds the plan's panel register: for each pack, the panels the dashboard plan
 named, asserted to exist, to sit on a tab, and to carry a research question ending in a question mark. It does
