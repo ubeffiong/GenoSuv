@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]              # PEP 639 licence expression
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,16 @@ name = "genosuv"
 version = "0.1.0"
 description = "GenoSuv: reusable genomic-surveillance toolkit and pipeline for Lassa virus (and other VHF) sequencing runs"
 requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Healthcare Industry",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
 # The analysis toolkit is standard library, with one exception: the local demultiplexer
 # (genosuv.demux) reads CBCL data as NumPy arrays, and `genosuv demux`, `detect`,
 # `envinfo` and the BaseSpace sheet tools import it. NumPy is therefore a hard dependency,

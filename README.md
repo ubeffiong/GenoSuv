@@ -400,11 +400,21 @@ The models are checked against simulated truth, not against real data; each writ
 
 See `docs/research_plan.md` for the research plan, gap analysis and the full list of genomic-surveillance analyses.
 
-## Changelog, citation and licence
+## Licence, citation and changelog
 
+The code is **Apache-2.0** (`LICENSE`). The reference data bundled with it is not: each dataset keeps the
+licence of the database it came from, and `NOTICE` lists them.
+
+* `genosuv/data/amr/hiv-1/` — The Unlicense (public domain).
+* `genosuv/data/amr/sars-cov-2/` — CC BY-SA 4.0. Attribution and share-alike travel with **that data** if
+  you redistribute it; this does not place the code under CC BY-SA.
+* `genosuv/data/dashboard/ng_admin*.geojson` — CC BY 4.0 (see `BOUNDARIES.md`).
+
+HCV-GLUE and the influenza tables (GPL-3.0) are fetched into a folder you choose, never bundled, so their
+terms apply to your copy rather than to this one.
+
+* `CITATION.cff` — how to cite this. The author block still needs a real name and ORCID before release.
 * `CHANGELOG.md` — what changed and what each change does or does not let you claim.
-* `CITATION.cff` — how to cite this, and the two fields that need an author's decision before release.
-* **There is no `LICENSE` file yet**, so redistribution terms for this code are not established. That is a
-  blocker for any release; note that the catalogue registry already carries a GPL-3.0 source, which bears on
-  the choice.
+* `NOTICE` — the copyright line reads "GenoSuv contributors"; replace it with the legal owner before
+  release.
 

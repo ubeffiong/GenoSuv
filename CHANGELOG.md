@@ -67,11 +67,17 @@ Ten models, each a pure-Python module with its own gates, uncertainty and simula
   check, and a wheel build that looks inside the wheel for the data folders the code reads. This workflow
   has not yet run anywhere; expect to adjust it from a real run.
 - This changelog, and `CITATION.cff`.
+- **Apache-2.0** as the code licence: `LICENSE` (the canonical text, fetched rather than retyped), a
+  `NOTICE` naming every bundled third-party dataset and its separate terms, an SPDX `license` expression in
+  `pyproject.toml` with `license-files`, and the matching field in `CITATION.cff`. The build floor moves to
+  `setuptools>=77`, which is what reads a PEP 639 licence expression. The Apache licence covers the code and
+  not the reference data: the HIV-1 rows are public domain, the SARS-CoV-2 rows are CC BY-SA 4.0 and stay
+  that way if you pass them on, and the boundary files are CC BY 4.0.
 
 ### Known gaps before a release
 
-- **No licence.** There is no `LICENSE` file, so nobody can legally use or redistribute this. Note that the
-  catalogue registry already carries a GPL-3.0 source, which bears on the choice.
+- **The copyright owner is unnamed.** `NOTICE` says "GenoSuv contributors" and `CITATION.cff` carries a git
+  username rather than an author. Both are placeholders for a decision, not answers.
 - **Not validated on real data.** Twenty modules report `exploratory: True`, which by this project's own
   rule is where they stay until `tools/validate_real.py` has been run and the result reviewed. No such
   record exists in `docs/`.

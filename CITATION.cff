@@ -1,12 +1,10 @@
 # How to cite GenoSuv. Format: Citation File Format 1.2.0 (https://citation-file-format.github.io).
 #
-# BEFORE RELEASE, two fields here need a person's decision and cannot be filled in from the repository:
+# BEFORE RELEASE, one field here needs a person's decision and cannot be filled in from the
+# repository:
 #
 #   authors  - taken from the git history's committer name, which is a username rather than a name a
 #              journal can print. Replace it with the full name, affiliation and ORCID of each author.
-#   license  - left out entirely, because the project has no LICENSE file yet. A citation file that names
-#              a licence the repository does not carry would be the wrong kind of wrong, so once the
-#              licence is chosen, add `license:` here with the same SPDX identifier.
 #
 # The version and date-released below track `genosuv/__init__.py`. Update all three together.
 cff-version: 1.2.0
@@ -24,6 +22,7 @@ authors:
   - alias: UbEffiong
     # TODO before release: given-names, family-names, affiliation, orcid.
 repository-code: https://github.com/ubeffiong/GenoSuv
+license: Apache-2.0
 version: 0.1.0
 date-released: "2026-11-19"
 keywords:
