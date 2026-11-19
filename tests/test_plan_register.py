@@ -42,7 +42,7 @@ REGISTER = {
                   "al_oligo", "al_carriers", "al_callrisk"],
     "lineage": ["cases_vs_seq", "cases_by_place", "lineage_advantage", "forecast_skill", "gpc_baseline", "gpc_structure", "ct_scatter",
                 "novelty", "rarefaction", "pairdist", "tanglegram", "segment_concordance",
-                "case_clusters", "place_structure",
+                "seasonal_pattern", "case_clusters", "place_structure",
                 "recurrent_sites", "tree_support", "reassortment_strength",
                 "metadata_completeness", "quality_tiers", "cross_tool"],
     "phylodynamics": ["pg_introductions", "pg_dispersal", "pg_route_stability", "pg_cluster_cards", "pg_cluster_trend", "pg_onset_sensitivity",

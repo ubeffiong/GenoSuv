@@ -1452,3 +1452,29 @@ no change, which means the slope above it has no claim on the next quarter. That
 A planted trending series beats both baselines and a planted wandering one beats neither, so the model can
 tell the cases apart.
 
+## Addendum 61 - a season is a claim that something repeats (2026-11-19)
+A curve that rises in the dry months and falls in the wet ones looks seasonal. So does a single outbreak
+that happened to start in November. The two are indistinguishable inside one year of data, and no statistic
+computed within that year separates them, because a season is a claim that the pattern repeats and a repeat
+needs more than one chance to happen.
+
+So in this model the gate comes before the fit. Under two years of months the answer is that seasonality
+cannot be assessed, with the reason stated - the opposite of the usual failure, where a harmonic is fitted
+to fourteen months and reported as a season because the fit converged. The first test plants exactly that
+series, a single Gaussian peak in month seven of fourteen, and asserts it is refused.
+
+Past the gate it is a Poisson regression on counts per month with a linear trend and one annual harmonic, a
+cosine and a sine that together make a wave of any phase, tested by likelihood ratio against the same fit
+without the wave on two degrees of freedom. So the question is whether the wave earns its place over a plain
+trend, not whether the wave is non-zero - which is why a rising series with no wave comes back not seasonal
+rather than seasonal with a peak wherever the trend is steepest.
+
+The confounder is named on the panel and tested in the suite. Counts of sequenced genomes are counts of
+sequencing: a laboratory that works less in December produces a December trough the fit cannot tell from the
+pathogen. One test plants a series whose counts rise and fall only because the effort did, and asserts the
+season is found without the exposure and gone with it. The panel uses reported cases where a case-count file
+exists and says which it used.
+
+On the fixture's own case file, twenty-four months give p = 0.37: no season, which is the right answer for a
+file with two years in it and nothing planted.
+

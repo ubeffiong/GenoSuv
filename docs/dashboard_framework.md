@@ -175,6 +175,13 @@ Two more from Phase 3:
   that cannot beat carrying the last period forward has no claim on the next one, and the panel prints that
   rather than leaving it out.
 
+- **`seasonality`** - a Poisson fit of counts per month with a trend and one annual harmonic, tested by
+  likelihood ratio against the same fit without the harmonic. Surfaced as `seasonal_pattern`. The gate comes
+  before the model: under two years of months the answer is that seasonality cannot be assessed, because a
+  single epidemic that began in one month looks exactly like a season until the pattern has had a second
+  year to repeat in. Where an exposure is supplied the fit carries it as an offset, which is what separates
+  a seasonal pathogen from a seasonal laboratory.
+
 ## The questions the plan named, and the panels that answer them
 `tests/test_plan_register.py` holds the plan's panel register: for each pack, the panels the dashboard plan
 named, asserted to exist, to sit on a tab, and to carry a research question ending in a question mark. It does

@@ -1424,6 +1424,54 @@ def p_cases(S):
               note=note)
 
 
+def p_seasonal(S):
+    """C7: do the counts rise and fall with the calendar, or is this the one epidemic in view?"""
+    from .. import seasonality as SN
+    pid, title = "seasonal_pattern", "Do the counts rise and fall with the calendar?"
+    cap = ("A Poisson fit of counts per month carrying a trend and one annual wave, tested against the same "
+           "fit without the wave. Seasonality is a claim that a pattern repeats, so it is not assessed on "
+           "less than two years.")
+    cc = C.case_counts(S.R)
+    if cc["found"] and cc["by_period"]:
+        series = {k: int(v) for k, v in cc["by_period"].items() if str(v).lstrip("-").isdigit()}
+        source = "reported cases"
+    else:
+        series = {}
+        for r in S.rows:
+            month = C.month_of(r.get("collection_date", ""))
+            if month:
+                series[month] = series.get(month, 0) + 1
+        source = "sequenced genomes"
+    series = {k: v for k, v in series.items() if v >= 0}
+    if not series:
+        return not_assessed(pid, title, "needs a count per month: a case-count file (setting case_counts) or "
+                            "collection dates on the genomes", "setting: case_counts", cap)
+    got = SN.run({"series": series}, {})
+    if got["status"] != "ok":
+        return insufficient(pid, title, got.get("months", 0), SN.MIN_MONTHS, got["need"], cap)
+    # The month-by-month counts are not repeated here: they are already on the coverage panel, and a
+    # per-month table with small months suppressed invites the suppressed ones to be differenced out.
+    tab = [["Months covered", got["months"]],
+           ["Years covered", got["years"]],
+           ["Observations in all", got["total"]],
+           ["Trend, per month (log)", got["trend_per_month"]],
+           ["Peak month of the fitted wave", got["peak_month"]],
+           ["Peak to trough", got["peak_to_trough"]],
+           ["p for the wave earning its place", f"{got['p']:.3g}"]]
+    note = (f"Fitted to {source} over {got['months']} month(s), {got['years']} year(s): {got['reading']} "
+            f"(p = {got['p']:.3g} on two degrees of freedom, against the same fit with a trend and no wave). ")
+    if source == "sequenced genomes":
+        note += ("These are counts of sequencing, not of disease: if the laboratory works less in some "
+                 "months the fit sees a trough there and cannot tell it from the pathogen. A case-count "
+                 "file (setting case_counts) gives the fit something closer to what was reported. ")
+    note += ("A peak month estimated from the years in hand says where the peaks were, not where the next "
+             "one will be; nothing here is a forecast. Two years is the floor rather than a comfortable "
+             "amount: a wave fitted to two repeats is a wave fitted to two repeats. Exploratory.")
+    return ok(pid, title, cap, type="table", source=source, seasonal=got["seasonal"],
+              peak_month=got["peak_month"], p=got["p"],
+              table=table_of(["What", "Value"], tab), note=note)
+
+
 def p_cases_place(S):
     """The same denominator, by place: where sequencing is thin relative to the cases reported there."""
     pid, title = "cases_by_place", "Sampling coverage against reported cases, by place"
@@ -1937,7 +1985,7 @@ def build(R, **opts) -> dict:
         ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("recurrent_sites", p_recurrent), ("tree_support", p_tree_support), ("gpc_structure", p_structure), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
         ("segment_concordance", p_concord_matrix), ("reassortment_strength", p_reassortment), ("mod_epitopes", p_mod_epitope), ("gpc_baseline", p_baseline),
         ("completeness", p_completeness), ("ct_scatter", p_ct), ("temporal_signal", p_clock), ("method_perf", p_method), ("depth_profile", p_depth), ("mod_denovo", p_mod_denovo),
-        ("growth", p_growth), ("lineage_advantage", p_advantage), ("forecast_skill", p_forecast_skill), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("case_clusters", p_case_clusters), ("place_structure", p_place_structure), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
+        ("growth", p_growth), ("lineage_advantage", p_advantage), ("forecast_skill", p_forecast_skill), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("seasonal_pattern", p_seasonal), ("case_clusters", p_case_clusters), ("place_structure", p_place_structure), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
         ("metadata_completeness", p_metadata), ("quality_tiers", p_tiers), ("cross_tool", p_cross_tool), ("qc_fail", p_qc_fail),
     ]
     panels = {}
@@ -1968,7 +2016,7 @@ def build(R, **opts) -> dict:
          "informs": "Highlights gaps in surveillance coverage and differences in the sampled set that may warrant additional sequencing.",
          "limit": "Counts describe sampling effort; they are not incidence estimates or routes of spread.",
          "kpis": [C.kpi("Sampling window", k["span"] or "not dated")],
-         "panels": ["growth", "lineage_advantage", "forecast_skill", "cases_vs_seq", "cases_by_place", "case_clusters", "place_structure", "migration", "mantel", "mod_beast", "mod_transmission", "mod_epimodels"]},
+         "panels": ["growth", "lineage_advantage", "forecast_skill", "cases_vs_seq", "cases_by_place", "seasonal_pattern", "case_clusters", "place_structure", "migration", "mantel", "mod_beast", "mod_transmission", "mod_epimodels"]},
         {"id": "metadata", "title": "5 · Metadata & QC",
          "question": "Which missing fields, QC failures or tool disagreements limit interpretation of this run?",
          "informs": "Makes data gaps and failed checks visible before results are compared or shared.",
