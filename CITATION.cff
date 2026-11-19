@@ -1,0 +1,53 @@
+# How to cite GenoSuv. Format: Citation File Format 1.2.0 (https://citation-file-format.github.io).
+#
+# BEFORE RELEASE, two fields here need a person's decision and cannot be filled in from the repository:
+#
+#   authors  - taken from the git history's committer name, which is a username rather than a name a
+#              journal can print. Replace it with the full name, affiliation and ORCID of each author.
+#   license  - left out entirely, because the project has no LICENSE file yet. A citation file that names
+#              a licence the repository does not carry would be the wrong kind of wrong, so once the
+#              licence is chosen, add `license:` here with the same SPDX identifier.
+#
+# The version and date-released below track `genosuv/__init__.py`. Update all three together.
+cff-version: 1.2.0
+message: If you use GenoSuv in work you publish, please cite it as below.
+title: "GenoSuv: a genomic surveillance pipeline and offline analytical dashboard"
+abstract: >-
+  GenoSuv runs viral genomic surveillance end to end - read QC, reference-anchored alignment, lineage and
+  drug-target screening, phylogenetics and phylodynamics - and reports the result as a single self-contained
+  offline HTML dashboard. Every number is computed in Python and the page only draws; counts are pooled to a
+  stated small-cell limit so no page carries a per-sample row. Analytics report what they need when they
+  cannot answer, and each one states what it does not establish. The statistical and evolutionary models are
+  marked exploratory until validated on real data.
+type: software
+authors:
+  - alias: UbEffiong
+    # TODO before release: given-names, family-names, affiliation, orcid.
+repository-code: https://github.com/ubeffiong/GenoSuv
+version: 0.1.0
+date-released: "2026-11-19"
+keywords:
+  - genomic surveillance
+  - public health
+  - phylogenetics
+  - phylodynamics
+  - antimicrobial resistance
+  - reproducible research
+  - Lassa virus
+references:
+  - type: database
+    title: Stanford HIV Drug Resistance Database (HIVDB)
+    notes: >-
+      Source of the HIV-1 drug-target rows shipped under genosuv/data/amr/hiv-1. Released into the public
+      domain under The Unlicense; the HIVDB publications are cited in that folder's SOURCES.md.
+    url: https://hivdb.stanford.edu/
+    authors:
+      - name: Stanford HIV Drug Resistance Database
+  - type: database
+    title: Stanford Coronavirus Antiviral Resistance Database (CoV-RDB)
+    notes: >-
+      Source of the SARS-CoV-2 drug-target rows shipped under genosuv/data/amr/sars-cov-2. CC BY-SA 4.0;
+      attribution and share-alike terms apply and are recorded in that folder's SOURCES.md.
+    url: https://github.com/hivdb/covid-drdb-payload
+    authors:
+      - name: Stanford Coronavirus Antiviral Resistance Database

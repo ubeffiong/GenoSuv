@@ -1,0 +1,81 @@
+# Changelog
+
+What changed, and what each change does or does not let you claim. Dates are the day the work landed on
+`main`. Every analytic added here reports itself as exploratory until it has been validated on real data;
+`docs/research_plan.md` records what each one measures and what it cannot.
+
+This file starts at the point it was created, so it does not reach back over the whole history. Earlier work
+is in the git log and in the sixty-three addenda of `docs/research_plan.md`.
+
+## Unreleased
+
+### Added — analytics
+
+Ten models, each a pure-Python module with its own gates, uncertainty and simulate-and-recover tests.
+
+- **`spatial`** — Kulldorff space-time permutation scan, Moran's I against a permutation null, and
+  empirical-Bayes smoothing. Panels `case_clusters`, `place_structure`. The scan's p-value covers the whole
+  scan, not one window, and the type-I error on random data is measured rather than asserted.
+- **`ancestry`** — Fitch parsimony per site with the consistency and retention indices and a per-site
+  shuffled null. Panel `recurrent_sites`. Separates a change that arose once and was inherited from one that
+  arose repeatedly.
+- **`treesupport`** — splits counted over a sample of trees, reading the tree step's own branch support where
+  it exists and resampling the alignment's columns where it does not. Panel `tree_support`.
+- **`reassortment`** — topological distance between two segments' trees against the distance one segment's
+  own two halves produce. Panel `reassortment_strength`.
+- **`clusterdynamics`** — each cluster's share of what was sequenced, fitted over time, with the quarters
+  inside the sequencing delay set aside. Panel `pg_cluster_trend`.
+- **`dispersal`** — ancestral coordinates by the two-pass Brownian reconstruction and distance travelled
+  along the branches against a shuffled null. Panel `pg_dispersal`.
+- **`scoring`** — the share fit walked forward one period at a time and scored by Brier and log score against
+  persistence and climatology. Panel `forecast_skill`. Prints that a fit has no claim on the next period when
+  it cannot beat carrying the last one forward.
+- **`survival`**, **`growth`**, **`bias`**, **`signal`** — Kaplan-Meier with a delay-adjusted fatality share,
+  multinomial lineage share, E-value bias bounds, and Fritz-Purvis D. Panels `o_survival`,
+  `lineage_advantage`, `o_evalue`, `amr_signal`.
+- **`seasonality`** — a Poisson fit with a trend and one annual harmonic, tested against the same fit without
+  it. Panel `seasonal_pattern`. Refuses on less than two years, because a single epidemic that began in one
+  month looks exactly like a season until the pattern has had a second year to repeat in.
+
+### Added — machine learning, kept to what the data supports
+
+- **`variantscore`** — protein language-model scores for every substitution, precomputed offline by
+  `tools/esm_precompute.py` and shipped beside the catalogue. Panel `amr_variant_rank`. Nothing in a run
+  loads a model and the only runtime dependency is still `numpy`. Scores never enter `markers.tsv`, and the
+  ranking is shown only where the positions the catalogue already names score above the rest of that
+  protein.
+- **`qcanomaly`** — each genome's robust distance from the middle of its run across its sequencing measures
+  together, with each genome left out of the estimate it is measured against. Panel `qc_outliers` on the
+  internal operations pack. Flagged genomes are tested for concentration in one batch by standardised excess
+  over batch size.
+
+### Added — a drug-target catalogue that ships
+
+- 260 HIV-1 rows from the Stanford HIV Drug Resistance Database (The Unlicense) and 107 SARS-CoV-2 rows from
+  CoV-RDB (CC BY-SA 4.0), each carrying its citation, evidence tier, licence and fetch date. Both pathogens
+  move from catalogue tier C to tier B.
+- **Every row ships as `draft`.** Review is a person reading the source, not a step in a download, and
+  `tests/test_amrcatalog_shipped.py` fails if any shipped row says `reviewed`.
+- `genosuv/data/amr/*/*` added to package data. Without that line a non-editable install shipped the code
+  that reads the catalogue and none of its rows, so every pathogen silently dropped back to tier C.
+- HCV-GLUE and the influenza tables are parsed but not shipped: their licences do not clearly permit
+  redistribution, so they are fetched to a folder of your choosing with `genosuv fetch-catalogue --dest`.
+
+### Added — release and verification scaffolding
+
+- `.github/workflows/tests.yml`: the suite on Linux across Python 3.10 and 3.12, a stale-generated-file
+  check, and a wheel build that looks inside the wheel for the data folders the code reads. This workflow
+  has not yet run anywhere; expect to adjust it from a real run.
+- This changelog, and `CITATION.cff`.
+
+### Known gaps before a release
+
+- **No licence.** There is no `LICENSE` file, so nobody can legally use or redistribute this. Note that the
+  catalogue registry already carries a GPL-3.0 source, which bears on the choice.
+- **Not validated on real data.** Twenty modules report `exploratory: True`, which by this project's own
+  rule is where they stay until `tools/validate_real.py` has been run and the result reviewed. No such
+  record exists in `docs/`.
+- **Thirteen tests unrun.** The WSL-dependent tests — the setup checker, the input plan, resume and the
+  launcher — could not run on the development machine while WSL was unable to spawn a process
+  (`0x80072747`). They are expected to pass and have not been seen to.
+- **Version is `0.1.0`** in both `pyproject.toml` and `genosuv/__init__.py`, which is accurate.

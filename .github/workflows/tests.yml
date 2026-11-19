@@ -1,0 +1,114 @@
+# The test suite, run somewhere other than one laptop.
+#
+# Until now the only record that GenoSuv passes its tests came from a single Windows machine, where the run
+# has been degraded by WSL and by memory pressure on the same day. That is not verification. This runs the
+# suite on Linux, on the oldest and newest Python the project claims to support, so a regression has to get
+# past a machine nobody is using for anything else.
+#
+# Note on first use: this workflow has never run. The suite has only ever been executed on Windows, and the
+# parts that probe the host - the setup checker, the input plan, the launcher script - may read a Linux
+# runner differently. Expect to adjust it once, from a real run, rather than trusting it on sight.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install the package and its test extra
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test]"
+
+      - name: Show what is installed
+        run: |
+          python -c "import sys, numpy; print(sys.version); print('numpy', numpy.__version__)"
+          python -c "import genosuv; print('genosuv', genosuv.__version__)"
+
+      # The suite is deliberately not run with -x: a single environment-specific failure should not hide
+      # the state of the other two thousand tests.
+      - name: Run the suite
+        run: python -m pytest tests -q --durations=15
+
+  generated-files:
+    # The repository holds files that are generated from others - the help registry among them - and a stale
+    # copy is a silent inconsistency rather than a crash. These checks are cheap and worth their own job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the package
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test]"
+
+      - name: The help registry is not stale
+        run: python tools/gen_help.py --check
+
+      - name: The workflow files lint
+        run: python tools/nf_lint.py
+
+  package:
+    # A catalogue that is not declared as package data installs as an empty folder, and the AMR screen
+    # silently loses every row it was meant to look at. Building a wheel and looking inside it is the only
+    # check that catches that.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build a wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --wheel
+
+      - name: The wheel really contains the data the code reads
+        run: |
+          python - <<'PY'
+          import zipfile, glob, sys
+          wheel = sorted(glob.glob("dist/*.whl"))[-1]
+          names = zipfile.ZipFile(wheel).namelist()
+          wanted = {
+              "the drug-target catalogue": "genosuv/data/amr/",
+              "the dashboard assets": "genosuv/data/dashboard/",
+              "the pathogen profiles": "genosuv/data/pathogens/",
+          }
+          missing = [what for what, prefix in wanted.items()
+                     if not any(n.startswith(prefix) for n in names)]
+          if missing:
+              print(f"{wheel} is missing: {', '.join(missing)}")
+              sys.exit(1)
+          print(f"{wheel}: every expected data folder is present")
+          PY

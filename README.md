@@ -296,6 +296,33 @@ Resulting folders: `00_prepare … 13_exports`, plus `genosuv_report.html`.
 * Kraken2 DB + taxon names matching it; Nextclade LASV datasets (S, L, GPC); human reference (T2T-CHM13) for host depletion.
 * **Negative controls** (NTC/extraction blanks) on the run, otherwise pathogen "detections" cannot be control-adjusted.
 
+## Drug-target catalogue (what ships, and what you fetch)
+
+A resistance marker is a citable claim about a drug and a residue, so GenoSuv ships none that were written
+from memory. What ships is fetched from public databases, with every row carrying its citation, evidence
+tier, licence and fetch date:
+
+| Pathogen | Rows | Source | Licence |
+| --- | --- | --- | --- |
+| `hiv-1` | 260 | Stanford HIV Drug Resistance Database | The Unlicense (public domain) |
+| `sars-cov-2` | 107 | Stanford CoV-RDB | CC BY-SA 4.0 |
+
+**Every shipped row is `draft`.** Review means a person reading the source and setting `reviewed`; it is not
+a step in a download, and a test fails if any shipped row claims otherwise. Those two pathogens are therefore
+catalogue **tier B** — sourced, not yet checked here — and the dashboard badges draft rows and keeps them out
+of any headline.
+
+HCV-GLUE and the influenza antiviral tables are parsed but not shipped, because their licences do not clearly
+permit redistribution. Fetch them to a folder of your own:
+
+```bash
+genosuv fetch-catalogue --list                        # sources, licences, what each covers
+genosuv fetch-catalogue --source hcv-glue --dest DIR  # draft rows for review
+```
+
+Every other pathogen has no catalogue, and the AMR page says so rather than implying the virus has no
+resistance. Supply your own table with the `resistance_markers` setting; it goes through the same validator.
+
 ## Design rules
 * Every judgement is explicit and rule-based (completeness PASS ≥90% / PARTIAL ≥70% called bases; assay risk HIGH if any 3′ mismatch or ≥4 mismatches on one oligo; pathogen detection needs reads, RPM and NTC-fold thresholds set *before* looking).
 * Lineage screen in the toolkit is alignment-free and screening-grade; authoritative calls come from Nextclade/CLASV.
@@ -340,8 +367,11 @@ The models are checked against simulated truth, not against real data; each writ
 * **The biology has not been validated on real data.** A pilot pipeline run used about 0.3% of the
   real run's reads (2 tiles): it exercises the plumbing, nothing more. No conclusion in any output
   of this repository has been confirmed against an orthogonal method.
-* Toolkit: tested (`pytest`, ~490 tests on synthetic data; the benchmark scores checks against
-  planted truth). **The benchmark is partly circular**: the simulator and the analyses share
+* Toolkit: tested (`pytest`, 2,382 tests on synthetic data; the benchmark scores checks against
+  planted truth). CI (`.github/workflows/tests.yml`) runs the suite on Linux across Python 3.10 and
+  3.12, builds a wheel and checks the data folders are really inside it; that workflow is new and has
+  not yet been seen to pass anywhere. Thirteen WSL-dependent tests - the setup checker, the input
+  plan, resume and the launcher - are currently unrun on the development machine. **The benchmark is partly circular**: the simulator and the analyses share
   assumptions (uniform depth, no indels, no host background, no capture bias), so a passing
   benchmark demonstrates internal consistency, not that the pipeline is right on real reads. A
   read-level simulation is still outstanding.
@@ -369,3 +399,12 @@ The models are checked against simulated truth, not against real data; each writ
   `lassa_upload/`) must never be committed; `.gitignore` and the commit scanner both block them.
 
 See `docs/research_plan.md` for the research plan, gap analysis and the full list of genomic-surveillance analyses.
+
+## Changelog, citation and licence
+
+* `CHANGELOG.md` — what changed and what each change does or does not let you claim.
+* `CITATION.cff` — how to cite this, and the two fields that need an author's decision before release.
+* **There is no `LICENSE` file yet**, so redistribution terms for this code are not established. That is a
+  blocker for any release; note that the catalogue registry already carries a GPL-3.0 source, which bears on
+  the choice.
+
