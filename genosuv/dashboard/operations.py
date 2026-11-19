@@ -208,6 +208,67 @@ def _fastp(R):
               note="Quality values describe reads, not genomes: a run can pass every read filter and still produce no usable genome.")
 
 
+def _outliers(R):
+    """Genomes unlike the rest across their sequencing measures at once, and whether it is a batch."""
+    from .. import qcanomaly as QA
+    pid, title = "qc_outliers", "Which genomes are unlike the rest, across every measure at once?"
+    rows = R.table
+    if not rows:
+        return not_assessed(pid, title, "needs the sample table from the summary step", "step: sample summary")
+    wanted = []
+    for seg in R.segments:
+        wanted += [f"completeness_{seg}", f"mean_depth_{seg}"]
+    for extra in ("reads_total", "reads", "mapped_reads", "duplication", "gc_percent", "mean_q"):
+        if any(C.num(r.get(extra)) is not None for r in rows):
+            wanted.append(extra)
+    # Ct is deliberately not a feature. A genome that sequenced poorly because little was there is not
+    # unusual, it is expected, and feeding Ct in would make the model rediscover the input concentration
+    # instead of the sequencing. It stays the thing an operator checks once a genome is flagged.
+    feed = []
+    for r in rows:
+        sid = str(r.get("sample") or r.get("sample_id") or "").strip()
+        if not sid:
+            continue
+        row = {"id": sid, "batch": str(r.get("run") or r.get("batch") or r.get("plate") or "").strip()}
+        for k in wanted:
+            value = C.num(r.get(k))
+            if value is not None:
+                row[k] = value
+        feed.append(row)
+    got = QA.run({"rows": feed}, {"columns": wanted})
+    if got["status"] != "ok":
+        return not_assessed(pid, title, got.get("need", "the sequencing measures in this run cannot be "
+                                                "compared across genomes"), "step: sample summary")
+    shown = [r for r in got["rows"] if r["unusual"]] or got["rows"][:5]
+    tab = [[r["id"], r["distance"], "yes" if r["unusual"] else "no",
+            ", ".join(f"{c['name']} {c['direction']} ({c['z']:+})" for c in r["contributors"])]
+           for r in shown]
+    batch = got["batch"]
+    note = (f"{got['reading']}. Measured over {got['genomes']} genome(s) on "
+            f"{len(got['measures'])} measure(s): {', '.join(got['measures'])}. ")
+    if got["incomplete"]:
+        note += (f"{got['incomplete']} genome(s) are missing one of those measures and were left out rather "
+                 "than filled in, since filling a gap with the middle would place that genome at the "
+                 "middle by construction. ")
+    if got["dropped"]:
+        note += ("Left out as not comparable: "
+                 + "; ".join(f"{d['name']} ({d['why']})" for d in got["dropped"][:4]) + ". ")
+    if batch.get("status") == "ok":
+        note += batch["reading"] + ". "
+    note += ("Nothing here fails a genome: the pipeline's own thresholds decide that, and this looks at what "
+             "passed them. A distance says a genome is unusual, never why, and the measures listed beside it "
+             "are where to start looking rather than a diagnosis. Ct is not one of the measures, so a genome "
+             "that sequenced poorly because little was there is not flagged for it - check Ct once a genome "
+             "is flagged. The distance is measured against the other genomes in this run, so a group large "
+             "enough to redefine the middle is not flagged at all. Exploratory.")
+    return ok(pid, title,
+              "Each genome's distance from the middle of this run, across its sequencing measures together, "
+              "with the measures that put it there.",
+              type="table", flagged=got["flagged"], cutoff=got["cutoff"],
+              table=table_of(["Sample", "Distance", "Unusual", "Measures that put it there"], tab),
+              note=note)
+
+
 def _gates(R):
     """Where samples stop on the way to a usable genome, with the reason named."""
     pid, title = "gates", "Where samples stop"
@@ -467,6 +528,7 @@ def build(R, **opts):
     panels["demux"] = _guard(_demux, "demux", "Demultiplexing balance")(R)
     panels["readqc"] = _guard(_fastp, "readqc", "Read quality and filtering")(R)
     panels["gates"] = _guard(_gates, "gates", "Where samples stop")(R)
+    panels["qc_outliers"] = _guard(_outliers, "qc_outliers", "Genomes unlike the rest")(R)
     panels["idmatch"] = _guard(_ids, "idmatch", "Identifier reconciliation")(R)
     panels["versions"] = _guard(_versions, "versions", "Software versions recorded")(R)
     recs = []
@@ -486,7 +548,7 @@ def build(R, **opts):
             {"id": "sequencing", "title": "2 \u00b7 Sequencing and QC", "question": "Was the sequencing run balanced and clean enough, and where do samples stop on the way to a genome?",
              "informs": "Supports wet-laboratory troubleshooting and a defensible account of which samples were excluded and why.",
              "limit": "These are laboratory and workflow counts. They describe the run, not the people the samples came from.",
-             "kpis": [], "panels": ["demux", "readqc", "gates", "idmatch"]},
+             "kpis": [], "panels": ["demux", "readqc", "gates", "qc_outliers", "idmatch"]},
             {"id": "across", "title": "3 \u00b7 Across runs", "question": "Are these runs comparable, what changed between them, and where do they stop?",
              "informs": "Supports comparing results between runs and finding the step that keeps failing.",
              "limit": "Run folder names are withheld and durations from an interrupted run are lower bounds. Comparing runs reads other run folders, so it is off unless asked for.",

@@ -189,6 +189,14 @@ Two more from Phase 3:
   protein - a rank-based AUC against a permutation null. Where they do not, the ranking is withheld rather
   than printed under a caveat.
 
+- **`qcanomaly`** - each genome's robust Mahalanobis distance from the middle of its own run, across its
+  sequencing measures together, with each genome left out of the estimate it is measured against. Surfaced
+  as `qc_outliers` on the internal operations pack. Where runs are recorded, the flagged genomes are tested
+  for concentration in one of them by standardised excess over batch size, because the obvious statistic -
+  what share of the flagged came from one batch - is maximised by whichever batch is biggest. Ct is
+  deliberately not a feature, and the blind spot is stated: a group large enough to redefine the middle is
+  not flagged at all.
+
 ## The questions the plan named, and the panels that answer them
 `tests/test_plan_register.py` holds the plan's panel register: for each pack, the panels the dashboard plan
 named, asserted to exist, to sit on a tab, and to carry a research question ending in a question mark. It does

@@ -1512,3 +1512,37 @@ climate reanalysis, none of which exists here; and a retrieval-based research as
 access inside a dashboard whose content security policy permits none, which is the property that lets the
 file be emailed.
 
+## Addendum 63 - unlike the rest, and whether that is the genome or the run (2026-11-19)
+Every quality threshold in this pipeline looks at one number. A genome passes depth, passes breadth, passes
+duplication, and is still unlike every other genome in the run because it is a little low on all of them at
+once. That combination is what this model looks for, and it is unsupervised on purpose: there is no label
+for "this genome is odd", so inventing one and training on it would be inventing the finding.
+
+Three choices make the distance trustworthy rather than decorative. The centre and spread come from the
+median and the median absolute deviation, because one extreme genome inflates a standard deviation enough
+to hide itself. Each genome is measured against the others with itself left out, because otherwise it drags
+the centre toward itself and looks ordinary. And the correlations between measures are taken into account,
+so two measures that always move together are not counted twice - the test plants a genome high on both
+depth and read count, which is ordinary, and a genome high on one but not the other, which is not.
+
+**The statistic that looked obvious was wrong.** For "are the flagged genomes concentrated in one batch",
+the natural statistic is what share of them came from a single batch. That share is maximised by whichever
+batch is biggest: with three unusual genomes in a run of three, against fifty ordinary ones from another
+run, almost every shuffle also puts all three flags in one batch, and a real batch effect scored p = 0.9.
+The statistic is now the largest standardised excess over batches, observed minus expected over the square
+root of expected, where expected is the batch's size times the overall flagged rate. The same fixture now
+scores p = 0.001. There is a test for the fix, not only for the result.
+
+**The blind spot is asserted, not hoped about.** A distance is measured against the other genomes, so once
+a shifted run is numerous enough its genomes become each other's neighbours and stop being unusual. In
+testing, three shifted genomes among fifty are found and twelve are not. A clean result is therefore not a
+clean run, and the panel's own reading says so rather than letting silence be read as reassurance.
+
+Ct is deliberately not a feature. A genome that sequenced poorly because little was there is not unusual,
+it is expected, and feeding Ct in would make the model rediscover the input concentration instead of the
+sequencing. It stays the thing an operator checks once a genome is flagged.
+
+The panel sits on the internal operations pack, which is the one tier where naming a sample is appropriate:
+it is for laboratory and pipeline operators, excluded from the default bundle and from public release
+exports.
+
