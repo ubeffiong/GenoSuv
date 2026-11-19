@@ -484,6 +484,77 @@ def p_load_diversity(S):
                    f"with fewer than k={S.k} samples are not shown.")
 
 
+def p_noise_floor(S):
+    """A3 and A4: the floor the controls could justify, and which samples look like two infections.
+
+    The two halves need different inputs, and only one of them is available from what this pipeline writes.
+    The error model needs per-base observations from control libraries - every base looked at, including the
+    overwhelming majority with no non-reference read. The variant table holds only the sites the caller
+    nominated, so a rate computed from it is the average frequency of called variants, not a background error
+    rate: on a synthetic run it comes out near 50%, which is the arithmetic working correctly on the wrong
+    input. So the floor is reported only when a per-base control table exists, and the convention stands
+    otherwise, with the reason given.
+
+    The mixture half needs only the called spectrum per sample, which the variant table does hold.
+    """
+    pid, title = "isnv_floor", "Is a minority variant above this laboratory's own noise?"
+    cap = ("Whether the controls can justify a floor other than the 3% convention, and which samples carry a "
+           "minority spectrum that looks like two populations rather than one.")
+    na = _need_isnv(S, pid, title, cap)
+    if na:
+        return na
+    from .. import isnvmodel
+
+    calls = S.R.tsv("16_isnv/isnv_calls.tsv")
+    per_base = S.R.tsv("16_isnv/isnv_control_bases.tsv")           # per-base control observations, if ever written
+    by_sample = {}
+    for row in calls:
+        sample = str(row.get("sample", "") or "")
+        if sample:
+            by_sample.setdefault(sample, []).append(row)
+    if not by_sample:
+        return insufficient(pid, title, 0, 1, "no sample has a within-host variant table to read", cap)
+    neighbours = {s: [o for o in by_sample if o != s] for s in by_sample}
+    got = isnvmodel.run({"controls": per_base, "samples": by_sample, "neighbours": neighbours}, {})
+    model = got["error_model"]
+
+    class_rows = [[cls, st["alt_reads"], f"{st['bases']:,}", round(100 * st["rate"], 4), round(100 * st["upper99"], 4)]
+                  for cls, st in sorted((model.get("classes") or {}).items())]
+    flagged = [s for s in got["samples"] if s["flag"]]
+    sample_rows = []
+    for s_ in flagged:
+        mix = s_["mixture"]
+        sample_rows.append([s_["flag"], s_["sites"], s_["above_background"],
+                            (round(100 * mix["minor_fraction"], 1) if mix.get("minor_fraction") else ""),
+                            s_["contamination"]["shared"], s_["contamination"]["share"]])
+    if 0 < len(flagged) < S.k:
+        sample_rows = []                                           # which samples look mixed is not a public fact
+
+    if model["status"] == "ok":
+        note = (f"{model['controls']} control librar(ies) carrying {model['bases']:,} base(s) give a background rate "
+                f"highest for {model['worst_class']}, justifying a floor of {100 * model['floor']:.2f}%, "
+                + ("above the 3% convention. " if model["source"] == "controls" else
+                   "below the 3% convention, so the convention stands: a measured floor may raise the bar, not lower it. "))
+    else:
+        note = ("The floor stays at the 3% convention. A measured floor needs per-base observations from control "
+                "libraries - every base looked at, not only the sites the caller nominated - and this pipeline does "
+                "not write them: 16_isnv/isnv_control_bases.tsv is absent. Computing a rate from the called sites "
+                "instead would average the frequencies of called variants and call that noise. ")
+    note += (f"{len(flagged)} of {len(by_sample)} sample(s) carry a spectrum worth a second look"
+             + (f", fewer than k={S.k}, so they are not listed. " if 0 < len(flagged) < S.k else ". ")
+             + "A second population is claimed only when it sits well above the noise band, since a weak one cannot "
+             "be told from ordinary within-host diversity. A sample sharing most of its minority alleles with a "
+             "neighbour is reported as possible contamination instead, that being the cheaper explanation to check. "
+             "Nothing is excluded here: the panel flags, and says what to look at. Exploratory.")
+    return ok(pid, title, cap, type="table",
+              table=table_of(["Substitution", "Non-reference reads", "Bases looked at", "Background %", "Upper 99%"],
+                             class_rows),
+              samples=table_of(["What it looks like", "Minority sites", "Above the floor", "Minor fraction %",
+                                "Alleles shared with a neighbour", "Share of its own"], sample_rows),
+              floor=round(model["floor"], 5), source=model["source"], flagged=len(flagged),
+              measured=bool(model["status"] == "ok"), note=note)
+
+
 # ================================================================= tab 3: reassortment
 def _reassort_rows(S):
     return S.R.tsv("15_evolution/reassortment/reassortment_screen.tsv")
@@ -837,7 +908,7 @@ def build(R, **opts) -> dict:
         return lineage.p_tree(L, shared)
 
     funcs = [("depth_gate", p_depth), ("gate_breakdown", p_gate_breakdown), ("gate_bias", p_gate_bias),
-             ("isnv_burden", p_burden), ("isnv_spectrum", p_spectrum), ("isnv_cascade", p_cascade), ("isnv_segments", p_segments), ("isnv_density", p_density), ("isnv_capture", p_capture), ("isnv_load", p_load_diversity),
+             ("isnv_burden", p_burden), ("isnv_spectrum", p_spectrum), ("isnv_cascade", p_cascade), ("isnv_segments", p_segments), ("isnv_density", p_density), ("isnv_capture", p_capture), ("isnv_load", p_load_diversity), ("isnv_floor", p_noise_floor),
              ("_tree", tree), ("tanglegram", lambda s: lineage.p_tangle(L, shared)), ("segment_concordance", lambda s: lineage.p_concord_matrix(L)),
              ("reassort_flags", p_reassort_flags), ("reassort_hits", p_reassort_table),
              ("recomb_flags", p_recomb_flags), ("recomb_table", p_recomb_table), ("recomb_map", p_recomb_map),
@@ -851,7 +922,7 @@ def build(R, **opts) -> dict:
     ks = _kpis(S, panels)
     tabs = [
         {"id": "gate", "title": "1 · Depth gate", "kpis": [ks["samples"], ks["gate"]], "panels": ["depth_gate", "gate_breakdown", "gate_bias"]},
-        {"id": "isnv", "title": "2 · iSNV burden", "kpis": [ks["isnv"]], "panels": ["isnv_burden", "isnv_spectrum", "isnv_cascade", "isnv_segments", "isnv_density", "isnv_capture", "isnv_load"]},
+        {"id": "isnv", "title": "2 · iSNV burden", "kpis": [ks["isnv"]], "panels": ["isnv_burden", "isnv_spectrum", "isnv_cascade", "isnv_segments", "isnv_density", "isnv_capture", "isnv_load", "isnv_floor"]},
         {"id": "reassort", "title": "3 · Reassortment", "kpis": [ks["hits"]], "panels": ["tanglegram", "segment_concordance", "reassort_flags", "reassort_hits"]},
         {"id": "recomb", "title": "4 · Recombination", "kpis": [], "panels": ["recomb_flags", "recomb_map", "recomb_table"]},
         {"id": "validation", "title": "5 · Read-level validation", "kpis": [ks["val"]], "panels": ["val_status", "val_detail", "val_howto"]},

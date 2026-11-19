@@ -234,6 +234,60 @@ def p_pooled(S):
               grouping=label, icc=round(got["icc"], 4), lrt_p=got["lrt_p"], note=note)
 
 
+def p_cooccur(S):
+    """A7: do two markers travel together beyond what descent explains?"""
+    pid, title = "amr_cooccur", "Do these changes travel together?"
+    cap = ("For every pair of markers, how often they are carried by the same genome, tested against a null that "
+           "shuffles carriers within clades so shared ancestry is not counted as association.")
+    blocked = _blocked(S, pid, title, cap)
+    if blocked:
+        return blocked
+    from .. import cooccur
+
+    states = {}
+    for r in S.sites:
+        marker, sample, state = r.get("marker_id"), r.get("sample"), r.get("state")
+        if not marker or not sample:
+            continue
+        per = states.setdefault(marker, {})
+        if state == "uncallable":
+            per[sample] = None
+        else:
+            per[sample] = state in ("marker_alt", "variant", "other_variant")
+    tree = ""
+    for seg in S.R.segments:
+        text = S.R.text(f"07_phylo/{seg}.treefile", 2_000_000)
+        if text and "(" in text:
+            tree = text
+            break
+    got = cooccur.run({"states": states, "tree": tree or None}, {"min_carriers": S.k})
+    if got["status"] != "ok":
+        return insufficient(pid, title, got.get("markers", 0), 2, got["need"], cap)
+    rows = []
+    for r in got["pairs"]:
+        # A cell between 1 and k-1 would point at a handful of people, so the 2x2 is withheld unless every
+        # cell is safe; the test itself is still reported, since it is computed from counts not shown.
+        cells = [r["both"], r["a_only"], r["b_only"], r["neither"]]
+        safe = all(c == 0 or c >= S.k for c in cells)
+        rows.append([r["marker_a"], r["marker_b"], r["n"],
+                     (r["both"] if safe else f"<{S.k}"), (r["a_only"] if safe else f"<{S.k}"),
+                     (r["b_only"] if safe else f"<{S.k}"), r["phi"],
+                     round(r["p_naive"], 4), round(r["p_permutation"], 4), round(r["q_permutation"], 4)])
+    note = ("Genomes are related, so two changes that arose once in the same lineage are carried by the same "
+            "descendants; a test that treats genomes as independent calls that an association. ")
+    if got["tree_aware"]:
+        note += (f"The permutation here shuffles carriers within {got['clades']} clade(s) of the tree, so what "
+                 "survives it is association beyond what descent explains. Read the permutation p, not the naive one. ")
+    else:
+        note += (f"No tree-aware null could be built ({got['tree_note']}), so only the naive test is shown and it "
+                 "cannot separate association from shared ancestry. Read it as a description of who carries what. ")
+    note += f"Counts below k={S.k} are withheld. Exploratory, and nothing here is about a drug."
+    return ok(pid, title, cap, type="table",
+              table=table_of(["Marker A", "Marker B", "Genomes reading both", "Both", "A only", "B only",
+                              "Correlation", "p (naive)", "p (tree-aware)", "q (tree-aware)"], rows),
+              tree_aware=got["tree_aware"], clades=got["clades"], note=note)
+
+
 def p_targets(S):
     pid, title = "amr_targets", "Targets, regions and the tables they came from"
     cap = "What was screened, in which numbering, and which file and source each row came from."
@@ -1251,6 +1305,7 @@ def build(R, **opts) -> dict:
                            ("amr_treatment", "Is the variation treatment-emergent?", p_treatment),
                            ("amr_bacterial", "Could co-detected bacteria be screened for resistance genes?", p_bacterial),
                            ("amr_pooled", "How much of the difference between groups is real?", p_pooled),
+                           ("amr_cooccur", "Do these changes travel together?", p_cooccur),
                            ("amr_evidence", "The screen's readings against the evidence map", p_evidence),
                            ("amr_bacterial_genes", "Bacterial resistance elements in the assembled contigs", p_bacterial_genes),
                            ("amr_selection", "Selection at the drug-target residues", p_selection),
@@ -1269,7 +1324,7 @@ def build(R, **opts) -> dict:
          "question": "Where do these genomes differ from the reference inside the drug-target regions, including sites not in the marker table?",
          "informs": "Points to residues worth a laboratory question; it does not answer one.",
          "limit": "A difference from the reference is variation, not resistance, and small cells are withheld.",
-         "kpis": [], "panels": ["amr_grid", "amr_pooled", "amr_novel", "amr_regions", "amr_minor", "amr_selection"]},
+         "kpis": [], "panels": ["amr_grid", "amr_pooled", "amr_cooccur", "amr_novel", "amr_regions", "amr_minor", "amr_selection"]},
         {"id": "context", "title": "3 · Context and limits",
          "question": "What would it take to say more: treatment history, a bacterial assay, or a laboratory phenotype?",
          "informs": "Names the data that would turn a blocked question into an answerable one.",

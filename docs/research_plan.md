@@ -1254,3 +1254,30 @@ the raw total by the per-position count inflates the share by the bin width, whi
 reported a share of 12.3.
 
 Status unchanged: tested on simulated truth, not validated on real data.
+
+## Addendum 53 - the modelling programme, Phase 2 (2026-11-19)
+Four more models, same contract: pure functions, a gate that refuses, uncertainty on every estimate, and
+planted-truth tests.
+
+**The floor under a minority variant.** The background rate per substitution class, from control libraries,
+with a Jeffreys prior so a clean class still gets an upper bound rather than a false certainty. Surfacing it
+exposed a mistake worth recording: the variant table holds only the sites the caller nominated, so a rate
+computed from it is the average frequency of called variants and came out at 48%. The panel now reports a
+measured floor only where per-base control observations exist, keeps the 3% convention otherwise, and says
+which of the two it is doing.
+
+**One infection or two.** A one-against-two beta mixture per sample, chosen by BIC. A BIC gain alone is not
+enough: two components always fit a noise band slightly better by halving it, and on single-infection noise
+that passed, calling a mixture at 3.9%. A second population is now claimed only when it also sits materially
+above the noise band, since below that a strain and ordinary within-host diversity are not separable.
+
+**What explains variant burden.** A negative binomial with callable bases as the offset, so the model is
+about a rate per readable base. The test that matters plants varying depth and no real effect; without the
+offset that is reported as a Ct effect, and with it the interval covers one.
+
+**Whether two markers travel together.** Fisher's statistic with its null replaced: carriers are shuffled
+within clades, so shared ancestry is not counted as association. Descent alone gives a naive p of 0 and a
+tree-aware p of 1. Getting the clade depth right mattered - descending to single tips makes every permutation
+the identity and every p-value 1.
+
+Status unchanged: tested on simulated truth, not validated on real data.

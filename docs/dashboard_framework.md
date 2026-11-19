@@ -96,6 +96,22 @@ tests against planted truth with a calibration check. Every output carries `expl
   the ends), fitted on the run's own evidence map. Surfaced as `al_callrisk`. Its output is a prediction and
   is labelled as one: a reason to check a site, never a reason to discount what was read there.
 
+Phase 2 adds four more, in the same shape:
+
+- **`isnvmodel`** - the background non-reference rate from control libraries, per substitution class, and the
+  floor it justifies; plus a one-against-two beta mixture per sample, with a second population claimed only
+  when it sits well above the noise band, and a plate-neighbour check that prefers contamination as the
+  cheaper explanation. Surfaced as `isnv_floor`. The measured floor needs per-base control observations,
+  which this pipeline does not yet write, so the panel keeps the 3% convention and says exactly why.
+- **`burden`** - a negative binomial with the callable bases as offset, so the model is about the rate of
+  within-host variants per readable base rather than their number. Coefficients come back as incidence-rate
+  ratios; the central test plants varying depth and no real effect, and asserts the model reports none.
+- **`cooccur`** - whether two markers travel together, tested against a null that shuffles carriers within
+  clades. Descent alone gives a naive p of 0 and a tree-aware p of 1; a pairing that holds within clades
+  survives. Surfaced as `amr_cooccur`. Without a usable tree only the naive test is shown, flagged.
+- (with Phase 1's four, the modelling programme's M1 tier now covers the sparse-count, recovery, risk,
+  noise, burden and co-occurrence models.)
+
 ## The questions the plan named, and the panels that answer them
 `tests/test_plan_register.py` holds the plan's panel register: for each pack, the panels the dashboard plan
 named, asserted to exist, to sit on a tab, and to carry a research question ending in a question mark. It does

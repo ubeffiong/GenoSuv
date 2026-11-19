@@ -73,7 +73,7 @@ GS.renderer('ev_kv',(el,d,c)=>{const dl=H('dl',{style:'display:grid;grid-templat
 
 GS.pack({id:'evolution',title:'Intrahost diversity, reassortment and recombination',tabs:[
  {id:'gate',panels:[{id:'depth_gate',wide:7},{id:'gate_breakdown',wide:5},{id:'gate_bias',wide:12}]},
- {id:'isnv',panels:[{id:'isnv_burden',wide:6},{id:'isnv_spectrum',wide:6},{id:'isnv_cascade',wide:7},{id:'isnv_segments',wide:5},{id:'isnv_density',wide:12},{id:'isnv_capture',wide:12},{id:'isnv_load',wide:12}]},
+ {id:'isnv',panels:[{id:'isnv_burden',wide:6},{id:'isnv_spectrum',wide:6},{id:'isnv_cascade',wide:7},{id:'isnv_segments',wide:5},{id:'isnv_density',wide:12},{id:'isnv_capture',wide:12},{id:'isnv_load',wide:12},{id:'isnv_floor',wide:12}]},
  {id:'reassort',panels:[{id:'tanglegram',wide:12},{id:'segment_concordance',wide:6},{id:'reassort_flags',wide:6},{id:'reassort_hits',wide:12}]},
  {id:'recomb',panels:[{id:'recomb_flags',wide:6},{id:'recomb_map',wide:6},{id:'recomb_table',wide:12}]},
  {id:'validation',panels:[{id:'val_status',wide:5},{id:'val_detail',wide:7},{id:'val_howto',wide:12}]},
