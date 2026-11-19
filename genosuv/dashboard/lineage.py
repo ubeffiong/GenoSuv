@@ -1247,6 +1247,142 @@ def p_cases_place(S):
               note=note)
 
 
+def _place_geometry(places):
+    """Canonical state polygons for the places a case file names, with the names it could not place."""
+    polygons, unplaced = {}, []
+    by_name = {b["name"]: b for b in C.nigeria_boundaries()}
+    for place in places:
+        state = C.canon_state(place)
+        hit = by_name.get(state) if state else None
+        if hit is None:
+            unplaced.append(place)
+            continue
+        polygons[hit["name"]] = {"type": hit["type"], "coordinates": hit["coordinates"]}
+    return polygons, sorted(set(unplaced))
+
+
+def _place_cases(cc):
+    """(canonical state, month) pairs from the case file, and the per-state totals behind them."""
+    pairs, totals = [], {}
+    for place, months in (cc.get("by_place") or {}).items():
+        state = C.canon_state(place)
+        if not state:
+            continue
+        for month, n in months.items():
+            if not month or not n:
+                continue
+            pairs += [(state, month)] * int(n)
+            totals[state] = totals.get(state, 0) + int(n)
+    return pairs, totals
+
+
+def p_case_clusters(S):
+    """C1: is the darkest part of the map more than the map being uneven?"""
+    from .. import spatial as SP
+    pid, title = "case_clusters", "Is any run of places and weeks holding more cases than its margins imply?"
+    cap = ("Kulldorff space-time permutation scan over reported cases by state and month. Each window is "
+           "compared against a permutation null, so the best window is judged against the best window chance "
+           "produces, not against a single test.")
+    cc = C.case_counts(S.R)
+    if not cc["found"]:
+        return not_assessed(pid, title, (cc["problem"] or "needs a case-count file") + ": setting case_counts",
+                            "setting: case_counts", cap)
+    if not cc["has_place"] or not cc["by_place"]:
+        return not_assessed(pid, title, "the case-count file has no place column, so cases cannot be put in space",
+                            "setting: case_counts", cap)
+    cases, totals = _place_cases(cc)
+    polygons, unplaced = _place_geometry(cc["by_place"])
+    if not polygons:
+        return not_assessed(pid, title, "no place in the case file matched a state boundary, so no window can be "
+                            "drawn", "setting: case_counts", cap)
+    got = SP.scan([(a, p) for a, p in cases if a in polygons],
+                  {n: c for n, c in ((n, SP.centroid(g)) for n, g in polygons.items()) if c},
+                  replicates=int(S.R.params.get("spatial_replicates", 999)))
+    if got["status"] != "ok":
+        return insufficient(pid, title, got.get("cases", 0), SP.MIN_CASES, got["need"], cap)
+    rows = []
+    for cluster in got["clusters"]:
+        if cluster["observed"] < S.k:
+            continue                                               # a window below k is not shown on its own
+        periods = cluster["periods"]
+        rows.append([cluster["rank"], ", ".join(cluster["areas"]), f"{periods[0]} to {periods[-1]}",
+                     cluster["observed"], round(cluster["expected"], 1),
+                     round(cluster["observed"] / cluster["expected"], 2) if cluster["expected"] else None,
+                     (f"{cluster['p']:.3g}" if cluster["p"] is not None else "not tested")])
+    if not rows:
+        return insufficient(pid, title, 0, 1, f"no window holds at least k={S.k} cases", cap)
+    top = got["clusters"][0]
+    note = (f"Scanned {got['cases']} reported case(s) across {got['areas']} state(s) and {got['periods']} month(s) "
+            f"against {got['replicates']} permutations. The most unusual window held {top['observed']} case(s) "
+            f"where its own margins imply {top['expected']:.1f}, p = {top['p']:.3g}. ")
+    note += ("Only the first window is tested: the ones below it are reported as the next most unusual, without a "
+             "p-value, because testing them against the same null would be testing what the first already used. "
+             if len(rows) > 1 else "")
+    if unplaced:
+        note += ("These places matched no state boundary and were left out: " + ", ".join(unplaced[:6])
+                 + ("..." if len(unplaced) > 6 else "") + ". ")
+    note += ("A window is a set of places and consecutive months, not an outbreak. It can be a real rise, a place "
+             "that started reporting, or a testing campaign; the scan cannot tell them apart. The counts are "
+             "reported cases, not infections, and not the sequenced set. Exploratory.")
+    return ok(pid, title, cap, type="table",
+              table=table_of(["Rank", "Places", "Months", "Cases", "Expected", "Observed / expected", "p"], rows),
+              clusters=len(rows), note=note)
+
+
+def p_place_structure(S):
+    """C2: do neighbouring places behave alike, and what does a small count really say?"""
+    from .. import spatial as SP
+    pid, title = "place_structure", "Do neighbouring places report alike, and how much does a small count say?"
+    cap = ("Moran's I against a permutation null over reported cases by state, with each state's own value "
+           "pulled toward its neighbours in proportion to how little it carries.")
+    cc = C.case_counts(S.R)
+    if not cc["found"]:
+        return not_assessed(pid, title, (cc["problem"] or "needs a case-count file") + ": setting case_counts",
+                            "setting: case_counts", cap)
+    if not cc["has_place"] or not cc["by_place"]:
+        return not_assessed(pid, title, "the case-count file has no place column, so neighbours cannot be found",
+                            "setting: case_counts", cap)
+    _, totals = _place_cases(cc)
+    polygons, unplaced = _place_geometry(cc["by_place"])
+    counts = {n: v for n, v in totals.items() if n in polygons}
+    if not counts:
+        return not_assessed(pid, title, "no place in the case file matched a state boundary", "setting: case_counts", cap)
+    neighbours = SP.adjacency(polygons)
+    moran = SP.morans_i({n: float(v) for n, v in counts.items()}, neighbours,
+                        replicates=int(S.R.params.get("spatial_replicates", 999)))
+    smoothed = SP.smooth(counts, None, neighbours)
+    if moran["status"] != "ok" and smoothed["status"] != "ok":
+        return insufficient(pid, title, len(counts), SP.MIN_AREAS_FOR_MORAN, moran.get("need", ""), cap)
+    shown = [r for r in smoothed["rows"] if r["cases"] >= S.k]
+    rows = [{"label": r["area"], "value": r["cases"], "n": r["cases"],
+             "note": f"neighbourhood-adjusted {r['smoothed']:.0f} on {r['neighbours']} neighbour(s)"}
+            for r in sorted(shown, key=lambda r: -r["cases"])]
+    tab = [[r["area"], r["cases"], round(r["smoothed"], 1), r["weight_on_own"], r["neighbours"]] for r in
+           sorted(shown, key=lambda r: -r["cases"])]
+    if moran["status"] == "ok":
+        note = (f"Across {moran['areas']} state(s) Moran's I is {moran['i']:.2f} against {moran['expected']:.2f} "
+                f"expected under no structure, p = {moran['p']:.3g} over {moran['replicates']} permutations: "
+                f"{moran['reading']}. ")
+    else:
+        note = moran.get("need", "") + " "
+    note += ("The adjusted column is each state's count pulled toward its neighbours by how little its own count "
+             "carries; a state whose weight is near zero is being described by its neighbours rather than by "
+             "itself, which is the point of showing both. ")
+    if len(shown) < len(smoothed["rows"]):
+        note += f"{len(smoothed['rows']) - len(shown)} state(s) hold fewer than k={S.k} cases and are not shown. "
+    if unplaced:
+        note += ("These places matched no state boundary and were left out: " + ", ".join(unplaced[:6])
+                 + ("..." if len(unplaced) > 6 else "") + ". ")
+    note += ("No population denominator is held, so these are counts, not rates: a large state reports more "
+             "because more people live there, and neighbouring states can look alike because reporting systems "
+             "are shared rather than because disease is. Neighbours are states sharing a boundary in the bundled "
+             "layer. Exploratory.")
+    return ok(pid, title, cap, type="dotwhisker", rows=rows, unit="reported cases",
+              table=table_of(["State", "Reported cases", "Neighbourhood-adjusted", "Weight on its own count",
+                              "Neighbours"], tab),
+              moran=(moran if moran["status"] == "ok" else None), note=note)
+
+
 def p_migration(S):
     pid, title = "migration", "Movement between places on the tree (expected changes)"
     cap = "Expected number of place changes along the tree between each pair of states, from a discrete-trait reconstruction. Diagonal omitted."
@@ -1572,7 +1708,7 @@ def build(R, **opts) -> dict:
         ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("gpc_structure", p_structure), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
         ("segment_concordance", p_concord_matrix), ("mod_epitopes", p_mod_epitope), ("gpc_baseline", p_baseline),
         ("completeness", p_completeness), ("ct_scatter", p_ct), ("temporal_signal", p_clock), ("method_perf", p_method), ("depth_profile", p_depth), ("mod_denovo", p_mod_denovo),
-        ("growth", p_growth), ("lineage_advantage", p_advantage), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
+        ("growth", p_growth), ("lineage_advantage", p_advantage), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("case_clusters", p_case_clusters), ("place_structure", p_place_structure), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
         ("metadata_completeness", p_metadata), ("quality_tiers", p_tiers), ("cross_tool", p_cross_tool), ("qc_fail", p_qc_fail),
     ]
     panels = {}
@@ -1603,7 +1739,7 @@ def build(R, **opts) -> dict:
          "informs": "Highlights gaps in surveillance coverage and differences in the sampled set that may warrant additional sequencing.",
          "limit": "Counts describe sampling effort; they are not incidence estimates or routes of spread.",
          "kpis": [C.kpi("Sampling window", k["span"] or "not dated")],
-         "panels": ["growth", "lineage_advantage", "cases_vs_seq", "cases_by_place", "migration", "mantel", "mod_beast", "mod_transmission", "mod_epimodels"]},
+         "panels": ["growth", "lineage_advantage", "cases_vs_seq", "cases_by_place", "case_clusters", "place_structure", "migration", "mantel", "mod_beast", "mod_transmission", "mod_epimodels"]},
         {"id": "metadata", "title": "5 · Metadata & QC",
          "question": "Which missing fields, QC failures or tool disagreements limit interpretation of this run?",
          "informs": "Makes data gaps and failed checks visible before results are compared or shared.",

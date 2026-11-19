@@ -135,6 +135,14 @@ Two more from Phase 3:
   unresolved at its last recorded date is censored there rather than dropped, and the delay adjustment
   declines when too few onset-to-outcome times have been observed to estimate from.
 
+- **`spatial`** - Kulldorff's space-time permutation scan with a Monte Carlo null, Moran's I against a
+  permutation null, and empirical-Bayes smoothing of a rate toward its neighbourhood. Surfaced as
+  `case_clusters` and `place_structure`. The scan's p-value is about the whole scan rather than one window,
+  which is the entire point: a plain test on the darkest area of a map calls nearly every map significant,
+  and the test measures that type-I error rather than asserting it. Neighbours come from the bundled
+  administrative layer by shared boundary; with no population denominator held, the panel shows counts and
+  says so.
+
 ## The questions the plan named, and the panels that answer them
 `tests/test_plan_register.py` holds the plan's panel register: for each pack, the panels the dashboard plan
 named, asserted to exist, to sit on a tab, and to carry a research question ending in a question mark. It does

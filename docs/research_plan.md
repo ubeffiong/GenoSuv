@@ -1317,3 +1317,25 @@ bias - an adjustment resting on three observations is worse than the number it r
 
 Both carry hand-checkable references in their tests: the chi-square tail at its critical values, a
 Kaplan-Meier curve on six patients, and a log-rank between two identical groups.
+
+## Addendum 56 - clusters on the map, and what a small count says (2026-11-19)
+**The scan.** A choropleth always has a darkest area, so the question is never whether a hotspot exists but
+whether this one is more than the map being uneven. Kulldorff's space-time permutation statistic scores every
+circle of states by every run of consecutive months against what the place and month totals imply; the months
+are then reshuffled across cases and the best window of each shuffle kept, so the observed best window is
+judged against the best window chance produces. The test measures the type-I error on random data rather than
+asserting it: twelve random runs, at most three called significant. Only the top window carries a p-value, as
+testing the ones below it against the same null would be testing what the first already used.
+
+**Structure and smoothing.** Moran's I quoted without a null is a number, not a finding, so the permutation
+null is computed alongside it and I is read against its expectation under no structure rather than against
+zero. Empirical-Bayes smoothing pulls each area toward its neighbourhood in proportion to how little its own
+count carries; the weight is the between-area variance over that variance plus the prior over the area's
+exposure, so an area with the same rate behind fifty times less evidence keeps less of itself. Where every
+neighbour holds the same rate the weight is zero and the area is described by its neighbours - the estimator
+working, not failing, and the test says so in words so the next reader does not file it as a bug.
+
+Two cautions are carried on the panel rather than buried: no population denominator is held, so these are
+counts and a large state reports more because more people live there; and neighbouring states can look alike
+because they share a reporting system rather than because disease is shared.
+
