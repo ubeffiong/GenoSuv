@@ -486,8 +486,9 @@ The models are checked against simulated truth, not against real data; each writ
 * Toolkit: tested (`pytest`, 2,382 tests on synthetic data; the benchmark scores checks against
   planted truth). CI (`.github/workflows/tests.yml`) runs the suite on Linux across Python 3.10 and
   3.12, builds a wheel and checks the data folders are really inside it; that workflow is new and has
-  not yet been seen to pass anywhere. Thirteen WSL-dependent tests - the setup checker, the input
-  plan, resume and the launcher - are currently unrun on the development machine. **The benchmark is partly circular**: the simulator and the analyses share
+  not yet been seen to pass anywhere. The WSL-dependent tests - the setup checker, the input plan,
+  resume and the launcher - pass on Windows with WSL working; they fail outright when WSL cannot
+  spawn a process, which is a statement about the machine rather than about the code. **The benchmark is partly circular**: the simulator and the analyses share
   assumptions (uniform depth, no indels, no host background, no capture bias), so a passing
   benchmark demonstrates internal consistency, not that the pipeline is right on real reads. A
   read-level simulation is still outstanding.

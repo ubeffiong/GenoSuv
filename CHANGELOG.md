@@ -117,7 +117,4 @@ Ten models, each a pure-Python module with its own gates, uncertainty and simula
 - **Not validated on real data.** Twenty modules report `exploratory: True`, which by this project's own
   rule is where they stay until `tools/validate_real.py` has been run and the result reviewed. No such
   record exists in `docs/`.
-- **Thirteen tests unrun.** The WSL-dependent tests — the setup checker, the input plan, resume and the
-  launcher — could not run on the development machine while WSL was unable to spawn a process
-  (`0x80072747`). They are expected to pass and have not been seen to.
 - **Version is `0.1.0`** in both `pyproject.toml` and `genosuv/__init__.py`, which is accurate.
