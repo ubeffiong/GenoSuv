@@ -1377,6 +1377,43 @@ def p_forecast_skill(S):
               note=note)
 
 
+def p_forecast_scores(S):
+    """C6: how the monthly sample-count baselines scored on their own past (weighted interval score and interval coverage)."""
+    pid, title = "forecast_scores", "Monthly projections, scored on their own past"
+    cap = ("Each projection method walked forward one month at a time, its 50% and 90% ranges taken from its own earlier "
+           "misses, then scored with the weighted interval score and by how often the ranges held the truth.")
+    rows = S.R.tsv("19_forecast/forecast_scores.tsv")
+    if not rows:
+        return not_assessed(pid, title, "needs the forecast step to have run on dated genomes",
+                            "the forecast step (genosuv forecast)", cap)
+    scored = [r for r in rows if r.get("model") not in ("NONE", "", None)]
+    if not scored:
+        note = (rows[0].get("note") or "too few months to score").strip()
+        return insufficient(pid, title, int(float(rows[0].get("months") or 0)), 12, note, cap)
+
+    def num(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    tab = [[r.get("group", ""), r["model"], r.get("horizon", ""), r.get("months", ""), r.get("n_scored", ""),
+            r.get("wis", ""), r.get("coverage_50", ""), r.get("coverage_90", ""), r.get("relative_wis", "")] for r in scored]
+    best = [r for r in scored if num(r.get("relative_wis")) is not None and r["model"] != "naive_last"]
+    beats = [r for r in best if num(r["relative_wis"]) < 1.0]
+    note = (f"{len(scored)} method-by-horizon scores over the months this run holds. A relative score below 1 means the method "
+            "scored better than carrying the last month forward; above 1, worse. "
+            f"{len(beats)} of {len(best)} other method-by-horizon scores beat that baseline. "
+            "A 90% range should hold the truth about nine times in ten and a 50% range about half the time; a method whose ranges "
+            "hold it far less often is overconfident, and a score built on a handful of backtests is itself uncertain. "
+            "These are counts of what was sequenced, so a good score is a good projection of sequencing effort, not of the epidemic. "
+            "Backtest only; not a forecast. Exploratory.")
+    return ok(pid, title, cap, type="table",
+              table=table_of(["Group", "Method", "Months ahead", "Months of data", "Backtests scored", "Weighted interval score",
+                              "50% range held", "90% range held", "Score vs last month"], tab),
+              note=note)
+
+
 def p_cases(S):
     pid, title = "cases_vs_seq", "Sampling coverage against reported cases"
     cap = "Genomes sequenced per period (bars) against reported cases (line), and the share of cases that were sequenced, with its 95% interval in the tooltip and the table."
@@ -1985,7 +2022,7 @@ def build(R, **opts) -> dict:
         ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("recurrent_sites", p_recurrent), ("tree_support", p_tree_support), ("gpc_structure", p_structure), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
         ("segment_concordance", p_concord_matrix), ("reassortment_strength", p_reassortment), ("mod_epitopes", p_mod_epitope), ("gpc_baseline", p_baseline),
         ("completeness", p_completeness), ("ct_scatter", p_ct), ("temporal_signal", p_clock), ("method_perf", p_method), ("depth_profile", p_depth), ("mod_denovo", p_mod_denovo),
-        ("growth", p_growth), ("lineage_advantage", p_advantage), ("forecast_skill", p_forecast_skill), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("seasonal_pattern", p_seasonal), ("case_clusters", p_case_clusters), ("place_structure", p_place_structure), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
+        ("growth", p_growth), ("lineage_advantage", p_advantage), ("forecast_skill", p_forecast_skill), ("forecast_scores", p_forecast_scores), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("seasonal_pattern", p_seasonal), ("case_clusters", p_case_clusters), ("place_structure", p_place_structure), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
         ("metadata_completeness", p_metadata), ("quality_tiers", p_tiers), ("cross_tool", p_cross_tool), ("qc_fail", p_qc_fail),
     ]
     panels = {}
@@ -2016,7 +2053,7 @@ def build(R, **opts) -> dict:
          "informs": "Highlights gaps in surveillance coverage and differences in the sampled set that may warrant additional sequencing.",
          "limit": "Counts describe sampling effort; they are not incidence estimates or routes of spread.",
          "kpis": [C.kpi("Sampling window", k["span"] or "not dated")],
-         "panels": ["growth", "lineage_advantage", "forecast_skill", "cases_vs_seq", "cases_by_place", "seasonal_pattern", "case_clusters", "place_structure", "migration", "mantel", "mod_beast", "mod_transmission", "mod_epimodels"]},
+         "panels": ["growth", "lineage_advantage", "forecast_skill", "forecast_scores", "cases_vs_seq", "cases_by_place", "seasonal_pattern", "case_clusters", "place_structure", "migration", "mantel", "mod_beast", "mod_transmission", "mod_epimodels"]},
         {"id": "metadata", "title": "5 · Metadata & QC",
          "question": "Which missing fields, QC failures or tool disagreements limit interpretation of this run?",
          "informs": "Makes data gaps and failed checks visible before results are compared or shared.",

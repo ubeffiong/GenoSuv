@@ -130,3 +130,90 @@ def _band(counts: list, horizon: int, model: str, min_train: int = 6) -> float:
         if model in preds:
             errs.append(abs(preds[model] - actual))
     return stats.quantile(errs, 0.8) if errs else 0.0
+
+
+# ---- probabilistic scoring (plan C6) -----------------------------------------------------------
+# A point forecast with one 80% band says nothing about whether the band is honest. This scores
+# forecasts the way forecast hubs do: a weighted interval score (lower is better) and the share of
+# actual values that fell inside the 50% and 90% intervals (should sit near 50 and 90).
+# Intervals come from each model's OWN earlier errors at the same horizon, using only origins that
+# were already resolved when the forecast was made - no look-ahead. No random numbers are used, so
+# the same series always gives the same scores.
+
+ALPHAS = (0.1, 0.5)               # 90% and 50% central intervals
+MIN_RESIDUALS = 4                 # earlier errors needed before a model may issue an interval
+
+
+def interval_score(actual: float, low: float, high: float, alpha: float) -> float:
+    """Gneiting-Raftery interval score: width plus a penalty, scaled by 2/alpha, for a miss."""
+    miss = (low - actual) if actual < low else (actual - high) if actual > high else 0.0
+    return (high - low) + (2.0 / alpha) * miss
+
+
+def weighted_interval_score(actual: float, median: float, intervals: dict) -> float:
+    """WIS = (0.5*|y - median| + sum(alpha/2 * IS_alpha)) / (K + 0.5); `intervals` maps alpha -> (low, high)."""
+    k = len(intervals)
+    total = 0.5 * abs(actual - median)
+    for alpha, (lo, hi) in intervals.items():
+        total += (alpha / 2.0) * interval_score(actual, lo, hi, alpha)
+    return total / (k + 0.5)
+
+
+def _ensemble(preds: dict) -> float:
+    base = [v for k, v in preds.items() if k != "seasonal_naive"] or list(preds.values())
+    return sum(base) / len(base)
+
+
+def _all_predictions(train: list) -> dict:
+    preds = models(train)
+    preds["ensemble"] = _ensemble(preds)
+    return preds
+
+
+def probabilistic_eval(counts: list, horizon: int = 1, min_train: int = 6) -> list:
+    """Rolling-origin WIS and coverage per model (including the ensemble of the baselines).
+    Rows carry `relative_wis` against `naive_last`; below 1 means better than the naive forecast."""
+    resid: dict = {}      # model -> [(origin, error)] with the error known only once actual was observed
+    scored: dict = {}     # model -> [(wis, in50, in90)]
+    for t in range(min_train, len(counts) - horizon + 1):
+        actual = counts[t + horizon - 1]
+        preds = _all_predictions(counts[:t])
+        for name, point in preds.items():
+            # an earlier origin's error is usable only if its target month is before this origin
+            known = [e for (origin, e) in resid.get(name, []) if origin + horizon - 1 < t]
+            if len(known) >= MIN_RESIDUALS:
+                ints = {}
+                for a in ALPHAS:
+                    lo = point + stats.quantile(known, a / 2)
+                    hi = point + stats.quantile(known, 1 - a / 2)
+                    ints[a] = (max(0.0, lo), max(0.0, hi))
+                med = max(0.0, point + stats.quantile(known, 0.5))
+                scored.setdefault(name, []).append((
+                    weighted_interval_score(actual, med, ints),
+                    int(ints[0.5][0] <= actual <= ints[0.5][1]),
+                    int(ints[0.1][0] <= actual <= ints[0.1][1])))
+            resid.setdefault(name, []).append((t, actual - point))
+    rows = []
+    base = stats.mean([w for w, _, _ in scored["naive_last"]]) if scored.get("naive_last") else None
+    for name, vals in scored.items():
+        wis = stats.mean([w for w, _, _ in vals])
+        rows.append({"model": name, "horizon": horizon, "n_scored": len(vals), "wis": round(wis, 3),
+                     "coverage_50": round(sum(v[1] for v in vals) / len(vals), 3),
+                     "coverage_90": round(sum(v[2] for v in vals) / len(vals), 3),
+                     "relative_wis": round(wis / base, 3) if base else ""})
+    return sorted(rows, key=lambda r: r["wis"])
+
+
+def forecast_scores(rows: list, horizon: int = 3, by=None, min_months: int = 12, **kw) -> list:
+    """One scoreboard row per group, model and horizon. Groups with a short series say so instead of scoring."""
+    out = []
+    for g, ser in monthly_series(rows, by=by, **kw).items():
+        counts = [v for _, v in ser]
+        if len(counts) < min_months:
+            out.append({"group": g, "months": len(counts), "model": "NONE", "note": f"fewer than {min_months} months: not scored"})
+            continue
+        for h in range(1, horizon + 1):
+            for r in probabilistic_eval(counts, horizon=h):
+                out.append({"group": g, "months": len(counts), **r,
+                            "note": "backtest only: how past forecasts of this kind scored, not a promise about the next one"})
+    return out

@@ -296,7 +296,27 @@ def cmd_forecast(a):
     out.mkdir(parents=True, exist_ok=True)
     _w(ev, out / "forecast_backtest.tsv")
     _w(fc, out / "forecast.tsv")
-    print(f"{len(ev)} backtest rows, {len(fc)} forecast rows (exploratory)")
+    scores = forecast.forecast_scores(_read(a.table), a.horizon, by=a.by, result=a.result)
+    _w(scores, out / "forecast_scores.tsv")
+    print(f"{len(ev)} backtest rows, {len(fc)} forecast rows, {len(scores)} score rows (exploratory)")
+
+
+def cmd_serial_interval(a):
+    from . import distances, serialint
+    aln = read_fasta(a.alignment)
+    rows = _read(a.table)
+    ids = [r.get("sample_id") or r.get("key") or r.get("lab_id") for r in rows]
+    have = [i for i in ids if i in aln]
+    dist = {(r["a"], r["b"]): r["snps"] for r in distances.snp_pairs(aln, have) if r["usable"]}
+    res = serialint.run({"rows": rows, "distances": dist},
+                        {"snp_threshold": a.snps, "pairing": a.pairing, "seed": a.seed})
+    serialint.write(res, a.outdir)
+    if res["status"] == "ok":
+        e = res["estimates"]
+        print(f"serial-interval proxy: mean {e['mean_days']} d, SD {e['sd_days']} d from {res['n']} close pairs (exploratory, not a serial interval)")
+    else:
+        print(f"serial-interval proxy {res['status']}: {res.get('need', '')}")
+    return 0
 
 
 def cmd_structure(a):
@@ -1034,6 +1054,11 @@ def register(sp):
     s = add("forecast", "exploratory monthly forecasts with naive baselines", cmd_forecast)
     s.add_argument("table"); s.add_argument("--horizon", type=int, default=3); s.add_argument("--by")
     s.add_argument("--result", default="POSITIVE"); s.add_argument("--outdir", required=True)
+
+    s = add("serial-interval", "exploratory serial-interval proxy from onset gaps of genetically close pairs", cmd_serial_interval)
+    s.add_argument("alignment"); s.add_argument("table"); s.add_argument("--snps", type=int, default=2)
+    s.add_argument("--pairing", choices=["nearest", "all"], default="nearest"); s.add_argument("--seed", type=int, default=1)
+    s.add_argument("--outdir", required=True)
 
     s = add("structure", "ChimeraX/PyMOL scripts from GPC site frequencies", cmd_structure)
     s.add_argument("sites"); s.add_argument("--model", default="#1"); s.add_argument("--chain", default="A")

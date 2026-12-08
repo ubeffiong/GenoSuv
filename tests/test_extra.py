@@ -188,3 +188,30 @@ def test_full_benchmark_on_simulated_truth(tmp_path):
     rows = run(tmp_path / "sim", tmp_path / "out")
     failed = [(r["analysis"], r["value"], r["criterion"]) for r in rows if not r["pass"]]
     assert not failed, failed
+
+
+def test_interval_score_matches_hand_values():
+    # inside the interval the score is the width; a miss adds 2/alpha times the miss
+    assert forecast.interval_score(5, 3, 8, 0.1) == 5
+    assert abs(forecast.interval_score(10, 3, 8, 0.1) - (5 + 20 * 2)) < 1e-9
+    assert abs(forecast.interval_score(1, 3, 8, 0.5) - (5 + 4 * 2)) < 1e-9
+    # a perfect median and zero-width intervals score zero
+    assert forecast.weighted_interval_score(4, 4, {0.1: (4, 4), 0.5: (4, 4)}) == 0
+
+
+def test_probabilistic_eval_is_calibrated_on_noise_and_deterministic():
+    import random
+    rnd = random.Random(7)
+    counts = [max(0, round(20 + rnd.gauss(0, 4))) for _ in range(120)]
+    a = forecast.probabilistic_eval(counts, horizon=1)
+    assert a == forecast.probabilistic_eval(counts, horizon=1)                      # no hidden randomness
+    by = {r["model"]: r for r in a}
+    assert {"naive_last", "mean_last3", "exp_smoothing", "ensemble"} <= set(by)
+    # on stationary noise the smoothed models' 90% interval should cover about 90% (loose, 100+ scores)
+    assert 0.8 <= by["exp_smoothing"]["coverage_90"] <= 0.99
+    assert by["naive_last"]["relative_wis"] == 1.0
+    # forecasting noise from the last value is worse than from a smoothed level
+    assert by["exp_smoothing"]["relative_wis"] < 1.0
+    # short series: no scoring, and the reason is stated
+    short = forecast.forecast_scores([{"collection_date": f"2024-{m:02d}-05", "result": "POSITIVE"} for m in range(1, 5)], 2)
+    assert short and short[0]["model"] == "NONE" and "not scored" in short[0]["note"]
