@@ -14,13 +14,15 @@ import build_literature_catalogue as B  # noqa: E402
 def test_every_row_has_a_quote_that_names_it(pathogen):
     d = A.DATA / pathogen
     rows = A._read_tsv(d / "markers.tsv")
-    quotes = {q["marker_id"]: q["quote"] for q in A._read_tsv(d / "evidence_quotes.tsv")}
+    quotes: dict = {}
+    for q in A._read_tsv(d / "evidence_quotes.tsv"):
+        quotes.setdefault(q["marker_id"], []).append(q["quote"])
     usable, problems = A.validate(rows)
     assert problems == [] and len(usable) == len(rows) > 0
     for r in usable:
         assert r["status"] == "draft"
         assert r["marker_id"] in quotes, r["marker_id"]
-        assert B.holds(quotes[r["marker_id"]], r["wildtype"], r["position"], r["alt"]), r["marker_id"]
+        assert all(B.holds(q, r["wildtype"], r["position"], r["alt"]) for q in quotes[r["marker_id"]]), r["marker_id"]
         assert "pmc" in r["source"].lower() and r["licence"]
 
 
