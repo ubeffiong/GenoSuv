@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 EFETCH = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&rettype=xml&id="
 NUM = "HBV reverse-transcriptase (rt) numbering as used in the paper"
-LICENCES = {"by/4.0": "CC BY 4.0", "by/3.0": "CC BY 3.0", "by-nc/4.0": "CC BY-NC 4.0 (non-commercial)",
+LICENCES = {"by/2.0": "CC BY 2.0", "by/4.0": "CC BY 4.0", "by/3.0": "CC BY 3.0", "by-nc/4.0": "CC BY-NC 4.0 (non-commercial)",
             "by-nc/3.0": "CC BY-NC 3.0 (non-commercial)", "by-nc-nd/4.0": "CC BY-NC-ND 4.0 (non-commercial)"}
 TIER_ORDER = ["clinical", "in_vitro_phenotype", "in_vitro_selection", "catalogue_listed", "structural_inference", "predicted"]
 E, C, V, CL, SI = "entecavir", "clinical", "in_vitro_phenotype", "catalogue_listed", "structural_inference"
@@ -122,6 +122,43 @@ SPECS = {
         ("PMC4152281",
          "The S78T substitution shows a large affinity loss for tenofovir (−11.54 to −7.48), a moderate reduction for dATP (−7.40 to −5.95) and dGTP (−9.41 to −7.01) and a relatively minor decrease for adefovir (−9.10 to −8.16).",
          "RT", NUM, [("S", 78, "T", "tenofovir", "modelled: large loss of tenofovir binding affinity (a calculation, not an assay)", SI)]),
+        ("PMC6455135",
+         "In this study, we focused on the identification of a novel HBV mutation pattern from ETV-refractory patients, i.e. rtL180M+A181C+M204V.",
+         "RT", NUM, [("A", 181, "C", E, "novel pattern L180M+A181C+M204V identified in entecavir-refractory patients; seen only together with those substitutions", C)]),
+        ("PMC4379075",
+         "There are certain well-known sites in HBV RT region as indicators for the resistance to lamivudine (rtV173L, rtL180M, rtM204V/I and rtA181V/T), adefovir (rtA181V/T and rtN236T) or entecavir (rtI169T, rtI184G, rtS202G/I, and rtM250V) etc",
+         "RT", NUM, [("V", 173, "L", "lamivudine", "listed in the paper as a well-known indicator site for lamivudine resistance", CL),
+                     ("A", 181, "VT", "lamivudine", "listed in the paper as a well-known indicator site for lamivudine resistance", CL),
+                     ("S", 202, "GI", E, "listed in the paper as a well-known indicator site for entecavir resistance", CL),
+                     ("M", 250, "V", E, "listed in the paper as a well-known indicator site for entecavir resistance", CL)]),
+        ("PMC4379075",
+         "For instance, rtV191I, rtV207I, rtL229V were associated with lamivudine resistance[26–28], and rtA181S, rtV214A, rtE218D were associated with adefovir resistance[29–31].",
+         "RT", NUM, [("V", 191, "I", "lamivudine", "stated in the paper as associated with lamivudine resistance", CL),
+                     ("V", 207, "I", "lamivudine", "stated in the paper as associated with lamivudine resistance", CL),
+                     ("A", 181, "S", "adefovir", "stated in the paper as associated with adefovir resistance", CL),
+                     ("V", 214, "A", "adefovir", "stated in the paper as associated with adefovir resistance", CL),
+                     ("E", 218, "D", "adefovir", "stated in the paper as associated with adefovir resistance", CL)]),
+        ("PMC4722087",
+         "The key LAM resistant mutant is at the YMDD locus in the catalytic domain of the HBV polymerase gene (rtM204I/V/S), which may confer cross-resistance to other drugs in the l-nucleoside group, such as telbivudine and entecavir.",
+         "RT", NUM, [("M", 204, "S", "lamivudine", "stated in the guideline: a key lamivudine-resistant mutant at the YMDD locus", CL),
+                     ("M", 204, "ISV", "telbivudine", "stated in the guideline: may confer cross-resistance to telbivudine", CL),
+                     ("M", 204, "ISV", E, "stated in the guideline: may confer cross-resistance to entecavir (entecavir resistance needs further substitutions)", CL)]),
+        ("PMC4722087",
+         "Another LAM resistant mutation, rtA181T/V, may confer cross-resistance to adefovir and telbivudine, and has partial resistance to tenofovir.",
+         "RT", NUM, [("A", 181, "TV", "telbivudine", "stated in the guideline: may confer cross-resistance", CL),
+                     ("A", 181, "TV", "tenofovir", "stated in the guideline: partial resistance", CL)]),
+        ("PMC4722087",
+         "The substitution rtN236T has partial cross-resistance to tenofovir, but it is sensitive to LAM, LdT and entecavir [179].",
+         "RT", NUM, [("N", 236, "T", "tenofovir", "stated in the guideline: partial cross-resistance to tenofovir", CL)]),
+        ("PMC4231392",
+         "It has reported that rtA194T mutation was associated with tenofovir (TDF), and it could be selected by long-term application of ADV [18].",
+         "RT", NUM, [("A", 194, "T", "tenofovir", "stated in the paper as associated with tenofovir", CL)]),
+        ("PMC8868672",
+         "Besides, as shown in Table 4, the IC50 value of the rtL180M mutant was more than 5 times than that of WT rendering partial-resistant to BFV.",
+         "RT", NUM, [("L", 180, "M", "besifovir", "phenotype assay in the paper: IC50 more than 5 times wild type (partial resistance)", V)]),
+        ("PMC8868672",
+         "Based on RT-qPCR data, the rtM204V mutant IC50 value for BFV was more than 50 µM, meaning that it could induces resistance to BFV per se.",
+         "RT", NUM, [("M", 204, "V", "besifovir", "phenotype assay in the paper: IC50 above 50 micromolar; in the same paper resistance appeared efficiently only with L180M and M204V together", V)]),
     ],
 }
 
