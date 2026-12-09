@@ -1,0 +1,24 @@
+marker_id	pmcid	quote
+RT:T184A@entecavir	PMC2820545	Several different ETVr substitutions have been observed in ETV-treated patients, including T184A/C/F/G/I/L/M/S, S202C/G/I, and M250 I/L/V.
+RT:T184C@entecavir	PMC2820545	Several different ETVr substitutions have been observed in ETV-treated patients, including T184A/C/F/G/I/L/M/S, S202C/G/I, and M250 I/L/V.
+RT:T184F@entecavir	PMC2820545	Several different ETVr substitutions have been observed in ETV-treated patients, including T184A/C/F/G/I/L/M/S, S202C/G/I, and M250 I/L/V.
+RT:T184G@entecavir	PMC2820545	Several different ETVr substitutions have been observed in ETV-treated patients, including T184A/C/F/G/I/L/M/S, S202C/G/I, and M250 I/L/V.
+RT:T184I@entecavir	PMC2820545	Several different ETVr substitutions have been observed in ETV-treated patients, including T184A/C/F/G/I/L/M/S, S202C/G/I, and M250 I/L/V.
+RT:T184L@entecavir	PMC2820545	Several different ETVr substitutions have been observed in ETV-treated patients, including T184A/C/F/G/I/L/M/S, S202C/G/I, and M250 I/L/V.
+RT:T184M@entecavir	PMC2820545	Several different ETVr substitutions have been observed in ETV-treated patients, including T184A/C/F/G/I/L/M/S, S202C/G/I, and M250 I/L/V.
+RT:T184S@entecavir	PMC2820545	Several different ETVr substitutions have been observed in ETV-treated patients, including T184A/C/F/G/I/L/M/S, S202C/G/I, and M250 I/L/V.
+RT:S202C@entecavir	PMC2820545	Several different ETVr substitutions have been observed in ETV-treated patients, including T184A/C/F/G/I/L/M/S, S202C/G/I, and M250 I/L/V.
+RT:S202G@entecavir	PMC2820545	Several different ETVr substitutions have been observed in ETV-treated patients, including T184A/C/F/G/I/L/M/S, S202C/G/I, and M250 I/L/V.
+RT:S202I@entecavir	PMC2820545	Several different ETVr substitutions have been observed in ETV-treated patients, including T184A/C/F/G/I/L/M/S, S202C/G/I, and M250 I/L/V.
+RT:M250I@entecavir	PMC2820545	Several different ETVr substitutions have been observed in ETV-treated patients, including T184A/C/F/G/I/L/M/S, S202C/G/I, and M250 I/L/V.
+RT:M250L@entecavir	PMC2820545	Several different ETVr substitutions have been observed in ETV-treated patients, including T184A/C/F/G/I/L/M/S, S202C/G/I, and M250 I/L/V.
+RT:M250V@entecavir	PMC2820545	Several different ETVr substitutions have been observed in ETV-treated patients, including T184A/C/F/G/I/L/M/S, S202C/G/I, and M250 I/L/V.
+RT:A181V@adefovir	PMC2820545	In contrast, resistance to adefovir leading to virologic breakthrough can arise from either A181 V or T substitutions [28], or N236T [29].
+RT:A181T@adefovir	PMC2820545	In contrast, resistance to adefovir leading to virologic breakthrough can arise from either A181 V or T substitutions [28], or N236T [29].
+RT:N236T@adefovir	PMC2820545	In contrast, resistance to adefovir leading to virologic breakthrough can arise from either A181 V or T substitutions [28], or N236T [29].
+RT:M204I@lamivudine	PMC6128232	ETVr results from substitutions in the HBV RT at positions rtT184, rtS202, or rtM250 in combination with LVD‐resistant (LVDr) substitutions rtM204I/V±rtL180M.
+RT:M204V@lamivudine	PMC6128232	ETVr results from substitutions in the HBV RT at positions rtT184, rtS202, or rtM250 in combination with LVD‐resistant (LVDr) substitutions rtM204I/V±rtL180M.
+RT:L180M@lamivudine	PMC6128232	ETVr results from substitutions in the HBV RT at positions rtT184, rtS202, or rtM250 in combination with LVD‐resistant (LVDr) substitutions rtM204I/V±rtL180M.
+RT:A181C@entecavir	PMC6128232	Phenotypic analysis of a recombinant clone harboring HBV substitutions rtL180M+rtA181C+rtM204V revealed a notable reduction in susceptibility to ETV (122‐fold greater than WT; Table 4).
+RT:A181C@lamivudine	PMC6128232	Cross‐resistance by HBV rtA181C was observed to LVD and LdT but not to ADV or TDF.
+RT:A181C@telbivudine	PMC6128232	Cross‐resistance by HBV rtA181C was observed to LVD and LdT but not to ADV or TDF.
