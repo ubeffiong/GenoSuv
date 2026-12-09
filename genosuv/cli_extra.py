@@ -342,6 +342,15 @@ def cmd_bdsky_summarise(a):
     return 0
 
 
+def cmd_bdsky_run(a):
+    from . import bdsky
+    res = bdsky.analyse(a.alignment, _read(a.table), a.outdir, run=not a.xml_only, intervals=a.intervals, chain=a.chain,
+                        seed=a.seed, infectious_days=a.infectious_days, prior_only=a.prior_only)
+    msg = res.get("reason") or res.get("error") or ""
+    print(f"bdsky: {res['status']}" + (f": {msg}" if msg else ""))
+    return 0 if res["status"] in ("ok", "xml_written", "refused") else 1
+
+
 def cmd_structure(a):
     sites = _read(a.sites)
     out = Path(a.outdir)
@@ -1077,6 +1086,13 @@ def register(sp):
     s = add("forecast", "exploratory monthly forecasts with naive baselines", cmd_forecast)
     s.add_argument("table"); s.add_argument("--horizon", type=int, default=3); s.add_argument("--by")
     s.add_argument("--result", default="POSITIVE"); s.add_argument("--outdir", required=True)
+
+    s = add("bdsky", "build a BEAST2 birth-death skyline XML from dated tips and run it if BEAST2 is installed (template not yet run against BEAST2)", cmd_bdsky_run)
+    s.add_argument("alignment"); s.add_argument("table"); s.add_argument("--outdir", required=True)
+    s.add_argument("--intervals", type=int, default=5); s.add_argument("--chain", type=int, default=20000000)
+    s.add_argument("--seed", type=int, default=1); s.add_argument("--infectious-days", type=float, default=7.0)
+    s.add_argument("--prior-only", action="store_true", help="sample from the prior, to compare with the posterior")
+    s.add_argument("--xml-only", action="store_true", help="write the XML and stop")
 
     s = add("bdsky-prepare", "dated tips for a BEAST2 birth-death skyline (BEAST2 is not run by GenoSuv)", cmd_bdsky_prepare)
     s.add_argument("alignment"); s.add_argument("table"); s.add_argument("--outdir", required=True)

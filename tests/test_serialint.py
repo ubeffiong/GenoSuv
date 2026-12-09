@@ -106,3 +106,51 @@ def test_bdsky_prepare_refuses_then_summarises(tmp_path):
     re_row = next(x for x in r["rows"] if x["kind"] == "re")
     assert abs(re_row["median"] - 1.5) < 0.05 and re_row["converged"]
     assert bdsky.summarise(tmp_path / "missing.log")["status"] == "not_assessed"
+
+
+def test_bdsky_xml_is_well_formed_and_runs_only_when_asked(tmp_path):
+    import xml.etree.ElementTree as ET
+
+    from genosuv import bdsky
+    tips = [{"taxon": f"S{i}|x", "seq": "ACGTACGTAC", "date": 2024.0 + i / 20} for i in range(6)]
+    x = bdsky.build_xml(tips, "t", intervals=4, prior_only=True, chain=1000)
+    root = ET.fromstring(x)
+    params = {p.get("id"): p for p in root.iter("parameter") if p.get("id")}
+    assert params["reproductiveNumber"].get("dimension") == "4"
+    assert params["becomeUninfectiousRate"].get("dimension") == "1"
+    assert next(root.iter("run")).get("sampleFromPrior") == "true"
+    trait = next(t for t in root.iter("trait"))
+    assert "S0|x=2024.0" in trait.get("value") and trait.get("traitname") == "date-forward"
+    assert len(list(root.iter("sequence"))) == 6
+    assert "sampleFromPrior" not in bdsky.build_xml(tips, "t")
+    try:
+        bdsky.build_xml(tips[:2])
+        raise AssertionError("two tips must be refused")
+    except ValueError:
+        pass
+    # a missing tool is an outcome, not a crash
+    import os
+    os.environ.pop("GENOSUV_BEAST2_BIN", None)
+    r = bdsky.run_beast2(tmp_path / "a.xml", tmp_path, "t") if not bdsky.find_beast2() else {"ok": False}
+    assert r["ok"] is False
+
+
+def test_bdsky_run_with_a_fake_beast2_summarises_the_log(tmp_path, monkeypatch):
+    import types
+
+    from genosuv import bdsky
+    fasta = tmp_path / "a.fasta"
+    fasta.write_text("".join(f">S{i}\nACGTACGTAC\n" for i in range(25)), encoding="utf-8")
+    rows = [{"sample_id": f"S{i}", "collection_date": f"2024-{1 + i // 3:02d}-{1 + i % 28:02d}"} for i in range(25)]
+    monkeypatch.setattr(bdsky, "find_beast2", lambda name="beast": "fake-beast2")
+    rng = np.random.default_rng(2)
+
+    def fake(cmd, cwd, **kw):
+        n = 1500
+        (tmp_path / "bdsky.log").write_text("Sample\treproductiveNumber.1\tsamplingProportion.1\n" + "\n".join(
+            f"{i}\t{rng.normal(1.4, 0.1)}\t{abs(rng.normal(0.1, 0.01))}" for i in range(n)) + "\n", encoding="utf-8")
+        return types.SimpleNamespace(returncode=0, stdout="ok", stderr="")
+    monkeypatch.setattr(bdsky.subprocess, "run", fake)
+    res = bdsky.analyse(fasta, rows, tmp_path, chain=1000)
+    assert res["status"] == "ok" and (tmp_path / "bdsky_summary.tsv").exists() and (tmp_path / "bdsky.xml").exists()
+    assert not bdsky.analyse(fasta, rows[:5], tmp_path / "n", run=False)["status"] == "ok"
