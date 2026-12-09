@@ -22,7 +22,7 @@ NUM = "HBV reverse-transcriptase (rt) numbering as used in the paper"
 LICENCES = {"by/4.0": "CC BY 4.0", "by/3.0": "CC BY 3.0", "by-nc/4.0": "CC BY-NC 4.0 (non-commercial)",
             "by-nc/3.0": "CC BY-NC 3.0 (non-commercial)", "by-nc-nd/4.0": "CC BY-NC-ND 4.0 (non-commercial)"}
 TIER_ORDER = ["clinical", "in_vitro_phenotype", "in_vitro_selection", "catalogue_listed", "structural_inference", "predicted"]
-E, C, V = "entecavir", "clinical", "in_vitro_phenotype"
+E, C, V, CL, SI = "entecavir", "clinical", "in_vitro_phenotype", "catalogue_listed", "structural_inference"
 ENT = "observed in entecavir-treated patients as an entecavir-resistance substitution"
 
 # pathogen -> [(pmcid, quote, target, numbering, [(reference residue, position, new residues, drug, effect, evidence tier)])]
@@ -78,6 +78,50 @@ SPECS = {
          "RT", NUM, [("P", 177, "G", "tenofovir", "reported in the paper as possibly reducing tenofovir susceptibility (with A194T, F249A and A181T+N236T)", "catalogue_listed"),
                      ("F", 249, "A", "tenofovir", "reported in the paper as possibly reducing tenofovir susceptibility (with P177G, A194T and A181T+N236T)", "catalogue_listed"),
                      ("N", 236, "T", "tenofovir", "reported in the paper as possibly reducing tenofovir susceptibility, together with A181T", "catalogue_listed")]),
+        ("PMC5580456",
+         "Resistance to LAM or LdT is conferred by rtM204I/V, which is often accompanied by rtL80I/V, rtL180M and/or rtV173L.",
+         "RT", NUM, [("M", 204, "IV", "lamivudine", "stated in the paper: lamivudine resistance is conferred by this substitution", CL),
+                     ("M", 204, "V", "telbivudine", "stated in the paper: telbivudine resistance is conferred by this substitution", CL),
+                     ("L", 80, "IV", "lamivudine", "stated in the paper: often accompanies M204I/V (a companion, not a standalone call)", CL),
+                     ("V", 173, "L", "lamivudine", "stated in the paper: often accompanies M204I/V (a companion, not a standalone call)", CL),
+                     ("V", 173, "L", "telbivudine", "stated in the paper: often accompanies M204I/V (a companion, not a standalone call)", CL)]),
+        ("PMC5580456",
+         "Substitution of rtA181T/V can also cause decreased susceptibility to LAM or LdT.",
+         "RT", NUM, [("A", 181, "TV", "lamivudine", "stated in the paper: can decrease susceptibility", CL), ("A", 181, "TV", "telbivudine", "stated in the paper: can decrease susceptibility", CL)]),
+        ("PMC5580456",
+         "Resistance to ETV needs a combination of substitutions of rtM204I/V and rtL180M plus one of the following substitutions: rtI169T, rtT184A/C/F/G/I/L/M/S, rtS202C/G/I or rtM250I/L/V.",
+         "RT", NUM, [("I", 169, "T", E, "stated in the paper: one of the substitutions that, on top of M204I/V and L180M, gives entecavir resistance", CL),
+                     ("M", 204, "IV", E, "stated in the paper: part of the background (with L180M) that entecavir resistance needs; not a standalone call", CL),
+                     ("L", 180, "M", E, "stated in the paper: part of the background (with M204I/V) that entecavir resistance needs; not a standalone call", CL)]),
+        ("PMC5580456",
+         "Shirvani-Dastgerdi et al. [18] identified rtS78T as being partially responsible for multidrug resistance to ETV and TDF in two patients receiving ETV-TDF combination therapy.",
+         "RT", NUM, [("S", 78, "T", E, "reported in two patients on entecavir plus tenofovir: partially responsible for multidrug resistance", C),
+                     ("S", 78, "T", "tenofovir", "reported in two patients on entecavir plus tenofovir: partially responsible for multidrug resistance", C)]),
+        ("PMC5580456",
+         "The rtA186T substitution was responsible for ETV resistance and significantly reduced viral replication efficacy, while rtI163V substitution could sustain viral fitness and rescue the variant.",
+         "RT", NUM, [("A", 186, "T", E, "reported in an entecavir-refractory patient: responsible for entecavir resistance, with reduced replication", CL)]),
+        ("PMC7605321",
+         "From these measurements we concluded that rtL229V mutants inhibited the antiviral susceptibility of LMV at a consistent level with the other classical LMV-resistance mutation, and further conferred resistance to ETV when accompanied by the additional rtM204V mutation simultaneously.",
+         "RT", NUM, [("L", 229, "V", "lamivudine", "phenotype assay in the paper: reduced lamivudine susceptibility comparable to other classical lamivudine-resistance mutations", V),
+                     ("L", 229, "V", E, "phenotype assay in the paper: resistance to entecavir only together with M204V (25.7-fold with M204V in the same paper)", V)]),
+        ("PMC9312910",
+         "Among these mutations, the rtA181T, rtI233V and rtN236T are known as the major ADV-resistant mutations.",
+         "RT", NUM, [("I", 233, "V", "adefovir", "named in the paper as a major adefovir-resistant mutation", CL)]),
+        ("PMC7914950",
+         "Despite its high genetic barrier to resistance, we have previously reported that a novel quadruple mutation (CYEI; rtS106C (C), rtH126Y (Y), rtD134E (E), and rtL269I (I)) is associated with tenofovir resistance [11].",
+         "RT", NUM, [("S", 106, "C", "tenofovir", "part of a reported quadruple combination (with H126Y, D134E, L269I) associated with tenofovir resistance; not a standalone call", CL),
+                     ("H", 126, "Y", "tenofovir", "part of a reported quadruple combination (with S106C, D134E, L269I) associated with tenofovir resistance; not a standalone call", CL),
+                     ("D", 134, "E", "tenofovir", "part of a reported quadruple combination (with S106C, H126Y, L269I) associated with tenofovir resistance; not a standalone call", CL),
+                     ("L", 269, "I", "tenofovir", "part of a reported quadruple combination (with S106C, H126Y, D134E) associated with tenofovir resistance; not a standalone call", CL)]),
+        ("PMC7914950",
+         "In particular, Clones 1-29 and 4-7 showed slightly increased resistance to tenofovir (Figure 3d), suggesting that the rtT301A substitution may diminish replication capability and increase tenofovir resistance simultaneously.",
+         "RT", NUM, [("T", 301, "A", "tenofovir", "phenotype assay in the paper: slightly increased tenofovir resistance, in clones that already carried tenofovir-resistance substitutions", V)]),
+        ("PMC4152281",
+         "A181T provides an example of adefovir resistance, showing a reduction of affinity by more than 5 Kcal/mol.",
+         "RT", NUM, [("A", 181, "T", "adefovir", "modelled binding affinity falls by more than 5 kcal/mol (a calculation, not an assay)", SI)]),
+        ("PMC4152281",
+         "The S78T substitution shows a large affinity loss for tenofovir (−11.54 to −7.48), a moderate reduction for dATP (−7.40 to −5.95) and dGTP (−9.41 to −7.01) and a relatively minor decrease for adefovir (−9.10 to −8.16).",
+         "RT", NUM, [("S", 78, "T", "tenofovir", "modelled: large loss of tenofovir binding affinity (a calculation, not an assay)", SI)]),
     ],
 }
 
@@ -162,6 +206,24 @@ def write(pathogen: str):
     cols = ["marker_id", "target_id", "position", "wildtype", "alt", "drug", "effect", "evidence", "source", "licence", "status", "fetched"]
     (d / "markers.tsv").write_text("\n".join(["\t".join(cols)] + ["\t".join(str(r[c]) for c in cols) for r in rows]) + "\n", encoding="utf-8")
     (d / "evidence_quotes.tsv").write_text("\n".join(["marker_id\tpmcid\tquote"] + [f"{q['marker_id']}\t{q['pmcid']}\t{q['quote']}" for q in quotes]) + "\n", encoding="utf-8")
+    papers = sorted({q["pmcid"] for q in quotes})
+    lines = [f"# Antiviral drug-target catalogue for {pathogen}", "",
+             f"- Sources: {len(papers)} open-access papers, read in full text through NCBI efetch (db=pmc) by `tools/build_literature_catalogue.py {pathogen}`.",
+             "  Citation and licence come from each article's own metadata and appear in every row's `source` and `licence` columns."]
+    for pm in papers:
+        m = paper_meta(pm)
+        lines.append(f"  - {pm}: {m['cite']} ({m['licence']})")
+    lines += ["", f"- Rows: {len(rows)}, all `draft`. Every row has its sentence(s) in `evidence_quotes.tsv`; the build stops if a quote is not found verbatim in",
+              "  its paper or does not contain the substitution. A marker named by two or more papers keeps the strongest evidence tier and lists them all.",
+              "- Numbering: as stated in the papers (HBV: reverse-transcriptase `rt` numbering).",
+              "- Covers only what these papers state. It is NOT a complete catalogue: positions and combinations they do not mention are missing,",
+              "  and a review's list is secondary evidence.",
+              "- Evidence tiers are the paper's own: `clinical` (seen in treated patients or by genotypic analysis), `in_vitro_phenotype` (a phenotype assay),",
+              "  `structural_inference` (a binding calculation), `catalogue_listed` (named as drug-associated, or 'may reduce susceptibility', without data of its own).",
+              "- Rows marked as a companion, a background or part of a combination are not standalone calls; read `effect`.",
+              "- Licence: rows are facts with citations. The quoted sentences keep their papers' licences; a non-commercial licence is shown in the row's `licence`.",
+              "", "Variation at a drug-target site is not resistance. This catalogue says where to look, not what a drug will do.", ""]
+    (d / "SOURCES.md").write_text("\n".join(lines), encoding="utf-8")
     print(f"{pathogen}: {len(rows)} draft rows from {len({q['pmcid'] for q in quotes})} papers")
 
 

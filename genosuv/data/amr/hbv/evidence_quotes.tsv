@@ -41,3 +41,31 @@ RT:M204I@clevudine	PMC6257723	In vitro phenotypic analysis showed that mutation 
 RT:P177G@tenofovir	PMC5342551	It has been reported that rtA181T+ rtN236T, rtA194T, rtP177G and rtF249A may increase viral replication and reduce the susceptibility to tenofovir [7–9].
 RT:F249A@tenofovir	PMC5342551	It has been reported that rtA181T+ rtN236T, rtA194T, rtP177G and rtF249A may increase viral replication and reduce the susceptibility to tenofovir [7–9].
 RT:N236T@tenofovir	PMC5342551	It has been reported that rtA181T+ rtN236T, rtA194T, rtP177G and rtF249A may increase viral replication and reduce the susceptibility to tenofovir [7–9].
+RT:M204I@lamivudine	PMC5580456	Resistance to LAM or LdT is conferred by rtM204I/V, which is often accompanied by rtL80I/V, rtL180M and/or rtV173L.
+RT:M204V@lamivudine	PMC5580456	Resistance to LAM or LdT is conferred by rtM204I/V, which is often accompanied by rtL80I/V, rtL180M and/or rtV173L.
+RT:M204V@telbivudine	PMC5580456	Resistance to LAM or LdT is conferred by rtM204I/V, which is often accompanied by rtL80I/V, rtL180M and/or rtV173L.
+RT:L80I@lamivudine	PMC5580456	Resistance to LAM or LdT is conferred by rtM204I/V, which is often accompanied by rtL80I/V, rtL180M and/or rtV173L.
+RT:L80V@lamivudine	PMC5580456	Resistance to LAM or LdT is conferred by rtM204I/V, which is often accompanied by rtL80I/V, rtL180M and/or rtV173L.
+RT:V173L@lamivudine	PMC5580456	Resistance to LAM or LdT is conferred by rtM204I/V, which is often accompanied by rtL80I/V, rtL180M and/or rtV173L.
+RT:V173L@telbivudine	PMC5580456	Resistance to LAM or LdT is conferred by rtM204I/V, which is often accompanied by rtL80I/V, rtL180M and/or rtV173L.
+RT:A181T@lamivudine	PMC5580456	Substitution of rtA181T/V can also cause decreased susceptibility to LAM or LdT.
+RT:A181V@lamivudine	PMC5580456	Substitution of rtA181T/V can also cause decreased susceptibility to LAM or LdT.
+RT:A181T@telbivudine	PMC5580456	Substitution of rtA181T/V can also cause decreased susceptibility to LAM or LdT.
+RT:A181V@telbivudine	PMC5580456	Substitution of rtA181T/V can also cause decreased susceptibility to LAM or LdT.
+RT:I169T@entecavir	PMC5580456	Resistance to ETV needs a combination of substitutions of rtM204I/V and rtL180M plus one of the following substitutions: rtI169T, rtT184A/C/F/G/I/L/M/S, rtS202C/G/I or rtM250I/L/V.
+RT:M204I@entecavir	PMC5580456	Resistance to ETV needs a combination of substitutions of rtM204I/V and rtL180M plus one of the following substitutions: rtI169T, rtT184A/C/F/G/I/L/M/S, rtS202C/G/I or rtM250I/L/V.
+RT:M204V@entecavir	PMC5580456	Resistance to ETV needs a combination of substitutions of rtM204I/V and rtL180M plus one of the following substitutions: rtI169T, rtT184A/C/F/G/I/L/M/S, rtS202C/G/I or rtM250I/L/V.
+RT:L180M@entecavir	PMC5580456	Resistance to ETV needs a combination of substitutions of rtM204I/V and rtL180M plus one of the following substitutions: rtI169T, rtT184A/C/F/G/I/L/M/S, rtS202C/G/I or rtM250I/L/V.
+RT:S78T@entecavir	PMC5580456	Shirvani-Dastgerdi et al. [18] identified rtS78T as being partially responsible for multidrug resistance to ETV and TDF in two patients receiving ETV-TDF combination therapy.
+RT:S78T@tenofovir	PMC5580456	Shirvani-Dastgerdi et al. [18] identified rtS78T as being partially responsible for multidrug resistance to ETV and TDF in two patients receiving ETV-TDF combination therapy.
+RT:A186T@entecavir	PMC5580456	The rtA186T substitution was responsible for ETV resistance and significantly reduced viral replication efficacy, while rtI163V substitution could sustain viral fitness and rescue the variant.
+RT:L229V@lamivudine	PMC7605321	From these measurements we concluded that rtL229V mutants inhibited the antiviral susceptibility of LMV at a consistent level with the other classical LMV-resistance mutation, and further conferred resistance to ETV when accompanied by the additional rtM204V mutation simultaneously.
+RT:L229V@entecavir	PMC7605321	From these measurements we concluded that rtL229V mutants inhibited the antiviral susceptibility of LMV at a consistent level with the other classical LMV-resistance mutation, and further conferred resistance to ETV when accompanied by the additional rtM204V mutation simultaneously.
+RT:I233V@adefovir	PMC9312910	Among these mutations, the rtA181T, rtI233V and rtN236T are known as the major ADV-resistant mutations.
+RT:S106C@tenofovir	PMC7914950	Despite its high genetic barrier to resistance, we have previously reported that a novel quadruple mutation (CYEI; rtS106C (C), rtH126Y (Y), rtD134E (E), and rtL269I (I)) is associated with tenofovir resistance [11].
+RT:H126Y@tenofovir	PMC7914950	Despite its high genetic barrier to resistance, we have previously reported that a novel quadruple mutation (CYEI; rtS106C (C), rtH126Y (Y), rtD134E (E), and rtL269I (I)) is associated with tenofovir resistance [11].
+RT:D134E@tenofovir	PMC7914950	Despite its high genetic barrier to resistance, we have previously reported that a novel quadruple mutation (CYEI; rtS106C (C), rtH126Y (Y), rtD134E (E), and rtL269I (I)) is associated with tenofovir resistance [11].
+RT:L269I@tenofovir	PMC7914950	Despite its high genetic barrier to resistance, we have previously reported that a novel quadruple mutation (CYEI; rtS106C (C), rtH126Y (Y), rtD134E (E), and rtL269I (I)) is associated with tenofovir resistance [11].
+RT:T301A@tenofovir	PMC7914950	In particular, Clones 1-29 and 4-7 showed slightly increased resistance to tenofovir (Figure 3d), suggesting that the rtT301A substitution may diminish replication capability and increase tenofovir resistance simultaneously.
+RT:A181T@adefovir	PMC4152281	A181T provides an example of adefovir resistance, showing a reduction of affinity by more than 5 Kcal/mol.
+RT:S78T@tenofovir	PMC4152281	The S78T substitution shows a large affinity loss for tenofovir (−11.54 to −7.48), a moderate reduction for dATP (−7.40 to −5.95) and dGTP (−9.41 to −7.01) and a relatively minor decrease for adefovir (−9.10 to −8.16).
