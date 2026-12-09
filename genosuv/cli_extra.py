@@ -319,6 +319,29 @@ def cmd_serial_interval(a):
     return 0
 
 
+def cmd_bdsky_prepare(a):
+    from . import bdsky
+    rows = _read(a.table)
+    dates = {(r.get("sample_id") or r.get("key") or ""): (r.get("collection_date") or "") for r in rows}
+    prep = bdsky.prepare(read_fasta(a.alignment), dates)
+    got = bdsky.write_prepared(prep, a.outdir)
+    print(f"bdsky: {got['status']}" + (f" ({got['tips']} dated tips)" if got["status"] == "ready" else f": {got['reason']}"))
+    return 0
+
+
+def cmd_bdsky_summarise(a):
+    import json
+    from . import bdsky
+    res = bdsky.summarise(a.log, a.burnin)
+    out = Path(a.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    if res["status"] == "ok":
+        _w(res["rows"], out / "bdsky_summary.tsv")
+    (out / "bdsky_status.json").write_text(json.dumps({k: v for k, v in res.items() if k != "rows"}, indent=1), encoding="utf-8")
+    print(f"bdsky: {res['status']}" + (f", {res['reading']}" if res["status"] == "ok" else f": {res.get('need', '')}"))
+    return 0
+
+
 def cmd_structure(a):
     sites = _read(a.sites)
     out = Path(a.outdir)
@@ -1054,6 +1077,12 @@ def register(sp):
     s = add("forecast", "exploratory monthly forecasts with naive baselines", cmd_forecast)
     s.add_argument("table"); s.add_argument("--horizon", type=int, default=3); s.add_argument("--by")
     s.add_argument("--result", default="POSITIVE"); s.add_argument("--outdir", required=True)
+
+    s = add("bdsky-prepare", "dated tips for a BEAST2 birth-death skyline (BEAST2 is not run by GenoSuv)", cmd_bdsky_prepare)
+    s.add_argument("alignment"); s.add_argument("table"); s.add_argument("--outdir", required=True)
+
+    s = add("bdsky-summarise", "median, 95%% HPD and ESS from a BEAST2 BDSKY log", cmd_bdsky_summarise)
+    s.add_argument("log"); s.add_argument("--burnin", type=float, default=0.1); s.add_argument("--outdir", required=True)
 
     s = add("serial-interval", "exploratory serial-interval proxy from onset gaps of genetically close pairs", cmd_serial_interval)
     s.add_argument("alignment"); s.add_argument("table"); s.add_argument("--snps", type=int, default=2)
