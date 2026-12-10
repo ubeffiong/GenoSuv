@@ -19,7 +19,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-SCHEMA_VERSION = "1.3.0"
+SCHEMA_VERSION = "1.4.0"
 SCHEMA_MAJOR = SCHEMA_VERSION.split(".")[0]
 NULL_TOKEN = "\\N"                       # the explicit NULL in the CSV files (an empty cell is an empty string, never NULL)
 PUBLIC, RESTRICTED = "public", "restricted"
@@ -232,6 +232,11 @@ _add(_t("GenomicCaseResults", RESTRICTED, ["RunId", "CaseKey"], "One row per seq
     _c("CaseKey", "string", "EpidNumber or CaseId when joinable; otherwise the anonymous sample label."),
     _c("CaseKeyKind", "string", "What CaseKey is.", False, ("EpidNumber", "CaseId", "SampleRef")),
     _c("LabNumber", "string", "The laboratory number the lab wrote on the sample sheet. Join it to the SORMAS sample (laboratory) record; null when the sheet had none.", True),
+    _c("IsPrimaryLibrary", "boolean", "False for a repeat sequencing library of a case that has another library; analyses count only the primary library as a case.", True),
+    _c("NLibraries", "integer", "Sequencing libraries that matched this case (1 = sequenced once).", True),
+    _c("CtGpc", "number", "Ct of the GPC target from the laboratory sheet (a viral-load proxy; lower = more virus).", True),
+    _c("CtL", "number", "Ct of the L target from the laboratory sheet.", True),
+    _c("SequencingMonth", "month", "Month the sample was sequenced (never a full date).", True),
     _c("Joinable", "boolean", "True when CaseKey is a SORMAS key."),
     _c("GenomeStatus", "string", "PASS, PARTIAL, FAIL, REGION_ONLY or NO_GENOME."),
     _c("CompletenessS", "number", "Segment S completeness (Lassa).", True),
@@ -242,7 +247,7 @@ _add(_t("GenomicCaseResults", RESTRICTED, ["RunId", "CaseKey"], "One row per seq
     _c("NextcladeClade", "string", "Nextclade clade call.", True),
     _c("ClusterLabel", "string", "Anonymised SNP-cluster label.", True),
     _c("GpcVariants", "string", "Amino-acid changes in the gene of interest (semicolon separated).", True),
-    _c("CollectionMonth", "month", "Collection month (never a full date).", True)], "", "1.1.0"))
+    _c("CollectionMonth", "month", "Collection month (never a full date).", True)], "", "1.2.0"))
 
 # ======================================================================================================================================================
 # Schema 1.0.0 additions: dimension tables and further fact tables. Dimensions carry no counts. Fact tables follow the same suppression rules.
@@ -480,6 +485,40 @@ _add(_t("GenomicLineageDistance", PUBLIC, ["RunId", "Segment", "LabelA", "LabelB
     _c("Q75Snp", "number", "75th percentile of the SNP distance.", True)] + SUPPRESS + [CAVEAT],
     "Distances need overlapping called bases; a lineage with fewer than k genomes is not listed. No genome-level distance is sent, so there is no tree of individuals.", "1.2.0"))
 
+# ---- Schema 1.4.0 (additive): link coverage, cluster rule summary (public); case pairs (restricted). A 1.3.x receiver ignores them.
+_add(_t("GenomicLinkCoverage", PUBLIC, ["RunId", "Period", "Place"], "How many sequenced cases carry an EPID number and a lab number, by collection month and place. The gate for every case-linked analysis.", [
+    _c("Period", "string", "Collection month (YYYY-MM)."),
+    _c("Place", "string", "State (or LGA when the payload says so); small places pooled into Other places."),
+    _c("NSequenced", "integer", "Sequenced samples.", True),
+    _c("NWithEpid", "integer", "Of those, samples with a usable EPID number.", True),
+    _c("NWithLabNumber", "integer", "Of those, samples with a lab number.", True)] + SUPPRESS + [CAVEAT],
+    "A rate here is the share the laboratory supplied, not the share DAVT matched to a SORMAS case; DAVT measures that on the secure side.", "1.4.0"))
+_add(_t("GenomicClusterRuleSummary", PUBLIC, ["RunId", "Segment"], "How many pairs of genomes the chain rule supports, rules out or finds uninformative, for the clock the run was given.", [
+    _c("Segment", "string", "Genome segment."),
+    _c("NSamples", "integer", "Genomes with a collection date.", True),
+    _c("NPairsTested", "integer", "Pairs tested.", True),
+    _c("NRuledOut", "integer", "Pairs with more differences than one chain makes plausible.", True),
+    _c("NSupported", "integer", "Pairs compatible with one chain and unusually close among all pairs.", True),
+    _c("NUninformative", "integer", "Pairs compatible with one chain but so common a closeness that it cannot tell a chain from background.", True),
+    _c("NCloserThanClock", "integer", "Pairs closer than the clock predicts (duplicate, contamination or a shared long-lived source).", True),
+    _c("RatePerSitePerYear", "number", "The substitution rate the run was given (a setting, not a finding)."),
+    _c("SlackDays", "number", "The slack the run was given."),
+    _c("MedianPairSnps", "number", "Median SNP distance over all pairs.", True)] + SUPPRESS + [CAVEAT],
+    "The rate and slack are settings: change them and every verdict changes. Supported is not proven; only contact data prove a link.", "1.4.0"))
+_add(_t("GenomicCasePairs", RESTRICTED, ["RunId", "Segment", "CaseKeyA", "CaseKeyB"], "Pairs of cases the chain rule did not rule out and found unusually close (supported) or closer than the clock (check for duplicates). Secure side only.", [
+    _c("Segment", "string", "Genome segment the distance comes from."),
+    _c("CaseKeyA", "string", "EPID number (when Joinable) or anonymous sample label of the first case."),
+    _c("CaseKeyB", "string", "EPID number (when Joinable) or anonymous sample label of the second case."),
+    _c("JoinableA", "boolean", "True when CaseKeyA is an EPID number."),
+    _c("JoinableB", "boolean", "True when CaseKeyB is an EPID number."),
+    _c("SnpDistance", "integer", "SNP distance between the two genomes."),
+    _c("ComparedSites", "integer", "Sites called in both genomes."),
+    _c("DaysApart", "integer", "Days between the two collection dates."),
+    _c("ExpectedSnps", "number", "SNPs the clock predicts for these days.", True),
+    _c("ShareOfPairsThisClose", "number", "Share of all pairs at most this far apart (small = rare closeness).", True),
+    _c("Verdict", "string", "supported = compatible with one chain and unusually close; closer_than_clock = closer than the clock predicts.", False, ("supported", "closer_than_clock"))],
+    "Not a proof of transmission. Compatible-but-common pairs are not listed; the counts are in GenomicClusterRuleSummary.", "1.4.0"))
+
 # ---------------------------------------------------------------- per-table metadata used by the data dictionary (single source of truth with the specs above)
 _K_RULE = ("Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no "
            "single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts.")
@@ -493,7 +532,7 @@ GRAIN = {
     "GenomicSampleFunnel": "month x stage", "GenomicTurnaroundStages": "month x interval", "GenomicCtBandByLineage": "Ct target x band x label",
     "GenomicAgeSexBandByLineage": "age band x sex x label", "GenomicOutcomeByLineage": "label x outcome", "GenomicSnpDistanceDistribution": "segment x scope x distance bin",
     "GenomicGrowthRates": "label x method", "GenomicDivergenceFromReference": "segment x label", "GenomicDepthBands": "segment x breadth band",
-    "GenomicVariantByLineage": "label x gene x variant", "GenomicLineageNational": "month x label", "GenomicVariantByLineagePeriod": "quarter x label x variant", "GenomicLineageDistance": "segment x label pair", "GenomicResistanceMarkerSummary": "target x marker",
+    "GenomicVariantByLineage": "label x gene x variant", "GenomicLinkCoverage": "month x place", "GenomicClusterRuleSummary": "segment", "GenomicCasePairs": "segment x case pair", "GenomicLineageNational": "month x label", "GenomicVariantByLineagePeriod": "quarter x label x variant", "GenomicLineageDistance": "segment x label pair", "GenomicResistanceMarkerSummary": "target x marker",
     "GenomicAssayMismatchSummary": "assay x oligo", "GenomicNegativesAuditSummary": "evidence call", "GenomicEvolutionScreenSummary": "screen x result",
     "GenomicTmrcaSkygrid": "segment x kind x time point", "GenomicDataQualityChecks": "one row per check",
     "GenomicDimPlace": "one row per place", "GenomicDimDate": "one row per calendar day", "GenomicDimLineage": "one row per label", "GenomicDimSegment": "one row per segment",
@@ -517,6 +556,9 @@ JOIN = {  # table column -> the SORMAS column(s) it is designed to be joined wit
     "GenomicContactLinkConcordance": {"PairKeyA": ["EpidNumber", "CaseId"], "PairKeyB": ["EpidNumber", "CaseId"], "ContactLinked": ["contact tracing fields (placeholders)"]},
     "GenomicClusterConcordanceSummary": {"Stratum": ["contact tracing fields (placeholders)"]}}
 MIN_N = {
+    "GenomicLinkCoverage": _K_RULE + " Places below k sequenced samples are pooled into Other places; NWithEpid and NWithLabNumber are null when the with or without count of a place is between 1 and k-1.",
+    "GenomicClusterRuleSummary": _K_RULE + " A pair count between 1 and k-1 is null (one supported pair is two identifiable cases); a segment with fewer than k genomes is one withheld row.",
+    "GenomicCasePairs": "Restricted tier: case level by design. Only supported and closer_than_clock pairs; at most 20000 pairs per segment (the closest first); no dates other than the day difference.",
     "GenomicLineageNational": _K_RULE + " Labels below k in a month are pooled into Other (topped up); a month with fewer than k genomes is one withheld row.",
     "GenomicVariantByLineagePeriod": _K_RULE + " Listed only for a lineage-variant pair carried by at least k genomes in the run. A quarter is withheld when its genomes, carriers or non-carriers are fewer than k, and further quarters are withheld until the withheld total of each is 0 or at least k, so no cell can be recovered from GenomicVariantByLineage.",
     "GenomicLineageDistance": "A lineage with fewer than k genomes in the alignment is not listed; a pair needs at least k pairs of genomes. Aggregates only (median and quartiles), never a distance between two named genomes.",
@@ -537,7 +579,7 @@ MIN_N = {
     "GenomicPipelineVersions": "No counts.", "GenomicCatalog": "No counts.", "GenomicSuppressionReport": "Counts of cells only, never the withheld values.",
     "GenomicDataQualityChecks": "No counts of people.", "GenomicClusterConcordanceSummary": _K_RULE + " (reserved)", "GenomicContactLinkConcordance": "Restricted tier; case level; secure side only (reserved).",
     "GenomicCaseResults": "Restricted tier; case level; secure side only."}
-UNITS = {"MedianSnp": "SNPs", "Q25Snp": "SNPs", "Q75Snp": "SNPs", "NGenomesA": "genomes", "NGenomesB": "genomes", "NReadable": "genomes", "ShareLo95": "proportion (0-1)", "ShareHi95": "proportion (0-1)", "UpperBoundIfNone": "proportion (0-1)", "NGenomes": "genomes", "NSamples": "samples", "NSequenced": "samples", "NPassQc": "samples", "NPass": "samples", "NPartial": "samples", "NFail": "samples", "NNotSequenced": "samples",
+UNITS = {"NWithEpid": "samples", "NWithLabNumber": "samples", "NPairsTested": "pairs", "NRuledOut": "pairs", "NSupported": "pairs", "NUninformative": "pairs", "NCloserThanClock": "pairs", "RatePerSitePerYear": "substitutions per site per year", "SlackDays": "days", "MedianPairSnps": "SNPs", "ComparedSites": "sites", "ExpectedSnps": "SNPs", "ShareOfPairsThisClose": "proportion (0-1)", "NLibraries": "libraries", "CtGpc": "Ct", "CtL": "Ct", "MedianSnp": "SNPs", "Q25Snp": "SNPs", "Q75Snp": "SNPs", "NGenomesA": "genomes", "NGenomesB": "genomes", "NReadable": "genomes", "ShareLo95": "proportion (0-1)", "ShareHi95": "proportion (0-1)", "UpperBoundIfNone": "proportion (0-1)", "NGenomes": "genomes", "NSamples": "samples", "NSequenced": "samples", "NPassQc": "samples", "NPass": "samples", "NPartial": "samples", "NFail": "samples", "NNotSequenced": "samples",
          "NClusters": "clusters", "NCarriers": "genomes", "NPairs": "genome pairs", "NTested": "samples or genomes", "NResult": "samples or genomes", "NRecords": "records", "NCellsPooled": "cells",
          "NCellsSuppressed": "cells", "NWithMismatch": "genomes", "NWith3PrimeMismatch": "genomes", "NPeriods": "months", "MinN": "genomes", "CasesReported": "cases", "Observed": "cases or samples",
          "MedianCompleteness": "proportion (0-1)", "ShareComplete": "proportion (0-1)", "ShareFilled": "proportion (0-1)", "OutcomeUnknownShare": "proportion (0-1)", "CompleteCutoff": "proportion (0-1)",
