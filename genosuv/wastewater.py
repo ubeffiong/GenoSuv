@@ -13,7 +13,7 @@ returns status "insufficient" with a sentence saying what to add. A lineage with
 its nearest other lineage is "not_estimable". An estimate under that lineage's detection limit is never reported as a number
 ("below_detection_limit"). The detection limit is a function of depth and of the number of informative sites:
     DL = max(floor, z * sqrt(e (1 - e) / (depth * n_sites)))        (see `detection_limit`)
-with e the assumed sequencing-error rate. Intervals are percentile bootstrap over sites (seeded).
+with e the assumed sequencing-error rate. Intervals are a seeded parametric bootstrap over reads (see "Interval revision").
 
 Gate revision, made AFTER a failed validation. The first validation (seed 2026, recorded in the "history" of the record) failed criterion C3:
 absent signature lineages were reported in 5.4% of gated replicates (limit 5%). The failure analysis showed the false positives tracked total
@@ -21,6 +21,19 @@ informative reads (mean depth x usable sites), not depth or sites alone: 0.12-0.
 0.02-0.03 at 100,000 (2000 x 50) and 0.00 at 100,000 (500 x 200). The existing gates (50 reads, 10 sites) admitted those thin cells, so a third
 gate, `min_reads` = 100,000 (a round number at the point where the false positives vanish, not searched for), was added. Criteria C1-C7 are
 unchanged, and the validation was re-run with a new base seed.
+
+Interval revision, made AFTER a second failed validation (stated here before the re-run). With the gates revised, the re-run (seed 4242) met every
+criterion except C2: pooled coverage 0.893 against 0.90, with the dominant lineage A the worst (0.68-0.89 at 200 sites). Two reasons, both from the
+method and not from the criterion. (1) The old interval resampled SITES. The truth in this problem is conditional on the signature, so the only
+random thing is the read sampling; resampling sites mixes in design variability the estimate does not have, and changes which lineages are
+identifiable in each draw. (2) At depth the standard error is a few 0.0001, smaller than the bias that sequencing error puts on the point
+estimate (an alt allele read as ref at sites where a lineage carries it, and the reverse), so even a correct width misses. The revision is: estimate
+the error rate e_hat from the data (sites where the first-pass fit predicts alt frequency under 2% or over 98%; zero when fewer than 3 such
+sites; capped at 2%), correct the allele frequencies, y' = (y - e_hat) / (1 - 2 e_hat), before the final fit, and form the interval by a
+PARAMETRIC bootstrap conditional on the sites: draw alt counts from Binomial(depth, f(1 - e_hat) + (1 - f) e_hat) at the fitted frequencies f, correct and
+refit, take percentiles. This is a bias correction plus a variance that comes from read sampling, the one noise source in the model. C1-C7 are
+unchanged and the re-run uses a new base seed (777). The caveat stays: the error model is symmetric and is the one the simulation uses, so passing
+says little about real error profiles. The sites-bootstrap record is kept in the validation `history`.
 
 What it does NOT do. It does not model sample-level covariates (flow, population served, concentration, PMMoV), amplicon dropout or
 primer-site mutations, mixed alleles at more than two states per site (a third base is ignored), insertions or deletions, or the
@@ -329,6 +342,23 @@ def _fit(x_full: np.ndarray, alt: np.ndarray, depth: np.ndarray) -> np.ndarray:
     return nnls_sum_to_one(x_full, alt / depth, depth)
 
 
+def _estimate_error(x_full: np.ndarray, alt: np.ndarray, dep: np.ndarray) -> float:
+    """Sequencing-error rate from the sites a first-pass fit says should be all-reference or all-alternative (predicted alt frequency under
+    2% or over 98%): the observed minority-allele fraction there. 0 when fewer than 3 such sites; capped at 0.02."""
+    f0 = x_full @ _fit(x_full, alt, dep)
+    lo, hi = f0 < 0.02, f0 > 0.98
+    if lo.sum() + hi.sum() < 3:
+        return 0.0
+    tot = dep[lo].sum() + dep[hi].sum()
+    return float(min(0.02, (alt[lo].sum() + (dep[hi] - alt[hi]).sum()) / tot)) if tot > 0 else 0.0
+
+
+def _fit_corrected(x_full: np.ndarray, alt: np.ndarray, dep: np.ndarray, e: float) -> np.ndarray:
+    """Fit on error-corrected frequencies y' = (y - e) / (1 - 2e), clipped to [0, 1]."""
+    y = np.clip((alt / dep - e) / (1.0 - 2.0 * e), 0.0, 1.0)
+    return nnls_sum_to_one(x_full, y, dep)
+
+
 def deconvolve(counts: dict, signature: dict, min_depth: int = MIN_DEPTH, min_sites: int = MIN_SITES, min_reads: int = MIN_READS,
                min_lineage_sites: int = MIN_LINEAGE_SITES, n_boot: int = N_BOOT, seed: int = 1, error_rate: float = ERROR_RATE,
                z: float = Z, floor: float = FLOOR, ci: float = 0.95) -> dict:
@@ -389,7 +419,9 @@ def deconvolve(counts: dict, signature: dict, min_depth: int = MIN_DEPTH, min_si
     x_full = np.hstack([xs, np.zeros((s_use, 1))])          # last column: unassigned (reference-like at every signature site)
     names = lineages + [UNASSIGNED]
     n_inf, d_inf = _nearest(x_full, dep)
-    p_hat = _fit(x_full, alt, dep)
+    e_hat = _estimate_error(x_full, alt, dep)
+    out["diagnostics"]["estimated_error_rate"] = round(e_hat, 5)
+    p_hat = _fit_corrected(x_full, alt, dep, e_hat)
     estimable = [(n_inf[l] >= min_lineage_sites) for l in range(len(lineages))]
     if not any(estimable):
         out["what_to_add"] = (f"No lineage has at least {min_lineage_sites} usable sites separating it from its nearest other lineage. Add "
@@ -398,9 +430,11 @@ def deconvolve(counts: dict, signature: dict, min_depth: int = MIN_DEPTH, min_si
         return out
     rng = np.random.default_rng(seed)
     boots = np.zeros((n_boot, len(names)))
+    f_hat = x_full @ p_hat
+    p_obs = np.clip(f_hat * (1 - e_hat) + (1 - f_hat) * e_hat, 0.0, 1.0)
+    dep_i = dep.astype(np.int64)
     for b in range(n_boot):
-        idx = rng.integers(0, s_use, s_use)
-        boots[b] = _fit(x_full[idx], alt[idx], dep[idx])
+        boots[b] = _fit_corrected(x_full, rng.binomial(dep_i, p_obs).astype(float), dep, e_hat)
     lo_q, hi_q = (1 - ci) / 2 * 100, (1 + ci) / 2 * 100
     lo, hi = (np.percentile(boots, lo_q, axis=0), np.percentile(boots, hi_q, axis=0)) if n_boot > 0 else (p_hat, p_hat)
     mean_depth = float(dep.mean())

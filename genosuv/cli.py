@@ -779,7 +779,7 @@ def main(argv=None):
     from . import bsapps
     bsapps.register(sp)
     import importlib
-    for _m in ("cli_phylodyn", "cli_denovo", "cli_publish", "cli_epi", "cli_dashboard", "cli_study", "cli_davt", "cli_app", "cli_host", "cli_amr", "cli_posmap", "cli_amrfinder", "cli_curation", "cli_setup", "cli_ops", "cli_sharing", "cli_repro", "cli_baseline", "cli_validation", "cli_drill", "cli_nanopore", "cli_benchmark", "cli_modelcheck", "cli_submit_more", "cli_primer", "cli_place", "cli_consensus", "cli_lineage_tools", "cli_wastewater", "cli_haplotype", "cli_runyield", "cli_partial", "cli_repair"):        # optional-module commands, one file each
+    for _m in ("cli_phylodyn", "cli_denovo", "cli_publish", "cli_epi", "cli_dashboard", "cli_study", "cli_davt", "cli_app", "cli_host", "cli_amr", "cli_posmap", "cli_amrfinder", "cli_curation", "cli_setup", "cli_ops", "cli_sharing", "cli_repro", "cli_baseline", "cli_validation", "cli_drill", "cli_nanopore", "cli_benchmark", "cli_modelcheck", "cli_submit_more", "cli_primer", "cli_place", "cli_consensus", "cli_lineage_tools", "cli_wastewater", "cli_haplotype", "cli_runyield", "cli_partial", "cli_repair", "cli_coverage"):        # optional-module commands, one file each
         try:
             importlib.import_module(f"{__package__}.{_m}").register(sp)
         except ModuleNotFoundError as _e:

@@ -122,7 +122,7 @@ def register(sp):
     s.add_argument("--min-depth", dest="min_depth", type=int, default=W.MIN_DEPTH)
     s.add_argument("--min-sites", dest="min_sites", type=int, default=W.MIN_SITES)
     s.add_argument("--min-reads", dest="min_reads", type=int, default=W.MIN_READS, help="mean depth x usable sites floor")
-    s.add_argument("--boot", type=int, default=W.N_BOOT, help="bootstrap draws over sites")
+    s.add_argument("--boot", type=int, default=W.N_BOOT, help="parametric bootstrap draws over reads")
     s.add_argument("--seed", type=int, default=1)
     s.add_argument("--error-rate", dest="error_rate", type=float, default=W.ERROR_RATE, help="assumed sequencing error rate (detection limit only)")
     s.add_argument("--population-served", dest="population_served", type=int, default=None, help="catchment population, for the release check only")
@@ -133,7 +133,7 @@ def register(sp):
     c.set_defaults(f=_check)
     c.add_argument("--reps", type=int, default=60)
     c.add_argument("--boot", type=int, default=100)
-    c.add_argument("--seed", type=int, default=4242)
+    c.add_argument("--seed", type=int, default=777)
     c.add_argument("--write", action="store_true")
     c.add_argument("--record", default=None)
     return sp

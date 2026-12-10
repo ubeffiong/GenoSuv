@@ -1632,3 +1632,8 @@ gates were then revised: `min_reads` = 100,000 (mean depth x usable sites), from
 and other thin cells). Criteria C1-C7 unchanged. Re-run with seed 4242: false positives 0.004 (met) but pooled coverage 0.893 < 0.90, so the
 status is `failed` again; bias, sensitivity, unassigned recovery, gates and the detection-limit rule were met. Not tuned further. The novel-lineage
 limitation (absorbed by the nearest signature lineage) stays prominent in the docs and the status JSON.
+
+Addendum 67, second revision (2026-12-10). The interval was changed from a bootstrap over sites to an error-corrected parametric bootstrap over reads (rationale
+written before the run). Re-run with new base seed 777, criteria C1-C7 unchanged: coverage 0.667 against 0.90 (FAILED, worse than 0.893), false positives 0.004,
+1% sensitivity 0.924, bias at most 0.004, unassigned bias +0.0014, gates and detection-limit rule met. Status `failed`; all three records are kept (current entry and
+`history`). Not tuned afterwards. The novel-lineage limitation (absorbed by the nearest signature lineage) is unchanged and stays in the status JSON.

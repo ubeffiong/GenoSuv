@@ -38,6 +38,10 @@ def load_primer_bed(path) -> list:
     return out
 
 
+# Columns of isnv_calls.tsv (the ones every row carries; later steps add replicate_support and similar).
+CALL_COLUMNS = ("sample", "chrom", "pos", "ref", "alt", "depth", "alt_reads", "alt_freq", "status", "reason", "caller")
+
+
 def call_vcf(path, sample: str, min_depth=100, min_af=0.03, min_alt=5, sb_p=0.001, major_af=0.5,
              primer_sites: list | None = None, sample_column: str | None = None) -> list:
     """Per-alt iSNV rows from one VCF.

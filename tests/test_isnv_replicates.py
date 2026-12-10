@@ -104,3 +104,15 @@ def test_it_is_a_page_setting_and_a_workflow_parameter():
     assert "isnv_replicates" in (root / "workflows" / "nextflow.config").read_text(encoding="utf-8")
     assert "--replicates" in (root / "workflows" / "modules" / "extras.nf").read_text(encoding="utf-8")
     assert "isnv_replicates" in (root / "workflows" / "main.nf").read_text(encoding="utf-8")
+
+
+def test_no_minority_alleles_still_writes_the_calls_table(tmp_path):
+    """Real deep SARS-CoV-2 runs gave zero iSNVs; isnv_calls.tsv was then not written and HAPLOTYPE_LINK, which reads it by name, failed."""
+    (tmp_path / "Z1.vcf").write_text("##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tZ1\n", encoding="utf-8")
+    out = tmp_path / "out"
+    cli_extra.cmd_isnv(Namespace(vcf=[str(tmp_path / "Z1.vcf")], primer_bed=None, outdir=str(out), table=None, min_depth=100, min_af=0.03,
+                                 min_alt=5, replicates=None, min_replicates=2, replicate_tolerance=0.10))
+    text = (out / "isnv_calls.tsv").read_text(encoding="utf-8")
+    assert text.strip().split("\t") == list(isnv.CALL_COLUMNS)
+    from genosuv import haplotype
+    assert haplotype.load_sites(out / "isnv_calls.tsv") == []

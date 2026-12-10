@@ -211,3 +211,14 @@ def test_status_json_keeps_novel_lineage_limitation(tmp_path):
     st = json.loads((tmp_path / "out" / "wastewater_status.json").read_text(encoding="utf-8"))
     assert any("outside the signature" in x and "absent lineages appear" in x for x in st["limitations"])
     assert st["parameters"]["min_reads"] == W.MIN_READS
+
+
+def test_interval_revision_error_estimate_and_history():
+    counts, sig, _ = _scenario(depth=3000, sites=60)
+    res = W.deconvolve(counts, sig, n_boot=20, seed=2)
+    assert res["status"] == "ok" and 0.0 <= res["diagnostics"]["estimated_error_rate"] <= 0.02      # planted error is 0.002
+    assert abs(res["diagnostics"]["estimated_error_rate"] - C.SIM_ERROR) < 0.003
+    from genosuv import modelcheck
+    ent = modelcheck.load_record()["models"].get(C.KEY)
+    if ent:                                          # earlier failed records are never deleted
+        assert len(ent.get("history", [])) >= 2 and all(h["status"] == "failed" for h in ent["history"])

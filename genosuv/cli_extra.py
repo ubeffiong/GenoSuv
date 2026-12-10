@@ -157,6 +157,10 @@ def cmd_isnv(a):
     for rows in by.values():
         allrows += rows
     _w(allrows, out / "isnv_calls.tsv")
+    if not allrows:
+        # No minority allele in any sample (real, deep SARS-CoV-2 runs gave this): write the header only. metadata.write_tsv writes nothing for
+        # an empty list, and the haplotype-link step stages isnv_calls.tsv by name and failed on the missing file.
+        (out / "isnv_calls.tsv").write_text("\t".join(isnv.CALL_COLUMNS) + "\n", encoding="utf-8", newline="\n")
     table = _read(a.table)
     _w(isnv.summarize(by, table), out / "isnv_summary.tsv")
     # Compartment and longitudinal comparisons, when the metadata supports them. They are

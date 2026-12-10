@@ -20,6 +20,9 @@ signature and absent from the sample.
 REVISION (2026-12-10, after the first run FAILED C3 with 0.054, seed 2026): the gate `min_reads` (mean depth x usable sites >= 100000) was added
 to wastewater.py because the false positives came only from thin cells (see its docstring). C1-C7 are unchanged; the re-run uses base seed 4242.
 The failed record is kept in the "history" list of the entry.
+INTERVAL REVISION (second, 2026-12-10): the re-run with seed 4242 failed C2 only (coverage 0.893). The site-resampling bootstrap was replaced by an
+error-corrected parametric bootstrap over reads (reasons in wastewater.py). C1-C7 unchanged; the re-run uses base seed 777. Both failed records
+are kept in "history".
 Scenario "novel_derived" (a novel lineage that is lineage A with 25% of A's alleles changed) is REPORTED, NOT GATED: the nearest signature
 lineage is expected to absorb it, and the false-positive rate for absent lineages is shown for it as a limitation.
 """
@@ -178,7 +181,7 @@ def evaluate(cells: list) -> dict:
     return {"measures": m, "gates_all_insufficient": gate_ok, "reported_below_limit": below, "passed": not why, "why_failed": why}
 
 
-def run_checks(reps: int = 60, seed: int = 4242, n_boot: int = 100, depths=DEPTHS, sites=SITES, scenarios=None) -> dict:
+def run_checks(reps: int = 60, seed: int = 777, n_boot: int = 100, depths=DEPTHS, sites=SITES, scenarios=None) -> dict:
     cells = []
     for sc in SCENARIOS:
         if scenarios and sc not in scenarios:
@@ -210,7 +213,7 @@ def build_entry(results: dict, reps: int, seed: int, n_boot: int, today: dt.date
             "false_positive_rate_absent_lineage_when_novel_lineage_is_derived_from_a_signature_lineage": fp_derived,
             "gates_all_insufficient": ev["gates_all_insufficient"], "reported_below_detection_limit": ev["reported_below_limit"],
             "failure_reasons": ev["why_failed"],
-            "parameters": {"base_seed": seed, "bootstrap_draws": n_boot, "scenarios": {k: v["what"] for k, v in SCENARIOS.items()},
+            "parameters": {"base_seed": seed, "bootstrap_draws": n_boot, "interval_method": "error-corrected parametric bootstrap over reads (second revision; first record used a bootstrap over sites)", "scenarios": {k: v["what"] for k, v in SCENARIOS.items()},
                            "defaults": {"min_depth": W.MIN_DEPTH, "min_sites": W.MIN_SITES, "min_reads": W.MIN_READS, "min_lineage_sites": W.MIN_LINEAGE_SITES,
                                         "assumed_error_rate": W.ERROR_RATE, "z": W.Z, "floor": W.FLOOR}},
             "criteria": CRITERIA,

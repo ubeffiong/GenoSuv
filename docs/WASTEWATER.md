@@ -1,4 +1,4 @@
-# Wastewater lineage deconvolution (partial; the simulation check is recorded as FAILED, twice, for different criteria)
+# Wastewater lineage deconvolution (partial; the simulation check is recorded as FAILED, three times)
 
 Estimates the abundance of each lineage in ONE mixed sample from allele counts. Read `docs/design_wastewater.md` ("What is built") for what
 is and is not implemented.
@@ -55,6 +55,22 @@ Criteria C1-C7 are in `genosuv/wastewater_check.py` and have never changed. Both
    replicates; only about half of the 500-read x 200-site replicates pass the 100,000-read gate because depth varies). The dominant lineage A
    under-covers at 200 sites (0.68-0.89). Percentile bootstrap over sites is too narrow when one lineage dominates. The status stays `failed`; the
    criterion was not relaxed and the bootstrap was not changed to pass it.
+
+4. **Interval method revised before the third run (seed 777).** The failure of run 3 was coverage only, and it was a method problem. The
+   bootstrap over sites mixes in design variability that the estimate does not have (the truth is conditional on the signature; only read
+   sampling is random), and at depth the standard error is smaller than the bias that sequencing error puts on the point estimate. The new interval
+   estimates the error rate from sites the first-pass fit says are all-reference or all-alternative, corrects the allele frequencies for it, and
+   takes percentiles of a parametric bootstrap over reads (alt counts redrawn from the fitted frequencies). C1-C7 are unchanged; the earlier
+   records stay in `history`. The error model is symmetric and is the one the simulation uses, so passing says little about real error profiles.
+
+**Result of the third run (2026-12-10, base seed 777, error-corrected parametric bootstrap): FAILED C2, and worse.** Pooled coverage 0.667 against 0.90
+(249 gated replicates). Other criteria: bias A +0.0040, B +0.0002, C -0.0013, D -0.0020, E -0.0025 (all within 0.01 / 0.005, met); false-positive rate
+0.004 (met); 1% sensitivity 0.924 (met); unassigned bias +0.0014 (met); gates all insufficient (met); zero values below the detection limit (met).
+Coverage collapsed at 2000 reads x 200 sites (A 0.10-0.30, E 0.22-0.40): the interval is now narrow but the point estimate still carries a bias
+of a few 0.001 (the error-rate estimate is noisy and the correction clips at zero), which a read-only interval cannot cover. The revision made the
+calibration worse, so it was not the right fix. Status stays `failed`; the three records are in the validation record (current + `history`).
+Nothing was tuned afterwards. A further attempt would need a new stated revision (for example a bias-aware interval, or reverting to the site bootstrap
+widened by a stated variance inflation) and a new seed.
 
 ## Disclosure
 The output is aggregate by design, but a small catchment can identify individuals. No per-site file is written unless `--per-site`; then

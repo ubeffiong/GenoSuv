@@ -205,6 +205,42 @@ GenoSuv 194 s, reference-style 73 s. GenoSuv's figure includes Nextflow start-up
 4. The GenoSuv workflow's `MAP_CONSENSUS` does not publish its filtered VCF, so a variant comparison has to read it from the Nextflow work directory.
 5. Both the `nf-core/viralrecon` 3.0.0 conda route and its Nextflow-26 parsing needed the workarounds above; they are specific to that release and tool set and may not apply to yours.
 
+## Second pass: workflow processes on real reads (2026-12-10, commit f7647d2 plus two uncommitted fixes)
+
+Same machine and reads as above (SARS-CoV-2: 7 ARTIC V4.1 runs, the four above plus SRR41962039, SRR41962014, SRR41962087; Lassa: the 5 public runs). Local-PATH route, no container, Nextflow 26.10.5.
+Exit status 0 means the process ran; it does not mean the output is informative.
+
+| Process / stage | Data | Outcome |
+|---|---|---|
+| MAP_CONSENSUS with `--mark_duplicates true` (SARS-CoV-2 also with the primer BED and `--mark_duplicates_amplicon_override true`) | both | ran and passed. On amplicon reads about half the alignments are flagged duplicate, which is why the workflow refuses this combination without the override |
+| `genosuv consensus-iupac` (not a workflow process) | Lassa, VCF and mpileup input | ran; 0 IUPAC calls at the default thresholds. A `bcftools call -mv` VCF holds only variant sites, so every other position reads as "no data" N: use the mpileup input |
+| PANGOLIN (pangolin 4.4, installed with mamba) | 7 SARS-CoV-2 | ran and passed; 7 lineages, e.g. QW.1, XFG.14.1, SV.2, RE.2.2.2, PJ.2 |
+| NEXTCLADE_AUTO | 7 SARS-CoV-2 | ran and passed |
+| CLASV (1.0.6, from PyPI; not on conda) | Lassa | ran and passed; its installer also put `seqkit` in `~/.local/bin` and edited `~/.bash_profile`. Calls on the S segments: lineage II |
+| ISNV | both | ran; 0 minority alleles in all 7 SARS-CoV-2 runs at depth >= 99 |
+| HAPLOTYPE_LINK | both | **failed on SARS-CoV-2 until fixed** (see below); then ran and passed on both. 0 testable pairs everywhere: at most one minority site per sample |
+| ALIGN_TREE, CLUSTERS, SUMMARIZE, SURVEILLANCE, FORECAST, EVOLUTION, NEG_AUDIT, PHYLO_SIGNAL, CONSERVATION, AUSPICE_EXPORT, REPORT, EXPORT, GPC (+ selection, structure, selection tests), MULTIQC | | ran and passed (Lassa all-stages run exit 0; SARS-CoV-2 run exit 0). Tree only for the L segment (fewer than 4 genomes passed QC for S) |
+| TREETIME, PHYLOGEO, BEAST_SKYGRID, TRANSMISSION | Lassa | ran, but could not analyse: the stub metadata has no dates or places, so BEAST and TransPhylo refused (0 dated sequences) and TreeTime wrote no output. Not a test of those methods |
+| DENOVO (SPAdes, 5 samples), EPI_MODELS, QUARTO_REPORT, DAVT_EXPORT | Lassa | ran and passed (de novo chosen for 3 samples because under 20% of reads mapped) |
+| EPITOPE | Lassa | ran, skipped: no predictor (mhcflurry) installed |
+| SUBMISSION_PACKAGE | Lassa | ran, built nothing by design (no `confirm_release` or salt) |
+| DASHBOARD | Lassa | **crashed until fixed** (see below); after the fix it wrote 919 KB, 75 panels ok, 141 not assessed (no metadata) |
+| PLACE | | not run: needs a reference tree and alignment (`--place_tree`, `--place_alignment`, `--place_new`) |
+| Cloud profiles (awsbatch, googlebatch), `docker` profile, apptainer | | not run: no cloud account; Docker daemon not running |
+| nf-core/viralrecon on Lassa | 2 runs | see below |
+
+Fixes made (both with a test):
+
+1. `genosuv/cli_extra.py` and `genosuv/isnv.py`: `genosuv isnv` wrote no `isnv_calls.tsv` when no sample had a minority allele, and HAPLOTYPE_LINK, which stages that file by name, exited with an error. It now writes a header-only table (`isnv.CALL_COLUMNS`). Test: `tests/test_isnv_replicates.py::test_no_minority_alleles_still_writes_the_calls_table`.
+2. `genosuv/dashboard/__init__.py`: the page is written with `allow_nan=False`, and the Mantel panel carried `r = NaN` (no dated samples), so one panel stopped the whole dashboard with `ValueError: Out of range float values`. NaN and infinity are now written as null (`_finite`). Test: `tests/test_dashboard_nan.py`.
+
+Contig names and BAM assumptions of HAPLOTYPE_LINK (flagged as unverified): both held on real data. The BAM header contigs (the reference panel's own names, such as `KM822029.1|SG1|S`) equal the contig names in `isnv_calls.tsv` and in the panel FASTA given to `haplotype-link`: in the Lassa runs with one minority site, that site was found (`sites_used` 1, 154 and 770 fragments covering it) and nothing was dropped. The merged, indexed stats BAM streams through `samtools view -h -F 0x904`; `-F 0x904` does not remove duplicates (0x400), so the duplicates are removed inside `haplotype-link` (its own skip-flag mask), as the code intends (213,878 of 339,601 alignments skipped in one run with duplicate marking on). What could not be tested: an actual linked or exclusive pair, because no sample had two minority sites.
+
+viralrecon on Lassa: partly realistic. viralrecon takes one reference per run, but each Lassa sample's best reference differs (S and L segments). A two-contig FASTA (MH887869.1 S plus KM821926.1 L, both lineage II) with `--protocol metagenomic --fasta ... --variant_caller bcftools --consensus_caller bcftools`, run on SRR12748307 and SRR12748305, completed (1,258 s, conda cache warm). GenoSuv chose the same reference as viralrecon for only one of the four sample-segments (SRR12748307 S, MH887869.1): there the two consensus sequences are identical over all 3,391 positions. The other three cannot be compared position by position because the references differ. This is not a benchmark; it shows that the route works for a single, known reference.
+
+Validation record (G10), computed with the repo's own `validation` functions on the 7 SARS-CoV-2 runs plus one public negative control (SRR11903413, an ARTIC no-template library from another project, 2,261 pairs; it gave no genome), **not written** to `validation_records.json`:
+whole genome at the PASS fraction on real reads: met (6 of 7 runs above 0.96, all PASS). Negative control: counted clean (no genome), but it is from a different lab and run, so it shows only that a no-template library gives no genome. Lineage: **0 of 7 agree** on the repo's definition, because GenoSuv's own SARS-CoV-2 screen emits the panel group label "SARS-CoV-2", not a lineage, so it never matches a Nextclade clade. As a separate check with the same code, the PANGOLIN stage's label against Nextclade's Pango label agrees on 6 of 7 (86%; PJ.2 against PJ.2.1), below the 90% needed. The computed tier is `reads_pass`, not `validated`. Nextclade's overall QC was "bad" or "mediocre" for 6 of 7 consensus sequences.
+
 ## Real-read validation criteria
 
 `genosuv/validation.py` computes a pathogen's tier from a structured record, never from free text.

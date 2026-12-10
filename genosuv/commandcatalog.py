@@ -104,7 +104,7 @@ _EXTRA = {
     "Inputs and sample sheets": "context ingest split-segments repair".split(),
     "Consensus and quality": "build-refs codon-align consensus-qc sample-stats read-benchmark read-sim simulate partial-genome run-yield".split(),
     "Lineage, trees and evolution": "auspice codetect discordance diversity dn-ds glyco-scan mantel structure vaccine-match haplotype-check haplotype-link haplotype-merge wastewater-check wastewater-deconvolve".split(),
-    "Epidemiology and models": "cohort ct-mismatch onset-intervals variant-outcome".split(),
+    "Epidemiology and models": "cohort ct-mismatch onset-intervals variant-outcome cluster-link cluster-kmer".split(),
     "Drug-target (AMR) and assays": "curate-panel validation".split(),
     "Outputs, dashboards and sharing": "federated-summary fhir-export integration-export qreport submission-table training-table".split(),
 }

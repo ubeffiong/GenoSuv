@@ -91,3 +91,17 @@ reads and came only from thin cells), not by searching. Criteria C1-C7 are uncha
 false-positive rate 0.004 (met), 1% sensitivity 0.996, unassigned bias -0.0007, gates and detection-limit rule met, but **interval coverage
 0.893 against 0.90: failed again**. The status remains `failed`. The limitation that a novel lineage carrying signature alleles is absorbed
 by the nearest signature lineage (false positives for absent lineages 61-74% in simulation) is unchanged and listed in the status JSON.
+
+**Second revision (interval method), stated before the re-run.** Coverage failed (0.893) because the bootstrap over sites mixes in design
+variability and ignores the bias sequencing error puts on the estimate at depth. The interval is now an error-corrected parametric bootstrap over
+reads (error rate estimated from sites predicted all-reference or all-alternative; frequencies corrected; alt counts redrawn from fitted
+frequencies). C1-C7 unchanged, new base seed 777, earlier records kept in `history`. The novel-lineage limitation is unchanged.
+
+**Result of the third run (2026-12-10, base seed 777, error-corrected parametric bootstrap): FAILED C2, and worse.** Pooled coverage 0.667 against 0.90
+(249 gated replicates). Other criteria: bias A +0.0040, B +0.0002, C -0.0013, D -0.0020, E -0.0025 (all within 0.01 / 0.005, met); false-positive rate
+0.004 (met); 1% sensitivity 0.924 (met); unassigned bias +0.0014 (met); gates all insufficient (met); zero values below the detection limit (met).
+Coverage collapsed at 2000 reads x 200 sites (A 0.10-0.30, E 0.22-0.40): the interval is now narrow but the point estimate still carries a bias
+of a few 0.001 (the error-rate estimate is noisy and the correction clips at zero), which a read-only interval cannot cover. The revision made the
+calibration worse, so it was not the right fix. Status stays `failed`; the three records are in the validation record (current + `history`).
+Nothing was tuned afterwards. A further attempt would need a new stated revision (for example a bias-aware interval, or reverting to the site bootstrap
+widened by a stated variance inflation) and a new seed.

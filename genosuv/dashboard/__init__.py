@@ -102,6 +102,18 @@ def build(results_dir, kind: str = "lineage", run_dir=None, generated: str | Non
     return interp.attach(page, R)
 
 
+def _finite(o):
+    """The same structure with every NaN and infinity replaced by None. The page is written with allow_nan=False (NaN is not JSON), so one
+    NaN in one panel (the Mantel r of a run with no usable dates was NaN in a real run) stopped the whole dashboard with a ValueError."""
+    if isinstance(o, float):
+        return o if o == o and o not in (float("inf"), float("-inf")) else None
+    if isinstance(o, dict):
+        return {k: _finite(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_finite(v) for v in o]
+    return o
+
+
 def _page(payload: dict, kinds_: list) -> str:
     tpl = (DATA / "template.html").read_text(encoding="utf-8")
     css = (DATA / "style.css").read_text(encoding="utf-8")
@@ -111,7 +123,7 @@ def _page(payload: dict, kinds_: list) -> str:
         if f.is_file():
             js += "\n" + f.read_text(encoding="utf-8")
     from . import interp
-    data = {k: v for k, v in interp.compact(payload).items() if not k.startswith("_")}
+    data = _finite({k: v for k, v in interp.compact(payload).items() if not k.startswith("_")})
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False, default=str).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     return tpl.replace("/*__CSS__*/", css).replace("/*__JS__*/", js).replace("/*__DATA__*/", blob)
 

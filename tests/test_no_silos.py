@@ -75,6 +75,7 @@ CLI_ONLY = {
     **{c: HARNESS for c in "benchmark benchmark-plan compare-pipelines read-benchmark read-sim simulate model-check validation".split()},
     **{c: DAVT for c in "davt-catalog davt-cookbook davt-ddl davt-dictionary davt-mock-server davt-selfcheck davt-validate".split()},
     **{c: HUMAN for c in "catalogue-review curate-panel fetch-catalogue".split()},
+    **{c: ANALYSIS_ONLY for c in "cluster-link cluster-kmer transmission-superspread epi-sampling-plan epi-completeness epi-importation epi-signal-lag".split()},
     "beast-input": WRAPPED + " (`beast-run` builds the XML, runs BEAST and summarises)",
     "beast-xml": WRAPPED + " (`beast-run`)",
     "beast-summary": WRAPPED + " (`beast-run`)",
