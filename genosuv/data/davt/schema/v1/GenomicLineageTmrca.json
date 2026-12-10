@@ -1,0 +1,111 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicLineageTmrca.json",
+ "title": "GenomicLineageTmrca",
+ "description": "Time of the most recent common ancestor of each lineage (or reference group) on the dated tree, with the clock rate and method used.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Segment": {
+   "type": "string",
+   "description": "Genome segment."
+  },
+  "LabelIsLineage": {
+   "type": "boolean",
+   "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage."
+  },
+  "Label": {
+   "type": "string",
+   "description": "Lineage or reference group."
+  },
+  "NGenomes": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Genomes of this label on the dated tree."
+  },
+  "TmrcaMonth": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Month of the lineage's most recent common ancestor (posterior or point estimate).",
+   "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+  },
+  "TmrcaLo95Month": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Lower bound of the 95% interval; null when the method gave no interval.",
+   "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+  },
+  "TmrcaHi95Month": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Upper bound of the 95% interval; null when the method gave no interval.",
+   "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+  },
+  "ClockRate": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Substitution rate of the dated tree (substitutions per site per year); the same for every label of one tree."
+  },
+  "Method": {
+   "type": "string",
+   "description": "Software, version and settings behind the dating (provenance)."
+  },
+  "TemporalSignal": {
+   "type": [
+    "boolean",
+    "null"
+   ],
+   "description": "True when the root-to-tip test found a clock signal; when false or null the dates are not to be interpreted."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Segment",
+  "LabelIsLineage",
+  "Label",
+  "NGenomes",
+  "TmrcaMonth",
+  "TmrcaLo95Month",
+  "TmrcaHi95Month",
+  "ClockRate",
+  "Method",
+  "TemporalSignal",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

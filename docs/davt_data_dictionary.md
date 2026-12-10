@@ -1,4 +1,4 @@
-# DAVT data dictionary (schema 1.4.0)
+# DAVT data dictionary (schema 1.5.0)
 
 Generated from `genosuv/davt/contract.py` by `genosuv davt-dictionary`. Do not edit by hand; the machine-readable copy is `genosuv/data/davt/data_dictionary.json` (and `DATA_DICTIONARY.json` inside every archived payload).
 
@@ -57,6 +57,20 @@ erDiagram
     GenomicLineageDistance }o--|| GenomicDimSegment : "Segment = Segment"
     GenomicLinkCoverage }o--|| GenomicDimPlace : "Place = PlaceKey"
     GenomicClusterRuleSummary }o--|| GenomicDimSegment : "Segment = Segment"
+    GenomicLabPerformance }o--|| GenomicDimDate : "Period = Month"
+    GenomicLineageTmrca }o--|| GenomicDimSegment : "Segment = Segment"
+    GenomicLineageTmrca }o--|| GenomicDimLineage : "Label = Label"
+    GenomicIntroductionsByLineage }o--|| GenomicDimSegment : "Segment = Segment"
+    GenomicIntroductionsByLineage }o--|| GenomicDimLineage : "Label = Label"
+    GenomicTreeInfo }o--|| GenomicDimSegment : "Segment = Segment"
+    GenomicTreeNodes }o--|| GenomicDimSegment : "Segment = Segment"
+    GenomicTreeNodes }o--|| GenomicDimLineage : "Label = Label"
+    GenomicTreeNodes }o--|| GenomicDimPlace : "Place = PlaceKey"
+    GenomicTreeNodes }o--|| GenomicDimDate : "Month = Month"
+    GenomicOneHealthSamples }o--|| GenomicDimDate : "Period = Month"
+    GenomicOneHealthSamples }o--|| GenomicDimPlace : "Place = PlaceKey"
+    GenomicOneHealthLineage }o--|| GenomicDimPlace : "Place = PlaceKey"
+    GenomicOneHealthLineage }o--|| GenomicDimLineage : "Label = Label"
 ```
 
 Fact tables relate to dimensions many-to-one. Join on the exact strings; rows with `Pooled = true` or `Suppressed = true` have no dimension row to match.
@@ -528,7 +542,7 @@ Pairs of cases whose genomes are plausibly close (SNP distance and days apart wi
 
 One row per sequenced sample, keyed to the SORMAS join key. Secure side only.
 
-- Tier: **restricted**; version 1.2.0; grain: one row per sequenced sample; key: `RunId, CaseKey`
+- Tier: **restricted**; version 1.5.0; grain: one row per sequenced sample; key: `RunId, CaseKey`
 - Minimum-n rule: Restricted tier; case level; secure side only.
 
 | Column | Type | Null? | Unit | Allowed values | Description |
@@ -554,6 +568,11 @@ One row per sequenced sample, keyed to the SORMAS join key. Secure side only.
 | ClusterLabel | string | yes |  |  | Anonymised SNP-cluster label. |
 | GpcVariants | string | yes |  |  | Amino-acid changes in the gene of interest (semicolon separated). |
 | CollectionMonth | month | yes |  |  | Collection month (never a full date). |
+| SequencingLab | string | yes |  |  | Laboratory that sequenced the sample (a stable code or name from the sample sheet); null when the sheet has none. |
+| ReferralLab | string | yes |  |  | Laboratory that received the sample first, when different from SequencingLab; null when not stated. |
+| ExtractionBatch | string | yes |  |  | Opaque extraction batch identifier (a hash of the sheet value; equal sheet values give equal identifiers across payloads). |
+| SequencingRun | string | yes |  |  | Opaque sequencing run identifier (a hash of the sheet value). |
+| TreeTipId | string | yes |  |  | The opaque tip id of this sample in GenomicTreeNodes, so DAVT can colour the public tree by linked clinical data. Null when the sample is not on a tree. |
 
 ### GenomicLineageByWeekPlace
 
@@ -1045,6 +1064,171 @@ How many pairs of genomes the chain rule supports, rules out or finds uninformat
 | RatePerSitePerYear | number | no | substitutions per site per year |  | The substitution rate the run was given (a setting, not a finding). |
 | SlackDays | number | no | days |  | The slack the run was given. |
 | MedianPairSnps | number | yes | SNPs |  | Median SNP distance over all pairs. |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicLabPerformance
+
+Per sequencing laboratory and collection month: results, usable genomes, failures, turnaround and Ct.
+
+- Tier: **public**; version 1.5.0; grain: month x sequencing laboratory; key: `RunId, Period, Lab`
+- Minimum-n rule: Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts. Laboratories below k results in a month are pooled into Other laboratories (topped up); NUsable and NFail are both null when either number is between 1 and k-1; the median turnaround and Ct are given only for at least k samples.
+- Reading note: A laboratory that receives harder samples will look worse. Turnaround is in whole months because dates are never sent.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Period | month | no |  |  | Collection month. |
+| Lab | string | no |  |  | Sequencing laboratory as written on the sample sheet; 'Other laboratories' when small laboratories were pooled; 'Not stated' when the sheet had none. |
+| NResults | integer | yes | samples |  | Sequenced samples. |
+| NUsable | integer | yes | samples |  | Samples with a usable genome (PASS or PARTIAL). |
+| NFail | integer | yes | samples |  | Sequenced samples without a usable genome. |
+| MedianTurnaroundMonths | integer | yes | months |  | Median whole months from collection to sequencing (0 = the same month). |
+| MedianCtGpc | number | yes | Ct |  | Median Ct of the GPC target (lower = more virus). |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicLineageTmrca
+
+Time of the most recent common ancestor of each lineage (or reference group) on the dated tree, with the clock rate and method used.
+
+- Tier: **public**; version 1.5.0; grain: segment x label; key: `RunId, Segment, Label`
+- Minimum-n rule: A label with fewer than k genomes on the tree is not listed. Model estimates; no counts of people.
+- Reading note: Dating is unreliable without temporal signal; a lineage's ancestor is later than the lineage's origin when sampling is sparse.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Segment | string | no |  |  | Genome segment. |
+| LabelIsLineage | boolean | no |  |  | True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage. |
+| Label | string | no |  |  | Lineage or reference group. |
+| NGenomes | integer | yes | genomes |  | Genomes of this label on the dated tree. |
+| TmrcaMonth | month | yes |  |  | Month of the lineage's most recent common ancestor (posterior or point estimate). |
+| TmrcaLo95Month | month | yes |  |  | Lower bound of the 95% interval; null when the method gave no interval. |
+| TmrcaHi95Month | month | yes |  |  | Upper bound of the 95% interval; null when the method gave no interval. |
+| ClockRate | number | yes | substitutions per site per year |  | Substitution rate of the dated tree (substitutions per site per year); the same for every label of one tree. |
+| Method | string | no |  |  | Software, version and settings behind the dating (provenance). |
+| TemporalSignal | boolean | yes |  |  | True when the root-to-tip test found a clock signal; when false or null the dates are not to be interpreted. |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicIntroductionsByLineage
+
+Inferred introductions into each place, by lineage and place of origin, from the ancestral place reconstruction.
+
+- Tier: **public**; version 1.5.0; grain: segment x label x from-place x to-place; key: `RunId, Segment, Label, FromPlace, ToPlace`
+- Minimum-n rule: Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts. Places with fewer than k genomes are pooled as Other places before the reconstruction. A count between 1 and k-1 is null.
+- Reading note: Counts depend on who was sampled; a singleton is also what a sampling gap looks like. Not a count of people who moved.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Segment | string | no |  |  | Genome segment. |
+| LabelIsLineage | boolean | no |  |  | True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage. |
+| Label | string | no |  |  | Lineage or reference group of the introduced clade (the commonest label among its genomes). |
+| FromPlace | string | no |  |  | Most probable place of the parent branch ('inferred origin'); small places are pooled as Other places. |
+| ToPlace | string | no |  |  | The place entered. |
+| NIntroductions | integer | yes | introductions |  | Well-supported introductions (clades entering the place). |
+| NSingletons | integer | yes | introductions |  | Of those, how many contain a single genome of the place (no local spread seen). |
+| Method | string | no |  |  | Method and settings (provenance). |
+| MinPosterior | number | no |  |  | Posterior probability needed on both ends of a branch for it to count. |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicTreeInfo
+
+How the tree in GenomicTreeNodes was built, and how many tips were shown or collapsed.
+
+- Tier: **public**; version 1.5.0; grain: one row per segment; key: `RunId, Segment`
+- Minimum-n rule: No counts of people; NTips is given only when at least k genomes are on the tree.
+- Reading note: The tree describes the sampled genomes only.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Segment | string | no |  |  | Genome segment. |
+| Method | string | no |  |  | Alignment and tree method with settings. |
+| BranchUnit | string | no |  |  | Unit of BranchLength. |
+| NTips | integer | no | genomes |  | Sample genomes on the tree (references are not counted). |
+| NTipsShown | integer | no | genomes |  | Tips listed in GenomicTreeNodes. |
+| NCollapsedTips | integer | yes | genomes |  | Tips left out because their place had fewer than k genomes; null (withheld) when that count is 1 to k-1. |
+| MonthsWithheld | integer | no | genomes |  | Tips shown with the month withheld because the place and month held fewer than k genomes. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicTreeNodes
+
+The maximum-likelihood tree as a node table: opaque tip ids, branch lengths, and per tip only label, state and collection month.
+
+- Tier: **public**; version 1.5.0; grain: segment x tree node; key: `RunId, Segment, NodeId`
+- Minimum-n rule: Tips of places with fewer than k genomes are collapsed into their parent. The month of a tip is withheld when its place and month held fewer than k genomes. Tip ids are opaque; the mapping to a case is in the restricted GenomicCaseResults only.
+- Reading note: A tree shows ancestry of the sequenced genomes only. Closeness on a tree is not a transmission link.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Segment | string | no |  |  | Genome segment. |
+| LabelIsLineage | boolean | no |  |  | True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage. |
+| NodeId | string | no |  |  | Opaque node id. A tip's id is the TreeTipId in GenomicCaseResults. |
+| ParentId | string | yes |  |  | NodeId of the parent; null for the root. |
+| BranchLength | number | yes | substitutions per site |  | Substitutions per site on the branch above this node. |
+| IsTip | boolean | no |  |  | True for a genome. |
+| Label | string | yes |  |  | Tips only: lineage or reference group. |
+| Place | string | yes |  |  | Tips only: state (or LGA when the run used LGA detail). |
+| Month | month | yes |  |  | Tips only: collection month; null when the place and month held fewer than k genomes. |
+| TipsBelow | integer | no |  |  | Listed tips below this node (1 for a tip); collapsed tips are not included. |
+| NCollapsedTips | integer | yes | genomes |  | Tips of small places folded into this node; null (withheld) when 1 to k-1. |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicOneHealthSamples
+
+Non-human samples (for example rodents): tested, positive and sequenced by month, place and host group. Never mixed with human results.
+
+- Tier: **public**; version 1.5.0; grain: month x place x host group; key: `RunId, Period, Place, HostGroup`
+- Minimum-n rule: Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts. Places below k tested samples in a month and host group are pooled; positive and sequenced counts are withheld when the with or without number is between 1 and k-1.
+- Reading note: Trapping effort and site choice drive these counts; a rate needs the number of traps, which is not sent.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Period | month | no |  |  | Collection month. |
+| Place | string | no |  |  | State (or LGA when the run used LGA detail); 'Other places' when small places were pooled. |
+| HostGroup | string | no |  |  | Host genus or group (for example Mastomys), generalised from the species on the sheet. |
+| NTested | integer | yes | samples or genomes |  | Samples tested. |
+| NPositive | integer | yes | samples |  | Samples positive. |
+| NSequenced | integer | yes | samples |  | Samples with a genome sequenced. |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicOneHealthLineage
+
+Lineage counts of sequenced non-human samples by place and host group over the whole run.
+
+- Tier: **public**; version 1.5.0; grain: place x host group x label; key: `RunId, Place, HostGroup, Label`
+- Minimum-n rule: Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts. A place and host group with fewer than k genomes is pooled or withheld.
+- Reading note: Describes what was sequenced, which is the positive samples that gave a usable genome.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Place | string | no |  |  | State (or LGA); 'Other places' when pooled. |
+| HostGroup | string | no |  |  | Host genus or group. |
+| LabelIsLineage | boolean | no |  |  | True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage. |
+| Label | string | no |  |  | Lineage or reference group. |
+| NGenomes | integer | yes | genomes |  | Genomes of this label. |
 | Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
 | Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
 | Caveat | string | yes |  |  | Plain-language limit on how to read this row. |

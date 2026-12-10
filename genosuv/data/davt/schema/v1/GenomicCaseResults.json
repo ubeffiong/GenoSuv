@@ -140,6 +140,41 @@
    ],
    "description": "Collection month (never a full date).",
    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+  },
+  "SequencingLab": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Laboratory that sequenced the sample (a stable code or name from the sample sheet); null when the sheet has none."
+  },
+  "ReferralLab": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Laboratory that received the sample first, when different from SequencingLab; null when not stated."
+  },
+  "ExtractionBatch": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Opaque extraction batch identifier (a hash of the sheet value; equal sheet values give equal identifiers across payloads)."
+  },
+  "SequencingRun": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Opaque sequencing run identifier (a hash of the sheet value)."
+  },
+  "TreeTipId": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "The opaque tip id of this sample in GenomicTreeNodes, so DAVT can colour the public tree by linked clinical data. Null when the sample is not on a tree."
   }
  },
  "required": [
@@ -163,7 +198,12 @@
   "NextcladeClade",
   "ClusterLabel",
   "GpcVariants",
-  "CollectionMonth"
+  "CollectionMonth",
+  "SequencingLab",
+  "ReferralLab",
+  "ExtractionBatch",
+  "SequencingRun",
+  "TreeTipId"
  ],
  "additionalProperties": true
 }

@@ -24,10 +24,18 @@ REASON = {"PARTIAL": "Partial genome (a segment below the completeness cut-off)"
           "FAIL": "Genome failed QC", "NO_GENOME": "No genome could be built (too few reads mapped)"}
 AGE_BANDS = [(0, 4, "0-4"), (5, 14, "5-14"), (15, 24, "15-24"), (25, 44, "25-44"), (45, 64, "45-64"), (65, 200, "65+")]
 FIELD_WHITELIST = ["age", "sex", "state", "lga", "onset_date", "collection_date", "ct_gpc", "ct_l", "result", "outcome", "sequencing_date", "genome_status",
-                   "completeness_S", "completeness_L", "lineage", "ref_group", "cluster", "nextclade_clade", "rin", "residual_volume_ul", "library_complexity"]
+                   "completeness_S", "completeness_L", "lineage", "ref_group", "cluster", "nextclade_clade", "rin", "residual_volume_ul", "library_complexity",
+                   "sequencing_lab", "referral_lab", "sequencing_run", "batch", "host_species"]
 PARAM_WHITELIST = ["pathogen", "min_depth", "isnv_min_depth", "isnv_min_af", "isnv_min_baseq", "cluster_snps", "k_anonymity", "geo_level", "mafft_mode",
                    "iqtree_model", "iqtree_bootstrap", "run_treetime", "run_beast", "run_epi_models", "complete_cutoff"]
 COMPLETE_CUTOFF = 0.9
+
+
+_NON_HUMAN_OK = {"", "human", "homo sapiens", "patient", "person", "man", "woman", "child", "unknown", "na", "n/a"}
+
+
+def _is_human(r) -> bool:
+    return str(r.get("host_species", "") or "").strip().lower() in _NON_HUMAN_OK
 
 
 class Ctx:
@@ -54,11 +62,14 @@ class Ctx:
 
     @property
     def table(self) -> list:
-        return self.R.table
+        """Human samples only: non-human (One Health) samples never enter a human table; they have their own tables."""
+        if getattr(self, "_human", None) is None:
+            self._human = [r for r in self.R.table if _is_human(r)]
+        return self._human
 
     @property
     def all_rows(self) -> list:
-        return self.R.tsv("11_summary/sample_table.tsv")
+        return [r for r in self.R.tsv("11_summary/sample_table.tsv") if _is_human(r)]
 
     def sequenced(self) -> list:
         return [r for r in self.table if str(r.get("genome_status", "")).upper() != "NOT_SEQUENCED"]
@@ -559,6 +570,8 @@ def case_results(c: Ctx):
         if m.get("type", "sub") == "sub" and m.get("ref") and m.get("alt"):
             muts[m["sample"]].append(f"{m['ref']}{m['pos']}{m['alt']}")
     n_lib = Counter(str(r.get("lab_id", "")).strip() for r in seq if str(r.get("lab_id", "")).strip())
+    from . import builders_v15 as V
+    tips = V.tree_tip_ids(c)
     rows, used = [], set()
     for r in seq:
         if str(r.get("is_primary_library", "")).strip() in ("0", "False", "false"):
@@ -581,7 +594,10 @@ def case_results(c: Ctx):
                      "RefGroup": r.get("ref_group") if not D.blank(r.get("ref_group")) else None,
                      "NextcladeClade": r.get("nextclade_clade") if not D.blank(r.get("nextclade_clade")) else None,
                      "ClusterLabel": r.get("cluster") if not D.blank(r.get("cluster")) else None,
-                     "GpcVariants": ";".join(sorted(set(muts.get(r["sample_id"], [])))) or None, "CollectionMonth": c.month(r)})
+                     "GpcVariants": ";".join(sorted(set(muts.get(r["sample_id"], [])))) or None, "CollectionMonth": c.month(r),
+                     "SequencingLab": str(r.get("sequencing_lab", "")).strip() or None, "ReferralLab": str(r.get("referral_lab", "")).strip() or None,
+                     "ExtractionBatch": V._opaque(r.get("batch")), "SequencingRun": V._opaque(r.get("sequencing_run")),
+                     "TreeTipId": tips.get(str(r["sample_id"]))})
     return rows
 
 
@@ -791,7 +807,12 @@ def _ext_builders():
             ("GenomicAssayMismatchSummary", X.assay_mismatch_summary), ("GenomicNegativesAuditSummary", X.negatives_audit_summary),
             ("GenomicEvolutionScreenSummary", X.evolution_screen_summary), ("GenomicTmrcaSkygrid", X.tmrca_skygrid),
             ("GenomicVariantByLineage", X.variant_by_lineage), ("GenomicResistanceMarkerSummary", X.resistance_marker_summary),
-            ("GenomicLinkCoverage", link_coverage), ("GenomicClusterRuleSummary", cluster_rule_summary), ("GenomicLineageNational", X.lineage_national), ("GenomicVariantByLineagePeriod", X.variant_by_lineage_period), ("GenomicLineageDistance", X.lineage_distance)]
+            ("GenomicLinkCoverage", link_coverage), ("GenomicClusterRuleSummary", cluster_rule_summary), ("GenomicLineageNational", X.lineage_national), ("GenomicVariantByLineagePeriod", X.variant_by_lineage_period), ("GenomicLineageDistance", X.lineage_distance)] + _v15()
+
+
+def _v15():
+    from . import builders_v15 as V
+    return list(V.BUILDERS)
 
 
 def build_public(c: Ctx) -> dict:

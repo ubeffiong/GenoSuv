@@ -2,6 +2,16 @@
 
 Versions follow semver. The endpoint path carries the major version (`/v1/payloads`).
 
+## 1.5.0 (2026-12-10) - additive: lab performance, lineage dating, introductions, public tree, One Health
+- `GenomicCaseResults` (restricted, `TableVersion` 1.5.0) gains nullable `SequencingLab`, `ReferralLab`, `ExtractionBatch`, `SequencingRun` (batch and run are opaque hashes) and `TreeTipId` (the tip of this case in `GenomicTreeNodes`).
+- `GenomicLabPerformance` (public, month x laboratory): results, usable genomes, failures, median turnaround in whole months, median Ct. Laboratories under k are pooled as "Other laboratories"; a count of 1 to k-1 is null.
+- `GenomicLineageTmrca` (public, segment x lineage): TMRCA month with 95 percent interval, clock rate, genome count, method, temporal signal verdict. Needs the TreeTime stage (`--run_treetime`). Lineages under k genomes are not listed.
+- `GenomicIntroductionsByLineage` (public): introductions from place to place per lineage (inferred origin), singletons, method and minimum posterior. Counts of 1 to k-1 are withheld with complementary suppression.
+- `GenomicTreeNodes` and `GenomicTreeInfo` (public): genome-level tree as a node table with opaque tip ids, branch lengths in substitutions per site, tips of places under k collapsed into their parent, month withheld when the place and month hold fewer than k genomes, method stated.
+- `GenomicOneHealthSamples` and `GenomicOneHealthLineage` (public): non-human samples by month, place and host group, kept apart from every human table. Small host groups are pooled. Per-sample animal rows are not sent.
+- Non-human samples no longer count in any human table.
+- Missing laboratory names alert and never stop the run.
+
 ## 1.4.0 (2026-12-10) - additive: link coverage, cluster rule summary, close pairs, case-result extras
 - `GenomicLinkCoverage` (public, month x place): how many sequenced cases carry an EPID number and a lab number. Counts only; the gate for every case-linked analysis. Built only when the sample table has the columns.
 - `GenomicClusterRuleSummary` (public, segment): pairs the chain rule supports, rules out, finds uninformative or closer than the clock. Needs `link_rate` (substitutions per site per year, pathogen-specific, no default) in the run parameters. A pair count of 1 to k-1 is null.

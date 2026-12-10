@@ -45,6 +45,11 @@ CREATE TABLE genomics_restricted.GenomicCaseResults (
     [ClusterLabel]              NVARCHAR(400)  NULL,
     [GpcVariants]               NVARCHAR(400)  NULL,
     [CollectionMonth]           CHAR(7)        NULL,
+    [SequencingLab]             NVARCHAR(400)  NULL,
+    [ReferralLab]               NVARCHAR(400)  NULL,
+    [ExtractionBatch]           NVARCHAR(400)  NULL,
+    [SequencingRun]             NVARCHAR(400)  NULL,
+    [TreeTipId]                 NVARCHAR(400)  NULL,
     IngestedAt                  DATETIME2(0)   NOT NULL CONSTRAINT DF_GenomicCaseResults_IngestedAt DEFAULT SYSUTCDATETIME(),
     IsCurrent                   BIT            NOT NULL CONSTRAINT DF_GenomicCaseResults_IsCurrent DEFAULT 1,
     IsDeleted                   BIT            NOT NULL CONSTRAINT DF_GenomicCaseResults_IsDeleted DEFAULT 0

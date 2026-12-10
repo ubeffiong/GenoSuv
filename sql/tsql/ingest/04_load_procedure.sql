@@ -1938,6 +1938,314 @@ BEGIN
             DROP TABLE #r45;
         END;
 
+        -- GenomicLabPerformance
+        IF JSON_QUERY(@Json, '$.Tables.GenomicLabPerformance.Rows') IS NOT NULL
+        BEGIN
+            SELECT j.[value] AS RowJson, w.*
+            INTO #r46
+            FROM OPENJSON(@Json, '$.Tables.GenomicLabPerformance.Rows') AS j
+            CROSS APPLY OPENJSON(j.[value]) WITH (
+                [PayloadId]                   CHAR(36)       '$.PayloadId',
+                [RunId]                       NVARCHAR(128)  '$.RunId',
+                [Period]                      CHAR(7)        '$.Period',
+                [Lab]                         NVARCHAR(128)  '$.Lab',
+                [NResults]                    INT            '$.NResults',
+                [NUsable]                     INT            '$.NUsable',
+                [NFail]                       INT            '$.NFail',
+                [MedianTurnaroundMonths]      INT            '$.MedianTurnaroundMonths',
+                [MedianCtGpc]                 FLOAT          '$.MedianCtGpc',
+                [Suppressed]                  BIT            '$.Suppressed',
+                [Pooled]                      BIT            '$.Pooled',
+                [Caveat]                      NVARCHAR(MAX)  '$.Caveat'
+            ) AS w;
+            INSERT INTO genomics.IngestQuarantine (PayloadId, TableName, Reason, RowJson)
+            SELECT @PayloadId, N'GenomicLabPerformance', CASE
+                     WHEN r.NResults < 0 THEN N'NResults is negative'
+                     WHEN r.Suppressed = 1 AND r.NResults IS NOT NULL THEN N'NResults has a value on a Suppressed row (a withheld cell must be NULL)'
+                     WHEN r.Suppressed = 0 AND r.Pooled = 0 AND r.NResults BETWEEN 1 AND @K - 1 THEN N'NResults is a small cell (1 to k-1) shown without being pooled or suppressed'
+                     WHEN r.NUsable < 0 THEN N'NUsable is negative'
+                     WHEN r.Suppressed = 1 AND r.NUsable IS NOT NULL THEN N'NUsable has a value on a Suppressed row (a withheld cell must be NULL)'
+                     WHEN r.Suppressed = 0 AND r.Pooled = 0 AND r.NUsable BETWEEN 1 AND @K - 1 THEN N'NUsable is a small cell (1 to k-1) shown without being pooled or suppressed'
+                     WHEN r.NFail < 0 THEN N'NFail is negative'
+                     WHEN r.Suppressed = 1 AND r.NFail IS NOT NULL THEN N'NFail has a value on a Suppressed row (a withheld cell must be NULL)'
+                     WHEN r.Suppressed = 0 AND r.Pooled = 0 AND r.NFail BETWEEN 1 AND @K - 1 THEN N'NFail is a small cell (1 to k-1) shown without being pooled or suppressed'
+                   END, r.RowJson
+            FROM #r46 AS r
+            WHERE (r.NResults < 0)
+                 OR (r.Suppressed = 1 AND r.NResults IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NResults BETWEEN 1 AND @K - 1)
+                 OR (r.NUsable < 0)
+                 OR (r.Suppressed = 1 AND r.NUsable IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NUsable BETWEEN 1 AND @K - 1)
+                 OR (r.NFail < 0)
+                 OR (r.Suppressed = 1 AND r.NFail IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NFail BETWEEN 1 AND @K - 1);
+            SET @n = @@ROWCOUNT; SET @NQ = @NQ + @n;
+            INSERT INTO genomics.GenomicLabPerformance ([PayloadId], [RunId], [Period], [Lab], [NResults], [NUsable], [NFail], [MedianTurnaroundMonths], [MedianCtGpc], [Suppressed], [Pooled], [Caveat], IsCurrent)
+            SELECT r.[PayloadId], r.[RunId], r.[Period], r.[Lab], r.[NResults], r.[NUsable], r.[NFail], r.[MedianTurnaroundMonths], r.[MedianCtGpc], r.[Suppressed], r.[Pooled], r.[Caveat], @IsNewest
+            FROM #r46 AS r
+            WHERE NOT ((r.NResults < 0)
+                 OR (r.Suppressed = 1 AND r.NResults IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NResults BETWEEN 1 AND @K - 1)
+                 OR (r.NUsable < 0)
+                 OR (r.Suppressed = 1 AND r.NUsable IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NUsable BETWEEN 1 AND @K - 1)
+                 OR (r.NFail < 0)
+                 OR (r.Suppressed = 1 AND r.NFail IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NFail BETWEEN 1 AND @K - 1));
+            INSERT INTO genomics.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)
+            SELECT @PayloadId, N'GenomicLabPerformance', (SELECT COUNT(*) FROM #r46), ISNULL(@n, 0);
+            DROP TABLE #r46;
+        END;
+
+        -- GenomicLineageTmrca
+        IF JSON_QUERY(@Json, '$.Tables.GenomicLineageTmrca.Rows') IS NOT NULL
+        BEGIN
+            SELECT j.[value] AS RowJson, w.*
+            INTO #r47
+            FROM OPENJSON(@Json, '$.Tables.GenomicLineageTmrca.Rows') AS j
+            CROSS APPLY OPENJSON(j.[value]) WITH (
+                [PayloadId]                   CHAR(36)       '$.PayloadId',
+                [RunId]                       NVARCHAR(128)  '$.RunId',
+                [Segment]                     NVARCHAR(128)  '$.Segment',
+                [LabelIsLineage]              BIT            '$.LabelIsLineage',
+                [Label]                       NVARCHAR(128)  '$.Label',
+                [NGenomes]                    INT            '$.NGenomes',
+                [TmrcaMonth]                  CHAR(7)        '$.TmrcaMonth',
+                [TmrcaLo95Month]              CHAR(7)        '$.TmrcaLo95Month',
+                [TmrcaHi95Month]              CHAR(7)        '$.TmrcaHi95Month',
+                [ClockRate]                   FLOAT          '$.ClockRate',
+                [Method]                      NVARCHAR(400)  '$.Method',
+                [TemporalSignal]              BIT            '$.TemporalSignal',
+                [Suppressed]                  BIT            '$.Suppressed',
+                [Pooled]                      BIT            '$.Pooled',
+                [Caveat]                      NVARCHAR(MAX)  '$.Caveat'
+            ) AS w;
+            INSERT INTO genomics.IngestQuarantine (PayloadId, TableName, Reason, RowJson)
+            SELECT @PayloadId, N'GenomicLineageTmrca', CASE
+                     WHEN r.NGenomes < 0 THEN N'NGenomes is negative'
+                     WHEN r.Suppressed = 1 AND r.NGenomes IS NOT NULL THEN N'NGenomes has a value on a Suppressed row (a withheld cell must be NULL)'
+                     WHEN r.Suppressed = 0 AND r.Pooled = 0 AND r.NGenomes BETWEEN 1 AND @K - 1 THEN N'NGenomes is a small cell (1 to k-1) shown without being pooled or suppressed'
+                   END, r.RowJson
+            FROM #r47 AS r
+            WHERE (r.NGenomes < 0)
+                 OR (r.Suppressed = 1 AND r.NGenomes IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NGenomes BETWEEN 1 AND @K - 1);
+            SET @n = @@ROWCOUNT; SET @NQ = @NQ + @n;
+            INSERT INTO genomics.GenomicLineageTmrca ([PayloadId], [RunId], [Segment], [LabelIsLineage], [Label], [NGenomes], [TmrcaMonth], [TmrcaLo95Month], [TmrcaHi95Month], [ClockRate], [Method], [TemporalSignal], [Suppressed], [Pooled], [Caveat], IsCurrent)
+            SELECT r.[PayloadId], r.[RunId], r.[Segment], r.[LabelIsLineage], r.[Label], r.[NGenomes], r.[TmrcaMonth], r.[TmrcaLo95Month], r.[TmrcaHi95Month], r.[ClockRate], r.[Method], r.[TemporalSignal], r.[Suppressed], r.[Pooled], r.[Caveat], @IsNewest
+            FROM #r47 AS r
+            WHERE NOT ((r.NGenomes < 0)
+                 OR (r.Suppressed = 1 AND r.NGenomes IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NGenomes BETWEEN 1 AND @K - 1));
+            INSERT INTO genomics.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)
+            SELECT @PayloadId, N'GenomicLineageTmrca', (SELECT COUNT(*) FROM #r47), ISNULL(@n, 0);
+            DROP TABLE #r47;
+        END;
+
+        -- GenomicIntroductionsByLineage
+        IF JSON_QUERY(@Json, '$.Tables.GenomicIntroductionsByLineage.Rows') IS NOT NULL
+        BEGIN
+            SELECT j.[value] AS RowJson, w.*
+            INTO #r48
+            FROM OPENJSON(@Json, '$.Tables.GenomicIntroductionsByLineage.Rows') AS j
+            CROSS APPLY OPENJSON(j.[value]) WITH (
+                [PayloadId]                   CHAR(36)       '$.PayloadId',
+                [RunId]                       NVARCHAR(128)  '$.RunId',
+                [Segment]                     NVARCHAR(128)  '$.Segment',
+                [LabelIsLineage]              BIT            '$.LabelIsLineage',
+                [Label]                       NVARCHAR(128)  '$.Label',
+                [FromPlace]                   NVARCHAR(128)  '$.FromPlace',
+                [ToPlace]                     NVARCHAR(128)  '$.ToPlace',
+                [NIntroductions]              INT            '$.NIntroductions',
+                [NSingletons]                 INT            '$.NSingletons',
+                [Method]                      NVARCHAR(400)  '$.Method',
+                [MinPosterior]                FLOAT          '$.MinPosterior',
+                [Suppressed]                  BIT            '$.Suppressed',
+                [Pooled]                      BIT            '$.Pooled',
+                [Caveat]                      NVARCHAR(MAX)  '$.Caveat'
+            ) AS w;
+            SET @n = 0;
+            INSERT INTO genomics.GenomicIntroductionsByLineage ([PayloadId], [RunId], [Segment], [LabelIsLineage], [Label], [FromPlace], [ToPlace], [NIntroductions], [NSingletons], [Method], [MinPosterior], [Suppressed], [Pooled], [Caveat], IsCurrent)
+            SELECT r.[PayloadId], r.[RunId], r.[Segment], r.[LabelIsLineage], r.[Label], r.[FromPlace], r.[ToPlace], r.[NIntroductions], r.[NSingletons], r.[Method], r.[MinPosterior], r.[Suppressed], r.[Pooled], r.[Caveat], @IsNewest
+            FROM #r48 AS r;
+            INSERT INTO genomics.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)
+            SELECT @PayloadId, N'GenomicIntroductionsByLineage', (SELECT COUNT(*) FROM #r48), ISNULL(@n, 0);
+            DROP TABLE #r48;
+        END;
+
+        -- GenomicTreeInfo
+        IF JSON_QUERY(@Json, '$.Tables.GenomicTreeInfo.Rows') IS NOT NULL
+        BEGIN
+            SELECT j.[value] AS RowJson, w.*
+            INTO #r49
+            FROM OPENJSON(@Json, '$.Tables.GenomicTreeInfo.Rows') AS j
+            CROSS APPLY OPENJSON(j.[value]) WITH (
+                [PayloadId]                   CHAR(36)       '$.PayloadId',
+                [RunId]                       NVARCHAR(128)  '$.RunId',
+                [Segment]                     NVARCHAR(128)  '$.Segment',
+                [Method]                      NVARCHAR(400)  '$.Method',
+                [BranchUnit]                  NVARCHAR(400)  '$.BranchUnit',
+                [NTips]                       INT            '$.NTips',
+                [NTipsShown]                  INT            '$.NTipsShown',
+                [NCollapsedTips]              INT            '$.NCollapsedTips',
+                [MonthsWithheld]              INT            '$.MonthsWithheld',
+                [Caveat]                      NVARCHAR(MAX)  '$.Caveat'
+            ) AS w;
+            SET @n = 0;
+            INSERT INTO genomics.GenomicTreeInfo ([PayloadId], [RunId], [Segment], [Method], [BranchUnit], [NTips], [NTipsShown], [NCollapsedTips], [MonthsWithheld], [Caveat], IsCurrent)
+            SELECT r.[PayloadId], r.[RunId], r.[Segment], r.[Method], r.[BranchUnit], r.[NTips], r.[NTipsShown], r.[NCollapsedTips], r.[MonthsWithheld], r.[Caveat], @IsNewest
+            FROM #r49 AS r;
+            INSERT INTO genomics.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)
+            SELECT @PayloadId, N'GenomicTreeInfo', (SELECT COUNT(*) FROM #r49), ISNULL(@n, 0);
+            DROP TABLE #r49;
+        END;
+
+        -- GenomicTreeNodes
+        IF JSON_QUERY(@Json, '$.Tables.GenomicTreeNodes.Rows') IS NOT NULL
+        BEGIN
+            SELECT j.[value] AS RowJson, w.*
+            INTO #r50
+            FROM OPENJSON(@Json, '$.Tables.GenomicTreeNodes.Rows') AS j
+            CROSS APPLY OPENJSON(j.[value]) WITH (
+                [PayloadId]                   CHAR(36)       '$.PayloadId',
+                [RunId]                       NVARCHAR(128)  '$.RunId',
+                [Segment]                     NVARCHAR(128)  '$.Segment',
+                [LabelIsLineage]              BIT            '$.LabelIsLineage',
+                [NodeId]                      NVARCHAR(128)  '$.NodeId',
+                [ParentId]                    NVARCHAR(400)  '$.ParentId',
+                [BranchLength]                FLOAT          '$.BranchLength',
+                [IsTip]                       BIT            '$.IsTip',
+                [Label]                       NVARCHAR(400)  '$.Label',
+                [Place]                       NVARCHAR(400)  '$.Place',
+                [Month]                       CHAR(7)        '$.Month',
+                [TipsBelow]                   INT            '$.TipsBelow',
+                [NCollapsedTips]              INT            '$.NCollapsedTips',
+                [Suppressed]                  BIT            '$.Suppressed',
+                [Pooled]                      BIT            '$.Pooled',
+                [Caveat]                      NVARCHAR(MAX)  '$.Caveat'
+            ) AS w;
+            INSERT INTO genomics.IngestQuarantine (PayloadId, TableName, Reason, RowJson)
+            SELECT @PayloadId, N'GenomicTreeNodes', CASE
+                     WHEN r.NCollapsedTips < 0 THEN N'NCollapsedTips is negative'
+                     WHEN r.Suppressed = 1 AND r.NCollapsedTips IS NOT NULL THEN N'NCollapsedTips has a value on a Suppressed row (a withheld cell must be NULL)'
+                     WHEN r.Suppressed = 0 AND r.Pooled = 0 AND r.NCollapsedTips BETWEEN 1 AND @K - 1 THEN N'NCollapsedTips is a small cell (1 to k-1) shown without being pooled or suppressed'
+                   END, r.RowJson
+            FROM #r50 AS r
+            WHERE (r.NCollapsedTips < 0)
+                 OR (r.Suppressed = 1 AND r.NCollapsedTips IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NCollapsedTips BETWEEN 1 AND @K - 1);
+            SET @n = @@ROWCOUNT; SET @NQ = @NQ + @n;
+            INSERT INTO genomics.GenomicTreeNodes ([PayloadId], [RunId], [Segment], [LabelIsLineage], [NodeId], [ParentId], [BranchLength], [IsTip], [Label], [Place], [Month], [TipsBelow], [NCollapsedTips], [Suppressed], [Pooled], [Caveat], IsCurrent)
+            SELECT r.[PayloadId], r.[RunId], r.[Segment], r.[LabelIsLineage], r.[NodeId], r.[ParentId], r.[BranchLength], r.[IsTip], r.[Label], r.[Place], r.[Month], r.[TipsBelow], r.[NCollapsedTips], r.[Suppressed], r.[Pooled], r.[Caveat], @IsNewest
+            FROM #r50 AS r
+            WHERE NOT ((r.NCollapsedTips < 0)
+                 OR (r.Suppressed = 1 AND r.NCollapsedTips IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NCollapsedTips BETWEEN 1 AND @K - 1));
+            INSERT INTO genomics.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)
+            SELECT @PayloadId, N'GenomicTreeNodes', (SELECT COUNT(*) FROM #r50), ISNULL(@n, 0);
+            DROP TABLE #r50;
+        END;
+
+        -- GenomicOneHealthSamples
+        IF JSON_QUERY(@Json, '$.Tables.GenomicOneHealthSamples.Rows') IS NOT NULL
+        BEGIN
+            SELECT j.[value] AS RowJson, w.*
+            INTO #r51
+            FROM OPENJSON(@Json, '$.Tables.GenomicOneHealthSamples.Rows') AS j
+            CROSS APPLY OPENJSON(j.[value]) WITH (
+                [PayloadId]                   CHAR(36)       '$.PayloadId',
+                [RunId]                       NVARCHAR(128)  '$.RunId',
+                [Period]                      CHAR(7)        '$.Period',
+                [Place]                       NVARCHAR(128)  '$.Place',
+                [HostGroup]                   NVARCHAR(128)  '$.HostGroup',
+                [NTested]                     INT            '$.NTested',
+                [NPositive]                   INT            '$.NPositive',
+                [NSequenced]                  INT            '$.NSequenced',
+                [Suppressed]                  BIT            '$.Suppressed',
+                [Pooled]                      BIT            '$.Pooled',
+                [Caveat]                      NVARCHAR(MAX)  '$.Caveat'
+            ) AS w;
+            INSERT INTO genomics.IngestQuarantine (PayloadId, TableName, Reason, RowJson)
+            SELECT @PayloadId, N'GenomicOneHealthSamples', CASE
+                     WHEN r.NTested < 0 THEN N'NTested is negative'
+                     WHEN r.Suppressed = 1 AND r.NTested IS NOT NULL THEN N'NTested has a value on a Suppressed row (a withheld cell must be NULL)'
+                     WHEN r.Suppressed = 0 AND r.Pooled = 0 AND r.NTested BETWEEN 1 AND @K - 1 THEN N'NTested is a small cell (1 to k-1) shown without being pooled or suppressed'
+                     WHEN r.NPositive < 0 THEN N'NPositive is negative'
+                     WHEN r.Suppressed = 1 AND r.NPositive IS NOT NULL THEN N'NPositive has a value on a Suppressed row (a withheld cell must be NULL)'
+                     WHEN r.Suppressed = 0 AND r.Pooled = 0 AND r.NPositive BETWEEN 1 AND @K - 1 THEN N'NPositive is a small cell (1 to k-1) shown without being pooled or suppressed'
+                     WHEN r.NSequenced < 0 THEN N'NSequenced is negative'
+                     WHEN r.Suppressed = 1 AND r.NSequenced IS NOT NULL THEN N'NSequenced has a value on a Suppressed row (a withheld cell must be NULL)'
+                     WHEN r.Suppressed = 0 AND r.Pooled = 0 AND r.NSequenced BETWEEN 1 AND @K - 1 THEN N'NSequenced is a small cell (1 to k-1) shown without being pooled or suppressed'
+                   END, r.RowJson
+            FROM #r51 AS r
+            WHERE (r.NTested < 0)
+                 OR (r.Suppressed = 1 AND r.NTested IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NTested BETWEEN 1 AND @K - 1)
+                 OR (r.NPositive < 0)
+                 OR (r.Suppressed = 1 AND r.NPositive IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NPositive BETWEEN 1 AND @K - 1)
+                 OR (r.NSequenced < 0)
+                 OR (r.Suppressed = 1 AND r.NSequenced IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NSequenced BETWEEN 1 AND @K - 1);
+            SET @n = @@ROWCOUNT; SET @NQ = @NQ + @n;
+            INSERT INTO genomics.GenomicOneHealthSamples ([PayloadId], [RunId], [Period], [Place], [HostGroup], [NTested], [NPositive], [NSequenced], [Suppressed], [Pooled], [Caveat], IsCurrent)
+            SELECT r.[PayloadId], r.[RunId], r.[Period], r.[Place], r.[HostGroup], r.[NTested], r.[NPositive], r.[NSequenced], r.[Suppressed], r.[Pooled], r.[Caveat], @IsNewest
+            FROM #r51 AS r
+            WHERE NOT ((r.NTested < 0)
+                 OR (r.Suppressed = 1 AND r.NTested IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NTested BETWEEN 1 AND @K - 1)
+                 OR (r.NPositive < 0)
+                 OR (r.Suppressed = 1 AND r.NPositive IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NPositive BETWEEN 1 AND @K - 1)
+                 OR (r.NSequenced < 0)
+                 OR (r.Suppressed = 1 AND r.NSequenced IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NSequenced BETWEEN 1 AND @K - 1));
+            INSERT INTO genomics.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)
+            SELECT @PayloadId, N'GenomicOneHealthSamples', (SELECT COUNT(*) FROM #r51), ISNULL(@n, 0);
+            DROP TABLE #r51;
+        END;
+
+        -- GenomicOneHealthLineage
+        IF JSON_QUERY(@Json, '$.Tables.GenomicOneHealthLineage.Rows') IS NOT NULL
+        BEGIN
+            SELECT j.[value] AS RowJson, w.*
+            INTO #r52
+            FROM OPENJSON(@Json, '$.Tables.GenomicOneHealthLineage.Rows') AS j
+            CROSS APPLY OPENJSON(j.[value]) WITH (
+                [PayloadId]                   CHAR(36)       '$.PayloadId',
+                [RunId]                       NVARCHAR(128)  '$.RunId',
+                [Place]                       NVARCHAR(128)  '$.Place',
+                [HostGroup]                   NVARCHAR(128)  '$.HostGroup',
+                [LabelIsLineage]              BIT            '$.LabelIsLineage',
+                [Label]                       NVARCHAR(128)  '$.Label',
+                [NGenomes]                    INT            '$.NGenomes',
+                [Suppressed]                  BIT            '$.Suppressed',
+                [Pooled]                      BIT            '$.Pooled',
+                [Caveat]                      NVARCHAR(MAX)  '$.Caveat'
+            ) AS w;
+            INSERT INTO genomics.IngestQuarantine (PayloadId, TableName, Reason, RowJson)
+            SELECT @PayloadId, N'GenomicOneHealthLineage', CASE
+                     WHEN r.NGenomes < 0 THEN N'NGenomes is negative'
+                     WHEN r.Suppressed = 1 AND r.NGenomes IS NOT NULL THEN N'NGenomes has a value on a Suppressed row (a withheld cell must be NULL)'
+                     WHEN r.Suppressed = 0 AND r.Pooled = 0 AND r.NGenomes BETWEEN 1 AND @K - 1 THEN N'NGenomes is a small cell (1 to k-1) shown without being pooled or suppressed'
+                   END, r.RowJson
+            FROM #r52 AS r
+            WHERE (r.NGenomes < 0)
+                 OR (r.Suppressed = 1 AND r.NGenomes IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NGenomes BETWEEN 1 AND @K - 1);
+            SET @n = @@ROWCOUNT; SET @NQ = @NQ + @n;
+            INSERT INTO genomics.GenomicOneHealthLineage ([PayloadId], [RunId], [Place], [HostGroup], [LabelIsLineage], [Label], [NGenomes], [Suppressed], [Pooled], [Caveat], IsCurrent)
+            SELECT r.[PayloadId], r.[RunId], r.[Place], r.[HostGroup], r.[LabelIsLineage], r.[Label], r.[NGenomes], r.[Suppressed], r.[Pooled], r.[Caveat], @IsNewest
+            FROM #r52 AS r
+            WHERE NOT ((r.NGenomes < 0)
+                 OR (r.Suppressed = 1 AND r.NGenomes IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NGenomes BETWEEN 1 AND @K - 1));
+            INSERT INTO genomics.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)
+            SELECT @PayloadId, N'GenomicOneHealthLineage', (SELECT COUNT(*) FROM #r52), ISNULL(@n, 0);
+            DROP TABLE #r52;
+        END;
+
         -- supersession: older payloads of the same run stop being current (only when this payload is the newest)
         IF @IsNewest = 1
         BEGIN
@@ -1987,6 +2295,13 @@ BEGIN
             UPDATE genomics.GenomicLineageDistance SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
             UPDATE genomics.GenomicLinkCoverage SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
             UPDATE genomics.GenomicClusterRuleSummary SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
+            UPDATE genomics.GenomicLabPerformance SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
+            UPDATE genomics.GenomicLineageTmrca SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
+            UPDATE genomics.GenomicIntroductionsByLineage SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
+            UPDATE genomics.GenomicTreeInfo SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
+            UPDATE genomics.GenomicTreeNodes SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
+            UPDATE genomics.GenomicOneHealthSamples SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
+            UPDATE genomics.GenomicOneHealthLineage SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
         END;
         UPDATE genomics.IngestLog SET NQuarantined = @NQ WHERE PayloadId = @PayloadId;
     COMMIT TRANSACTION;

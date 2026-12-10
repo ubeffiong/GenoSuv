@@ -19,6 +19,10 @@ COLUMN_MAP = {
     # Link identifiers, supplied by the laboratory when it prepares the sheet. Direct identifiers: they never reach a public table.
     "epid_number": [r"^epid", r"\bepid\b", r"sormas.*(epid|case).*(id|no|number|key)"],
     "lab_number": [r"^lab(oratory)?[ _-]?(number|no\.?|num|#)$", r"^lab(oratory)?[ _-]?serial"],
+    # Which laboratory ran the sample (per-laboratory quality) and which run it was on (batch effects). Run and batch ids are made opaque before they leave.
+    "sequencing_lab": [r"sequenc\w*[ _-]?(lab|site|cent(re|er)|facility)", r"^lab(oratory)?[ _-]?(name|code)$", r"^performing lab"],
+    "referral_lab": [r"referr\w*[ _-]?(lab|site|facility)", r"^sent (from|by)", r"^first lab"],
+    "sequencing_run": [r"sequenc\w*[ _-]?run", r"^run[ _-]?(id|no\.?|number|name)?$", r"flow ?cell"],
     "age": [r"^age", r"\bage\b"],
     "sex": [r"^gender$", r"^sex$"],
     "state": [r"^state$", r"^province$", r"^region$", r"^admin ?1$"],

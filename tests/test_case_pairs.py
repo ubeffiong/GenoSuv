@@ -42,11 +42,11 @@ def _setup(tmp, link=True, ids=True):
 
 
 def test_new_tables_are_marked_1_4(tmp_path):
-    assert C.SCHEMA_VERSION == "1.4.0"
+    assert C.SCHEMA_VERSION == "1.5.0"
     for n in ("GenomicLinkCoverage", "GenomicClusterRuleSummary"):
         assert C.TABLES[n].version == "1.4.0"
     assert "GenomicCasePairs" not in C.TABLES                      # DAVT accepts only two restricted tables
-    assert C.TABLES["GenomicCaseResults"].version == "1.2.0"
+    assert C.TABLES["GenomicCaseResults"].version == "1.5.0"
 
 
 def test_link_coverage_counts_and_hides_small_with_without_counts(tmp_path):
