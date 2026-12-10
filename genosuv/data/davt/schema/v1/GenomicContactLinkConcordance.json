@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://example.invalid/genosuv/davt/v1/GenomicContactLinkConcordance.json",
  "title": "GenomicContactLinkConcordance",
- "description": "Case-level genomic-versus-contact comparison for pairs. RESERVED: no rows until a contact extract is supplied. Secure side only.",
+ "description": "Pairs of cases whose genomes are plausibly close (SNP distance and days apart within the run settings), for DAVT to compare with contact data. ContactLinked stays null until SORMAS contact data is supplied. Secure side only.",
  "type": "object",
  "properties": {
   "PayloadId": {

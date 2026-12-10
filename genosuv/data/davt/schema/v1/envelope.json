@@ -1714,7 +1714,7 @@
        "type": "array",
        "items": {
         "title": "GenomicContactLinkConcordance",
-        "description": "Case-level genomic-versus-contact comparison for pairs. RESERVED: no rows until a contact extract is supplied. Secure side only.",
+        "description": "Pairs of cases whose genomes are plausibly close (SNP distance and days apart within the run settings), for DAVT to compare with contact data. ContactLinked stays null until SORMAS contact data is supplied. Secure side only.",
         "type": "object",
         "properties": {
          "PayloadId": {
@@ -1829,6 +1829,49 @@
            "SampleRef"
           ]
          },
+         "LabNumber": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "The laboratory number the lab wrote on the sample sheet. Join it to the SORMAS sample (laboratory) record; null when the sheet had none."
+         },
+         "IsPrimaryLibrary": {
+          "type": [
+           "boolean",
+           "null"
+          ],
+          "description": "False for a repeat sequencing library of a case that has another library; analyses count only the primary library as a case."
+         },
+         "NLibraries": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Sequencing libraries that matched this case (1 = sequenced once)."
+         },
+         "CtGpc": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Ct of the GPC target from the laboratory sheet (a viral-load proxy; lower = more virus)."
+         },
+         "CtL": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Ct of the L target from the laboratory sheet."
+         },
+         "SequencingMonth": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Month the sample was sequenced (never a full date).",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+         },
          "Joinable": {
           "type": "boolean",
           "description": "True when CaseKey is a SORMAS key."
@@ -1900,6 +1943,41 @@
           ],
           "description": "Collection month (never a full date).",
           "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+         },
+         "SequencingLab": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Laboratory that sequenced the sample (a stable code or name from the sample sheet); null when the sheet has none."
+         },
+         "ReferralLab": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Laboratory that received the sample first, when different from SequencingLab; null when not stated."
+         },
+         "ExtractionBatch": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Opaque extraction batch identifier (a hash of the sheet value; equal sheet values give equal identifiers across payloads)."
+         },
+         "SequencingRun": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Opaque sequencing run identifier (a hash of the sheet value)."
+         },
+         "TreeTipId": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "The opaque tip id of this sample in GenomicTreeNodes, so DAVT can colour the public tree by linked clinical data. Null when the sample is not on a tree."
          }
         },
         "required": [
@@ -1907,6 +1985,12 @@
          "RunId",
          "CaseKey",
          "CaseKeyKind",
+         "LabNumber",
+         "IsPrimaryLibrary",
+         "NLibraries",
+         "CtGpc",
+         "CtL",
+         "SequencingMonth",
          "Joinable",
          "GenomeStatus",
          "CompletenessS",
@@ -1917,7 +2001,12 @@
          "NextcladeClade",
          "ClusterLabel",
          "GpcVariants",
-         "CollectionMonth"
+         "CollectionMonth",
+         "SequencingLab",
+         "ReferralLab",
+         "ExtractionBatch",
+         "SequencingRun",
+         "TreeTipId"
         ],
         "additionalProperties": true
        }
@@ -3866,6 +3955,1684 @@
       "Rows"
      ],
      "additionalProperties": true
+    },
+    "GenomicVariantByLineage": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicVariantByLineage",
+        "description": "Amino-acid changes in the gene of interest, split by lineage (or reference group), over the whole run.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Label": {
+          "type": "string",
+          "description": "Lineage or reference group."
+         },
+         "LabelIsLineage": {
+          "type": "boolean",
+          "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage."
+         },
+         "Gene": {
+          "type": "string",
+          "description": "Gene of interest (GPC for Lassa)."
+         },
+         "Position": {
+          "type": "integer",
+          "description": "Amino-acid position in the reference protein (1-based)."
+         },
+         "RefAa": {
+          "type": "string",
+          "description": "Reference amino acid."
+         },
+         "AltAa": {
+          "type": "string",
+          "description": "Amino acid found in the genome."
+         },
+         "Variant": {
+          "type": "string",
+          "description": "RefAa + Position + AltAa (for example A76T)."
+         },
+         "ProteinNumbering": {
+          "type": "string",
+          "description": "Numbering convention: 1-based position in the reference protein, counted from the first methionine of the precursor."
+         },
+         "NGenomes": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Genomes of this lineage assessed for the gene."
+         },
+         "NCarriers": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Genomes of this lineage carrying the change."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Label",
+         "LabelIsLineage",
+         "Gene",
+         "Position",
+         "RefAa",
+         "AltAa",
+         "Variant",
+         "ProteinNumbering",
+         "NGenomes",
+         "NCarriers",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicResistanceMarkerSummary": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicResistanceMarkerSummary",
+        "description": "For each listed drug-target marker: how many readable genomes carry the listed change. Variation is not resistance.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "TargetId": {
+          "type": "string",
+          "description": "Drug target (gene or protein) the marker sits in."
+         },
+         "MarkerId": {
+          "type": "string",
+          "description": "Identifier of the marker in the supplied marker table."
+         },
+         "Position": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Position of the marker in the target (1-based)."
+         },
+         "Drug": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Drug the literature links to the marker."
+         },
+         "ReportedEffect": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Effect reported for the marker in the source table (text as supplied)."
+         },
+         "Evidence": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Evidence grade or class as supplied with the marker table."
+         },
+         "Source": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Citation or database for the marker (short text)."
+         },
+         "NReadable": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Genomes in which the marker position could be read."
+         },
+         "NCarriers": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Readable genomes carrying the listed change."
+         },
+         "ShareLo95": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Lower end of the Wilson 95 percent interval for NCarriers / NReadable."
+         },
+         "ShareHi95": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Upper end of the Wilson 95 percent interval for NCarriers / NReadable."
+         },
+         "UpperBoundIfNone": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "When no carrier was seen: the highest carrier share (95 percent) still consistent with the genomes read; null otherwise."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "TargetId",
+         "MarkerId",
+         "Position",
+         "Drug",
+         "ReportedEffect",
+         "Evidence",
+         "Source",
+         "NReadable",
+         "NCarriers",
+         "ShareLo95",
+         "ShareHi95",
+         "UpperBoundIfNone",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicLineageNational": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicLineageNational",
+        "description": "Sequenced genomes by collection month and lineage for the whole country, with its own disclosure control.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Period": {
+          "type": "string",
+          "description": "Collection month (YYYY-MM)."
+         },
+         "Label": {
+          "type": "string",
+          "description": "Lineage or reference group; Other = small labels pooled."
+         },
+         "LabelIsLineage": {
+          "type": "boolean",
+          "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage."
+         },
+         "NGenomes": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Sequenced genomes of this label in the month, country-wide."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Period",
+         "Label",
+         "LabelIsLineage",
+         "NGenomes",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicVariantByLineagePeriod": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicVariantByLineagePeriod",
+        "description": "Amino-acid changes in the gene of interest by quarter and lineage.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Period": {
+          "type": "string",
+          "description": "Collection quarter (YYYY-Qn)."
+         },
+         "Label": {
+          "type": "string",
+          "description": "Lineage or reference group."
+         },
+         "LabelIsLineage": {
+          "type": "boolean",
+          "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage."
+         },
+         "Gene": {
+          "type": "string",
+          "description": "Gene of interest (GPC for Lassa)."
+         },
+         "Position": {
+          "type": "integer",
+          "description": "Amino-acid position in the reference protein (1-based)."
+         },
+         "RefAa": {
+          "type": "string",
+          "description": "Reference amino acid."
+         },
+         "AltAa": {
+          "type": "string",
+          "description": "Amino acid found in the genome."
+         },
+         "Variant": {
+          "type": "string",
+          "description": "RefAa + Position + AltAa (for example A76T)."
+         },
+         "NGenomes": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Genomes of this lineage assessed in the quarter."
+         },
+         "NCarriers": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Genomes of this lineage carrying the change in the quarter."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Period",
+         "Label",
+         "LabelIsLineage",
+         "Gene",
+         "Position",
+         "RefAa",
+         "AltAa",
+         "Variant",
+         "NGenomes",
+         "NCarriers",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicLineageDistance": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicLineageDistance",
+        "description": "How far apart two lineages are: the distribution of pairwise SNP distances between their genomes. Draw a collapsed lineage tree from it.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Segment": {
+          "type": "string",
+          "description": "Genome segment."
+         },
+         "LabelA": {
+          "type": "string",
+          "description": "First lineage (alphabetically first)."
+         },
+         "LabelB": {
+          "type": "string",
+          "description": "Second lineage; equal to LabelA for the spread inside one lineage."
+         },
+         "LabelIsLineage": {
+          "type": "boolean",
+          "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage."
+         },
+         "NGenomesA": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Genomes of LabelA in the comparison."
+         },
+         "NGenomesB": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Genomes of LabelB in the comparison."
+         },
+         "NPairs": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Genome pairs compared."
+         },
+         "MedianSnp": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Median number of SNPs between a genome of A and a genome of B."
+         },
+         "Q25Snp": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "25th percentile of the SNP distance."
+         },
+         "Q75Snp": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "75th percentile of the SNP distance."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Segment",
+         "LabelA",
+         "LabelB",
+         "LabelIsLineage",
+         "NGenomesA",
+         "NGenomesB",
+         "NPairs",
+         "MedianSnp",
+         "Q25Snp",
+         "Q75Snp",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicLinkCoverage": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicLinkCoverage",
+        "description": "How many sequenced cases carry an EPID number and a lab number, by collection month and place. The gate for every case-linked analysis.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Period": {
+          "type": "string",
+          "description": "Collection month (YYYY-MM)."
+         },
+         "Place": {
+          "type": "string",
+          "description": "State (or LGA when the payload says so); small places pooled into Other places."
+         },
+         "NSequenced": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Sequenced samples."
+         },
+         "NWithEpid": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Of those, samples with a usable EPID number."
+         },
+         "NWithLabNumber": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Of those, samples with a lab number."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Period",
+         "Place",
+         "NSequenced",
+         "NWithEpid",
+         "NWithLabNumber",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicClusterRuleSummary": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicClusterRuleSummary",
+        "description": "How many pairs of genomes the chain rule supports, rules out or finds uninformative, for the clock the run was given.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Segment": {
+          "type": "string",
+          "description": "Genome segment."
+         },
+         "NSamples": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Genomes with a collection date."
+         },
+         "NPairsTested": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Pairs tested."
+         },
+         "NRuledOut": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Pairs with more differences than one chain makes plausible."
+         },
+         "NSupported": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Pairs compatible with one chain and unusually close among all pairs."
+         },
+         "NUninformative": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Pairs compatible with one chain but so common a closeness that it cannot tell a chain from background."
+         },
+         "NCloserThanClock": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Pairs closer than the clock predicts (duplicate, contamination or a shared long-lived source)."
+         },
+         "RatePerSitePerYear": {
+          "type": "number",
+          "description": "The substitution rate the run was given (a setting, not a finding)."
+         },
+         "SlackDays": {
+          "type": "number",
+          "description": "The slack the run was given."
+         },
+         "MedianPairSnps": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Median SNP distance over all pairs."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Segment",
+         "NSamples",
+         "NPairsTested",
+         "NRuledOut",
+         "NSupported",
+         "NUninformative",
+         "NCloserThanClock",
+         "RatePerSitePerYear",
+         "SlackDays",
+         "MedianPairSnps",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicLabPerformance": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicLabPerformance",
+        "description": "Per sequencing laboratory and collection month: results, usable genomes, failures, turnaround and Ct.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Period": {
+          "type": "string",
+          "description": "Collection month.",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+         },
+         "Lab": {
+          "type": "string",
+          "description": "Sequencing laboratory as written on the sample sheet; 'Other laboratories' when small laboratories were pooled; 'Not stated' when the sheet had none."
+         },
+         "NResults": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Sequenced samples."
+         },
+         "NUsable": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Samples with a usable genome (PASS or PARTIAL)."
+         },
+         "NFail": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Sequenced samples without a usable genome."
+         },
+         "MedianTurnaroundMonths": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Median whole months from collection to sequencing (0 = the same month)."
+         },
+         "MedianCtGpc": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Median Ct of the GPC target (lower = more virus)."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Period",
+         "Lab",
+         "NResults",
+         "NUsable",
+         "NFail",
+         "MedianTurnaroundMonths",
+         "MedianCtGpc",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicLineageTmrca": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicLineageTmrca",
+        "description": "Time of the most recent common ancestor of each lineage (or reference group) on the dated tree, with the clock rate and method used.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Segment": {
+          "type": "string",
+          "description": "Genome segment."
+         },
+         "LabelIsLineage": {
+          "type": "boolean",
+          "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage."
+         },
+         "Label": {
+          "type": "string",
+          "description": "Lineage or reference group."
+         },
+         "NGenomes": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Genomes of this label on the dated tree."
+         },
+         "TmrcaMonth": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Month of the lineage's most recent common ancestor (posterior or point estimate).",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+         },
+         "TmrcaLo95Month": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Lower bound of the 95% interval; null when the method gave no interval.",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+         },
+         "TmrcaHi95Month": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Upper bound of the 95% interval; null when the method gave no interval.",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+         },
+         "ClockRate": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Substitution rate of the dated tree (substitutions per site per year); the same for every label of one tree."
+         },
+         "Method": {
+          "type": "string",
+          "description": "Software, version and settings behind the dating (provenance)."
+         },
+         "TemporalSignal": {
+          "type": [
+           "boolean",
+           "null"
+          ],
+          "description": "True when the root-to-tip test found a clock signal; when false or null the dates are not to be interpreted."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Segment",
+         "LabelIsLineage",
+         "Label",
+         "NGenomes",
+         "TmrcaMonth",
+         "TmrcaLo95Month",
+         "TmrcaHi95Month",
+         "ClockRate",
+         "Method",
+         "TemporalSignal",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicIntroductionsByLineage": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicIntroductionsByLineage",
+        "description": "Inferred introductions into each place, by lineage and place of origin, from the ancestral place reconstruction.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Segment": {
+          "type": "string",
+          "description": "Genome segment."
+         },
+         "LabelIsLineage": {
+          "type": "boolean",
+          "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage."
+         },
+         "Label": {
+          "type": "string",
+          "description": "Lineage or reference group of the introduced clade (the commonest label among its genomes)."
+         },
+         "FromPlace": {
+          "type": "string",
+          "description": "Most probable place of the parent branch ('inferred origin'); small places are pooled as Other places."
+         },
+         "ToPlace": {
+          "type": "string",
+          "description": "The place entered."
+         },
+         "NIntroductions": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Well-supported introductions (clades entering the place)."
+         },
+         "NSingletons": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Of those, how many contain a single genome of the place (no local spread seen)."
+         },
+         "Method": {
+          "type": "string",
+          "description": "Method and settings (provenance)."
+         },
+         "MinPosterior": {
+          "type": "number",
+          "description": "Posterior probability needed on both ends of a branch for it to count."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Segment",
+         "LabelIsLineage",
+         "Label",
+         "FromPlace",
+         "ToPlace",
+         "NIntroductions",
+         "NSingletons",
+         "Method",
+         "MinPosterior",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicCoverageTrack": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicCoverageTrack",
+        "description": "Sequencing depth along each genome segment in 100 bp bins, over the genomes mapped to one named reference.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Segment": {
+          "type": "string",
+          "description": "Genome segment."
+         },
+         "Reference": {
+          "type": "string",
+          "description": "Reference sequence the bins are counted on (the one most genomes of this segment were mapped to). Positions are on this reference; the accession is a public reference, never a sample."
+         },
+         "BinStart": {
+          "type": "integer",
+          "description": "First position of the bin, 1-based, on the reference."
+         },
+         "BinEnd": {
+          "type": "integer",
+          "description": "Last position of the bin."
+         },
+         "NGenomes": {
+          "type": "integer",
+          "description": "Genomes of this segment mapped to this reference (at least k, otherwise the segment is not listed)."
+         },
+         "NCovered10x": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Of those, genomes with mean depth of at least 10 in this bin; null when it or its complement is 1 to k-1."
+         },
+         "MedianDepth": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Median over the genomes of the mean depth in the bin."
+         },
+         "CoveredDepth": {
+          "type": "integer",
+          "description": "Mean depth at or above which a genome counts as covered in a bin (10)."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Segment",
+         "Reference",
+         "BinStart",
+         "BinEnd",
+         "NGenomes",
+         "NCovered10x",
+         "MedianDepth",
+         "CoveredDepth",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicTreeInfo": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicTreeInfo",
+        "description": "How the tree in GenomicTreeNodes was built, and how many tips were shown or collapsed.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Segment": {
+          "type": "string",
+          "description": "Genome segment."
+         },
+         "Method": {
+          "type": "string",
+          "description": "Alignment and tree method with settings."
+         },
+         "BranchUnit": {
+          "type": "string",
+          "description": "Unit of BranchLength."
+         },
+         "NTips": {
+          "type": "integer",
+          "description": "Sample genomes on the tree (references are not counted)."
+         },
+         "NTipsShown": {
+          "type": "integer",
+          "description": "Tips listed in GenomicTreeNodes."
+         },
+         "NCollapsedTips": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Tips left out because their place had fewer than k genomes; null (withheld) when that count is 1 to k-1."
+         },
+         "MonthsWithheld": {
+          "type": "integer",
+          "description": "Tips shown with the month withheld because the place and month held fewer than k genomes."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Segment",
+         "Method",
+         "BranchUnit",
+         "NTips",
+         "NTipsShown",
+         "NCollapsedTips",
+         "MonthsWithheld",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicTreeNodes": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicTreeNodes",
+        "description": "The maximum-likelihood tree as a node table: opaque tip ids, branch lengths, and per tip only label, state and collection month.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Segment": {
+          "type": "string",
+          "description": "Genome segment."
+         },
+         "LabelIsLineage": {
+          "type": "boolean",
+          "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage."
+         },
+         "NodeId": {
+          "type": "string",
+          "description": "Opaque node id. A tip's id is the TreeTipId in GenomicCaseResults."
+         },
+         "ParentId": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "NodeId of the parent; null for the root."
+         },
+         "BranchLength": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Substitutions per site on the branch above this node."
+         },
+         "IsTip": {
+          "type": "boolean",
+          "description": "True for a genome."
+         },
+         "Label": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Tips only: lineage or reference group."
+         },
+         "Place": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Tips only: state (or LGA when the run used LGA detail)."
+         },
+         "Month": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Tips only: collection month; null when the place and month held fewer than k genomes.",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+         },
+         "TipsBelow": {
+          "type": "integer",
+          "description": "Listed tips below this node (1 for a tip); collapsed tips are not included."
+         },
+         "NCollapsedTips": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Tips of small places folded into this node; null (withheld) when 1 to k-1."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Segment",
+         "LabelIsLineage",
+         "NodeId",
+         "ParentId",
+         "BranchLength",
+         "IsTip",
+         "Label",
+         "Place",
+         "Month",
+         "TipsBelow",
+         "NCollapsedTips",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicOneHealthSamples": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicOneHealthSamples",
+        "description": "Non-human samples (for example rodents): tested, positive and sequenced by month, place and host group. Never mixed with human results.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Period": {
+          "type": "string",
+          "description": "Collection month.",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+         },
+         "Place": {
+          "type": "string",
+          "description": "State (or LGA when the run used LGA detail); 'Other places' when small places were pooled."
+         },
+         "HostGroup": {
+          "type": "string",
+          "description": "Host genus or group (for example Mastomys), generalised from the species on the sheet."
+         },
+         "NTested": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Samples tested."
+         },
+         "NPositive": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Samples positive."
+         },
+         "NSequenced": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Samples with a genome sequenced."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Period",
+         "Place",
+         "HostGroup",
+         "NTested",
+         "NPositive",
+         "NSequenced",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicOneHealthLineage": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicOneHealthLineage",
+        "description": "Lineage counts of sequenced non-human samples by place and host group over the whole run.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Place": {
+          "type": "string",
+          "description": "State (or LGA); 'Other places' when pooled."
+         },
+         "HostGroup": {
+          "type": "string",
+          "description": "Host genus or group."
+         },
+         "LabelIsLineage": {
+          "type": "boolean",
+          "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage."
+         },
+         "Label": {
+          "type": "string",
+          "description": "Lineage or reference group."
+         },
+         "NGenomes": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Genomes of this label."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Place",
+         "HostGroup",
+         "LabelIsLineage",
+         "Label",
+         "NGenomes",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    }
+   },
+   "additionalProperties": true
+  },
+  "Submitter": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "Who sent this payload: Name, Email, Organisation, Role (optional), ConsentToShare (always true when present) and RecordedAt. Contact details of the sender, never of a patient; used to ask about a payload.",
+   "properties": {
+    "Name": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 200
+    },
+    "Email": {
+     "type": "string",
+     "maxLength": 254,
+     "pattern": "^[^@\\s]+@[^@\\s]+\\.[A-Za-z]{2,}$"
+    },
+    "Organisation": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "Role": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 100
+    },
+    "ConsentToShare": {
+     "const": true
+    },
+    "RecordedAt": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "Name",
+    "Email",
+    "Organisation",
+    "ConsentToShare"
+   ],
+   "additionalProperties": true
+  },
+  "RunInfo": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "How the payload was made: Interface (command line, web interface or pipeline), OperatingSystem, PythonVersion and the Settings that shape the numbers.",
+   "properties": {
+    "Interface": {
+     "type": "string"
+    },
+    "OperatingSystem": {
+     "type": "string"
+    },
+    "PythonVersion": {
+     "type": "string"
+    },
+    "Settings": {
+     "type": "object"
     }
    },
    "additionalProperties": true

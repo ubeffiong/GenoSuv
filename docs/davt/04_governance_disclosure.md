@@ -8,7 +8,7 @@ tables with SORMAS, or derives a new table, the risk is DAVT's, and the rules be
 | Tier | What it holds | Who may query | Where it goes |
 |---|---|---|---|
 | **Public** (`genomics.*`) | Aggregates only: state level unless the run used LGA detail, small cells pooled or withheld, no identifiers, month-level dates | Analysts (`genomics_analyst`); the public visualisation reads **published views only** | May feed public charts after the rules in section 3 |
-| **Restricted** (`genomics_restricted.*`) | One row per sequenced sample, keyed by the SORMAS case key (`EpidNumber` or `CaseId`) | Named people in `genomics_restricted_reader`; nobody else, including analysts and the public layer | Never published, never exported. Aggregate it (section 3) before anything leaves the secure side |
+| **Restricted** (`genomics_restricted.*`, enabled Dec 2026, see `09_restricted_tier_enabled.md`) | One row per sequenced sample, keyed by the SORMAS case key (`EpidNumber` or `CaseId`) | Named people in `genomics_restricted_reader`; nobody else, including analysts and the public layer | Never published, never exported. Aggregate it (section 3) before anything leaves the secure side |
 | **Internal** | Pipeline and operations information | Data engineers | Operations pages |
 
 Rules for the roles (see `sql/tsql/ingest/00_permissions.sql`, generated, not executed): the analyst role is denied `genomics_restricted` and `IngestQuarantine`; the public reader is denied both schemas and sees only

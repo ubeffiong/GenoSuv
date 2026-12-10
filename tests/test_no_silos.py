@@ -73,7 +73,7 @@ CLI_ONLY = {
         "hpc lock ops-selftest pathogens preflight readiness repro runtime serve setup share support-bundle verify wsl primer-scheme demux "
         "detect drill demux-compare run-yield build-refs submit-ncbi wastewater-check wastewater-deconvolve repair").split()},
     **{c: HARNESS for c in "benchmark benchmark-plan compare-pipelines read-benchmark read-sim simulate model-check validation".split()},
-    **{c: DAVT for c in "davt-catalog davt-cookbook davt-ddl davt-dictionary davt-mock-server davt-selfcheck davt-validate".split()},
+    **{c: DAVT for c in "davt-catalog davt-cookbook davt-ddl davt-dictionary davt-health davt-mock-server davt-selfcheck davt-validate".split()},
     **{c: HUMAN for c in "catalogue-review curate-panel fetch-catalogue".split()},
     **{c: ANALYSIS_ONLY for c in "cluster-link cluster-kmer transmission-superspread epi-sampling-plan epi-completeness epi-importation epi-signal-lag".split()},
     "beast-input": WRAPPED + " (`beast-run` builds the XML, runs BEAST and summarises)",

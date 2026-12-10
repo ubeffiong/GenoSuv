@@ -1,4 +1,4 @@
-# DAVT data contract (schema 1.0.0)
+# DAVT data contract (schema 1.4.0)
 
 How GenoSuv shares its output with DAVT (public data visualisation, which already holds SORMAS data in SQL Server database `SecureNigeria`).
 
@@ -17,7 +17,7 @@ Why JSON, not CSV-to-endpoint:
 
 | Field | Meaning |
 |---|---|
-| `SchemaVersion` | semver of this contract (`1.0.0`). Additive change = minor; breaking change = major. The endpoint path carries only the major (`/v1/`). |
+| `SchemaVersion` | semver of this contract (`1.4.0`). Additive change = minor; breaking change = major. The endpoint path carries only the major (`/v1/`). |
 | `PayloadKind` | `PublicAggregate` or `RestrictedCaseLevel` |
 | `PayloadId` | uuid4; also sent as the `Idempotency-Key` header |
 | `BatchId` | run id plus a generation counter (`run#3`) |
@@ -46,7 +46,7 @@ Sending the same `PayloadId` again must change nothing: answer `200` with `Statu
 ## Tiers
 
 - **Public** (default): aggregates only. State level unless the run used LGA detail. Small cells follow the repository's k-anonymity rules: categories below k are pooled and the pool is topped up so a hidden cell cannot be recovered by subtraction (`dashboard.common.pool_small`); a cell that must be withheld has `Suppressed = true` and null counts, never a small number. Variants carried by fewer than k genomes are not listed. `GenomicSuppressionReport` gives the counts of pooled and withheld cells. A label is a lineage only when `LabelIsLineage = true`; otherwise it is a nearest-reference group.
-- **Restricted**: `GenomicCaseResults` (and the reserved `GenomicContactLinkConcordance`), case level, keyed by the SORMAS join key (`EpidNumber` or `CaseId`) taken from a `sormas_key` column of the sample table; without that column rows are keyed by the anonymous sample label and `Joinable = false`. It is built only with `--tier restricted --confirm-restricted`, goes only to an authenticated endpoint on DAVT's secure side (separate environment variables, see below) and is never combined with public tables in one payload (the validator rejects that).
+- **Restricted**: `GenomicCaseResults` (and the reserved `GenomicContactLinkConcordance`), case level, keyed by the EPID number (`EpidNumber`; or `CaseId` from the older `sormas_key` column) taken from the `epid_number` column of the laboratory's sample table; without that column rows are keyed by the anonymous sample label and `Joinable = false`. It is built only with `--tier restricted --confirm-restricted`, goes only to an authenticated endpoint on DAVT's secure side (separate environment variables, see below) and is never combined with public tables in one payload (the validator rejects that).
 
 ## Data minimisation (what GenoSuv reads from SORMAS)
 GenoSuv never ingests SORMAS direct identifiers. The SORMAS side exports a minimal, whitelisted extract (`docs/davt_sormas_extract.sql`); a reader of that extract must keep only the whitelisted columns and drop `FirstName`, `LastName`, `Nickname`, `PhoneNumber`, `CareGiverPhoneNumber`, `Address`, `Street`, `HouseNumber`, `GpsLat`, `GpsLong`, `BirthDay`, `BirthMonth`, `PersonId` and `PersonUuid`. Dates in public tables are month level (week level for epi-model windows), never a case's exact date.
@@ -66,12 +66,18 @@ DAVT already holds SORMAS (database SecureNigeria), so **the joins are done on D
 
 The columns each table is designed to join with are listed per table in the data dictionary ("SORMAS join guide"): for example `Period` and `IsoWeek` with `DateOfOnset`, `DateSampleCollected` or `DateOfReport` (through `GenomicDimDate`), `Place` with `ResponsibleRegion` / `ResponsibleDistrict` (through `GenomicDimPlace.SormasName`), `Outcome` with `CaseOutcome`, `AgeBand` with `AgeGroup`, and `CaseKey` with `EpidNumber` / `CaseId` / `FieldSampleNumber`.
 
-## Tables (schema 1.0.0)
+## Tables (schema 1.4.0)
 The authoritative description of every table and column is the **data dictionary**, generated from the table specs: `docs/davt_data_dictionary.md` (for people; includes a relationship diagram, units, allowed values, NULL semantics, the minimum-n rule and the SORMAS join columns of every table) and `genosuv/data/davt/data_dictionary.json` (for programs; a copy, `DATA_DICTIONARY.json`, is inside every archived payload). Nothing in them is copied by hand.
 
 **Dimension tables** (no counts): `GenomicDimPlace` (exact place strings, state to SORMAS name mapping rule, geopolitical zone, unmatched places listed with `MatchStatus = unmatched`, never coordinates), `GenomicDimDate` (one row per day with ISO week, Sunday-start epidemiological week, month, quarter, year, season flag), `GenomicDimLineage` (label, whether it is a curated lineage, definition), `GenomicDimSegment`, `GenomicDimLab`, `GenomicDimAssay` (oligo identifiers only, never sequences).
 
 **Fact tables** (each only when its inputs exist; grain and minimum-n rule in the dictionary): `GenomicRunSummary`, `GenomicSegmentSummary`, `GenomicSampleFunnel`, `GenomicSequencingByPeriodPlace`, `GenomicLineageByPeriod`, `GenomicLineageByWeekPlace`, `GenomicCompletenessByPeriod`, `GenomicQcFailureReasons`, `GenomicTurnaroundStages`, `GenomicCtBandByLineage`, `GenomicAgeSexBandByLineage`, `GenomicSequencedDemographics`, `GenomicOutcomeByLineage`, `GenomicVariantFrequencyByPeriod`, `GenomicClusterSummary`, `GenomicSnpDistanceDistribution`, `GenomicGrowthRates`, `GenomicDivergenceFromReference`, `GenomicDiversityByGroup`, `GenomicDepthBands`, `GenomicAssayMismatchSummary`, `GenomicNegativesAuditSummary`, `GenomicEvolutionScreenSummary`, `GenomicPhylogeographyTransitions`, `GenomicTmrcaSkygrid`, `GenomicRtEstimates`, `GenomicEarlyWarningSignals`, and the reserved `GenomicClusterConcordanceSummary`.
+
+**Added in 1.1.0** (public, additive): `GenomicVariantByLineage`, `GenomicResistanceMarkerSummary`.
+
+**Added in 1.2.0** (public, additive): `GenomicLineageNational`, `GenomicVariantByLineagePeriod`, `GenomicLineageDistance`.
+
+**Added in 1.4.0** (public, additive): `GenomicLinkCoverage`, `GenomicClusterRuleSummary`; restricted: `GenomicContactLinkConcordance` is now filled with plausibly close pairs.
 
 **Report and provenance tables**: `GenomicMetadataCompleteness`, `GenomicPipelineVersions`, `GenomicCatalog`, `GenomicSuppressionReport` (counts of cells only), `GenomicDataQualityChecks` (every reconciliation check the exporter ran: counts add up per month with the remainder 0 or at least k, no negative count, no count between 1 and k-1, dates plausible, every place and label is in its dimension, no restricted table in a public payload; a failing check is reported, never hidden, and does not stop the export).
 

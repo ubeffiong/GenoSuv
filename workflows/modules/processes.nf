@@ -245,7 +245,7 @@ def primerClip(String sid, primers, String synonyms) {
 process MAP_CONSENSUS {
     tag "$sid"
     cpus 4
-    publishDir "${params.outdir}/04_consensus", mode: 'copy', pattern: '*.{fasta,bam,bam.bai,primer_trim.tsv}'
+    publishDir "${params.outdir}/04_consensus", mode: 'copy', pattern: '*.{fasta,bam,bam.bai,primer_trim.tsv,coverage_windows.bed.gz}'
     input:
     tuple val(sid), path(r1), path(r2)
     path refs
@@ -259,6 +259,7 @@ process MAP_CONSENSUS {
     path "${sid}.reference_choice.tsv", emit: ref_choice
     path "${sid}.no_consensus.txt", optional: true, emit: no_consensus
     path "${sid}.primer_trim.tsv", optional: true, emit: primer_trim
+    path "${sid}.coverage_windows.bed.gz", optional: true
     script:
     // Every value below is validated by ToolArgs (numbers inside their limits) before it reaches a shell or awk.
     def segs = Pathogen.segmentWords(params, workflow.projectDir)  // the pathogen's segments: S L for Lassa, G for a single-segment virus
@@ -395,6 +396,13 @@ process MAP_CONSENSUS {
     samtools faidx ${refs}
     awk -v OFS='\\t' '{print \$1, 0, \$2, \$1}' ${refs}.fai > refs.bed
     mosdepth --by refs.bed --thresholds 1,10,100 ${sid} ${sid}.bam
+    # mean depth per 100 bp window, kept only for the reference chosen per segment: the input of the DAVT coverage track
+    : > ${sid}.coverage_windows.bed
+    if mosdepth -n --by 100 ${sid}.win ${sid}.bam 2>/dev/null && [ -s ${sid}.win.regions.bed.gz ]; then
+      cut -f3 ${sid}.reference_choice.tsv | awk 'NR>1 && \$1 != ""' > best_refs.txt
+      zcat ${sid}.win.regions.bed.gz | awk -F'\\t' 'NR==FNR {b[\$1]=1; next} (\$1 in b)' best_refs.txt - > ${sid}.coverage_windows.bed || true
+    fi
+    gzip -f ${sid}.coverage_windows.bed
     if [ ! -s ${sid}.consensus.fasta ]; then
       # No segment could be reconstructed. Emit an explicitly empty record so the sample stays
       # visible in QC (it scores 0% complete and FAILs) and record why.

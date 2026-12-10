@@ -343,6 +343,11 @@ TOOL_PARAMS: list[dict] = [
 
     _p("run_davt_export", DAVT, "Build a data payload for DAVT after the run", "bool", False, "Builds a versioned JSON payload (aggregates only, small cells pooled) and a CSV copy. It never sends anything: sending is a separate step."),
     _p("davt_tier", DAVT, "Payload tier built by the pipeline", "choice", "public", "The pipeline builds the public tier only. A restricted (case-level) payload is built by hand with an explicit confirmation.", choices=["public", "restricted"]),
+    _p("submitter_name", DAVT, "Your name (sent to DAVT with the payload)", "text", "", "Contact details of the person who sends the payload, so DAVT can ask about it. Never a patient's. Sent unless you untick the box below. Blank = the details saved with genosuv davt-submitter.", pattern=r"^[^\x00-\x1f]{0,200}$"),
+    _p("submitter_email", DAVT, "Your email address (sent to DAVT with the payload)", "text", "", "Used only to ask about a payload. Blank = the saved details.", pattern=r"^([^@\s]+@[^@\s]+\.[A-Za-z]{2,})?$"),
+    _p("submitter_organisation", DAVT, "Your organisation (sent to DAVT with the payload)", "text", "", "Blank = the saved details.", pattern=r"^[^\x00-\x1f]{0,200}$"),
+    _p("submitter_role", DAVT, "Your role (optional, not required)", "text", "", "For example laboratory scientist or epidemiologist.", pattern=r"^[^\x00-\x1f]{0,100}$"),
+    _p("submitter_consent", DAVT, "Send these details to DAVT with the payload", "bool", True, "On by default. Untick it and no contact details are sent; DAVT will then not accept the payload."),
     _p("lab_name", DAVT, "Sequencing laboratory name (shared with DAVT)", "text", "", "Blank = shared as a generic laboratory label.", pattern=SAFE_NAME),
     _p("dashboard_season_months", DAVT, "Months counted as the assumed high-transmission season", "text", "12,1,2,3", "An assumption, not a finding. Used for the season flag in the date table.", pattern=r"^[0-9, ]{0,40}$"),
 

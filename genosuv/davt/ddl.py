@@ -96,7 +96,13 @@ INGEST_TSQL = """CREATE TABLE genomics.IngestLog (
     Status           NVARCHAR(16)   NOT NULL,      -- loaded | rejected
     IsNewest         BIT            NULL,
     NQuarantined     INT            NOT NULL CONSTRAINT DF_IngestLog_NQ DEFAULT 0,
-    Error            NVARCHAR(MAX)  NULL
+    Error            NVARCHAR(MAX)  NULL,
+    SubmitterName         NVARCHAR(200) NULL,   -- who sent the payload (contact details of the sender, never of a patient): restrict SELECT on these columns
+    SubmitterEmail        NVARCHAR(254) NULL,
+    SubmitterOrganisation NVARCHAR(200) NULL,
+    SubmitterRole         NVARCHAR(100) NULL,
+    SubmitterConsentAt    DATETIME2(0)  NULL,   -- when the sender agreed to share these details
+    RunInfoJson           NVARCHAR(MAX) NULL    -- Interface, OperatingSystem, PythonVersion and the settings that shape the numbers
 );
 CREATE TABLE genomics.IngestTableCounts (
     PayloadId        CHAR(36)       NOT NULL,
@@ -131,7 +137,13 @@ INGEST_ANSI = """CREATE TABLE IngestLog (
     Status           TEXT NOT NULL,
     IsNewest         INTEGER,
     NQuarantined     INTEGER NOT NULL DEFAULT 0,
-    Error            TEXT
+    Error            TEXT,
+    SubmitterName         TEXT,
+    SubmitterEmail        TEXT,
+    SubmitterOrganisation TEXT,
+    SubmitterRole         TEXT,
+    SubmitterConsentAt    TEXT,
+    RunInfoJson           TEXT
 );
 CREATE TABLE IngestTableCounts (
     PayloadId        TEXT NOT NULL,
@@ -218,11 +230,15 @@ def load_procedure_tsql(tier: str = "public") -> str:
          "                                              WHERE RunId = @RunId AND PayloadKind = @Kind AND Status = N'loaded' AND GeneratedAt > @GeneratedAt) THEN 0 ELSE 1 END;",
          "    DECLARE @NQ INT = 0, @n INT;",
          "    BEGIN TRANSACTION;",
-         f"        INSERT INTO {ingest}.IngestLog (PayloadId, PayloadKind, SchemaVersion, BatchId, RunId, Supersedes, GeneratedAt, DataCutoff, GenosuvVersion, ParamsHash, KAnonymity, Status, IsNewest)",
+         f"        INSERT INTO {ingest}.IngestLog (PayloadId, PayloadKind, SchemaVersion, BatchId, RunId, Supersedes, GeneratedAt, DataCutoff, GenosuvVersion, ParamsHash, KAnonymity, Status, IsNewest,",
+         "                SubmitterName, SubmitterEmail, SubmitterOrganisation, SubmitterRole, SubmitterConsentAt, RunInfoJson)",
          "        VALUES (@PayloadId, @Kind, @SchemaVersion, JSON_VALUE(@Json, '$.BatchId'), @RunId, JSON_VALUE(@Json, '$.Supersedes'), @GeneratedAt, JSON_VALUE(@Json, '$.DataCutoff'),",
-         "                JSON_VALUE(@Json, '$.GenosuvVersion'), JSON_VALUE(@Json, '$.ParamsHash'), @K, N'loaded', @IsNewest);",
+         "                JSON_VALUE(@Json, '$.GenosuvVersion'), JSON_VALUE(@Json, '$.ParamsHash'), @K, N'loaded', @IsNewest,",
+         "                JSON_VALUE(@Json, '$.Submitter.Name'), JSON_VALUE(@Json, '$.Submitter.Email'), JSON_VALUE(@Json, '$.Submitter.Organisation'), JSON_VALUE(@Json, '$.Submitter.Role'),",
+         "                TRY_CONVERT(DATETIME2(0), JSON_VALUE(@Json, '$.Submitter.RecordedAt'), 127), JSON_QUERY(@Json, '$.RunInfo'));",
          ""]
-    for t in tables:
+    for ti, t in enumerate(tables):
+        tmp = f"#r{ti}"          # one temp table name per table: SQL Server rejects the same #name created twice in one procedure
         n = t["name"]
         cols = [c["name"] for c in t["columns"]]
         bad = bad_predicate(t)
@@ -230,7 +246,7 @@ def load_procedure_tsql(tier: str = "public") -> str:
               f"        IF JSON_QUERY(@Json, '$.Tables.{n}.Rows') IS NOT NULL",
               "        BEGIN",
               "            SELECT j.[value] AS RowJson, w.*",
-              "            INTO #r",
+              f"            INTO {tmp}",
               f"            FROM OPENJSON(@Json, '$.Tables.{n}.Rows') AS j",
               "            CROSS APPLY OPENJSON(j.[value]) WITH (",
               _with_clause(t, "                "),
@@ -240,21 +256,21 @@ def load_procedure_tsql(tier: str = "public") -> str:
             reason = "CASE\n" + "".join(f"                     WHEN {p} THEN N'{why}'\n" for p, why in bad) + "                   END"
             L += [f"            INSERT INTO {ingest}.IngestQuarantine (PayloadId, TableName, Reason, RowJson)",
                   f"            SELECT @PayloadId, N'{n}', {reason}, r.RowJson",
-                  "            FROM #r AS r",
+                  f"            FROM {tmp} AS r",
                   f"            WHERE {cond};",
                   "            SET @n = @@ROWCOUNT; SET @NQ = @NQ + @n;",
                   f"            INSERT INTO {sch}.{n} ({', '.join('[' + c + ']' for c in cols)}, IsCurrent)",
                   f"            SELECT {', '.join('r.[' + c + ']' for c in cols)}, @IsNewest",
-                  "            FROM #r AS r",
+                  f"            FROM {tmp} AS r",
                   f"            WHERE NOT ({cond});"]
         else:
             L += [f"            SET @n = 0;",
                   f"            INSERT INTO {sch}.{n} ({', '.join('[' + c + ']' for c in cols)}, IsCurrent)",
                   f"            SELECT {', '.join('r.[' + c + ']' for c in cols)}, @IsNewest",
-                  "            FROM #r AS r;"]
+                  f"            FROM {tmp} AS r;"]
         L += [f"            INSERT INTO {ingest}.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)",
-              f"            SELECT @PayloadId, N'{n}', (SELECT COUNT(*) FROM #r), ISNULL(@n, 0);",
-              "            DROP TABLE #r;",
+              f"            SELECT @PayloadId, N'{n}', (SELECT COUNT(*) FROM {tmp}), ISNULL(@n, 0);",
+              f"            DROP TABLE {tmp};",
               "        END;",
               ""]
     L += ["        -- supersession: older payloads of the same run stop being current (only when this payload is the newest)",
@@ -289,6 +305,7 @@ GRANT SELECT, INSERT, UPDATE ON SCHEMA::genomics TO genomics_loader;
 GRANT SELECT, INSERT, UPDATE ON SCHEMA::genomics_restricted TO genomics_loader;
 GRANT SELECT ON SCHEMA::genomics TO genomics_analyst;
 DENY  SELECT ON genomics.IngestQuarantine TO genomics_analyst;
+DENY  SELECT (SubmitterName, SubmitterEmail) ON genomics.IngestLog TO genomics_analyst;       -- contact details of the sender: data engineers only
 DENY  SELECT ON SCHEMA::genomics_restricted TO genomics_analyst;
 DENY  SELECT ON SCHEMA::genomics TO genomics_public_reader;       -- the public layer sees only the published views below
 DENY  SELECT ON SCHEMA::genomics_restricted TO genomics_public_reader;

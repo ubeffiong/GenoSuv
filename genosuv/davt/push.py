@@ -14,6 +14,7 @@ import gzip
 import json
 import os
 import re
+import ssl
 import stat
 import time
 import urllib.error
@@ -26,6 +27,9 @@ from . import contract as C, envelope
 VARS = {C.PUBLIC: ("GENOSUV_DAVT_URL", "GENOSUV_DAVT_TOKEN"), C.RESTRICTED: ("GENOSUV_DAVT_RESTRICTED_URL", "GENOSUV_DAVT_RESTRICTED_TOKEN")}
 RETRY_4XX = {408, 425, 429}
 LOCAL = {"localhost", "127.0.0.1", "::1"}
+CA_VAR = "GENOSUV_DAVT_CA_BUNDLE"      # a file of extra trusted certificates (a self-signed development certificate); verification is never switched off
+PROVENANCE = ("GenomicRunSummary", "GenomicPipelineVersions", "GenomicSuppressionReport", "GenomicDataQualityChecks")
+MAX_WAIT = 300.0
 
 
 class PushError(RuntimeError):
@@ -83,14 +87,88 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def _post(url, body: bytes, headers: dict, timeout: float):
+def _opener(ca_bundle=None):
+    handlers = [_NoRedirect]
+    if ca_bundle:
+        handlers.append(urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=str(ca_bundle))))
+    return urllib.request.build_opener(*handlers)
+
+
+def _post(url, body: bytes, headers: dict, timeout: float, ca_bundle=None, reply_headers: dict | None = None):
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-    opener = urllib.request.build_opener(_NoRedirect)
     try:
-        with opener.open(req, timeout=timeout) as r:
+        with _opener(ca_bundle).open(req, timeout=timeout) as r:
+            if reply_headers is not None:
+                reply_headers.update({k.lower(): v for k, v in r.headers.items()})
             return r.status, r.read()
     except urllib.error.HTTPError as e:
+        if reply_headers is not None:
+            reply_headers.update({k.lower(): v for k, v in e.headers.items()})
         return e.code, e.read()
+
+
+def _ca_bundle(environ=None):
+    v = (os.environ if environ is None else environ).get(CA_VAR)
+    if not v:
+        return None
+    if not Path(v).is_file():
+        raise PushError(f"{CA_VAR} points to a file that does not exist")
+    return v
+
+
+def _retry_after(headers: dict, default: float) -> float:
+    try:
+        return min(MAX_WAIT, max(default, float(headers.get("retry-after", ""))))
+    except ValueError:
+        return default
+
+
+def fingerprint_problems(env: dict) -> list:
+    """What DAVT checks before it accepts a payload without a token (the GenoSuv fingerprint). Checked here so a refusal is found before sending."""
+    bad = []
+    if not str(env.get("GenosuvVersion") or "").strip():
+        bad.append("GenosuvVersion is empty")
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", str(env.get("ParamsHash") or "")):
+        bad.append("ParamsHash is not 64 hex characters")
+    for f in ("RunId", "PathogenProfile", "DataCutoff"):
+        if not env.get(f):
+            bad.append(f"{f} is empty")
+    tables = env.get("Tables") or {}
+    if not any(t in tables for t in PROVENANCE):
+        bad.append("no provenance table (" + ", ".join(PROVENANCE) + ")")
+    if any(not (t or {}).get("TableVersion") for t in tables.values()):
+        bad.append("a table has no TableVersion")
+    return bad
+
+
+def health(environ=None, timeout: float = 15.0, restricted: bool = False) -> dict:
+    """GET <site>/v1/health. {ok, status, schema_version, accepts, message}. Sends nothing but the request; no payload, no token needed."""
+    tier = C.RESTRICTED if restricted else C.PUBLIC
+    url = secret(VARS[tier][0], environ, required=True)
+    pay = target_url(url)
+    hurl = pay[:-len("/payloads")] + "/health"
+    hdrs = {"Accept": "application/json"}
+    if restricted:                                    # the restricted endpoint answers only a known caller
+        hdrs["Authorization"] = f"Bearer {secret(VARS[tier][1], environ, required=True)}"
+    req = urllib.request.Request(hurl, headers=hdrs, method="GET")
+    try:
+        with _opener(_ca_bundle(environ)).open(req, timeout=timeout) as r:
+            code, data = r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return {"ok": False, "target": shown(hurl), "message": f"DAVT answered HTTP {e.code} at {shown(hurl)}."}
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        return {"ok": False, "target": shown(hurl), "message": f"No answer from {shown(hurl)} ({type(getattr(e, 'reason', e)).__name__})."}
+    try:
+        body = {str(k).lower(): v for k, v in json.loads(data.decode("utf-8", "replace")).items()}
+    except (ValueError, AttributeError):
+        body = {}
+    ver, kinds = str(body.get("schemaversion") or ""), body.get("acceptskinds") or []
+    ok = code == 200 and str(body.get("status", "")).lower() == "ok" and ver.split(".")[0] == C.SCHEMA_MAJOR and C.KIND[tier] in kinds
+    msg = (f"DAVT is up: schema {ver}, accepts {', '.join(kinds)}." if ok else
+           f"DAVT's health reply is not what GenoSuv expects (status {body.get('status')!r}, schema {ver or '?'}, accepts {kinds or '?'}); do not send until DAVT confirms.")
+    if ok and tuple(int(x) for x in ver.split(".")[:2]) < tuple(int(x) for x in C.SCHEMA_VERSION.split(".")[:2]):
+        msg += f" Note: DAVT's schema {ver} is older than this payload's {C.SCHEMA_VERSION}; tables it does not know are ignored."
+    return {"ok": ok, "target": shown(hurl), "status": body.get("status"), "schema_version": ver, "accepts": kinds, "message": msg}
 
 
 def load_payload(folder) -> tuple:
@@ -106,13 +184,21 @@ def load_payload(folder) -> tuple:
 
 
 def push(folder, log_dir=None, send: bool = False, environ=None, use_gzip: bool = True, retries: int = 3, backoff: float = 1.0, timeout: float = 30.0,
-         confirm_restricted: bool = False, sleep=time.sleep) -> dict:
+         confirm_restricted: bool = False, sleep=time.sleep, require_submitter: bool = False) -> dict:
     """Returns {outcome: dry_run|sent|duplicate|failed, ...}. Raises PushError for a refusal (missing endpoint or token, bad address, unconfirmed restricted)."""
     env, raw = load_payload(folder)
     tier = C.RESTRICTED if env["PayloadKind"] == C.KIND[C.RESTRICTED] else C.PUBLIC
     if tier == C.RESTRICTED and not confirm_restricted:
         raise PushError("this payload holds case-level results: add --confirm-restricted, and send it only to an authenticated endpoint on DAVT's secure side")
+    if tier == C.PUBLIC:
+        problems = fingerprint_problems(env)
+        if problems:
+            raise PushError("DAVT would refuse this payload without a token (GenoSuv fingerprint): " + "; ".join(problems))
+    if require_submitter and send and not env.get("Submitter"):
+        raise PushError("this payload carries no submitter details (name, email, organisation), which DAVT asks for. Set them with genosuv davt-submitter set "
+                        "(or the web interface), then build the payload again with genosuv davt-export")
     uvar, tvar = VARS[tier]
+    ca = _ca_bundle(environ)
     url = target_url(secret(uvar, environ, required=True))
     token = secret(tvar, environ, required=(tier == C.RESTRICTED))
     rep = {"payload_id": env["PayloadId"], "tier": tier, "target": shown(url), "rows": {n: len(t["Rows"]) for n, t in env["Tables"].items()}, "attempts": 0}
@@ -131,9 +217,9 @@ def push(folder, log_dir=None, send: bool = False, environ=None, use_gzip: bool 
     last = (None, "")
     for attempt in range(1, retries + 2):
         rep["attempts"] = attempt
-        code, detail = None, ""
+        code, detail, rh = None, "", {}
         try:
-            code, data = _post(url, body, headers, timeout)
+            code, data = _post(url, body, headers, timeout, ca, rh)
             detail = data.decode("utf-8", "replace")
         except (urllib.error.URLError, TimeoutError, OSError, ConnectionError) as e:
             detail = f"network error: {type(e).__name__}"
@@ -156,20 +242,35 @@ def push(folder, log_dir=None, send: bool = False, environ=None, use_gzip: bool 
                 rep.update(outcome="failed", message="DAVT answered, but the reply did not confirm this payload (unexpected PayloadId or Status). "
                                                       "Treat it as NOT delivered and check with DAVT.")
                 return rep
-            if resp.get("RowCounts") and resp["RowCounts"] != rep["rows"]:
-                rep.update(outcome="failed", message="DAVT's row counts differ from what was sent. Treat it as NOT delivered and check with DAVT.")
-                return rep
+            quarantined = int(resp.get("Quarantined") or 0)
+            got = resp.get("RowCounts")
+            if got:
+                short = sum(rep["rows"].values()) - sum(int(got.get(n, 0)) for n in rep["rows"])
+                same = all(int(got.get(n, -1)) == v for n, v in rep["rows"].items())
+                if not same and not (quarantined and short == quarantined and all(int(got.get(n, 0)) <= v for n, v in rep["rows"].items())):
+                    rep.update(outcome="failed", message="DAVT's row counts differ from what was sent and the difference is not the quarantined rows. "
+                                                          "Treat it as NOT delivered and check with DAVT.")
+                    return rep
+            rep["quarantined"] = quarantined
             dup = resp["Status"] == "duplicate"
             rep.update(outcome="duplicate" if dup else "sent",
                        message="DAVT already had this payload (same PayloadId): nothing was applied twice." if dup else f"Delivered: payload {env['PayloadId']} was accepted by DAVT.")
+            if tier == C.RESTRICTED and not dup:
+                rep["message"] += (f" Send the approval reference that covers these case-level results to the DAVT administrator: DAVT records it next to PayloadId {env['PayloadId']} "
+                                   "and keeps the rows 365 days from approval (from receipt if never approved).")
+            if quarantined and not dup:
+                rep["message"] += (f" DAVT quarantined {quarantined} row(s) it judged unsafe (a visible small cell or an identifier-like column): "
+                                   "report this to the privacy owner and find the cause before the next send.")
             return rep
         if not retryable:
             break
         if attempt <= retries:
-            sleep(backoff * 2 ** (attempt - 1))
+            sleep(_retry_after(rh, backoff * 2 ** (attempt - 1)) if code == 429 else backoff * 2 ** (attempt - 1))
     code = last[0]
-    hint = {401: "DAVT rejected the token.", 403: "DAVT refused the payload (check the endpoint and the token).", 404: "The endpoint address is wrong (expected the /v1/payloads path).",
-            413: "The payload is too large for DAVT.", 422: "DAVT's schema check rejected the payload."}.get(code, "")
+    hint = {401: "DAVT rejected the token.", 403: "DAVT refused the payload (restricted tier, address not allowed, or the GenoSuv fingerprint is missing).", 404: "The endpoint address is wrong (expected the /v1/payloads path).",
+            413: "The payload is too large for DAVT (limit 25 MB compressed).", 422: "DAVT's schema check rejected the payload (see the Errors in push_log.tsv).",
+            400: "DAVT could not read the envelope or JSON.", 409: "DAVT already holds a different payload with this PayloadId: build a new payload for new content.",
+            415: "DAVT does not accept this content type or encoding.", 429: "DAVT's rate limit was still in force after the retries."}.get(code, "")
     rep.update(outcome="failed", http_status=code,
                message=f"Not delivered after {rep['attempts']} attempt(s)" + (f" (HTTP {code})" if code else " (no answer)") + ". " + hint + " See push_log.tsv.")
     return rep

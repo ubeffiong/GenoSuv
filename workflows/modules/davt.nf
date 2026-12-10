@@ -27,7 +27,7 @@ process DAVT_EXPORT {
     # keep the history (CHANGELOG, latest pointers) so BatchId and Supersedes continue across runs; earlier archives are not copied again
     for f in CHANGELOG.tsv latest_PublicAggregate.json latest_RestrictedCaseLevel.json; do [ -f ${results}/davt/\$f ] && cp ${results}/davt/\$f davt/\$f; done
     if [ "${pub}" = "true" ]; then
-      genosuv davt-export ${results} --out davt --tier public --run-dir rundir --k ${params.k_anonymity} --geo-level ${params.geo_level} > davt_status.txt 2>&1
+      genosuv davt-export ${results} --out davt --tier public --interface pipeline --run-dir rundir --k ${params.k_anonymity} --geo-level ${params.geo_level} > davt_status.txt 2>&1
     else
       echo "davt_tier is ${davtQuote(params.davt_tier)}: the pipeline builds the public tier only. Build a restricted payload by hand with genosuv davt-export --tier restricted --confirm-restricted." > davt_status.txt
     fi

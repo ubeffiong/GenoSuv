@@ -1,0 +1,68 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicTreeInfo.json",
+ "title": "GenomicTreeInfo",
+ "description": "How the tree in GenomicTreeNodes was built, and how many tips were shown or collapsed.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Segment": {
+   "type": "string",
+   "description": "Genome segment."
+  },
+  "Method": {
+   "type": "string",
+   "description": "Alignment and tree method with settings."
+  },
+  "BranchUnit": {
+   "type": "string",
+   "description": "Unit of BranchLength."
+  },
+  "NTips": {
+   "type": "integer",
+   "description": "Sample genomes on the tree (references are not counted)."
+  },
+  "NTipsShown": {
+   "type": "integer",
+   "description": "Tips listed in GenomicTreeNodes."
+  },
+  "NCollapsedTips": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Tips left out because their place had fewer than k genomes; null (withheld) when that count is 1 to k-1."
+  },
+  "MonthsWithheld": {
+   "type": "integer",
+   "description": "Tips shown with the month withheld because the place and month held fewer than k genomes."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Segment",
+  "Method",
+  "BranchUnit",
+  "NTips",
+  "NTipsShown",
+  "NCollapsedTips",
+  "MonthsWithheld",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

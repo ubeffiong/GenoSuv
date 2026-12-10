@@ -26,6 +26,49 @@
     "SampleRef"
    ]
   },
+  "LabNumber": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "The laboratory number the lab wrote on the sample sheet. Join it to the SORMAS sample (laboratory) record; null when the sheet had none."
+  },
+  "IsPrimaryLibrary": {
+   "type": [
+    "boolean",
+    "null"
+   ],
+   "description": "False for a repeat sequencing library of a case that has another library; analyses count only the primary library as a case."
+  },
+  "NLibraries": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Sequencing libraries that matched this case (1 = sequenced once)."
+  },
+  "CtGpc": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Ct of the GPC target from the laboratory sheet (a viral-load proxy; lower = more virus)."
+  },
+  "CtL": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Ct of the L target from the laboratory sheet."
+  },
+  "SequencingMonth": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Month the sample was sequenced (never a full date).",
+   "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+  },
   "Joinable": {
    "type": "boolean",
    "description": "True when CaseKey is a SORMAS key."
@@ -97,6 +140,41 @@
    ],
    "description": "Collection month (never a full date).",
    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+  },
+  "SequencingLab": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Laboratory that sequenced the sample (a stable code or name from the sample sheet); null when the sheet has none."
+  },
+  "ReferralLab": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Laboratory that received the sample first, when different from SequencingLab; null when not stated."
+  },
+  "ExtractionBatch": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Opaque extraction batch identifier (a hash of the sheet value; equal sheet values give equal identifiers across payloads)."
+  },
+  "SequencingRun": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Opaque sequencing run identifier (a hash of the sheet value)."
+  },
+  "TreeTipId": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "The opaque tip id of this sample in GenomicTreeNodes, so DAVT can colour the public tree by linked clinical data. Null when the sample is not on a tree."
   }
  },
  "required": [
@@ -104,6 +182,12 @@
   "RunId",
   "CaseKey",
   "CaseKeyKind",
+  "LabNumber",
+  "IsPrimaryLibrary",
+  "NLibraries",
+  "CtGpc",
+  "CtL",
+  "SequencingMonth",
   "Joinable",
   "GenomeStatus",
   "CompletenessS",
@@ -114,7 +198,12 @@
   "NextcladeClade",
   "ClusterLabel",
   "GpcVariants",
-  "CollectionMonth"
+  "CollectionMonth",
+  "SequencingLab",
+  "ReferralLab",
+  "ExtractionBatch",
+  "SequencingRun",
+  "TreeTipId"
  ],
  "additionalProperties": true
 }

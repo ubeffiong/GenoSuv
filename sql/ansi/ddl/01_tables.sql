@@ -351,7 +351,7 @@ CREATE TABLE GenomicClusterConcordanceSummary (
 CREATE UNIQUE INDEX UX_GenomicClusterConcordanceSummary_Key ON GenomicClusterConcordanceSummary (PayloadId, RunId, Segment, SnpThreshold, Stratum);
 CREATE INDEX IX_GenomicClusterConcordanceSummary_Current ON GenomicClusterConcordanceSummary (IsCurrent, RunId);
 
--- GenomicContactLinkConcordance: genome pair (reserved)
+-- GenomicContactLinkConcordance: genome pair
 CREATE TABLE GenomicContactLinkConcordance (
     RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
     PayloadId                   TEXT           NOT NULL,
@@ -378,6 +378,12 @@ CREATE TABLE GenomicCaseResults (
     RunId                       TEXT           NOT NULL,
     CaseKey                     TEXT           NOT NULL,
     CaseKeyKind                 TEXT           NOT NULL,
+    LabNumber                   TEXT           NULL,
+    IsPrimaryLibrary            INTEGER        NULL,
+    NLibraries                  INTEGER        NULL,
+    CtGpc                       REAL           NULL,
+    CtL                         REAL           NULL,
+    SequencingMonth             TEXT           NULL,
     Joinable                    INTEGER        NOT NULL,
     GenomeStatus                TEXT           NOT NULL,
     CompletenessS               REAL           NULL,
@@ -389,6 +395,11 @@ CREATE TABLE GenomicCaseResults (
     ClusterLabel                TEXT           NULL,
     GpcVariants                 TEXT           NULL,
     CollectionMonth             TEXT           NULL,
+    SequencingLab               TEXT           NULL,
+    ReferralLab                 TEXT           NULL,
+    ExtractionBatch             TEXT           NULL,
+    SequencingRun               TEXT           NULL,
+    TreeTipId                   TEXT           NULL,
     IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
     IsCurrent                   INTEGER NOT NULL DEFAULT 1,
     IsDeleted                   INTEGER NOT NULL DEFAULT 0
@@ -831,6 +842,353 @@ CREATE TABLE GenomicDataQualityChecks (
 CREATE UNIQUE INDEX UX_GenomicDataQualityChecks_Key ON GenomicDataQualityChecks (PayloadId, RunId, CheckId);
 CREATE INDEX IX_GenomicDataQualityChecks_Current ON GenomicDataQualityChecks (IsCurrent, RunId);
 
+-- GenomicVariantByLineage: label x gene x variant
+CREATE TABLE GenomicVariantByLineage (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Label                       TEXT           NOT NULL,
+    LabelIsLineage              INTEGER        NOT NULL,
+    Gene                        TEXT           NOT NULL,
+    Position                    INTEGER        NOT NULL,
+    RefAa                       TEXT           NOT NULL,
+    AltAa                       TEXT           NOT NULL,
+    Variant                     TEXT           NOT NULL,
+    ProteinNumbering            TEXT           NOT NULL,
+    NGenomes                    INTEGER        NULL,
+    NCarriers                   INTEGER        NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicVariantByLineage_Key ON GenomicVariantByLineage (PayloadId, RunId, Label, Gene, Variant);
+CREATE INDEX IX_GenomicVariantByLineage_Current ON GenomicVariantByLineage (IsCurrent, RunId);
+
+-- GenomicResistanceMarkerSummary: target x marker
+CREATE TABLE GenomicResistanceMarkerSummary (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    TargetId                    TEXT           NOT NULL,
+    MarkerId                    TEXT           NOT NULL,
+    Position                    INTEGER        NULL,
+    Drug                        TEXT           NULL,
+    ReportedEffect              TEXT           NULL,
+    Evidence                    TEXT           NULL,
+    Source                      TEXT           NULL,
+    NReadable                   INTEGER        NULL,
+    NCarriers                   INTEGER        NULL,
+    ShareLo95                   REAL           NULL,
+    ShareHi95                   REAL           NULL,
+    UpperBoundIfNone            REAL           NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicResistanceMarkerSummary_Key ON GenomicResistanceMarkerSummary (PayloadId, RunId, TargetId, MarkerId);
+CREATE INDEX IX_GenomicResistanceMarkerSummary_Current ON GenomicResistanceMarkerSummary (IsCurrent, RunId);
+
+-- GenomicLineageNational: month x label
+CREATE TABLE GenomicLineageNational (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Period                      TEXT           NOT NULL,
+    Label                       TEXT           NOT NULL,
+    LabelIsLineage              INTEGER        NOT NULL,
+    NGenomes                    INTEGER        NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicLineageNational_Key ON GenomicLineageNational (PayloadId, RunId, Period, Label);
+CREATE INDEX IX_GenomicLineageNational_Current ON GenomicLineageNational (IsCurrent, RunId);
+
+-- GenomicVariantByLineagePeriod: quarter x label x variant
+CREATE TABLE GenomicVariantByLineagePeriod (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Period                      TEXT           NOT NULL,
+    Label                       TEXT           NOT NULL,
+    LabelIsLineage              INTEGER        NOT NULL,
+    Gene                        TEXT           NOT NULL,
+    Position                    INTEGER        NOT NULL,
+    RefAa                       TEXT           NOT NULL,
+    AltAa                       TEXT           NOT NULL,
+    Variant                     TEXT           NOT NULL,
+    NGenomes                    INTEGER        NULL,
+    NCarriers                   INTEGER        NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicVariantByLineagePeriod_Key ON GenomicVariantByLineagePeriod (PayloadId, RunId, Period, Label, Gene, Variant);
+CREATE INDEX IX_GenomicVariantByLineagePeriod_Current ON GenomicVariantByLineagePeriod (IsCurrent, RunId);
+
+-- GenomicLineageDistance: segment x label pair
+CREATE TABLE GenomicLineageDistance (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Segment                     TEXT           NOT NULL,
+    LabelA                      TEXT           NOT NULL,
+    LabelB                      TEXT           NOT NULL,
+    LabelIsLineage              INTEGER        NOT NULL,
+    NGenomesA                   INTEGER        NULL,
+    NGenomesB                   INTEGER        NULL,
+    NPairs                      INTEGER        NULL,
+    MedianSnp                   REAL           NULL,
+    Q25Snp                      REAL           NULL,
+    Q75Snp                      REAL           NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicLineageDistance_Key ON GenomicLineageDistance (PayloadId, RunId, Segment, LabelA, LabelB);
+CREATE INDEX IX_GenomicLineageDistance_Current ON GenomicLineageDistance (IsCurrent, RunId);
+
+-- GenomicLinkCoverage: month x place
+CREATE TABLE GenomicLinkCoverage (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Period                      TEXT           NOT NULL,
+    Place                       TEXT           NOT NULL,
+    NSequenced                  INTEGER        NULL,
+    NWithEpid                   INTEGER        NULL,
+    NWithLabNumber              INTEGER        NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicLinkCoverage_Key ON GenomicLinkCoverage (PayloadId, RunId, Period, Place);
+CREATE INDEX IX_GenomicLinkCoverage_Current ON GenomicLinkCoverage (IsCurrent, RunId);
+
+-- GenomicClusterRuleSummary: segment
+CREATE TABLE GenomicClusterRuleSummary (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Segment                     TEXT           NOT NULL,
+    NSamples                    INTEGER        NULL,
+    NPairsTested                INTEGER        NULL,
+    NRuledOut                   INTEGER        NULL,
+    NSupported                  INTEGER        NULL,
+    NUninformative              INTEGER        NULL,
+    NCloserThanClock            INTEGER        NULL,
+    RatePerSitePerYear          REAL           NOT NULL,
+    SlackDays                   REAL           NOT NULL,
+    MedianPairSnps              REAL           NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicClusterRuleSummary_Key ON GenomicClusterRuleSummary (PayloadId, RunId, Segment);
+CREATE INDEX IX_GenomicClusterRuleSummary_Current ON GenomicClusterRuleSummary (IsCurrent, RunId);
+
+-- GenomicLabPerformance: month x sequencing laboratory
+CREATE TABLE GenomicLabPerformance (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Period                      TEXT           NOT NULL,
+    Lab                         TEXT           NOT NULL,
+    NResults                    INTEGER        NULL,
+    NUsable                     INTEGER        NULL,
+    NFail                       INTEGER        NULL,
+    MedianTurnaroundMonths      INTEGER        NULL,
+    MedianCtGpc                 REAL           NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicLabPerformance_Key ON GenomicLabPerformance (PayloadId, RunId, Period, Lab);
+CREATE INDEX IX_GenomicLabPerformance_Current ON GenomicLabPerformance (IsCurrent, RunId);
+
+-- GenomicLineageTmrca: segment x label
+CREATE TABLE GenomicLineageTmrca (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Segment                     TEXT           NOT NULL,
+    LabelIsLineage              INTEGER        NOT NULL,
+    Label                       TEXT           NOT NULL,
+    NGenomes                    INTEGER        NULL,
+    TmrcaMonth                  TEXT           NULL,
+    TmrcaLo95Month              TEXT           NULL,
+    TmrcaHi95Month              TEXT           NULL,
+    ClockRate                   REAL           NULL,
+    Method                      TEXT           NOT NULL,
+    TemporalSignal              INTEGER        NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicLineageTmrca_Key ON GenomicLineageTmrca (PayloadId, RunId, Segment, Label);
+CREATE INDEX IX_GenomicLineageTmrca_Current ON GenomicLineageTmrca (IsCurrent, RunId);
+
+-- GenomicIntroductionsByLineage: segment x label x from-place x to-place
+CREATE TABLE GenomicIntroductionsByLineage (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Segment                     TEXT           NOT NULL,
+    LabelIsLineage              INTEGER        NOT NULL,
+    Label                       TEXT           NOT NULL,
+    FromPlace                   TEXT           NOT NULL,
+    ToPlace                     TEXT           NOT NULL,
+    NIntroductions              INTEGER        NULL,
+    NSingletons                 INTEGER        NULL,
+    Method                      TEXT           NOT NULL,
+    MinPosterior                REAL           NOT NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicIntroductionsByLineage_Key ON GenomicIntroductionsByLineage (PayloadId, RunId, Segment, Label, FromPlace, ToPlace);
+CREATE INDEX IX_GenomicIntroductionsByLineage_Current ON GenomicIntroductionsByLineage (IsCurrent, RunId);
+
+-- GenomicCoverageTrack: segment x 100 bp bin
+CREATE TABLE GenomicCoverageTrack (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Segment                     TEXT           NOT NULL,
+    Reference                   TEXT           NOT NULL,
+    BinStart                    INTEGER        NOT NULL,
+    BinEnd                      INTEGER        NOT NULL,
+    NGenomes                    INTEGER        NOT NULL,
+    NCovered10x                 INTEGER        NULL,
+    MedianDepth                 REAL           NULL,
+    CoveredDepth                INTEGER        NOT NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicCoverageTrack_Key ON GenomicCoverageTrack (PayloadId, RunId, Segment, BinStart);
+CREATE INDEX IX_GenomicCoverageTrack_Current ON GenomicCoverageTrack (IsCurrent, RunId);
+
+-- GenomicTreeInfo: one row per segment
+CREATE TABLE GenomicTreeInfo (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Segment                     TEXT           NOT NULL,
+    Method                      TEXT           NOT NULL,
+    BranchUnit                  TEXT           NOT NULL,
+    NTips                       INTEGER        NOT NULL,
+    NTipsShown                  INTEGER        NOT NULL,
+    NCollapsedTips              INTEGER        NULL,
+    MonthsWithheld              INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicTreeInfo_Key ON GenomicTreeInfo (PayloadId, RunId, Segment);
+CREATE INDEX IX_GenomicTreeInfo_Current ON GenomicTreeInfo (IsCurrent, RunId);
+
+-- GenomicTreeNodes: segment x tree node
+CREATE TABLE GenomicTreeNodes (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Segment                     TEXT           NOT NULL,
+    LabelIsLineage              INTEGER        NOT NULL,
+    NodeId                      TEXT           NOT NULL,
+    ParentId                    TEXT           NULL,
+    BranchLength                REAL           NULL,
+    IsTip                       INTEGER        NOT NULL,
+    Label                       TEXT           NULL,
+    Place                       TEXT           NULL,
+    Month                       TEXT           NULL,
+    TipsBelow                   INTEGER        NOT NULL,
+    NCollapsedTips              INTEGER        NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicTreeNodes_Key ON GenomicTreeNodes (PayloadId, RunId, Segment, NodeId);
+CREATE INDEX IX_GenomicTreeNodes_Current ON GenomicTreeNodes (IsCurrent, RunId);
+
+-- GenomicOneHealthSamples: month x place x host group
+CREATE TABLE GenomicOneHealthSamples (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Period                      TEXT           NOT NULL,
+    Place                       TEXT           NOT NULL,
+    HostGroup                   TEXT           NOT NULL,
+    NTested                     INTEGER        NULL,
+    NPositive                   INTEGER        NULL,
+    NSequenced                  INTEGER        NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicOneHealthSamples_Key ON GenomicOneHealthSamples (PayloadId, RunId, Period, Place, HostGroup);
+CREATE INDEX IX_GenomicOneHealthSamples_Current ON GenomicOneHealthSamples (IsCurrent, RunId);
+
+-- GenomicOneHealthLineage: place x host group x label
+CREATE TABLE GenomicOneHealthLineage (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Place                       TEXT           NOT NULL,
+    HostGroup                   TEXT           NOT NULL,
+    LabelIsLineage              INTEGER        NOT NULL,
+    Label                       TEXT           NOT NULL,
+    NGenomes                    INTEGER        NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicOneHealthLineage_Key ON GenomicOneHealthLineage (PayloadId, RunId, Place, HostGroup, Label);
+CREATE INDEX IX_GenomicOneHealthLineage_Current ON GenomicOneHealthLineage (IsCurrent, RunId);
+
 
 CREATE TABLE IngestLog (
     PayloadId        TEXT PRIMARY KEY,
@@ -848,7 +1206,13 @@ CREATE TABLE IngestLog (
     Status           TEXT NOT NULL,
     IsNewest         INTEGER,
     NQuarantined     INTEGER NOT NULL DEFAULT 0,
-    Error            TEXT
+    Error            TEXT,
+    SubmitterName         TEXT,
+    SubmitterEmail        TEXT,
+    SubmitterOrganisation TEXT,
+    SubmitterRole         TEXT,
+    SubmitterConsentAt    TEXT,
+    RunInfoJson           TEXT
 );
 CREATE TABLE IngestTableCounts (
     PayloadId        TEXT NOT NULL,

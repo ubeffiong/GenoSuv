@@ -817,6 +817,18 @@ only: this server has no login and run folders hold patient-level data.</p>"""
 
         # ---------------------------------------------------------- POST
         def api_get(self, path: str, q: dict):
+            if path == "/api/davt/state":                          # the saved contact details and, for one run, the payloads built so far
+                from .davt import submitter as _sub
+                name = wizard.run_name({"run_name": (q.get("run") or [""])[0]})
+                prof = _sub.load_profile()
+                rows = []
+                cl = self.runs / name / "results" / "davt" / "CHANGELOG.tsv"
+                if cl.is_file():
+                    lines = cl.read_text(encoding="utf-8", errors="replace").splitlines()
+                    hdr = lines[0].split(chr(9)) if lines else []
+                    rows = [dict(zip(hdr, ln.split(chr(9)))) for ln in lines[1:]][-10:]
+                return self.jsend(200, {"profile": {k: prof.get(k, "") for k in _sub.FIELDS}, "consent": bool(prof.get("consent", True)), "saved": bool(prof),
+                                        "env_url": bool(os.environ.get("GENOSUV_DAVT_URL")), "payloads": rows})
             if path == "/api/runs":
                 out = []
                 for d in sorted(p for p in self.runs.iterdir() if p.is_dir() and not p.name.startswith(".")):
@@ -1524,6 +1536,36 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                     kinds = "all"
                 step = {"title": "Build the analytical dashboard", "argv": [sys.executable, "-m", "genosuv", "dashboard", str(res), "--kind", kinds.replace(" ", "")]}
                 return self.jsend(200, {"id": start_job("dashboard " + name, [step], run, root), "run": name})
+            if path == "/api/davt/submitter":
+                from .davt import submitter as _sub
+                if body.get("clear"):
+                    return self.jsend(200, {"cleared": _sub.clear_profile()})
+                d = {k: str(body.get(k) or "").strip() for k in _sub.FIELDS}
+                d["consent"] = bool(body.get("consent", True))
+                bad = _sub.problems(d)
+                if bad:
+                    raise ValueError("; ".join(bad))
+                _sub.save_profile(d)
+                return self.jsend(200, {"saved": True})
+            if path in ("/api/davt/export", "/api/davt/push"):
+                name = wizard.run_name({"run_name": str(body.get("run") or "")})
+                run = self.runs / name
+                res = run / "results"
+                if not paths.inside(run, self.runs) or not (res / "11_summary").is_dir():
+                    raise ValueError("that run has no results yet: finish a run first")
+                with LOCK:
+                    if any(v["state"] == "running" and v["run"] == name for v in JOBS.values()):
+                        raise ValueError(f"'{name}' has a job in progress: wait for it to finish")
+                if path == "/api/davt/export":
+                    step = {"title": "Build the DAVT payload", "argv": [sys.executable, "-m", "genosuv", "davt-export", str(res), "--out", str(res / "davt"), "--tier", "public",
+                                                                    "--run-dir", str(run), "--interface", "web interface"]}
+                    label = "davt export " + name
+                else:
+                    send = bool(body.get("send"))
+                    step = {"title": "Send the payload to DAVT" if send else "Check the payload against DAVT's address (nothing is sent)",
+                            "argv": [sys.executable, "-m", "genosuv", "davt-push", str(res / "davt")] + (["--send"] if send else [])}
+                    label = ("davt send " if send else "davt dry run ") + name
+                return self.jsend(200, {"id": start_job(label, [step], run, root), "run": name})
             if path == "/api/hostref":
                 from . import hostref
                 which = str(body.get("which") or "t2t")

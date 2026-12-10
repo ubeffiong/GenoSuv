@@ -24,10 +24,18 @@ REASON = {"PARTIAL": "Partial genome (a segment below the completeness cut-off)"
           "FAIL": "Genome failed QC", "NO_GENOME": "No genome could be built (too few reads mapped)"}
 AGE_BANDS = [(0, 4, "0-4"), (5, 14, "5-14"), (15, 24, "15-24"), (25, 44, "25-44"), (45, 64, "45-64"), (65, 200, "65+")]
 FIELD_WHITELIST = ["age", "sex", "state", "lga", "onset_date", "collection_date", "ct_gpc", "ct_l", "result", "outcome", "sequencing_date", "genome_status",
-                   "completeness_S", "completeness_L", "lineage", "ref_group", "cluster", "nextclade_clade", "rin", "residual_volume_ul", "library_complexity"]
+                   "completeness_S", "completeness_L", "lineage", "ref_group", "cluster", "nextclade_clade", "rin", "residual_volume_ul", "library_complexity",
+                   "sequencing_lab", "referral_lab", "sequencing_run", "batch", "host_species"]
 PARAM_WHITELIST = ["pathogen", "min_depth", "isnv_min_depth", "isnv_min_af", "isnv_min_baseq", "cluster_snps", "k_anonymity", "geo_level", "mafft_mode",
                    "iqtree_model", "iqtree_bootstrap", "run_treetime", "run_beast", "run_epi_models", "complete_cutoff"]
 COMPLETE_CUTOFF = 0.9
+
+
+_NON_HUMAN_OK = {"", "human", "homo sapiens", "patient", "person", "man", "woman", "child", "unknown", "na", "n/a"}
+
+
+def _is_human(r) -> bool:
+    return str(r.get("host_species", "") or "").strip().lower() in _NON_HUMAN_OK
 
 
 class Ctx:
@@ -54,11 +62,14 @@ class Ctx:
 
     @property
     def table(self) -> list:
-        return self.R.table
+        """Human samples only: non-human (One Health) samples never enter a human table; they have their own tables."""
+        if getattr(self, "_human", None) is None:
+            self._human = [r for r in self.R.table if _is_human(r)]
+        return self._human
 
     @property
     def all_rows(self) -> list:
-        return self.R.tsv("11_summary/sample_table.tsv")
+        return [r for r in self.R.tsv("11_summary/sample_table.tsv") if _is_human(r)]
 
     def sequenced(self) -> list:
         return [r for r in self.table if str(r.get("genome_status", "")).upper() != "NOT_SEQUENCED"]
@@ -238,8 +249,8 @@ def sequencing_by_period_place(c: Ctx):
             n = g["total"]
             hide_pass = (0 < npass < c.k) or (0 < n - npass < c.k)
             rows.append(_row(Period=period, Place=g["group"], NSequenced=n, NPassQc=None if hide_pass else npass, CasesReported=None,
-                             Pooled=bool(g["pooled"]), Suppressed=hide_pass,
-                             Caveat="CasesReported is filled by the SORMAS join; it is null in this payload."))
+                             Pooled=bool(g["pooled"]),
+                             Caveat="CasesReported is filled by the SORMAS join; it is null in this payload." + (" NPassQc is withheld: the passing or failing genomes are fewer than k." if hide_pass else "")))
             if g["pooled"]:
                 c.pooled("GenomicSequencingByPeriodPlace")
             if hide_pass:
@@ -523,8 +534,34 @@ def catalog_rows(c: Ctx):
     return rows
 
 
+def link_id_alerts(c: Ctx) -> list:
+    """Alert text (never an error) when sequenced samples lack an EPID number or lab number. Counts only; the export carries on either way."""
+    from .. import metadata
+    seq = c.sequenced()
+    if not seq:
+        return []
+    n = len(seq)
+    n_e = sum(1 for r in seq if str(r.get("epid_number", "")).strip() or str(r.get("sormas_key", "")).strip())
+    n_l = sum(1 for r in seq if str(r.get("lab_number", "")).strip())
+    if n_e == n and n_l == n:
+        return []
+    return [f"{n_e} of {n} sequenced samples have an EPID number and {n_l} of {n} a lab number. " + metadata.LINK_IDS_WHY]
+
+
+def _case_key(c: Ctx, r: dict) -> tuple:
+    """(CaseKey, CaseKeyKind, Joinable) for one sample row: the EPID number when present (else the older sormas_key), else an anonymous label."""
+    kind = str(c.R.params.get("sormas_key_kind") or "EpidNumber")
+    kind = kind if kind in ("EpidNumber", "CaseId") else "EpidNumber"
+    epid = str(r.get("epid_number", "")).strip()
+    key, key_kind = (epid, "EpidNumber") if epid else (str(r.get("sormas_key", "")).strip(), kind)
+    if key:
+        return key, key_kind, True
+    return c.R.labels(r["sample_id"]), "SampleRef", False
+
+
 def case_results(c: Ctx):
-    """RESTRICTED tier. Keyed to the SORMAS join key when the sample table carries `sormas_key`; otherwise to the anonymous sample label."""
+    """RESTRICTED tier. Keyed to the EPID number (sample-table column `epid_number`, from the laboratory's sheet; else the older `sormas_key`) when present;
+    otherwise to the anonymous sample label. LabNumber travels beside it, with the repeat-library flag, the Ct values and the sequencing month."""
     seq = c.sequenced()
     if not seq:
         return c.skip("GenomicCaseResults", "no sequenced samples")
@@ -532,21 +569,144 @@ def case_results(c: Ctx):
     for m in c.R.tsv("10_gpc/gpc_mutations.tsv"):
         if m.get("type", "sub") == "sub" and m.get("ref") and m.get("alt"):
             muts[m["sample"]].append(f"{m['ref']}{m['pos']}{m['alt']}")
-    kind = str(c.R.params.get("sormas_key_kind") or "EpidNumber")
-    kind = kind if kind in ("EpidNumber", "CaseId") else "EpidNumber"
-    rows = []
+    n_lib = Counter(str(r.get("lab_id", "")).strip() for r in seq if str(r.get("lab_id", "")).strip())
+    from . import builders_v15 as V
+    tips = V.tree_tip_ids(c)
+    rows, used = [], set()
     for r in seq:
-        key = str(r.get("sormas_key", "")).strip()
-        joinable = bool(key)
-        rows.append({"CaseKey": key if joinable else c.R.labels(r["sample_id"]), "CaseKeyKind": kind if joinable else "SampleRef", "Joinable": joinable,
+        if str(r.get("is_primary_library", "")).strip() in ("0", "False", "false"):
+            continue                                   # a repeat library of a case already counted: NLibraries on the primary row says so
+        key, key_kind, joinable = _case_key(c, r)
+        if joinable and key in used:                   # the same EPID number on two different cases is a typing error: never merge them, never lose one
+            key, key_kind, joinable = c.R.labels(r["sample_id"]), "SampleRef", False
+        used.add(key)
+        lab_no = str(r.get("lab_number", "")).strip() or None
+        lab = str(r.get("lab_id", "")).strip()
+        prim = str(r.get("is_primary_library", "")).strip()
+        rows.append({"CaseKey": key, "CaseKeyKind": key_kind, "Joinable": joinable, "LabNumber": lab_no,
+                     "IsPrimaryLibrary": (prim not in ("0", "False", "false")) if prim != "" else None,
+                     "NLibraries": n_lib.get(lab) if lab else None,
+                     "CtGpc": D.num(r.get("ct_gpc")), "CtL": D.num(r.get("ct_l")),
+                     "SequencingMonth": D.month_of(r.get("sequencing_date", "")) or None,
                      "GenomeStatus": str(r.get("genome_status", "")).upper() or "NO_GENOME", "CompletenessS": D.num(r.get("completeness_S")),
                      "CompletenessL": D.num(r.get("completeness_L")), "CompletenessPrimary": D.num(r.get("completeness_primary")),
                      "Lineage": (r.get("lineage") or None) if c.curated and not D.blank(r.get("lineage")) else None,
                      "RefGroup": r.get("ref_group") if not D.blank(r.get("ref_group")) else None,
                      "NextcladeClade": r.get("nextclade_clade") if not D.blank(r.get("nextclade_clade")) else None,
                      "ClusterLabel": r.get("cluster") if not D.blank(r.get("cluster")) else None,
-                     "GpcVariants": ";".join(sorted(set(muts.get(r["sample_id"], [])))) or None, "CollectionMonth": c.month(r)})
+                     "GpcVariants": ";".join(sorted(set(muts.get(r["sample_id"], [])))) or None, "CollectionMonth": c.month(r),
+                     "SequencingLab": str(r.get("sequencing_lab", "")).strip() or None, "ReferralLab": str(r.get("referral_lab", "")).strip() or None,
+                     "ExtractionBatch": V._opaque(r.get("batch")), "SequencingRun": V._opaque(r.get("sequencing_run")),
+                     "TreeTipId": tips.get(str(r["sample_id"]))})
     return rows
+
+
+def link_coverage(c: Ctx):
+    """PUBLIC. Link-identifier coverage by month and place. The gate for case-linked analyses; counts only, never a value."""
+    seq = [r for r in c.sequenced() if c.month(r)]
+    if not seq:
+        return c.skip("GenomicLinkCoverage", "no sequenced samples with a collection month")
+    has_cols = any("epid_number" in r or "lab_number" in r or "sormas_key" in r for r in seq)
+    if not has_cols:
+        return c.skip("GenomicLinkCoverage", "the sample table has no EPID number or lab number column (ask the laboratory to add them)")
+    data: dict = defaultdict(lambda: defaultdict(lambda: [0, 0, 0]))
+    for r in seq:
+        cell = data[c.month(r)][c.place(r)]
+        cell[0] += 1
+        cell[1] += bool(str(r.get("epid_number", "")).strip() or str(r.get("sormas_key", "")).strip())
+        cell[2] += bool(str(r.get("lab_number", "")).strip())
+    rows = []
+    for period in sorted(data):
+        by_group = {p: {"n": v[0]} for p, v in data[period].items()}
+        comp, _ = D.compose(by_group, c.k)
+        kept = {g["group"] for g in comp if not g["pooled"]}
+        shown = 0
+        for g in comp:
+            shown += g["total"]
+            members = [g["group"]] if not g["pooled"] else [p for p in data[period] if p not in kept]
+            n = g["total"]
+            ne = sum(data[period][p][1] for p in members)
+            nl = sum(data[period][p][2] for p in members)
+
+            def hide(x):
+                return (0 < x < c.k) or (0 < n - x < c.k)
+            he, hl = hide(ne), hide(nl)
+            cav = "Share the laboratory supplied, not the share matched to a SORMAS case." + (" A with or without count below k is withheld." if he or hl else "")
+            rows.append(_row(Period=period, Place=g["group"], NSequenced=n, NWithEpid=None if he else ne, NWithLabNumber=None if hl else nl,
+                             Pooled=bool(g["pooled"]), Caveat=cav))
+            if g["pooled"]:
+                c.pooled("GenomicLinkCoverage")
+            if he or hl:
+                c.withheld("GenomicLinkCoverage")
+        total = sum(v[0] for v in data[period].values())
+        if total - shown > 0:
+            rows.append(_withheld_row(Period=period, Place="Withheld", NSequenced=None, NWithEpid=None, NWithLabNumber=None, Pooled=False,
+                                      Caveat="A small remainder for this month was withheld."))
+            c.withheld("GenomicLinkCoverage")
+    return _dedupe(rows, ("Period", "Place"))
+
+
+def _link_settings(c: Ctx):
+    try:
+        rate = float(c.R.params.get("link_rate") or 0)
+    except (TypeError, ValueError):
+        rate = 0.0
+    try:
+        slack = float(c.R.params.get("link_slack_days") if c.R.params.get("link_slack_days") not in (None, "") else 30.0)
+    except (TypeError, ValueError):
+        slack = 30.0
+    return rate, slack
+
+
+def _link_assessments(c: Ctx):
+    """[(segment, result)] of linkage.assess for each segment alignment, or [] with a skip reason. The substitution rate is pathogen-specific and has
+    no default: set `link_rate` (substitutions per site per year) and optionally `link_slack_days` in the run parameters."""
+    from .. import genomes, linkage, seqio
+    rate, slack = _link_settings(c)
+    if rate <= 0:
+        return []
+    when = {r["sample_id"]: str(r.get("collection_date", "")) for r in c.sequenced()}
+    out = []
+    for seg in c.R.segments:
+        p = c.R.path(f"07_phylo/{seg}.aln.fasta")
+        if not p.is_file():
+            continue
+        aln = {k: v for k, v in seqio.read_fasta(str(p)).items() if not genomes.is_reference_id(k) and k.split("|")[0] in when}
+        if len(aln) < 3:
+            continue
+        keys = sorted(aln)
+        if len(keys) > 1500:
+            keys = keys[::-(-len(keys) // 1500)]
+        res = linkage.assess({k: aln[k] for k in keys}, {k: when[k.split("|")[0]] for k in keys}, rate, slack)
+        if res.get("status") == "ok":
+            out.append((seg, res))
+    return out
+
+
+def cluster_rule_summary(c: Ctx):
+    """PUBLIC. Counts of pairs by verdict. Needs `link_rate` in the run parameters (no default: the rate is pathogen-specific)."""
+    rate, slack = _link_settings(c)
+    if rate <= 0:
+        return c.skip("GenomicClusterRuleSummary", "no link_rate in the run parameters (substitutions per site per year; pathogen-specific, no default)")
+    rows = []
+    for seg, res in _link_assessments(c):
+        s = res["summary"]
+        if s["samples"] < c.k:
+            rows.append(_withheld_row(Segment=seg, NSamples=None, NPairsTested=None, NRuledOut=None, NSupported=None, NUninformative=None, NCloserThanClock=None,
+                                      RatePerSitePerYear=rate, SlackDays=slack, MedianPairSnps=None, Caveat="Fewer than k genomes."))
+            c.withheld("GenomicClusterRuleSummary")
+            continue
+        def pc(x):
+            return None if 0 < x < c.k else x
+        vals = {"NSupported": pc(s["supported"]), "NCloserThanClock": pc(s["closer_than_clock"]), "NUninformative": pc(s["compatible_uninformative"]),
+                "NRuledOut": pc(s["ruled_out"])}
+        hidden = sum(1 for v, raw in zip(vals.values(), (s["supported"], s["closer_than_clock"], s["compatible_uninformative"], s["ruled_out"])) if v is None and raw)
+        rows.append(_row(Segment=seg, NSamples=s["samples"], NPairsTested=s["pairs_tested"], **vals, RatePerSitePerYear=rate, SlackDays=slack,
+                         MedianPairSnps=s["median_pair_snps"],
+                         Caveat="The rate and slack are settings, not findings. Supported is not proven." + (" A pair count below k is withheld." if hidden else "")))
+        if hidden:
+            c.withheld("GenomicClusterRuleSummary", hidden)
+    return rows or c.skip("GenomicClusterRuleSummary", "no segment alignment with at least 3 dated genomes")
 
 
 CONTACT_NOTE = ("not available until a SORMAS contact extract is supplied (catalog status future_support; contact field names in docs/davt_sormas_extract.sql are placeholders)")
@@ -557,9 +717,74 @@ def cluster_concordance_summary(c: Ctx):
     return c.skip("GenomicClusterConcordanceSummary", CONTACT_NOTE)
 
 
+PAIR_MAX_SNPS, PAIR_MAX_DAYS, PAIR_MAX_ROWS, PAIR_MAX_GENOMES = 10, 180, 20000, 1500
+
+
+def _num_param(c: Ctx, name: str, default: float) -> float:
+    try:
+        v = c.R.params.get(name)
+        return float(v) if v not in (None, "") else float(default)
+    except (TypeError, ValueError):
+        return float(default)
+
+
 def contact_link_concordance(c: Ctx):
-    """RESERVED (restricted tier). Same reason."""
-    return c.skip("GenomicContactLinkConcordance", CONTACT_NOTE)
+    """RESTRICTED. Pairs of cases whose genomes are plausibly close, for DAVT to compare with contact data (ContactLinked stays null until SORMAS contact
+    data is supplied). Both cases must carry an EPID number (a SampleRef pair cannot be linked and is not sent). Settings, in the run parameters:
+    pair_max_snps (default 10), pair_max_days (default 180). Not every pair: at most 20000, the closest first."""
+    from .. import distances, seqio
+    max_snps, max_days = _num_param(c, "pair_max_snps", PAIR_MAX_SNPS), _num_param(c, "pair_max_days", PAIR_MAX_DAYS)
+    by_sample = {r["sample_id"]: r for r in c.sequenced()}
+    keyed = {}
+    for sid, r in by_sample.items():
+        if str(r.get("is_primary_library", "")).strip() in ("0", "False", "false"):
+            continue
+        key, kind, joinable = _case_key(c, r)
+        if joinable:
+            keyed[sid] = (key, kind, r.get("collection_date", ""))
+    if len(keyed) < 2:
+        return c.skip("GenomicContactLinkConcordance", "fewer than two sequenced cases with an EPID number: nothing to pair (ask the laboratory for EPID numbers)")
+    from ..core.dates import iso_date
+    rows, seen = [], set()
+    for seg in c.R.segments:
+        p = c.R.path(f"07_phylo/{seg}.aln.fasta")
+        if not p.is_file():
+            continue
+        aln = {k: v for k, v in seqio.read_fasta(str(p)).items() if not genomes.is_reference_id(k) and k.split("|")[0] in keyed}
+        if len(aln) < 2:
+            continue
+        keys = sorted(aln)
+        if len(keys) > PAIR_MAX_GENOMES:
+            keys = keys[::-(-len(keys) // PAIR_MAX_GENOMES)]
+        ids, diff, compared = distances.matrices(aln, keys)
+        when = [iso_date(keyed[i.split("|")[0]][2]) for i in ids]
+        n = len(ids)
+        found = []
+        for a_ in range(n):
+            for b_ in range(a_ + 1, n):
+                if compared[a_, b_] <= 0 or diff[a_, b_] > max_snps or when[a_] is None or when[b_] is None:
+                    continue
+                days = abs((when[a_] - when[b_]).days)
+                if days > max_days:
+                    continue
+                ka, kinda, _ = keyed[ids[a_].split("|")[0]]
+                kb, kindb, _ = keyed[ids[b_].split("|")[0]]
+                if ka == kb or kinda != kindb:
+                    continue
+                x, y = sorted([ka, kb])
+                if (seg, x, y) in seen:
+                    continue
+                seen.add((seg, x, y))
+                found.append((int(diff[a_, b_]), days, seg, x, y, kinda))
+        found.sort()
+        for snps, days, sg, x, y, kind in found[:PAIR_MAX_ROWS]:
+            rows.append({"PairKeyA": x, "PairKeyB": y, "PairKeyKind": kind, "Segment": sg, "SnpDistance": snps, "DaysApart": days,
+                         "ContactLinked": None, "ContactCategory": None})
+        if len(found) > PAIR_MAX_ROWS:
+            c.skip("GenomicContactLinkConcordance (note)", f"segment {seg}: {len(found)} close pairs, the closest {PAIR_MAX_ROWS} were sent")
+    if not rows:
+        return c.skip("GenomicContactLinkConcordance", f"no pair within {max_snps:g} SNPs and {max_days:g} days")
+    return rows
 
 
 # ---------------------------------------------------------------- assembly
@@ -580,7 +805,14 @@ def _ext_builders():
             ("GenomicOutcomeByLineage", X.outcome_by_lineage), ("GenomicVariantFrequencyByPeriod", X.variant_frequency), ("GenomicSnpDistanceDistribution", X.snp_distance_distribution),
             ("GenomicGrowthRates", X.growth_rates), ("GenomicDivergenceFromReference", X.divergence_from_reference), ("GenomicDepthBands", X.depth_bands),
             ("GenomicAssayMismatchSummary", X.assay_mismatch_summary), ("GenomicNegativesAuditSummary", X.negatives_audit_summary),
-            ("GenomicEvolutionScreenSummary", X.evolution_screen_summary), ("GenomicTmrcaSkygrid", X.tmrca_skygrid)]
+            ("GenomicEvolutionScreenSummary", X.evolution_screen_summary), ("GenomicTmrcaSkygrid", X.tmrca_skygrid),
+            ("GenomicVariantByLineage", X.variant_by_lineage), ("GenomicResistanceMarkerSummary", X.resistance_marker_summary),
+            ("GenomicLinkCoverage", link_coverage), ("GenomicClusterRuleSummary", cluster_rule_summary), ("GenomicLineageNational", X.lineage_national), ("GenomicVariantByLineagePeriod", X.variant_by_lineage_period), ("GenomicLineageDistance", X.lineage_distance)] + _v15()
+
+
+def _v15():
+    from . import builders_v15 as V
+    return list(V.BUILDERS)
 
 
 def build_public(c: Ctx) -> dict:
@@ -608,6 +840,9 @@ def build_public(c: Ctx) -> dict:
 
 
 def build_restricted(c: Ctx) -> dict:
-    contact_link_concordance(c)
-    rows = case_results(c)
-    return {"GenomicCaseResults": rows} if rows else {}
+    out = {}
+    for name, fn in (("GenomicCaseResults", case_results), ("GenomicContactLinkConcordance", contact_link_concordance)):
+        rows = fn(c)
+        if rows:
+            out[name] = rows
+    return out

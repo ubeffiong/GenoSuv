@@ -1,0 +1,91 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicIntroductionsByLineage.json",
+ "title": "GenomicIntroductionsByLineage",
+ "description": "Inferred introductions into each place, by lineage and place of origin, from the ancestral place reconstruction.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Segment": {
+   "type": "string",
+   "description": "Genome segment."
+  },
+  "LabelIsLineage": {
+   "type": "boolean",
+   "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage."
+  },
+  "Label": {
+   "type": "string",
+   "description": "Lineage or reference group of the introduced clade (the commonest label among its genomes)."
+  },
+  "FromPlace": {
+   "type": "string",
+   "description": "Most probable place of the parent branch ('inferred origin'); small places are pooled as Other places."
+  },
+  "ToPlace": {
+   "type": "string",
+   "description": "The place entered."
+  },
+  "NIntroductions": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Well-supported introductions (clades entering the place)."
+  },
+  "NSingletons": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Of those, how many contain a single genome of the place (no local spread seen)."
+  },
+  "Method": {
+   "type": "string",
+   "description": "Method and settings (provenance)."
+  },
+  "MinPosterior": {
+   "type": "number",
+   "description": "Posterior probability needed on both ends of a branch for it to count."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Segment",
+  "LabelIsLineage",
+  "Label",
+  "FromPlace",
+  "ToPlace",
+  "NIntroductions",
+  "NSingletons",
+  "Method",
+  "MinPosterior",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

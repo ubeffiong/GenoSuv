@@ -17,7 +17,13 @@ CREATE TABLE genomics.IngestLog (
     Status           NVARCHAR(16)   NOT NULL,      -- loaded | rejected
     IsNewest         BIT            NULL,
     NQuarantined     INT            NOT NULL CONSTRAINT DF_IngestLog_NQ DEFAULT 0,
-    Error            NVARCHAR(MAX)  NULL
+    Error            NVARCHAR(MAX)  NULL,
+    SubmitterName         NVARCHAR(200) NULL,   -- who sent the payload (contact details of the sender, never of a patient): restrict SELECT on these columns
+    SubmitterEmail        NVARCHAR(254) NULL,
+    SubmitterOrganisation NVARCHAR(200) NULL,
+    SubmitterRole         NVARCHAR(100) NULL,
+    SubmitterConsentAt    DATETIME2(0)  NULL,   -- when the sender agreed to share these details
+    RunInfoJson           NVARCHAR(MAX) NULL    -- Interface, OperatingSystem, PythonVersion and the settings that shape the numbers
 );
 CREATE TABLE genomics.IngestTableCounts (
     PayloadId        CHAR(36)       NOT NULL,

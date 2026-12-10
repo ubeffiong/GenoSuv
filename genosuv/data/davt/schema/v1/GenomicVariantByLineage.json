@@ -1,0 +1,96 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicVariantByLineage.json",
+ "title": "GenomicVariantByLineage",
+ "description": "Amino-acid changes in the gene of interest, split by lineage (or reference group), over the whole run.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Label": {
+   "type": "string",
+   "description": "Lineage or reference group."
+  },
+  "LabelIsLineage": {
+   "type": "boolean",
+   "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage."
+  },
+  "Gene": {
+   "type": "string",
+   "description": "Gene of interest (GPC for Lassa)."
+  },
+  "Position": {
+   "type": "integer",
+   "description": "Amino-acid position in the reference protein (1-based)."
+  },
+  "RefAa": {
+   "type": "string",
+   "description": "Reference amino acid."
+  },
+  "AltAa": {
+   "type": "string",
+   "description": "Amino acid found in the genome."
+  },
+  "Variant": {
+   "type": "string",
+   "description": "RefAa + Position + AltAa (for example A76T)."
+  },
+  "ProteinNumbering": {
+   "type": "string",
+   "description": "Numbering convention: 1-based position in the reference protein, counted from the first methionine of the precursor."
+  },
+  "NGenomes": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Genomes of this lineage assessed for the gene."
+  },
+  "NCarriers": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Genomes of this lineage carrying the change."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Label",
+  "LabelIsLineage",
+  "Gene",
+  "Position",
+  "RefAa",
+  "AltAa",
+  "Variant",
+  "ProteinNumbering",
+  "NGenomes",
+  "NCarriers",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

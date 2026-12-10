@@ -1,0 +1,111 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicClusterRuleSummary.json",
+ "title": "GenomicClusterRuleSummary",
+ "description": "How many pairs of genomes the chain rule supports, rules out or finds uninformative, for the clock the run was given.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Segment": {
+   "type": "string",
+   "description": "Genome segment."
+  },
+  "NSamples": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Genomes with a collection date."
+  },
+  "NPairsTested": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Pairs tested."
+  },
+  "NRuledOut": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Pairs with more differences than one chain makes plausible."
+  },
+  "NSupported": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Pairs compatible with one chain and unusually close among all pairs."
+  },
+  "NUninformative": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Pairs compatible with one chain but so common a closeness that it cannot tell a chain from background."
+  },
+  "NCloserThanClock": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Pairs closer than the clock predicts (duplicate, contamination or a shared long-lived source)."
+  },
+  "RatePerSitePerYear": {
+   "type": "number",
+   "description": "The substitution rate the run was given (a setting, not a finding)."
+  },
+  "SlackDays": {
+   "type": "number",
+   "description": "The slack the run was given."
+  },
+  "MedianPairSnps": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Median SNP distance over all pairs."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Segment",
+  "NSamples",
+  "NPairsTested",
+  "NRuledOut",
+  "NSupported",
+  "NUninformative",
+  "NCloserThanClock",
+  "RatePerSitePerYear",
+  "SlackDays",
+  "MedianPairSnps",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

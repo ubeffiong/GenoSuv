@@ -19,7 +19,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "1.7.0"
 SCHEMA_MAJOR = SCHEMA_VERSION.split(".")[0]
 NULL_TOKEN = "\\N"                       # the explicit NULL in the CSV files (an empty cell is an empty string, never NULL)
 PUBLIC, RESTRICTED = "public", "restricted"
@@ -76,8 +76,8 @@ LABEL = _c("LabelIsLineage", "boolean", "True only when the label is a curated l
 CAVEAT = _c("Caveat", "string", "Plain-language limit on how to read this row.", nullable=True)
 
 
-def _t(name, tier, key, desc, cols, caveat=""):
-    return Table(name, tier, tuple(key), desc, COMMON + cols, "1.0.0", caveat)
+def _t(name, tier, key, desc, cols, caveat="", version="1.0.0"):
+    return Table(name, tier, tuple(key), desc, COMMON + cols, version, caveat)
 
 
 TABLES: dict = {}
@@ -219,7 +219,7 @@ _add(_t("GenomicClusterConcordanceSummary", PUBLIC, ["RunId", "Segment", "SnpThr
     _c("Stratum", "string", "Pairs split as: linked_close, close_not_linked, linked_not_close, not_close_not_linked."),
     _c("NPairs", "integer", "Pairs in the stratum.", True)] + SUPPRESS + [CAVEAT],
     "Close genomes without a recorded contact link may mean unrecorded contact, a shared source (for example rodents) or chance; it is not evidence of transmission."))
-_add(_t("GenomicContactLinkConcordance", RESTRICTED, ["RunId", "PairKeyA", "PairKeyB"], "Case-level genomic-versus-contact comparison for pairs. RESERVED: no rows until a contact extract is supplied. Secure side only.", [
+_add(_t("GenomicContactLinkConcordance", RESTRICTED, ["RunId", "PairKeyA", "PairKeyB"], "Pairs of cases whose genomes are plausibly close (SNP distance and days apart within the run settings), for DAVT to compare with contact data. ContactLinked stays null until SORMAS contact data is supplied. Secure side only.", [
     _c("PairKeyA", "string", "EpidNumber or anonymous sample label of the first case."),
     _c("PairKeyB", "string", "EpidNumber or anonymous sample label of the second case."),
     _c("PairKeyKind", "string", "What the keys are.", False, ("EpidNumber", "CaseId", "SampleRef")),
@@ -231,6 +231,12 @@ _add(_t("GenomicContactLinkConcordance", RESTRICTED, ["RunId", "PairKeyA", "Pair
 _add(_t("GenomicCaseResults", RESTRICTED, ["RunId", "CaseKey"], "One row per sequenced sample, keyed to the SORMAS join key. Secure side only.", [
     _c("CaseKey", "string", "EpidNumber or CaseId when joinable; otherwise the anonymous sample label."),
     _c("CaseKeyKind", "string", "What CaseKey is.", False, ("EpidNumber", "CaseId", "SampleRef")),
+    _c("LabNumber", "string", "The laboratory number the lab wrote on the sample sheet. Join it to the SORMAS sample (laboratory) record; null when the sheet had none.", True),
+    _c("IsPrimaryLibrary", "boolean", "False for a repeat sequencing library of a case that has another library; analyses count only the primary library as a case.", True),
+    _c("NLibraries", "integer", "Sequencing libraries that matched this case (1 = sequenced once).", True),
+    _c("CtGpc", "number", "Ct of the GPC target from the laboratory sheet (a viral-load proxy; lower = more virus).", True),
+    _c("CtL", "number", "Ct of the L target from the laboratory sheet.", True),
+    _c("SequencingMonth", "month", "Month the sample was sequenced (never a full date).", True),
     _c("Joinable", "boolean", "True when CaseKey is a SORMAS key."),
     _c("GenomeStatus", "string", "PASS, PARTIAL, FAIL, REGION_ONLY or NO_GENOME."),
     _c("CompletenessS", "number", "Segment S completeness (Lassa).", True),
@@ -241,7 +247,12 @@ _add(_t("GenomicCaseResults", RESTRICTED, ["RunId", "CaseKey"], "One row per seq
     _c("NextcladeClade", "string", "Nextclade clade call.", True),
     _c("ClusterLabel", "string", "Anonymised SNP-cluster label.", True),
     _c("GpcVariants", "string", "Amino-acid changes in the gene of interest (semicolon separated).", True),
-    _c("CollectionMonth", "month", "Collection month (never a full date).", True)]))
+    _c("CollectionMonth", "month", "Collection month (never a full date).", True),
+    _c("SequencingLab", "string", "Laboratory that sequenced the sample (a stable code or name from the sample sheet); null when the sheet has none.", True),
+    _c("ReferralLab", "string", "Laboratory that received the sample first, when different from SequencingLab; null when not stated.", True),
+    _c("ExtractionBatch", "string", "Opaque extraction batch identifier (a hash of the sheet value; equal sheet values give equal identifiers across payloads).", True),
+    _c("SequencingRun", "string", "Opaque sequencing run identifier (a hash of the sheet value).", True),
+    _c("TreeTipId", "string", "The opaque tip id of this sample in GenomicTreeNodes, so DAVT can colour the public tree by linked clinical data. Null when the sample is not on a tree.", True)], "", "1.5.0"))
 
 # ======================================================================================================================================================
 # Schema 1.0.0 additions: dimension tables and further fact tables. Dimensions carry no counts. Fact tables follow the same suppression rules.
@@ -419,6 +430,170 @@ _add(_t("GenomicDataQualityChecks", PUBLIC, ["RunId", "CheckId"], "Every reconci
     _c("Expected", "string", "Expected value or rule (text).", True)],
     "A failing check does not stop the export: it is reported so DAVT can decide."))
 
+# ---- Schema 1.1.0 (additive): per-lineage variants and drug-target marker screening. A receiver built on 1.0.x ignores both tables.
+_add(_t("GenomicVariantByLineage", PUBLIC, ["RunId", "Label", "Gene", "Variant"], "Amino-acid changes in the gene of interest, split by lineage (or reference group), over the whole run.", [
+    _c("Label", "string", "Lineage or reference group."),
+    LABEL,
+    _c("Gene", "string", "Gene of interest (GPC for Lassa)."),
+    _c("Position", "integer", "Amino-acid position in the reference protein (1-based)."),
+    _c("RefAa", "string", "Reference amino acid."),
+    _c("AltAa", "string", "Amino acid found in the genome."),
+    _c("Variant", "string", "RefAa + Position + AltAa (for example A76T)."),
+    _c("ProteinNumbering", "string", "Numbering convention: 1-based position in the reference protein, counted from the first methionine of the precursor."),
+    _c("NGenomes", "integer", "Genomes of this lineage assessed for the gene.", True),
+    _c("NCarriers", "integer", "Genomes of this lineage carrying the change.", True)] + SUPPRESS + [CAVEAT],
+    "Frequency among sequenced samples of one lineage; not a measure of immune escape or of lineage-defining status.", "1.1.0"))
+_add(_t("GenomicResistanceMarkerSummary", PUBLIC, ["RunId", "TargetId", "MarkerId"], "For each listed drug-target marker: how many readable genomes carry the listed change. Variation is not resistance.", [
+    _c("TargetId", "string", "Drug target (gene or protein) the marker sits in."),
+    _c("MarkerId", "string", "Identifier of the marker in the supplied marker table."),
+    _c("Position", "integer", "Position of the marker in the target (1-based).", True),
+    _c("Drug", "string", "Drug the literature links to the marker.", True),
+    _c("ReportedEffect", "string", "Effect reported for the marker in the source table (text as supplied).", True),
+    _c("Evidence", "string", "Evidence grade or class as supplied with the marker table.", True),
+    _c("Source", "string", "Citation or database for the marker (short text).", True),
+    _c("NReadable", "integer", "Genomes in which the marker position could be read.", True),
+    _c("NCarriers", "integer", "Readable genomes carrying the listed change.", True),
+    _c("ShareLo95", "number", "Lower end of the Wilson 95 percent interval for NCarriers / NReadable.", True),
+    _c("ShareHi95", "number", "Upper end of the Wilson 95 percent interval for NCarriers / NReadable.", True),
+    _c("UpperBoundIfNone", "number", "When no carrier was seen: the highest carrier share (95 percent) still consistent with the genomes read; null otherwise.", True)] + SUPPRESS + [CAVEAT],
+    "A marker present says nothing about whether a drug would work: that needs a laboratory measurement. Unreadable is not reference.", "1.1.0"))
+
+# ---- Schema 1.2.0 (additive): national roll-up, variants by lineage over time, lineage-to-lineage distance (a collapsed tree). A 1.1.x receiver ignores all three.
+_add(_t("GenomicLineageNational", PUBLIC, ["RunId", "Period", "Label"], "Sequenced genomes by collection month and lineage for the whole country, with its own disclosure control.", [
+    _c("Period", "string", "Collection month (YYYY-MM)."),
+    _c("Label", "string", "Lineage or reference group; Other = small labels pooled."),
+    LABEL,
+    _c("NGenomes", "integer", "Sequenced genomes of this label in the month, country-wide.", True)] + SUPPRESS + [CAVEAT],
+    "Sequenced samples only, not all cases. Do not subtract this table from the place tables: the two have separate disclosure control.", "1.2.0"))
+_add(_t("GenomicVariantByLineagePeriod", PUBLIC, ["RunId", "Period", "Label", "Gene", "Variant"], "Amino-acid changes in the gene of interest by quarter and lineage.", [
+    _c("Period", "string", "Collection quarter (YYYY-Qn)."),
+    _c("Label", "string", "Lineage or reference group."),
+    LABEL,
+    _c("Gene", "string", "Gene of interest (GPC for Lassa)."),
+    _c("Position", "integer", "Amino-acid position in the reference protein (1-based)."),
+    _c("RefAa", "string", "Reference amino acid."),
+    _c("AltAa", "string", "Amino acid found in the genome."),
+    _c("Variant", "string", "RefAa + Position + AltAa (for example A76T)."),
+    _c("NGenomes", "integer", "Genomes of this lineage assessed in the quarter.", True),
+    _c("NCarriers", "integer", "Genomes of this lineage carrying the change in the quarter.", True)] + SUPPRESS + [CAVEAT],
+    "Most cells of a small lineage are withheld; use GenomicVariantByLineage for the whole run.", "1.2.0"))
+_add(_t("GenomicLineageDistance", PUBLIC, ["RunId", "Segment", "LabelA", "LabelB"], "How far apart two lineages are: the distribution of pairwise SNP distances between their genomes. Draw a collapsed lineage tree from it.", [
+    _c("Segment", "string", "Genome segment."),
+    _c("LabelA", "string", "First lineage (alphabetically first)."),
+    _c("LabelB", "string", "Second lineage; equal to LabelA for the spread inside one lineage."),
+    LABEL,
+    _c("NGenomesA", "integer", "Genomes of LabelA in the comparison.", True),
+    _c("NGenomesB", "integer", "Genomes of LabelB in the comparison.", True),
+    _c("NPairs", "integer", "Genome pairs compared.", True),
+    _c("MedianSnp", "number", "Median number of SNPs between a genome of A and a genome of B.", True),
+    _c("Q25Snp", "number", "25th percentile of the SNP distance.", True),
+    _c("Q75Snp", "number", "75th percentile of the SNP distance.", True)] + SUPPRESS + [CAVEAT],
+    "Distances need overlapping called bases; a lineage with fewer than k genomes is not listed. No genome-level distance is sent, so there is no tree of individuals.", "1.2.0"))
+
+# ---- Schema 1.4.0 (additive): link coverage, cluster rule summary (public); case pairs (restricted). A 1.3.x receiver ignores them.
+_add(_t("GenomicLinkCoverage", PUBLIC, ["RunId", "Period", "Place"], "How many sequenced cases carry an EPID number and a lab number, by collection month and place. The gate for every case-linked analysis.", [
+    _c("Period", "string", "Collection month (YYYY-MM)."),
+    _c("Place", "string", "State (or LGA when the payload says so); small places pooled into Other places."),
+    _c("NSequenced", "integer", "Sequenced samples.", True),
+    _c("NWithEpid", "integer", "Of those, samples with a usable EPID number.", True),
+    _c("NWithLabNumber", "integer", "Of those, samples with a lab number.", True)] + SUPPRESS + [CAVEAT],
+    "A rate here is the share the laboratory supplied, not the share DAVT matched to a SORMAS case; DAVT measures that on the secure side.", "1.4.0"))
+_add(_t("GenomicClusterRuleSummary", PUBLIC, ["RunId", "Segment"], "How many pairs of genomes the chain rule supports, rules out or finds uninformative, for the clock the run was given.", [
+    _c("Segment", "string", "Genome segment."),
+    _c("NSamples", "integer", "Genomes with a collection date.", True),
+    _c("NPairsTested", "integer", "Pairs tested.", True),
+    _c("NRuledOut", "integer", "Pairs with more differences than one chain makes plausible.", True),
+    _c("NSupported", "integer", "Pairs compatible with one chain and unusually close among all pairs.", True),
+    _c("NUninformative", "integer", "Pairs compatible with one chain but so common a closeness that it cannot tell a chain from background.", True),
+    _c("NCloserThanClock", "integer", "Pairs closer than the clock predicts (duplicate, contamination or a shared long-lived source).", True),
+    _c("RatePerSitePerYear", "number", "The substitution rate the run was given (a setting, not a finding)."),
+    _c("SlackDays", "number", "The slack the run was given."),
+    _c("MedianPairSnps", "number", "Median SNP distance over all pairs.", True)] + SUPPRESS + [CAVEAT],
+    "The rate and slack are settings: change them and every verdict changes. Supported is not proven; only contact data prove a link.", "1.4.0"))
+
+# ======================================================================================================================================================
+# Schema 1.5.0 (additive): laboratory performance, lineage dating, introductions, genome-level tree, One Health samples.
+# ======================================================================================================================================================
+_add(_t("GenomicLabPerformance", PUBLIC, ["RunId", "Period", "Lab"], "Per sequencing laboratory and collection month: results, usable genomes, failures, turnaround and Ct.", [
+    _c("Period", "month", "Collection month."),
+    _c("Lab", "string", "Sequencing laboratory as written on the sample sheet; 'Other laboratories' when small laboratories were pooled; 'Not stated' when the sheet had none."),
+    _c("NResults", "integer", "Sequenced samples.", True),
+    _c("NUsable", "integer", "Samples with a usable genome (PASS or PARTIAL).", True),
+    _c("NFail", "integer", "Sequenced samples without a usable genome.", True),
+    _c("MedianTurnaroundMonths", "integer", "Median whole months from collection to sequencing (0 = the same month).", True),
+    _c("MedianCtGpc", "number", "Median Ct of the GPC target (lower = more virus).", True)] + SUPPRESS + [CAVEAT],
+    "A laboratory that receives harder samples will look worse. Turnaround is in whole months because dates are never sent.", "1.5.0"))
+_add(_t("GenomicLineageTmrca", PUBLIC, ["RunId", "Segment", "Label"], "Time of the most recent common ancestor of each lineage (or reference group) on the dated tree, with the clock rate and method used.", [
+    _c("Segment", "string", "Genome segment."),
+    LABEL,
+    _c("Label", "string", "Lineage or reference group."),
+    _c("NGenomes", "integer", "Genomes of this label on the dated tree.", True),
+    _c("TmrcaMonth", "month", "Month of the lineage's most recent common ancestor (posterior or point estimate).", True),
+    _c("TmrcaLo95Month", "month", "Lower bound of the 95% interval; null when the method gave no interval.", True),
+    _c("TmrcaHi95Month", "month", "Upper bound of the 95% interval; null when the method gave no interval.", True),
+    _c("ClockRate", "number", "Substitution rate of the dated tree (substitutions per site per year); the same for every label of one tree.", True),
+    _c("Method", "string", "Software, version and settings behind the dating (provenance)."),
+    _c("TemporalSignal", "boolean", "True when the root-to-tip test found a clock signal; when false or null the dates are not to be interpreted.", True)] + SUPPRESS + [CAVEAT],
+    "Dating is unreliable without temporal signal; a lineage's ancestor is later than the lineage's origin when sampling is sparse.", "1.5.0"))
+_add(_t("GenomicIntroductionsByLineage", PUBLIC, ["RunId", "Segment", "Label", "FromPlace", "ToPlace"], "Inferred introductions into each place, by lineage and place of origin, from the ancestral place reconstruction.", [
+    _c("Segment", "string", "Genome segment."),
+    LABEL,
+    _c("Label", "string", "Lineage or reference group of the introduced clade (the commonest label among its genomes)."),
+    _c("FromPlace", "string", "Most probable place of the parent branch ('inferred origin'); small places are pooled as Other places."),
+    _c("ToPlace", "string", "The place entered."),
+    _c("NIntroductions", "integer", "Well-supported introductions (clades entering the place).", True),
+    _c("NSingletons", "integer", "Of those, how many contain a single genome of the place (no local spread seen).", True),
+    _c("Method", "string", "Method and settings (provenance)."),
+    _c("MinPosterior", "number", "Posterior probability needed on both ends of a branch for it to count.")] + SUPPRESS + [CAVEAT],
+    "Counts depend on who was sampled; a singleton is also what a sampling gap looks like. Not a count of people who moved.", "1.5.0"))
+_add(_t("GenomicCoverageTrack", PUBLIC, ["RunId", "Segment", "BinStart"], "Sequencing depth along each genome segment in 100 bp bins, over the genomes mapped to one named reference.", [
+    _c("Segment", "string", "Genome segment."),
+    _c("Reference", "string", "Reference sequence the bins are counted on (the one most genomes of this segment were mapped to). Positions are on this reference; the accession is a public reference, never a sample."),
+    _c("BinStart", "integer", "First position of the bin, 1-based, on the reference."),
+    _c("BinEnd", "integer", "Last position of the bin."),
+    _c("NGenomes", "integer", "Genomes of this segment mapped to this reference (at least k, otherwise the segment is not listed)."),
+    _c("NCovered10x", "integer", "Of those, genomes with mean depth of at least 10 in this bin; null when it or its complement is 1 to k-1.", True),
+    _c("MedianDepth", "number", "Median over the genomes of the mean depth in the bin.", True),
+    _c("CoveredDepth", "integer", "Mean depth at or above which a genome counts as covered in a bin (10).")] + SUPPRESS + [CAVEAT],
+    "Depth is read depth, not quality. Genomes mapped to another reference of the segment are not counted. Dips can be real deletions or primer or assay dropout.", "1.6.0"))
+_add(_t("GenomicTreeInfo", PUBLIC, ["RunId", "Segment"], "How the tree in GenomicTreeNodes was built, and how many tips were shown or collapsed.", [
+    _c("Segment", "string", "Genome segment."),
+    _c("Method", "string", "Alignment and tree method with settings."),
+    _c("BranchUnit", "string", "Unit of BranchLength."),
+    _c("NTips", "integer", "Sample genomes on the tree (references are not counted)."),
+    _c("NTipsShown", "integer", "Tips listed in GenomicTreeNodes."),
+    _c("NCollapsedTips", "integer", "Tips left out because their place had fewer than k genomes; null (withheld) when that count is 1 to k-1.", True),
+    _c("MonthsWithheld", "integer", "Tips shown with the month withheld because the place and month held fewer than k genomes.")] + [CAVEAT],
+    "The tree describes the sampled genomes only.", "1.5.0"))
+_add(_t("GenomicTreeNodes", PUBLIC, ["RunId", "Segment", "NodeId"], "The maximum-likelihood tree as a node table: opaque tip ids, branch lengths, and per tip only label, state and collection month.", [
+    _c("Segment", "string", "Genome segment."),
+    LABEL,
+    _c("NodeId", "string", "Opaque node id. A tip's id is the TreeTipId in GenomicCaseResults."),
+    _c("ParentId", "string", "NodeId of the parent; null for the root.", True),
+    _c("BranchLength", "number", "Substitutions per site on the branch above this node.", True),
+    _c("IsTip", "boolean", "True for a genome."),
+    _c("Label", "string", "Tips only: lineage or reference group.", True),
+    _c("Place", "string", "Tips only: state (or LGA when the run used LGA detail).", True),
+    _c("Month", "month", "Tips only: collection month; null when the place and month held fewer than k genomes.", True),
+    _c("TipsBelow", "integer", "Listed tips below this node (1 for a tip); collapsed tips are not included."),
+    _c("NCollapsedTips", "integer", "Tips of small places folded into this node; null (withheld) when 1 to k-1.", True)] + SUPPRESS + [CAVEAT],
+    "A tree shows ancestry of the sequenced genomes only. Closeness on a tree is not a transmission link.", "1.5.0"))
+_add(_t("GenomicOneHealthSamples", PUBLIC, ["RunId", "Period", "Place", "HostGroup"], "Non-human samples (for example rodents): tested, positive and sequenced by month, place and host group. Never mixed with human results.", [
+    _c("Period", "month", "Collection month."),
+    _c("Place", "string", "State (or LGA when the run used LGA detail); 'Other places' when small places were pooled."),
+    _c("HostGroup", "string", "Host genus or group (for example Mastomys), generalised from the species on the sheet."),
+    _c("NTested", "integer", "Samples tested.", True),
+    _c("NPositive", "integer", "Samples positive.", True),
+    _c("NSequenced", "integer", "Samples with a genome sequenced.", True)] + SUPPRESS + [CAVEAT],
+    "Trapping effort and site choice drive these counts; a rate needs the number of traps, which is not sent.", "1.5.0"))
+_add(_t("GenomicOneHealthLineage", PUBLIC, ["RunId", "Place", "HostGroup", "Label"], "Lineage counts of sequenced non-human samples by place and host group over the whole run.", [
+    _c("Place", "string", "State (or LGA); 'Other places' when pooled."),
+    _c("HostGroup", "string", "Host genus or group."),
+    LABEL,
+    _c("Label", "string", "Lineage or reference group."),
+    _c("NGenomes", "integer", "Genomes of this label.", True)] + SUPPRESS + [CAVEAT],
+    "Describes what was sequenced, which is the positive samples that gave a usable genome.", "1.5.0"))
+
 # ---------------------------------------------------------------- per-table metadata used by the data dictionary (single source of truth with the specs above)
 _K_RULE = ("Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no "
            "single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts.")
@@ -432,12 +607,15 @@ GRAIN = {
     "GenomicSampleFunnel": "month x stage", "GenomicTurnaroundStages": "month x interval", "GenomicCtBandByLineage": "Ct target x band x label",
     "GenomicAgeSexBandByLineage": "age band x sex x label", "GenomicOutcomeByLineage": "label x outcome", "GenomicSnpDistanceDistribution": "segment x scope x distance bin",
     "GenomicGrowthRates": "label x method", "GenomicDivergenceFromReference": "segment x label", "GenomicDepthBands": "segment x breadth band",
+    "GenomicVariantByLineage": "label x gene x variant", "GenomicLinkCoverage": "month x place", "GenomicClusterRuleSummary": "segment", "GenomicLineageNational": "month x label", "GenomicVariantByLineagePeriod": "quarter x label x variant", "GenomicLineageDistance": "segment x label pair", "GenomicResistanceMarkerSummary": "target x marker",
     "GenomicAssayMismatchSummary": "assay x oligo", "GenomicNegativesAuditSummary": "evidence call", "GenomicEvolutionScreenSummary": "screen x result",
     "GenomicTmrcaSkygrid": "segment x kind x time point", "GenomicDataQualityChecks": "one row per check",
     "GenomicDimPlace": "one row per place", "GenomicDimDate": "one row per calendar day", "GenomicDimLineage": "one row per label", "GenomicDimSegment": "one row per segment",
     "GenomicDimLab": "one row per laboratory", "GenomicDimAssay": "assay x oligo",
-    "GenomicClusterConcordanceSummary": "segment x SNP threshold x stratum (reserved)", "GenomicContactLinkConcordance": "genome pair (reserved)",
-    "GenomicCaseResults": "one row per sequenced sample"}
+    "GenomicClusterConcordanceSummary": "segment x SNP threshold x stratum (reserved)", "GenomicContactLinkConcordance": "genome pair",
+    "GenomicCaseResults": "one row per sequenced sample",
+    "GenomicLabPerformance": "month x sequencing laboratory", "GenomicLineageTmrca": "segment x label", "GenomicIntroductionsByLineage": "segment x label x from-place x to-place",
+    "GenomicCoverageTrack": "segment x 100 bp bin", "GenomicTreeInfo": "one row per segment", "GenomicTreeNodes": "segment x tree node", "GenomicOneHealthSamples": "month x place x host group", "GenomicOneHealthLineage": "place x host group x label"}
 JOIN = {  # table column -> the SORMAS column(s) it is designed to be joined with (on DAVT's side)
     "GenomicLineageByPeriod": {"Period": ["DateOfOnset (month)", "DateSampleCollected (month)", "DateOfReport (month)"], "Place": ["ResponsibleRegion", "ResponsibleDistrict"]},
     "GenomicLineageByWeekPlace": {"IsoWeek": ["DateOfOnset", "DateSampleCollected", "DateOfReport (via GenomicDimDate)"], "Place": ["ResponsibleRegion", "ResponsibleDistrict"]},
@@ -455,6 +633,13 @@ JOIN = {  # table column -> the SORMAS column(s) it is designed to be joined wit
     "GenomicContactLinkConcordance": {"PairKeyA": ["EpidNumber", "CaseId"], "PairKeyB": ["EpidNumber", "CaseId"], "ContactLinked": ["contact tracing fields (placeholders)"]},
     "GenomicClusterConcordanceSummary": {"Stratum": ["contact tracing fields (placeholders)"]}}
 MIN_N = {
+    "GenomicLinkCoverage": _K_RULE + " Places below k sequenced samples are pooled into Other places; NWithEpid and NWithLabNumber are null when the with or without count of a place is between 1 and k-1.",
+    "GenomicClusterRuleSummary": _K_RULE + " A pair count between 1 and k-1 is null (one supported pair is two identifiable cases); a segment with fewer than k genomes is one withheld row.",
+    "GenomicLineageNational": _K_RULE + " Labels below k in a month are pooled into Other (topped up); a month with fewer than k genomes is one withheld row.",
+    "GenomicVariantByLineagePeriod": _K_RULE + " Listed only for a lineage-variant pair carried by at least k genomes in the run. A quarter is withheld when its genomes, carriers or non-carriers are fewer than k, and further quarters are withheld until the withheld total of each is 0 or at least k, so no cell can be recovered from GenomicVariantByLineage.",
+    "GenomicLineageDistance": "A lineage with fewer than k genomes in the alignment is not listed; a pair needs at least k pairs of genomes. Aggregates only (median and quartiles), never a distance between two named genomes.",
+    "GenomicVariantByLineage": _K_RULE + " A variant is listed for a lineage only if at least k of its genomes carry it; a lineage with fewer than k assessed genomes is not listed. The row is withheld when the carriers or the non-carriers number fewer than k.",
+    "GenomicResistanceMarkerSummary": _K_RULE + " A marker with fewer than 10 readable genomes is listed without an estimate (NReadable only). Carriers between 1 and k-1, or non-carriers between 1 and k-1, are withheld; zero carriers is shown exactly, with UpperBoundIfNone.",
     "GenomicVariantFrequencyByPeriod": _K_RULE + " A variant carried by fewer than k genomes in total is not listed at all; a quarter is withheld when the carriers or the non-carriers are fewer than k.",
     "GenomicGrowthRates": _K_RULE + " A rate is given only for a label with at least MinN genomes (default 30) across at least 4 months.",
     "GenomicTurnaroundStages": _K_RULE + " Median and P90 are given only for at least k samples with both dates.",
@@ -469,8 +654,16 @@ MIN_N = {
     "GenomicDimLineage": "Only labels carried by at least k genomes are listed.", "GenomicDimDate": "No counts.", "GenomicDimSegment": "No counts.", "GenomicDimLab": "No counts.", "GenomicDimAssay": "No counts.",
     "GenomicPipelineVersions": "No counts.", "GenomicCatalog": "No counts.", "GenomicSuppressionReport": "Counts of cells only, never the withheld values.",
     "GenomicDataQualityChecks": "No counts of people.", "GenomicClusterConcordanceSummary": _K_RULE + " (reserved)", "GenomicContactLinkConcordance": "Restricted tier; case level; secure side only (reserved).",
-    "GenomicCaseResults": "Restricted tier; case level; secure side only."}
-UNITS = {"NGenomes": "genomes", "NSamples": "samples", "NSequenced": "samples", "NPassQc": "samples", "NPass": "samples", "NPartial": "samples", "NFail": "samples", "NNotSequenced": "samples",
+    "GenomicCaseResults": "Restricted tier; case level; secure side only.",
+    "GenomicLabPerformance": _K_RULE + " Laboratories below k results in a month are pooled into Other laboratories (topped up); NUsable and NFail are both null when either number is between 1 and k-1; the median turnaround and Ct are given only for at least k samples.",
+    "GenomicLineageTmrca": "A label with fewer than k genomes on the tree is not listed. Model estimates; no counts of people.",
+    "GenomicIntroductionsByLineage": _K_RULE + " Places with fewer than k genomes are pooled as Other places before the reconstruction. A count between 1 and k-1 is null.",
+    "GenomicCoverageTrack": "A segment with fewer than k genomes on its reference is not listed; a covered count of 1 to k-1 (or its complement) is null; the median is over at least k genomes.",
+    "GenomicTreeInfo": "No counts of people; NTips is given only when at least k genomes are on the tree.",
+    "GenomicTreeNodes": "Tips of places with fewer than k genomes are collapsed into their parent. The month of a tip is withheld when its place and month held fewer than k genomes. Tip ids are opaque; the mapping to a case is in the restricted GenomicCaseResults only.",
+    "GenomicOneHealthSamples": _K_RULE + " Places below k tested samples in a month and host group are pooled; positive and sequenced counts are withheld when the with or without number is between 1 and k-1.",
+    "GenomicOneHealthLineage": _K_RULE + " A place and host group with fewer than k genomes is pooled or withheld."}
+UNITS = {"NCovered10x": "genomes", "MedianDepth": "mean read depth", "NWithEpid": "samples", "NResults": "samples", "NUsable": "samples", "MedianTurnaroundMonths": "months", "MedianCtGpc": "Ct", "ClockRate": "substitutions per site per year", "NIntroductions": "introductions", "NSingletons": "introductions", "BranchLength": "substitutions per site", "NTipsBelow": "genomes", "NCollapsedTips": "genomes", "NTips": "genomes", "NTipsShown": "genomes", "MonthsWithheld": "genomes", "NPositive": "samples", "NWithLabNumber": "samples", "NPairsTested": "pairs", "NRuledOut": "pairs", "NSupported": "pairs", "NUninformative": "pairs", "NCloserThanClock": "pairs", "RatePerSitePerYear": "substitutions per site per year", "SlackDays": "days", "MedianPairSnps": "SNPs", "ComparedSites": "sites", "ExpectedSnps": "SNPs", "ShareOfPairsThisClose": "proportion (0-1)", "NLibraries": "libraries", "CtGpc": "Ct", "CtL": "Ct", "MedianSnp": "SNPs", "Q25Snp": "SNPs", "Q75Snp": "SNPs", "NGenomesA": "genomes", "NGenomesB": "genomes", "NReadable": "genomes", "ShareLo95": "proportion (0-1)", "ShareHi95": "proportion (0-1)", "UpperBoundIfNone": "proportion (0-1)", "NGenomes": "genomes", "NSamples": "samples", "NSequenced": "samples", "NPassQc": "samples", "NPass": "samples", "NPartial": "samples", "NFail": "samples", "NNotSequenced": "samples",
          "NClusters": "clusters", "NCarriers": "genomes", "NPairs": "genome pairs", "NTested": "samples or genomes", "NResult": "samples or genomes", "NRecords": "records", "NCellsPooled": "cells",
          "NCellsSuppressed": "cells", "NWithMismatch": "genomes", "NWith3PrimeMismatch": "genomes", "NPeriods": "months", "MinN": "genomes", "CasesReported": "cases", "Observed": "cases or samples",
          "MedianCompleteness": "proportion (0-1)", "ShareComplete": "proportion (0-1)", "ShareFilled": "proportion (0-1)", "OutcomeUnknownShare": "proportion (0-1)", "CompleteCutoff": "proportion (0-1)",
@@ -497,6 +690,12 @@ ENVELOPE_FIELDS = [
     ("DataCutoff", "month|null", "Latest collection month in the data."), ("GenosuvVersion", "string", "GenoSuv version."),
     ("PathogenProfile", "string", "Pathogen profile id."), ("RunId", "string", "Run id."), ("ParamsHash", "string", "sha256 of the run settings without secrets."),
     ("KAnonymity", "integer", "Smallest group shown."), ("GeoLevel", "string", "state or lga."), ("Tables", "object", "Table name to {TableVersion, Rows}.")]
+
+# Optional envelope blocks (1.7.0). Absent in older payloads; a receiver must accept a payload without them.
+ENVELOPE_OPTIONAL = [
+    ("Submitter", "object|null", "Who sent this payload: Name, Email, Organisation, Role (optional), ConsentToShare (always true when present) and RecordedAt. Contact details of the sender, never of a patient; "
+                                 "used to ask about a payload."),
+    ("RunInfo", "object|null", "How the payload was made: Interface (command line, web interface or pipeline), OperatingSystem, PythonVersion and the Settings that shape the numbers.")]
 
 
 # ---------------------------------------------------------------- JSON Schema export
@@ -544,6 +743,14 @@ def envelope_schema() -> dict:
             if base in PATTERNS:
                 s["pattern"] = PATTERNS[base]
             props[n] = s
+    props["Submitter"] = {"type": ["object", "null"], "description": ENVELOPE_OPTIONAL[0][2],
+                          "properties": {"Name": {"type": "string", "minLength": 2, "maxLength": 200}, "Email": {"type": "string", "maxLength": 254, "pattern": r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$"},
+                                         "Organisation": {"type": "string", "minLength": 1, "maxLength": 200}, "Role": {"type": ["string", "null"], "maxLength": 100},
+                                         "ConsentToShare": {"const": True}, "RecordedAt": {"type": "string"}},
+                          "required": ["Name", "Email", "Organisation", "ConsentToShare"], "additionalProperties": True}
+    props["RunInfo"] = {"type": ["object", "null"], "description": ENVELOPE_OPTIONAL[1][2],
+                        "properties": {"Interface": {"type": "string"}, "OperatingSystem": {"type": "string"}, "PythonVersion": {"type": "string"}, "Settings": {"type": "object"}},
+                        "additionalProperties": True}
     return {"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": f"https://example.invalid/genosuv/davt/v{SCHEMA_MAJOR}/envelope.json",
             "title": "GenoSuv DAVT payload envelope", "type": "object", "properties": props,
             "required": [n for n, _, _ in ENVELOPE_FIELDS], "additionalProperties": True}

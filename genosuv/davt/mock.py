@@ -22,7 +22,8 @@ MAX_BYTES = 64 * 1024 * 1024
 
 def _meta(e: dict) -> dict:
     return {"BatchId": e["BatchId"], "Kind": e["PayloadKind"], "GeneratedAt": e["GeneratedAt"], "Supersedes": e["Supersedes"], "IsCurrent": True,
-            "Rows": {n: len(t["Rows"]) for n, t in e["Tables"].items()}}
+            "Rows": {n: len(t["Rows"]) for n, t in e["Tables"].items()},
+            "SubmitterOrganisation": (e.get("Submitter") or {}).get("Organisation"), "HasSubmitter": bool(e.get("Submitter"))}      # the contact itself is not listed
 
 
 class Store:
@@ -72,9 +73,11 @@ def make_server(directory, host="127.0.0.1", port=0, token=None, fail_first: int
             return token is not None and secrets.compare_digest(self.headers.get("Authorization", ""), f"Bearer {token}")
 
         def do_GET(self):
-            if token is not None and not self._authed():
+            if self.path.split("?")[0].strip("/") != "v1/health" and token is not None and not self._authed():
                 return self._send(401, {"Error": "authentication required"})
             parts = self.path.split("?")[0].strip("/").split("/")
+            if parts == ["v1", "health"]:
+                return self._send(200, {"status": "ok", "schemaVersion": C.SCHEMA_VERSION, "acceptsKinds": ["PublicAggregate"] + (["RestrictedCaseLevel"] if self._authed() else [])})
             if parts[:2] == ["v1", "payloads"] and len(parts) == 2:
                 with store.lock:
                     return self._send(200, [{"PayloadId": k, **v} for k, v in store.index.items()])
@@ -112,9 +115,9 @@ def make_server(directory, host="127.0.0.1", port=0, token=None, fail_first: int
                 return self._send(403, {"Error": "a restricted payload is accepted only on an authenticated endpoint"})
             with store.lock:
                 if env["PayloadId"] in store.index:
-                    return self._send(200, {"PayloadId": env["PayloadId"], "Status": "duplicate", "RowCounts": store.index[env["PayloadId"]]["Rows"]})
+                    return self._send(200, {"PayloadId": env["PayloadId"], "Status": "duplicate", "RowCounts": store.index[env["PayloadId"]]["Rows"], "Quarantined": 0})
                 rows = store.add(env)
-            self._send(201, {"PayloadId": env["PayloadId"], "Status": "accepted", "RowCounts": rows})
+            self._send(201, {"PayloadId": env["PayloadId"], "Status": "accepted", "RowCounts": rows, "Quarantined": 0})
 
     srv = ThreadingHTTPServer((host, port), H)
     srv.store, srv.state = store, state

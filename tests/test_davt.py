@@ -540,6 +540,9 @@ def _cli(*args):
 
 
 def test_the_commands_work_end_to_end(fx, tmp_path, capsys, monkeypatch, server):
+    monkeypatch.setenv("GENOSUV_SUBMITTER_NAME", "Ada Obi")                 # DAVT asks who sent a payload: davt-push --send refuses one without
+    monkeypatch.setenv("GENOSUV_SUBMITTER_EMAIL", "ada.obi@lab.example.org")
+    monkeypatch.setenv("GENOSUV_SUBMITTER_ORGANISATION", "Example Reference Laboratory")
     assert _cli("davt-export", str(fx["results"]), "--out", str(tmp_path / "o")) == 0
     assert "Nothing was sent" in capsys.readouterr().out
     assert _cli("davt-export", str(fx["results"]), "--out", str(tmp_path / "o"), "--tier", "restricted") == 3
@@ -559,3 +562,65 @@ def test_the_workflow_step_builds_only_and_refuses_the_restricted_tier():
     nf = "\n".join(l for l in raw.splitlines() if not l.lstrip().startswith("//"))
     assert "process DAVT_EXPORT" in nf and "errorStrategy 'ignore'" in nf
     assert "--tier public" in nf and "davt-push" not in nf and "--send" not in nf and "curl" not in nf and "http" not in nf
+
+
+# ---------------------------------------------------------------- DAVT endpoint behaviour (schema 1.2.0 push note)
+def test_health_check_reads_the_site_root_and_never_posts(server):
+    srv = server()
+    r = push.health({"GENOSUV_DAVT_URL": _url(srv)})
+    assert r["ok"] and r["schema_version"] == C.SCHEMA_VERSION and srv.state["posts"] == 0
+    dead = push.health({"GENOSUV_DAVT_URL": "http://127.0.0.1:9"}, timeout=2)
+    assert not dead["ok"] and "No answer" in dead["message"]
+
+
+def test_the_fingerprint_is_checked_before_anything_is_sent(built, tmp_path):
+    out, r = built
+    env = json.loads((Path(r["folder"]) / "envelope.json").read_text(encoding="utf-8"))
+    assert push.fingerprint_problems(env) == []
+    bad = dict(env, ParamsHash="xyz", Tables={k: {"Rows": v["Rows"]} for k, v in env["Tables"].items() if k not in push.PROVENANCE})
+    p = push.fingerprint_problems(bad)
+    assert any("ParamsHash" in x for x in p) and any("provenance" in x for x in p) and any("TableVersion" in x for x in p)
+
+
+def _fake(monkeypatch, replies):
+    seq = list(replies)
+    def post(url, body, headers, timeout, ca=None, rh=None):
+        code, data, hd = seq.pop(0)
+        if rh is not None:
+            rh.update({k.lower(): v for k, v in hd.items()})
+        return code, json.dumps(data).encode()
+    monkeypatch.setattr(push, "_post", post)
+
+
+def test_429_waits_for_retry_after_and_quarantined_rows_are_reported(built, tmp_path, monkeypatch):
+    out, r = built
+    env = json.loads((Path(r["folder"]) / "envelope.json").read_text(encoding="utf-8"))
+    rows = {n: len(t["Rows"]) for n, t in env["Tables"].items()}
+    first = next(iter(rows))
+    got = dict(rows); got[first] -= 1
+    _fake(monkeypatch, [(429, {}, {"Retry-After": "7"}), (201, {"PayloadId": env["PayloadId"], "Status": "accepted", "RowCounts": got, "Quarantined": 1}, {})])
+    waits = []
+    rep = push.push(r["folder"], log_dir=tmp_path, environ={"GENOSUV_DAVT_URL": "http://localhost:5000/"}, send=True, sleep=waits.append)
+    assert rep["outcome"] == "sent" and waits == [7.0] and rep["quarantined"] == 1 and "quarantined 1 row" in rep["message"]
+    got[first] -= 2                                   # a shortfall that the quarantine count does not explain is not delivery
+    _fake(monkeypatch, [(201, {"PayloadId": env["PayloadId"], "Status": "accepted", "RowCounts": got, "Quarantined": 1}, {})])
+    assert push.push(r["folder"], log_dir=tmp_path, environ={"GENOSUV_DAVT_URL": "http://localhost:5000/"}, send=True)["outcome"] == "failed"
+
+
+def test_a_ca_bundle_must_exist_and_other_client_errors_are_not_retried(built, tmp_path, monkeypatch):
+    out, r = built
+    with pytest.raises(push.PushError, match="CA_BUNDLE"):
+        push.push(r["folder"], log_dir=tmp_path, environ={"GENOSUV_DAVT_URL": "http://localhost:5000/", "GENOSUV_DAVT_CA_BUNDLE": str(tmp_path / "none.pem")})
+    _fake(monkeypatch, [(409, {"Error": "different body"}, {})])
+    rep = push.push(r["folder"], log_dir=tmp_path, environ={"GENOSUV_DAVT_URL": "http://localhost:5000/"}, send=True)
+    assert rep["outcome"] == "failed" and rep["attempts"] == 1 and "different payload" in rep["message"]
+
+
+def test_restricted_health_needs_the_restricted_token_and_reports_the_tier(server):
+    srv = server(token="t-secret")
+    env = {"GENOSUV_DAVT_RESTRICTED_URL": _url(srv), "GENOSUV_DAVT_RESTRICTED_TOKEN": "t-secret"}
+    assert push.health(env, restricted=True)["ok"]
+    assert not push.health({**env, "GENOSUV_DAVT_RESTRICTED_TOKEN": "wrong"}, restricted=True)["ok"]
+    with pytest.raises(push.PushError, match="TOKEN"):
+        push.health({"GENOSUV_DAVT_RESTRICTED_URL": _url(srv)}, restricted=True)
+    assert not push.health({"GENOSUV_DAVT_URL": _url(srv)})["ok"] is False                      # the public check is unaffected

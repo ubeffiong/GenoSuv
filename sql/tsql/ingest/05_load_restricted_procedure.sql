@@ -32,15 +32,18 @@ BEGIN
                                               WHERE RunId = @RunId AND PayloadKind = @Kind AND Status = N'loaded' AND GeneratedAt > @GeneratedAt) THEN 0 ELSE 1 END;
     DECLARE @NQ INT = 0, @n INT;
     BEGIN TRANSACTION;
-        INSERT INTO genomics.IngestLog (PayloadId, PayloadKind, SchemaVersion, BatchId, RunId, Supersedes, GeneratedAt, DataCutoff, GenosuvVersion, ParamsHash, KAnonymity, Status, IsNewest)
+        INSERT INTO genomics.IngestLog (PayloadId, PayloadKind, SchemaVersion, BatchId, RunId, Supersedes, GeneratedAt, DataCutoff, GenosuvVersion, ParamsHash, KAnonymity, Status, IsNewest,
+                SubmitterName, SubmitterEmail, SubmitterOrganisation, SubmitterRole, SubmitterConsentAt, RunInfoJson)
         VALUES (@PayloadId, @Kind, @SchemaVersion, JSON_VALUE(@Json, '$.BatchId'), @RunId, JSON_VALUE(@Json, '$.Supersedes'), @GeneratedAt, JSON_VALUE(@Json, '$.DataCutoff'),
-                JSON_VALUE(@Json, '$.GenosuvVersion'), JSON_VALUE(@Json, '$.ParamsHash'), @K, N'loaded', @IsNewest);
+                JSON_VALUE(@Json, '$.GenosuvVersion'), JSON_VALUE(@Json, '$.ParamsHash'), @K, N'loaded', @IsNewest,
+                JSON_VALUE(@Json, '$.Submitter.Name'), JSON_VALUE(@Json, '$.Submitter.Email'), JSON_VALUE(@Json, '$.Submitter.Organisation'), JSON_VALUE(@Json, '$.Submitter.Role'),
+                TRY_CONVERT(DATETIME2(0), JSON_VALUE(@Json, '$.Submitter.RecordedAt'), 127), JSON_QUERY(@Json, '$.RunInfo'));
 
         -- GenomicContactLinkConcordance
         IF JSON_QUERY(@Json, '$.Tables.GenomicContactLinkConcordance.Rows') IS NOT NULL
         BEGIN
             SELECT j.[value] AS RowJson, w.*
-            INTO #r
+            INTO #r0
             FROM OPENJSON(@Json, '$.Tables.GenomicContactLinkConcordance.Rows') AS j
             CROSS APPLY OPENJSON(j.[value]) WITH (
                 [PayloadId]                   CHAR(36)       '$.PayloadId',
@@ -57,23 +60,29 @@ BEGIN
             SET @n = 0;
             INSERT INTO genomics_restricted.GenomicContactLinkConcordance ([PayloadId], [RunId], [PairKeyA], [PairKeyB], [PairKeyKind], [Segment], [SnpDistance], [DaysApart], [ContactLinked], [ContactCategory], IsCurrent)
             SELECT r.[PayloadId], r.[RunId], r.[PairKeyA], r.[PairKeyB], r.[PairKeyKind], r.[Segment], r.[SnpDistance], r.[DaysApart], r.[ContactLinked], r.[ContactCategory], @IsNewest
-            FROM #r AS r;
+            FROM #r0 AS r;
             INSERT INTO genomics.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)
-            SELECT @PayloadId, N'GenomicContactLinkConcordance', (SELECT COUNT(*) FROM #r), ISNULL(@n, 0);
-            DROP TABLE #r;
+            SELECT @PayloadId, N'GenomicContactLinkConcordance', (SELECT COUNT(*) FROM #r0), ISNULL(@n, 0);
+            DROP TABLE #r0;
         END;
 
         -- GenomicCaseResults
         IF JSON_QUERY(@Json, '$.Tables.GenomicCaseResults.Rows') IS NOT NULL
         BEGIN
             SELECT j.[value] AS RowJson, w.*
-            INTO #r
+            INTO #r1
             FROM OPENJSON(@Json, '$.Tables.GenomicCaseResults.Rows') AS j
             CROSS APPLY OPENJSON(j.[value]) WITH (
                 [PayloadId]                   CHAR(36)       '$.PayloadId',
                 [RunId]                       NVARCHAR(128)  '$.RunId',
                 [CaseKey]                     NVARCHAR(128)  '$.CaseKey',
                 [CaseKeyKind]                 NVARCHAR(400)  '$.CaseKeyKind',
+                [LabNumber]                   NVARCHAR(400)  '$.LabNumber',
+                [IsPrimaryLibrary]            BIT            '$.IsPrimaryLibrary',
+                [NLibraries]                  INT            '$.NLibraries',
+                [CtGpc]                       FLOAT          '$.CtGpc',
+                [CtL]                         FLOAT          '$.CtL',
+                [SequencingMonth]             CHAR(7)        '$.SequencingMonth',
                 [Joinable]                    BIT            '$.Joinable',
                 [GenomeStatus]                NVARCHAR(400)  '$.GenomeStatus',
                 [CompletenessS]               FLOAT          '$.CompletenessS',
@@ -84,15 +93,20 @@ BEGIN
                 [NextcladeClade]              NVARCHAR(400)  '$.NextcladeClade',
                 [ClusterLabel]                NVARCHAR(400)  '$.ClusterLabel',
                 [GpcVariants]                 NVARCHAR(400)  '$.GpcVariants',
-                [CollectionMonth]             CHAR(7)        '$.CollectionMonth'
+                [CollectionMonth]             CHAR(7)        '$.CollectionMonth',
+                [SequencingLab]               NVARCHAR(400)  '$.SequencingLab',
+                [ReferralLab]                 NVARCHAR(400)  '$.ReferralLab',
+                [ExtractionBatch]             NVARCHAR(400)  '$.ExtractionBatch',
+                [SequencingRun]               NVARCHAR(400)  '$.SequencingRun',
+                [TreeTipId]                   NVARCHAR(400)  '$.TreeTipId'
             ) AS w;
             SET @n = 0;
-            INSERT INTO genomics_restricted.GenomicCaseResults ([PayloadId], [RunId], [CaseKey], [CaseKeyKind], [Joinable], [GenomeStatus], [CompletenessS], [CompletenessL], [CompletenessPrimary], [Lineage], [RefGroup], [NextcladeClade], [ClusterLabel], [GpcVariants], [CollectionMonth], IsCurrent)
-            SELECT r.[PayloadId], r.[RunId], r.[CaseKey], r.[CaseKeyKind], r.[Joinable], r.[GenomeStatus], r.[CompletenessS], r.[CompletenessL], r.[CompletenessPrimary], r.[Lineage], r.[RefGroup], r.[NextcladeClade], r.[ClusterLabel], r.[GpcVariants], r.[CollectionMonth], @IsNewest
-            FROM #r AS r;
+            INSERT INTO genomics_restricted.GenomicCaseResults ([PayloadId], [RunId], [CaseKey], [CaseKeyKind], [LabNumber], [IsPrimaryLibrary], [NLibraries], [CtGpc], [CtL], [SequencingMonth], [Joinable], [GenomeStatus], [CompletenessS], [CompletenessL], [CompletenessPrimary], [Lineage], [RefGroup], [NextcladeClade], [ClusterLabel], [GpcVariants], [CollectionMonth], [SequencingLab], [ReferralLab], [ExtractionBatch], [SequencingRun], [TreeTipId], IsCurrent)
+            SELECT r.[PayloadId], r.[RunId], r.[CaseKey], r.[CaseKeyKind], r.[LabNumber], r.[IsPrimaryLibrary], r.[NLibraries], r.[CtGpc], r.[CtL], r.[SequencingMonth], r.[Joinable], r.[GenomeStatus], r.[CompletenessS], r.[CompletenessL], r.[CompletenessPrimary], r.[Lineage], r.[RefGroup], r.[NextcladeClade], r.[ClusterLabel], r.[GpcVariants], r.[CollectionMonth], r.[SequencingLab], r.[ReferralLab], r.[ExtractionBatch], r.[SequencingRun], r.[TreeTipId], @IsNewest
+            FROM #r1 AS r;
             INSERT INTO genomics.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)
-            SELECT @PayloadId, N'GenomicCaseResults', (SELECT COUNT(*) FROM #r), ISNULL(@n, 0);
-            DROP TABLE #r;
+            SELECT @PayloadId, N'GenomicCaseResults', (SELECT COUNT(*) FROM #r1), ISNULL(@n, 0);
+            DROP TABLE #r1;
         END;
 
         -- supersession: older payloads of the same run stop being current (only when this payload is the newest)

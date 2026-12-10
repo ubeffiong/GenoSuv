@@ -1,0 +1,130 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicResistanceMarkerSummary.json",
+ "title": "GenomicResistanceMarkerSummary",
+ "description": "For each listed drug-target marker: how many readable genomes carry the listed change. Variation is not resistance.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "TargetId": {
+   "type": "string",
+   "description": "Drug target (gene or protein) the marker sits in."
+  },
+  "MarkerId": {
+   "type": "string",
+   "description": "Identifier of the marker in the supplied marker table."
+  },
+  "Position": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Position of the marker in the target (1-based)."
+  },
+  "Drug": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Drug the literature links to the marker."
+  },
+  "ReportedEffect": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Effect reported for the marker in the source table (text as supplied)."
+  },
+  "Evidence": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Evidence grade or class as supplied with the marker table."
+  },
+  "Source": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Citation or database for the marker (short text)."
+  },
+  "NReadable": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Genomes in which the marker position could be read."
+  },
+  "NCarriers": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Readable genomes carrying the listed change."
+  },
+  "ShareLo95": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Lower end of the Wilson 95 percent interval for NCarriers / NReadable."
+  },
+  "ShareHi95": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Upper end of the Wilson 95 percent interval for NCarriers / NReadable."
+  },
+  "UpperBoundIfNone": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "When no carrier was seen: the highest carrier share (95 percent) still consistent with the genomes read; null otherwise."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "TargetId",
+  "MarkerId",
+  "Position",
+  "Drug",
+  "ReportedEffect",
+  "Evidence",
+  "Source",
+  "NReadable",
+  "NCarriers",
+  "ShareLo95",
+  "ShareHi95",
+  "UpperBoundIfNone",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

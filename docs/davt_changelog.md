@@ -2,6 +2,53 @@
 
 Versions follow semver. The endpoint path carries the major version (`/v1/payloads`).
 
+## 1.7.0 (2026-12-10) - additive: who sent the payload, and how it was made
+- Two optional envelope blocks, in both tiers and never inside a table: `Submitter` (Name, Email, Organisation, Role optional, ConsentToShare always true, RecordedAt) and `RunInfo` (Interface: command line, web interface or pipeline; OperatingSystem; PythonVersion; Settings: the few run settings that shape the numbers). A 1.6.x receiver ignores both.
+- The sender types their own contact details; sharing is on by default and can be switched off (then no block is built). The role is optional. They never carry a patient's data, a path or a secret. They are not part of `ParamsHash`.
+- `davt-push --send` refuses a payload that has no `Submitter`. The library call `push.push` does not, unless `require_submitter=True`.
+- The reference receiver answers 422 for a malformed `Submitter` and lists only `HasSubmitter` and `SubmitterOrganisation`, never the email.
+- DAVT side: `IngestLog` gains nullable `SubmitterName`, `SubmitterEmail`, `SubmitterOrganisation`, `SubmitterRole`, `SubmitterConsentAt`, `RunInfoJson`; both load procedures fill them. The generated permissions deny `genomics_analyst` SELECT on the name and email columns.
+
+## 1.6.0 (2026-12-10) - additive: coverage track
+- `GenomicCoverageTrack` (public, segment x 100 bp bin): median depth and number of genomes with mean depth of at least 10, over the genomes mapped to one named reference per segment. A segment with fewer than k genomes on its reference is not listed; a covered count that is 1 to k-1, or whose complement is, is null.
+- Needs a pipeline that writes `04_consensus/<sample>.coverage_windows.bed.gz` (the mapping step now does). Runs made before this have no such file and the table is skipped with the reason.
+- No existing table or column changed.
+
+## 1.5.0 (2026-12-10) - additive: lab performance, lineage dating, introductions, public tree, One Health
+- `GenomicCaseResults` (restricted, `TableVersion` 1.5.0) gains nullable `SequencingLab`, `ReferralLab`, `ExtractionBatch`, `SequencingRun` (batch and run are opaque hashes) and `TreeTipId` (the tip of this case in `GenomicTreeNodes`).
+- `GenomicLabPerformance` (public, month x laboratory): results, usable genomes, failures, median turnaround in whole months, median Ct. Laboratories under k are pooled as "Other laboratories"; a count of 1 to k-1 is null.
+- `GenomicLineageTmrca` (public, segment x lineage): TMRCA month with 95 percent interval, clock rate, genome count, method, temporal signal verdict. Needs the TreeTime stage (`--run_treetime`). Lineages under k genomes are not listed.
+- `GenomicIntroductionsByLineage` (public): introductions from place to place per lineage (inferred origin), singletons, method and minimum posterior. Counts of 1 to k-1 are withheld with complementary suppression.
+- `GenomicTreeNodes` and `GenomicTreeInfo` (public): genome-level tree as a node table with opaque tip ids, branch lengths in substitutions per site, tips of places under k collapsed into their parent, month withheld when the place and month hold fewer than k genomes, method stated.
+- `GenomicOneHealthSamples` and `GenomicOneHealthLineage` (public): non-human samples by month, place and host group, kept apart from every human table. Small host groups are pooled. Per-sample animal rows are not sent.
+- Non-human samples no longer count in any human table.
+- Missing laboratory names alert and never stop the run.
+
+## 1.4.0 (2026-12-10) - additive: link coverage, cluster rule summary, close pairs, case-result extras
+- `GenomicLinkCoverage` (public, month x place): how many sequenced cases carry an EPID number and a lab number. Counts only; the gate for every case-linked analysis. Built only when the sample table has the columns.
+- `GenomicClusterRuleSummary` (public, segment): pairs the chain rule supports, rules out, finds uninformative or closer than the clock. Needs `link_rate` (substitutions per site per year, pathogen-specific, no default) in the run parameters. A pair count of 1 to k-1 is null.
+- `GenomicContactLinkConcordance` (restricted) is now **filled**: pairs of cases with an EPID number each whose genomes are plausibly close (defaults: at most 10 SNPs and 180 days apart, run parameters `pair_max_snps`, `pair_max_days`; at most 20000 pairs per segment, closest first). `ContactLinked` and `ContactCategory` stay null until SORMAS contact data is supplied. A pair with a `SampleRef` side is not sent. No column changed.
+- `GenomicCaseResults` (restricted, `TableVersion` 1.2.0) gains nullable `IsPrimaryLibrary`, `NLibraries`, `CtGpc`, `CtL`, `SequencingMonth`. One row per case: repeat libraries are not rows of their own; the same EPID number on two different cases never merges them (the second becomes a `SampleRef`).
+- A restricted payload still contains only `GenomicCaseResults` and `GenomicContactLinkConcordance`.
+
+## 1.3.0 (2026-12-10) - additive: lab number on the restricted case table
+- `GenomicCaseResults` (restricted) gains one nullable column, `LabNumber`: the laboratory number written on the sample sheet. `TableVersion` is now `1.1.0`.
+- `CaseKey` is now the EPID number the laboratory writes on the sheet (`CaseKeyKind = EpidNumber`, `Joinable = true`). Rows without one still carry an anonymous sample label (`SampleRef`, `Joinable = false`).
+- No public table changed; the EPID number and lab number never appear in a public payload.
+
+## 1.2.0 (2026-12-10) — additive: national roll-up, variants by lineage over time, lineage distance
+- `GenomicLineageNational` (month x label): country-wide counts with their own disclosure control (small labels pooled and topped up; a month under k is one withheld row). Do not subtract it from the place tables.
+- `GenomicVariantByLineagePeriod` (quarter x label x variant): withheld quarters of one lineage-variant pair are topped up until their total genomes, carriers and non-carriers are each 0 or at least k, so `GenomicVariantByLineage` minus the shown quarters recovers nothing.
+- `GenomicLineageDistance` (segment x label pair): median and quartiles of pairwise SNP distance between lineages, and within each lineage, for lineages with at least k genomes. DAVT draws a collapsed lineage tree from it; no genome-level tree is sent.
+- All three are built only when their inputs exist; `TableVersion` is `1.2.0`.
+- Fixes found by running the generated T-SQL on SQL Server: the load procedure used one temporary table name for every table and did not compile (now `#r0`, `#r1`, ...); `GenomicSequencingByPeriodPlace` no longer marks a row `Suppressed` when only `NPassQc` is withheld (`NSequenced` stays; the `Caveat` says so).
+
+## 1.1.0 (2026-12-10) — additive: per-lineage variants, drug-target markers
+- New public table `GenomicVariantByLineage` (label x gene x variant): the amino-acid changes of `GenomicVariantFrequencyByPeriod`, split by lineage over the whole run. A variant is listed for a lineage only if at least k of its genomes carry it; the row is withheld when the carriers or the non-carriers of that lineage number fewer than k.
+- New public table `GenomicResistanceMarkerSummary` (target x marker): carriers over readable genomes for each marker in the supplied drug-target table, with a Wilson 95 percent interval and, when no carrier was seen, the highest share still consistent with the genomes read. Fewer than 10 readable genomes: no estimate. Carriers or non-carriers between 1 and k-1: withheld. Variation is not resistance.
+- Both tables are built only when their inputs exist (`10_gpc/gpc_mutations.tsv`; `30_amr/amr_status.json` and `amr_sites.tsv`), so a payload from a run without them is unchanged. No existing table or column changed; a 1.0.x receiver ignores both. Their `TableVersion` is `1.1.0`.
+- `GenomicAssayMismatchSummary` (oligo identifiers only, no sequences) is not new; it has been in the contract since 1.0.0.
+
 ## 1.0.0 (2026-11-14) — first version
 - Envelope with `SchemaVersion`, `PayloadKind`, `PayloadId`, `BatchId`, `Supersedes`, `GeneratedAt`, `DataCutoff`, `GenosuvVersion`, `PathogenProfile`, `RunId`, `ParamsHash`, `KAnonymity`, `GeoLevel`, `Tables`.
 - Dimension tables: GenomicDimPlace, GenomicDimDate, GenomicDimLineage, GenomicDimSegment, GenomicDimLab, GenomicDimAssay.
@@ -18,7 +65,7 @@ Versions follow semver. The endpoint path carries the major version (`/v1/payloa
 - A table's own `TableVersion` follows the same rules; its major must match the contract's.
 
 ## When filling the reserved contact tables
-Adding rows to `GenomicClusterConcordanceSummary` and `GenomicContactLinkConcordance` is a **minor** change: bump to 1.1.0 and add the contact extract reader. No existing column changes.
+Adding rows to `GenomicClusterConcordanceSummary` and `GenomicContactLinkConcordance` is a **minor** change: bump the minor version (1.5.0 after the 1.1.0 to 1.4.0 additions) and add the contact extract reader. No existing column changes.
 
 ## Cookbook 1.0.0 and catalog 1.2.0 (2026-11-14): no schema change
 The payload schema stays at **1.0.0**. What was added around it:
