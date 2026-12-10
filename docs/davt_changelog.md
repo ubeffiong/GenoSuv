@@ -2,6 +2,24 @@
 
 Versions follow semver. The endpoint path carries the major version (`/v1/payloads`).
 
+## 1.3.0 (2026-12-10) - additive: lab number on the restricted case table
+- `GenomicCaseResults` (restricted) gains one nullable column, `LabNumber`: the laboratory number written on the sample sheet. `TableVersion` is now `1.1.0`.
+- `CaseKey` is now the EPID number the laboratory writes on the sheet (`CaseKeyKind = EpidNumber`, `Joinable = true`). Rows without one still carry an anonymous sample label (`SampleRef`, `Joinable = false`).
+- No public table changed; the EPID number and lab number never appear in a public payload.
+
+## 1.2.0 (2026-12-10) — additive: national roll-up, variants by lineage over time, lineage distance
+- `GenomicLineageNational` (month x label): country-wide counts with their own disclosure control (small labels pooled and topped up; a month under k is one withheld row). Do not subtract it from the place tables.
+- `GenomicVariantByLineagePeriod` (quarter x label x variant): withheld quarters of one lineage-variant pair are topped up until their total genomes, carriers and non-carriers are each 0 or at least k, so `GenomicVariantByLineage` minus the shown quarters recovers nothing.
+- `GenomicLineageDistance` (segment x label pair): median and quartiles of pairwise SNP distance between lineages, and within each lineage, for lineages with at least k genomes. DAVT draws a collapsed lineage tree from it; no genome-level tree is sent.
+- All three are built only when their inputs exist; `TableVersion` is `1.2.0`.
+- Fixes found by running the generated T-SQL on SQL Server: the load procedure used one temporary table name for every table and did not compile (now `#r0`, `#r1`, ...); `GenomicSequencingByPeriodPlace` no longer marks a row `Suppressed` when only `NPassQc` is withheld (`NSequenced` stays; the `Caveat` says so).
+
+## 1.1.0 (2026-12-10) — additive: per-lineage variants, drug-target markers
+- New public table `GenomicVariantByLineage` (label x gene x variant): the amino-acid changes of `GenomicVariantFrequencyByPeriod`, split by lineage over the whole run. A variant is listed for a lineage only if at least k of its genomes carry it; the row is withheld when the carriers or the non-carriers of that lineage number fewer than k.
+- New public table `GenomicResistanceMarkerSummary` (target x marker): carriers over readable genomes for each marker in the supplied drug-target table, with a Wilson 95 percent interval and, when no carrier was seen, the highest share still consistent with the genomes read. Fewer than 10 readable genomes: no estimate. Carriers or non-carriers between 1 and k-1: withheld. Variation is not resistance.
+- Both tables are built only when their inputs exist (`10_gpc/gpc_mutations.tsv`; `30_amr/amr_status.json` and `amr_sites.tsv`), so a payload from a run without them is unchanged. No existing table or column changed; a 1.0.x receiver ignores both. Their `TableVersion` is `1.1.0`.
+- `GenomicAssayMismatchSummary` (oligo identifiers only, no sequences) is not new; it has been in the contract since 1.0.0.
+
 ## 1.0.0 (2026-11-14) — first version
 - Envelope with `SchemaVersion`, `PayloadKind`, `PayloadId`, `BatchId`, `Supersedes`, `GeneratedAt`, `DataCutoff`, `GenosuvVersion`, `PathogenProfile`, `RunId`, `ParamsHash`, `KAnonymity`, `GeoLevel`, `Tables`.
 - Dimension tables: GenomicDimPlace, GenomicDimDate, GenomicDimLineage, GenomicDimSegment, GenomicDimLab, GenomicDimAssay.
@@ -18,7 +36,7 @@ Versions follow semver. The endpoint path carries the major version (`/v1/payloa
 - A table's own `TableVersion` follows the same rules; its major must match the contract's.
 
 ## When filling the reserved contact tables
-Adding rows to `GenomicClusterConcordanceSummary` and `GenomicContactLinkConcordance` is a **minor** change: bump to 1.1.0 and add the contact extract reader. No existing column changes.
+Adding rows to `GenomicClusterConcordanceSummary` and `GenomicContactLinkConcordance` is a **minor** change: bump the minor version (1.4.0 after the 1.1.0 to 1.3.0 additions) and add the contact extract reader. No existing column changes.
 
 ## Cookbook 1.0.0 and catalog 1.2.0 (2026-11-14): no schema change
 The payload schema stays at **1.0.0**. What was added around it:

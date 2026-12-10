@@ -238,8 +238,8 @@ def sequencing_by_period_place(c: Ctx):
             n = g["total"]
             hide_pass = (0 < npass < c.k) or (0 < n - npass < c.k)
             rows.append(_row(Period=period, Place=g["group"], NSequenced=n, NPassQc=None if hide_pass else npass, CasesReported=None,
-                             Pooled=bool(g["pooled"]), Suppressed=hide_pass,
-                             Caveat="CasesReported is filled by the SORMAS join; it is null in this payload."))
+                             Pooled=bool(g["pooled"]),
+                             Caveat="CasesReported is filled by the SORMAS join; it is null in this payload." + (" NPassQc is withheld: the passing or failing genomes are fewer than k." if hide_pass else "")))
             if g["pooled"]:
                 c.pooled("GenomicSequencingByPeriodPlace")
             if hide_pass:
@@ -524,7 +524,7 @@ def catalog_rows(c: Ctx):
 
 
 def case_results(c: Ctx):
-    """RESTRICTED tier. Keyed to the SORMAS join key when the sample table carries `sormas_key`; otherwise to the anonymous sample label."""
+    """RESTRICTED tier. Keyed to the EPID number (sample-table column `epid_number`, from the laboratory's sheet; else the older `sormas_key`) when present; otherwise to the anonymous sample label. LabNumber travels beside it."""
     seq = c.sequenced()
     if not seq:
         return c.skip("GenomicCaseResults", "no sequenced samples")
@@ -536,9 +536,12 @@ def case_results(c: Ctx):
     kind = kind if kind in ("EpidNumber", "CaseId") else "EpidNumber"
     rows = []
     for r in seq:
-        key = str(r.get("sormas_key", "")).strip()
+        epid = str(r.get("epid_number", "")).strip()
+        key, key_kind = (epid, "EpidNumber") if epid else (str(r.get("sormas_key", "")).strip(), kind)
         joinable = bool(key)
-        rows.append({"CaseKey": key if joinable else c.R.labels(r["sample_id"]), "CaseKeyKind": kind if joinable else "SampleRef", "Joinable": joinable,
+        lab_no = str(r.get("lab_number", "")).strip() or None
+        rows.append({"CaseKey": key if joinable else c.R.labels(r["sample_id"]), "CaseKeyKind": key_kind if joinable else "SampleRef", "Joinable": joinable,
+                     "LabNumber": lab_no,
                      "GenomeStatus": str(r.get("genome_status", "")).upper() or "NO_GENOME", "CompletenessS": D.num(r.get("completeness_S")),
                      "CompletenessL": D.num(r.get("completeness_L")), "CompletenessPrimary": D.num(r.get("completeness_primary")),
                      "Lineage": (r.get("lineage") or None) if c.curated and not D.blank(r.get("lineage")) else None,
@@ -580,7 +583,9 @@ def _ext_builders():
             ("GenomicOutcomeByLineage", X.outcome_by_lineage), ("GenomicVariantFrequencyByPeriod", X.variant_frequency), ("GenomicSnpDistanceDistribution", X.snp_distance_distribution),
             ("GenomicGrowthRates", X.growth_rates), ("GenomicDivergenceFromReference", X.divergence_from_reference), ("GenomicDepthBands", X.depth_bands),
             ("GenomicAssayMismatchSummary", X.assay_mismatch_summary), ("GenomicNegativesAuditSummary", X.negatives_audit_summary),
-            ("GenomicEvolutionScreenSummary", X.evolution_screen_summary), ("GenomicTmrcaSkygrid", X.tmrca_skygrid)]
+            ("GenomicEvolutionScreenSummary", X.evolution_screen_summary), ("GenomicTmrcaSkygrid", X.tmrca_skygrid),
+            ("GenomicVariantByLineage", X.variant_by_lineage), ("GenomicResistanceMarkerSummary", X.resistance_marker_summary),
+            ("GenomicLineageNational", X.lineage_national), ("GenomicVariantByLineagePeriod", X.variant_by_lineage_period), ("GenomicLineageDistance", X.lineage_distance)]
 
 
 def build_public(c: Ctx) -> dict:

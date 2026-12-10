@@ -26,6 +26,13 @@
     "SampleRef"
    ]
   },
+  "LabNumber": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "The laboratory number the lab wrote on the sample sheet. Join it to the SORMAS sample (laboratory) record; null when the sheet had none."
+  },
   "Joinable": {
    "type": "boolean",
    "description": "True when CaseKey is a SORMAS key."
@@ -104,6 +111,7 @@
   "RunId",
   "CaseKey",
   "CaseKeyKind",
+  "LabNumber",
   "Joinable",
   "GenomeStatus",
   "CompletenessS",

@@ -1,4 +1,4 @@
-# DAVT data dictionary (schema 1.0.0)
+# DAVT data dictionary (schema 1.3.0)
 
 Generated from `genosuv/davt/contract.py` by `genosuv davt-dictionary`. Do not edit by hand; the machine-readable copy is `genosuv/data/davt/data_dictionary.json` (and `DATA_DICTIONARY.json` inside every archived payload).
 
@@ -51,6 +51,10 @@ erDiagram
     GenomicAssayMismatchSummary }o--|| GenomicDimAssay : "AssayName = AssayName"
     GenomicAssayMismatchSummary }o--|| GenomicDimSegment : "Segment = Segment"
     GenomicTmrcaSkygrid }o--|| GenomicDimSegment : "Segment = Segment"
+    GenomicVariantByLineage }o--|| GenomicDimLineage : "Label = Label"
+    GenomicLineageNational }o--|| GenomicDimLineage : "Label = Label"
+    GenomicVariantByLineagePeriod }o--|| GenomicDimLineage : "Label = Label"
+    GenomicLineageDistance }o--|| GenomicDimSegment : "Segment = Segment"
 ```
 
 Fact tables relate to dimensions many-to-one. Join on the exact strings; rows with `Pooled = true` or `Suppressed = true` have no dimension row to match.
@@ -522,7 +526,7 @@ Case-level genomic-versus-contact comparison for pairs. RESERVED: no rows until 
 
 One row per sequenced sample, keyed to the SORMAS join key. Secure side only.
 
-- Tier: **restricted**; version 1.0.0; grain: one row per sequenced sample; key: `RunId, CaseKey`
+- Tier: **restricted**; version 1.1.0; grain: one row per sequenced sample; key: `RunId, CaseKey`
 - Minimum-n rule: Restricted tier; case level; secure side only.
 
 | Column | Type | Null? | Unit | Allowed values | Description |
@@ -531,6 +535,7 @@ One row per sequenced sample, keyed to the SORMAS join key. Secure side only.
 | RunId | string | no |  |  | GenoSuv run identifier. |
 | CaseKey | string | no |  |  | EpidNumber or CaseId when joinable; otherwise the anonymous sample label. |
 | CaseKeyKind | string | no |  | EpidNumber, CaseId, SampleRef | What CaseKey is. |
+| LabNumber | string | yes |  |  | The laboratory number the lab wrote on the sample sheet. Join it to the SORMAS sample (laboratory) record; null when the sheet had none. |
 | Joinable | boolean | no |  |  | True when CaseKey is a SORMAS key. |
 | GenomeStatus | string | no |  |  | PASS, PARTIAL, FAIL, REGION_ONLY or NO_GENOME. |
 | CompletenessS | number | yes | proportion (0-1) |  | Segment S completeness (Lassa). |
@@ -862,6 +867,132 @@ Dated-tree results from BEAST when it was run: root date, clock rate and the sky
 | Hi95 | number | yes | same as Estimate / GrowthRatePerYear |  | Upper 95% highest posterior density bound. |
 | Ess | number | yes | effective samples |  | Effective sample size of the estimate. |
 | Converged | boolean | no |  |  | False when ESS is below 200: do not interpret. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicVariantByLineage
+
+Amino-acid changes in the gene of interest, split by lineage (or reference group), over the whole run.
+
+- Tier: **public**; version 1.1.0; grain: label x gene x variant; key: `RunId, Label, Gene, Variant`
+- Minimum-n rule: Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts. A variant is listed for a lineage only if at least k of its genomes carry it; a lineage with fewer than k assessed genomes is not listed. The row is withheld when the carriers or the non-carriers number fewer than k.
+- Reading note: Frequency among sequenced samples of one lineage; not a measure of immune escape or of lineage-defining status.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Label | string | no |  |  | Lineage or reference group. |
+| LabelIsLineage | boolean | no |  |  | True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage. |
+| Gene | string | no |  |  | Gene of interest (GPC for Lassa). |
+| Position | integer | no | amino-acid position |  | Amino-acid position in the reference protein (1-based). |
+| RefAa | string | no |  |  | Reference amino acid. |
+| AltAa | string | no |  |  | Amino acid found in the genome. |
+| Variant | string | no |  |  | RefAa + Position + AltAa (for example A76T). |
+| ProteinNumbering | string | no |  |  | Numbering convention: 1-based position in the reference protein, counted from the first methionine of the precursor. |
+| NGenomes | integer | yes | genomes |  | Genomes of this lineage assessed for the gene. |
+| NCarriers | integer | yes | genomes |  | Genomes of this lineage carrying the change. |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicResistanceMarkerSummary
+
+For each listed drug-target marker: how many readable genomes carry the listed change. Variation is not resistance.
+
+- Tier: **public**; version 1.1.0; grain: target x marker; key: `RunId, TargetId, MarkerId`
+- Minimum-n rule: Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts. A marker with fewer than 10 readable genomes is listed without an estimate (NReadable only). Carriers between 1 and k-1, or non-carriers between 1 and k-1, are withheld; zero carriers is shown exactly, with UpperBoundIfNone.
+- Reading note: A marker present says nothing about whether a drug would work: that needs a laboratory measurement. Unreadable is not reference.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| TargetId | string | no |  |  | Drug target (gene or protein) the marker sits in. |
+| MarkerId | string | no |  |  | Identifier of the marker in the supplied marker table. |
+| Position | integer | yes | amino-acid position |  | Position of the marker in the target (1-based). |
+| Drug | string | yes |  |  | Drug the literature links to the marker. |
+| ReportedEffect | string | yes |  |  | Effect reported for the marker in the source table (text as supplied). |
+| Evidence | string | yes |  |  | Evidence grade or class as supplied with the marker table. |
+| Source | string | yes |  |  | Citation or database for the marker (short text). |
+| NReadable | integer | yes | genomes |  | Genomes in which the marker position could be read. |
+| NCarriers | integer | yes | genomes |  | Readable genomes carrying the listed change. |
+| ShareLo95 | number | yes | proportion (0-1) |  | Lower end of the Wilson 95 percent interval for NCarriers / NReadable. |
+| ShareHi95 | number | yes | proportion (0-1) |  | Upper end of the Wilson 95 percent interval for NCarriers / NReadable. |
+| UpperBoundIfNone | number | yes | proportion (0-1) |  | When no carrier was seen: the highest carrier share (95 percent) still consistent with the genomes read; null otherwise. |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicLineageNational
+
+Sequenced genomes by collection month and lineage for the whole country, with its own disclosure control.
+
+- Tier: **public**; version 1.2.0; grain: month x label; key: `RunId, Period, Label`
+- Minimum-n rule: Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts. Labels below k in a month are pooled into Other (topped up); a month with fewer than k genomes is one withheld row.
+- Reading note: Sequenced samples only, not all cases. Do not subtract this table from the place tables: the two have separate disclosure control.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Period | string | no |  |  | Collection month (YYYY-MM). |
+| Label | string | no |  |  | Lineage or reference group; Other = small labels pooled. |
+| LabelIsLineage | boolean | no |  |  | True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage. |
+| NGenomes | integer | yes | genomes |  | Sequenced genomes of this label in the month, country-wide. |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicVariantByLineagePeriod
+
+Amino-acid changes in the gene of interest by quarter and lineage.
+
+- Tier: **public**; version 1.2.0; grain: quarter x label x variant; key: `RunId, Period, Label, Gene, Variant`
+- Minimum-n rule: Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts. Listed only for a lineage-variant pair carried by at least k genomes in the run. A quarter is withheld when its genomes, carriers or non-carriers are fewer than k, and further quarters are withheld until the withheld total of each is 0 or at least k, so no cell can be recovered from GenomicVariantByLineage.
+- Reading note: Most cells of a small lineage are withheld; use GenomicVariantByLineage for the whole run.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Period | string | no |  |  | Collection quarter (YYYY-Qn). |
+| Label | string | no |  |  | Lineage or reference group. |
+| LabelIsLineage | boolean | no |  |  | True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage. |
+| Gene | string | no |  |  | Gene of interest (GPC for Lassa). |
+| Position | integer | no | amino-acid position |  | Amino-acid position in the reference protein (1-based). |
+| RefAa | string | no |  |  | Reference amino acid. |
+| AltAa | string | no |  |  | Amino acid found in the genome. |
+| Variant | string | no |  |  | RefAa + Position + AltAa (for example A76T). |
+| NGenomes | integer | yes | genomes |  | Genomes of this lineage assessed in the quarter. |
+| NCarriers | integer | yes | genomes |  | Genomes of this lineage carrying the change in the quarter. |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicLineageDistance
+
+How far apart two lineages are: the distribution of pairwise SNP distances between their genomes. Draw a collapsed lineage tree from it.
+
+- Tier: **public**; version 1.2.0; grain: segment x label pair; key: `RunId, Segment, LabelA, LabelB`
+- Minimum-n rule: A lineage with fewer than k genomes in the alignment is not listed; a pair needs at least k pairs of genomes. Aggregates only (median and quartiles), never a distance between two named genomes.
+- Reading note: Distances need overlapping called bases; a lineage with fewer than k genomes is not listed. No genome-level distance is sent, so there is no tree of individuals.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Segment | string | no |  |  | Genome segment. |
+| LabelA | string | no |  |  | First lineage (alphabetically first). |
+| LabelB | string | no |  |  | Second lineage; equal to LabelA for the spread inside one lineage. |
+| LabelIsLineage | boolean | no |  |  | True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage. |
+| NGenomesA | integer | yes | genomes |  | Genomes of LabelA in the comparison. |
+| NGenomesB | integer | yes | genomes |  | Genomes of LabelB in the comparison. |
+| NPairs | integer | yes | genome pairs |  | Genome pairs compared. |
+| MedianSnp | number | yes | SNPs |  | Median number of SNPs between a genome of A and a genome of B. |
+| Q25Snp | number | yes | SNPs |  | 25th percentile of the SNP distance. |
+| Q75Snp | number | yes | SNPs |  | 75th percentile of the SNP distance. |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
 | Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
 
 ## Report and provenance tables

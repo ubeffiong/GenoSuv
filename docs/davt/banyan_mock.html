@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DAVT genomic surveillance: lineage overview (synthetic mock)</title>
+<style>
+:root{--bg:#f4f6f8;--panel:#fff;--tint:#eaf0f9;--ink:#1c2733;--mut:#5d6b7a;--line:#d6dde6;--brand:#0a6b5c;--brand-d:#07493f;--bar:#8d9db1;
+--ok:#0a6b5c;--warn:#b86e00;--bad:#b3261e;--sel:#0a6b5c;
+--c1:#0072B2;--c2:#E69F00;--c3:#009E73;--c4:#D55E00;--c5:#CC79A7;--c6:#56B4E9;--c7:#8C6D1F;--c8:#882255;--c9:#9aa5b1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+.mock{background:#fff3cd;border-bottom:1px solid #e0c36a;padding:6px 16px;font-size:12.5px}
+.mock b{color:#7a5a00}
+header.top{display:grid;grid-template-columns:260px 1fr;gap:16px;align-items:center;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px}
+.brand{font-weight:700;color:var(--brand);font-size:20px;line-height:1.1}.brand small{display:block;font-weight:400;color:var(--mut);font-size:11.5px;margin-top:3px}
+.total{color:var(--mut)}.total b{display:block;color:var(--ink);font-size:18px}
+.brushrow{display:grid;grid-template-columns:190px 1fr;gap:14px;align-items:center}
+#brush{width:100%;height:64px;touch-action:none;user-select:none}
+.quick{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:2px 10px;font-size:12px}
+.btn:hover{border-color:var(--brand)}.btn[aria-pressed=true]{background:var(--brand);color:#fff;border-color:var(--brand)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);min-height:42px;align-items:center}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--tint);border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;font-size:12.5px}
+.chip button{border:0;background:#fff;border-radius:50%;width:18px;height:18px;line-height:16px;padding:0}
+.hint{color:var(--mut);font-size:12.5px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:14px 16px;align-items:start}
+@media(max-width:1100px){.wrap{grid-template-columns:1fr}header.top{grid-template-columns:1fr}.brushrow{grid-template-columns:1fr}}
+h2{font-size:16px;margin:0 0 6px;color:var(--brand-d)}h2 small{font-weight:400;color:var(--mut);margin-left:6px}
+.sec{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:14px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.box{background:var(--tint);border-radius:6px;padding:10px}
+#lineages{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:0 18px;align-items:start}
+.box h3{font-size:13px;margin:0 0 2px;color:#33475b}.box p{margin:0 0 8px;color:var(--mut);font-size:12.5px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.card{background:#fff;border:2px solid transparent;border-radius:6px;padding:7px 8px;text-align:left;display:block;width:100%}
+.card:hover{border-color:var(--line)}.card[aria-pressed=true]{border-color:var(--sel)}
+.card .nm{display:flex;gap:6px;align-items:center;font-weight:650}.card .sw{width:11px;height:11px;border-radius:2px;flex:none}
+.card svg{display:block;width:100%;height:38px;margin:3px 0}
+.card .ft{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}.card .ft b{color:var(--ink)}
+.st{font-size:11px;border-radius:999px;padding:0 7px;border:1px solid var(--line);background:#fff;color:#33475b}
+.st.Emerging{background:#fde7e5;border-color:#e8b4b0;color:var(--bad)}.st.Growing{background:#fff1d6;border-color:#e9c986;color:var(--warn)}
+.st.Established{background:#dff1ec;border-color:#a8d4c9;color:var(--ok)}
+.gtitle{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#4b6075;margin:10px 0 5px}
+.gtitle small{text-transform:none;letter-spacing:0;font-weight:400;color:var(--mut);margin-left:6px}
+.mut{background:#fff;border-radius:6px;padding:6px 8px;margin-bottom:6px;display:grid;grid-template-columns:1fr 70px;gap:2px 8px}
+.mut b{font-size:13px}.mut svg{grid-row:1/3;grid-column:2;width:70px;height:30px}.mut span{color:var(--mut);font-size:12px}
+.seg{display:flex;gap:6px;margin:4px 0 8px;flex-wrap:wrap}
+.scards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.scard{border:2px solid transparent;border-radius:6px;padding:0;background:#222;position:relative;overflow:hidden;height:86px;display:block;width:100%;text-align:left}
+.scard[aria-pressed=true]{border-color:var(--sel)}.scard svg{position:absolute;inset:0;width:100%;height:100%}
+.scard .lb{position:absolute;left:7px;top:5px;color:#fff;font-weight:650;text-shadow:0 1px 2px #0008}.scard .ct{position:absolute;left:7px;bottom:5px;color:#fff;font-size:12px;text-shadow:0 1px 2px #0008}
+.scard.pooled{background:#9aa5b1;cursor:default}
+#tree{width:100%;height:560px;display:block}
+.key{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:4px}.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.detail{border-left:4px solid var(--sel)}
+.detail .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:8px}
+.bar{display:grid;grid-template-columns:90px 1fr 56px;gap:6px;align-items:center;font-size:12.5px;margin:2px 0}
+.bar i{display:block;height:11px;border-radius:2px}.bar .tr{background:var(--tint);border-radius:2px}
+table.t{border-collapse:collapse;width:100%;font-size:12.5px}table.t th,table.t td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}table.t th{background:var(--tint)}
+#tip{position:fixed;pointer-events:none;background:#16222e;color:#fff;border-radius:5px;padding:5px 8px;font-size:12px;z-index:9;display:none;max-width:260px}
+details.map{margin:0 16px 20px}details.map summary{cursor:pointer;font-weight:650;padding:8px 0}
+.note{font-size:12px;color:var(--mut);margin:6px 0 0}
+svg text{font-family:inherit}
+:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+</style>
+</head>
+<body>
+<div class="mock"><b>Design mock, synthetic data.</b> Every number on this page is generated in the browser from a fixed seed. Nothing here is a real Lassa count, lineage call, mutation or tree. Lineage names follow the Lassa I to VII convention only so the layout reads naturally; "VII.2" and every mutation id are invented. Volumes are set higher than today's real Lassa sequencing so the small multiples are readable. Built for the DAVT team as the reference for layout, filters and drill-down. See "How this maps to DAVT" at the bottom.</div>
+
+<header class="top">
+  <div class="brand">Genomic surveillance<small>Lassa lineage overview · DAVT</small></div>
+  <div class="brushrow">
+    <div class="total"><b id="tot">0</b><span id="totsub"></span></div>
+    <div><svg id="brush" viewBox="0 0 800 64" role="group" aria-label="Time range: drag the handles or the shaded area"></svg>
+      <div class="quick" id="quick"></div></div>
+  </div>
+</header>
+<div class="chips" id="chips"></div>
+
+<div class="wrap">
+  <div>
+    <section class="sec detail" id="detail" hidden></section>
+    <section class="sec">
+      <div class="grid2">
+        <div>
+          <h2>Lineages <small id="lincount"></small></h2>
+          <div class="box" id="lineages"></div>
+        </div>
+        <div>
+          <h2>Mutations <small id="mutcount"></small></h2>
+          <div class="box" id="muts"></div>
+        </div>
+      </div>
+    </section>
+    <section class="sec">
+      <h2>States <small id="stcount"></small></h2>
+      <div class="seg" id="geoview" role="group" aria-label="How to show places"></div>
+      <div id="geo"></div>
+      <p class="note" id="geonote"></p>
+    </section>
+  </div>
+  <aside>
+    <section class="sec">
+      <h2>Tree <small>synthetic</small></h2>
+      <svg id="tree" role="img" aria-label="Synthetic phylogeny coloured by lineage"></svg>
+      <div class="key" id="treekey"></div>
+      <p class="note" id="treenote"></p>
+    </section>
+  </aside>
+</div>
+
+<details class="map" open>
+<summary>How this maps to DAVT</summary>
+<div class="sec">
+<table class="t" id="maptable"></table>
+<p class="note">Disclosure rule used in this mock (the same as the GenoSuv payload): k = 5. A cell below k is pooled into "Other lineages" or "Other places" (the pool is topped up so it cannot be recovered by subtraction) or withheld; a period with fewer than k genomes shows no volume. A pooled or withheld cell is never drawn as zero.</p>
+</div>
+</details>
+<div id="tip"></div>
+
+<script>
+(function(){
+'use strict';
+const K=5;
+/* ---------------------------------------------------------------- synthetic data (seeded) */
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const R=rng(20261210);
+const gauss=()=>{let u=0;while(!u)u=R();const v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+const MONTHS=[];for(let i=0;i<35;i++){MONTHS.push((2024+Math.floor(i/12))+'-'+String(i%12+1).padStart(2,'0'));}
+const P=MONTHS.length;
+const LIN=['II','III','IV','V','VI','I','VII','VII.2'];const L=LIN.length;
+const COLORS=['var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)','var(--c6)','var(--c7)','var(--c8)','var(--c9)'];
+const STATES=[['Edo',6.0,6.3,1.4],['Ondo',5.2,7.25,1.3],['Ebonyi',8.1,6.3,1.0],['Bauchi',9.8,10.3,1.0],['Taraba',9.8,8.9,.7],['Nasarawa',8.5,8.5,.8],['Plateau',9.2,9.9,.7],
+ ['Kogi',6.7,7.8,.6],['Benue',8.5,7.3,.5],['Delta',6.2,5.5,.45],['Anambra',7.0,6.2,.4],['FCT',7.5,9.1,.5],['Kaduna',7.4,10.5,.3],['Gombe',11.2,10.3,.3],['Enugu',7.5,6.4,.25],['Rivers',7.0,4.8,.2]];
+const S=STATES.length,OTHER_L=L,OTHER_P=S;
+const AFF={'II':{Edo:5,Ondo:5,Ebonyi:2,Kogi:1,Delta:1,Enugu:.5},'III':{Bauchi:4,Plateau:3,Nasarawa:3,Taraba:3,Gombe:2,Kaduna:1,FCT:1,Benue:1},
+ 'IV':{Delta:2,Anambra:2,Rivers:1,Enugu:1},'V':{Benue:2,Kogi:1,Taraba:1,Nasarawa:1},'VI':{Edo:1,Ondo:1},'I':{Nasarawa:2,Plateau:1,FCT:1},
+ 'VII':{Edo:3,Ondo:3,Ebonyi:3,Kogi:2,Anambra:1},'VII.2':{Ondo:3,Edo:2,Kogi:1}};
+const season=i=>1+0.6*Math.cos(2*Math.PI*((i%12)-1)/12);
+const MEAN=[i=>22*season(i)*(1-0.012*i),i=>11*season(i),i=>5*Math.exp(-i/14)*season(i),i=>3*season(i),i=>1.4*season(i),i=>i<14?3*season(i):0,
+ i=>0.4+22/(1+Math.exp(-(i-33)/1.6))*season(i),i=>i>=32?[3,7,12][i-32]:0];
+/* raw[i][s][l] are the exact counts; the page never reads them directly except to build the pooled cubes and the status rules */
+const raw=[];
+for(let i=0;i<P;i++){const row=[];for(let s=0;s<S;s++){const v=[];for(let l=0;l<L;l++){
+  const aff=AFF[LIN[l]],tot=Object.values(aff).reduce((a,b)=>a+b,0),w=(aff[STATES[s][0]]||0)/tot;
+  const m=MEAN[l](i)*w*STATES[s][3]*4.6;v.push(m<=0?0:Math.max(0,Math.round(m+gauss()*Math.sqrt(m)*0.8)));}row.push(v);}raw.push(row);}
+/* ---------------------------------------------------------------- disclosure transform (what GenoSuv does in Python) */
+function pool(counts){/* counts: array. returns {kept:Map idx->n, pooled:n}; pool topped up to at least K */
+  const items=counts.map((n,i)=>[n,i]).filter(t=>t[0]>0).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const kept=items.filter(t=>t[0]>=K),pl=items.filter(t=>t[0]<K);let pooled=pl.reduce((a,t)=>a+t[0],0);
+  while(pooled>0&&pooled<K&&kept.length){const t=kept.shift();pl.push(t);pooled+=t[0];}
+  return{kept:kept,pooled:pooled};}
+const NAT=[],PLC=[],VOL=[],TRUE_NAT=[];
+for(let i=0;i<P;i++){
+  const byL=Array(L).fill(0);raw[i].forEach(r=>r.forEach((n,l)=>byL[l]+=n));TRUE_NAT.push(byL);
+  const tot=byL.reduce((a,b)=>a+b,0);
+  if(tot<K){VOL.push(null);NAT.push(Array(L+1).fill(0));PLC.push([]);continue;}
+  VOL.push(tot);
+  const v=Array(L+1).fill(0),p=pool(byL);p.kept.forEach(t=>v[t[1]]=t[0]);v[OTHER_L]=p.pooled;NAT.push(v);
+  const stTot=raw[i].map(r=>r.reduce((x,y)=>x+y,0)),sp=pool(stTot),groups=[],keep=new Set(sp.kept.map(t=>t[1]));
+  keep.forEach(s=>groups.push({s:s,lin:raw[i][s].slice()}));
+  if(sp.pooled){const m2=Array(L).fill(0);stTot.forEach((n,s)=>{if(n>0&&!keep.has(s))raw[i][s].forEach((c,l)=>m2[l]+=c);});groups.push({s:OTHER_P,lin:m2});}
+  groups.forEach(g=>{const q=pool(g.lin),vv=Array(L+1).fill(0);q.kept.forEach(t=>vv[t[1]]=t[0]);vv[OTHER_L]=q.pooled;g.v=vv;delete g.lin;});
+  PLC.push(groups);
+}
+/* ---------------------------------------------------------------- status rules (the same as the GenoSuv panel; settings, not a public-health class) */
+const OPT={window:3,growth:1.5,established:0.10};
+function statusOf(l){
+  const ser=TRUE_NAT.map(v=>v[l]),n=ser.reduce((a,b)=>a+b,0);if(n<K)return{status:'Fewer than k',reason:'fewer than '+K+' genomes in total'};
+  const W=OPT.window,rec=[...Array(W)].map((_,j)=>P-1-j),pri=[...Array(W)].map((_,j)=>P-1-W-j);
+  const tot=idx=>idx.reduce((a,i)=>a+TRUE_NAT[i].reduce((x,y)=>x+y,0),0),sum=idx=>idx.reduce((a,i)=>a+ser[i],0);
+  const nr=sum(rec),np=sum(pri),tr=tot(rec),tp=tot(pri),sr=tr?nr/tr:0,sp=tp?np/tp:0;
+  const nz=ser.map((v,i)=>v?i:-1).filter(i=>i>=0),first=nz[0],last=nz[nz.length-1];
+  const pct=x=>Math.round(100*x)+'%';
+  let st,why;
+  if(first>=P-W&&nr>=K){st='Emerging';why='first seen in '+MONTHS[first]+', inside the latest '+W+' months';}
+  else if(nr>=K&&((sp>0&&sr>=OPT.growth*sp)||(np===0&&first<P-W))){st='Growing';why='share '+pct(sr)+' in the latest '+W+' months against '+pct(sp)+' in the '+W+' before';}
+  else if(np>=K&&sr*OPT.growth<=sp){st='Declining';why='share '+pct(sr)+' against '+pct(sp)+' in the '+W+' months before';}
+  else if(nr===0){st='Dormant';why='last seen in '+MONTHS[last];}
+  else if(sr>=OPT.established){st='Established';why=pct(sr)+' of genomes in the latest '+W+' months';}
+  else{st='Circulating';why='seen steadily, below the established share';}
+  return{status:st,reason:why,first:MONTHS[first],last:MONTHS[last],total:n};}
+const STAT=LIN.map((_,l)=>statusOf(l));
+const ORDER=['Emerging','Growing','Established','Circulating','Declining','Dormant','Fewer than k'];
+const BLURB={Emerging:'First seen in the latest 3 months',Growing:'Share rising against the 3 months before',Established:'10% or more of recent genomes',Circulating:'Steady, below 10%',Declining:'Share falling',Dormant:'None in the latest 3 months','Fewer than k':'Too few genomes for a status'};
+/* ---------------------------------------------------------------- mutations (synthetic) */
+const MUTS=[['GPC:K12R',{II:.98}],['GPC:T58A',{III:.96}],['GPC:S103N',{VII:.97,'VII.2':.97}],['GPC:E141D',{VII:.2,'VII.2':.99}],['GPC:A222V',{II:.4,III:.4,IV:.4,V:.4,VI:.4,I:.4,VII:.4,'VII.2':.4}],
+ ['GPC:N305S',{IV:.95}],['GPC:R339K',{V:.93}],['GPC:L412F',{II:.06,III:.05,VII:.5,'VII.2':.5}],['GPC:D176G',{I:.9}],['GPC:Q94H',{II:.55}],['GPC:V268I',{III:.5,V:.5}],['GPC:G380S',{VI:.94}]];
+const MUT=MUTS.map(m=>{const prob=l=>m[1][LIN[l]]||0.02;return{id:m[0],prob:prob,
+  cells:MONTHS.map((_,i)=>{const n=Math.round(TRUE_NAT[i].reduce((a,b)=>a+b,0)*.9),nc=Math.round(TRUE_NAT[i].reduce((a,c,l)=>a+c*.9*prob(l),0));
+    return(n>=K&&(nc===0||nc>=K)&&(n-nc===0||n-nc>=K))?{n:n,nc:nc}:null;})};});
+const sel={a:0,b:P-1,state:null,lin:null,view:'cards'};
+/* ---------------------------------------------------------------- helpers */
+const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
+const fmt=n=>n==null?'n/a':Number(n).toLocaleString('en-GB');
+function el(tag,attrs,parent,text){const e=document.createElement(tag);for(const k in attrs||{}){if(k==='class')e.className=attrs[k];else e.setAttribute(k,attrs[k]);}if(text!==undefined)e.textContent=text;if(parent)parent.appendChild(e);return e;}
+function sv(tag,attrs,parent,text){const e=document.createElementNS(NS,tag);for(const k in attrs||{})e.setAttribute(k,attrs[k]);if(text!==undefined)e.textContent=text;if(parent)parent.appendChild(e);return e;}
+const tip=$('tip');
+function hover(node,html){node.addEventListener('mousemove',e=>{tip.style.display='block';tip.innerHTML=typeof html==='function'?html():html;tip.style.left=Math.min(e.clientX+12,innerWidth-270)+'px';tip.style.top=(e.clientY+14)+'px';});node.addEventListener('mouseleave',()=>tip.style.display='none');}
+const stateIdx=n=>STATES.findIndex(s=>s[0]===n);
+const lab=l=>l===OTHER_L?'Other lineages (pooled)':LIN[l];
+const color=l=>COLORS[l===OTHER_L?8:l];
+/* series for a lineage over all months, honouring the state filter; only shown (>=K or pooled) cells */
+function series(l){return MONTHS.map((_,i)=>{if(sel.state==null)return NAT[i][l];const g=PLC[i].find(g=>g.s===stateIdx(sel.state));return g?g.v[l]:0;});}
+function denom(){let d=0;for(let i=sel.a;i<=sel.b;i++){if(sel.state==null){d+=VOL[i]||0;}else{const g=PLC[i].find(g=>g.s===stateIdx(sel.state));if(g)d+=g.v.reduce((a,b)=>a+b,0);}}return d;}
+const rsum=a=>{let t=0;for(let i=sel.a;i<=sel.b;i++)t+=a[i]||0;return t;};
+function spark(parent,ser,col,opts){opts=opts||{};const w=opts.w||140,h=opts.h||38,svg=sv('svg',{viewBox:'0 0 '+w+' '+h,preserveAspectRatio:'none'},parent);
+  const mx=Math.max(1,...ser),x=i=>i*(w-2)/(P-1)+1,y=v=>h-3-(h-8)*v/mx;
+  sv('rect',{x:x(sel.a),width:Math.max(1,x(sel.b)-x(sel.a)),y:0,height:h,fill:'#0a6b5c',opacity:.07},svg);
+  let d='M'+x(0)+','+(h-2);ser.forEach((v,i)=>d+=' L'+x(i)+','+y(v));d+=' L'+x(P-1)+','+(h-2)+'Z';
+  sv('path',{d:d,fill:col,opacity:.22},svg);
+  let ln='';ser.forEach((v,i)=>ln+=(i?' L':'M')+x(i)+','+y(v));sv('path',{d:ln,fill:'none',stroke:col,'stroke-width':1.5},svg);return svg;}
+/* ---------------------------------------------------------------- brush */
+function drawBrush(){const svg=$('brush');svg.innerHTML='';const W=800,H=64,bw=W/P,mx=Math.max(...VOL.map(v=>v||0));
+  VOL.forEach((v,i)=>{const h=v==null?3:Math.max(2,(H-16)*v/mx),r=sv('rect',{x:i*bw+1,y:H-12-h,width:bw-2,height:h,fill:v==null?'#c9d1da':'#8d9db1',opacity:(i>=sel.a&&i<=sel.b)?1:.45},svg);
+    hover(r,()=>MONTHS[i]+'<br>'+(v==null?'withheld (fewer than '+K+' genomes)':fmt(v)+' genomes'));});
+  const x1=sel.a*bw,x2=(sel.b+1)*bw;sv('rect',{x:x1,y:0,width:x2-x1,height:H-12,fill:'#0a6b5c',opacity:.12,class:'body',style:'cursor:grab'},svg);
+  [x1,x2].forEach((x,j)=>{sv('rect',{x:x-3,y:0,width:6,height:H-12,fill:'#0a6b5c',rx:2,class:'h'+j,style:'cursor:ew-resize'},svg);});
+  [0,12,24].forEach(i=>{if(i<P)sv('text',{x:i*bw,y:H-1,'font-size':10,fill:'#5d6b7a'},svg,MONTHS[i].slice(0,4)+'-'+MONTHS[i].slice(5));});
+  sv('text',{x:W,y:H-1,'font-size':10,fill:'#5d6b7a','text-anchor':'end'},svg,MONTHS[P-1]);}
+(function brushEvents(){const svg=$('brush');let drag=null;
+  const idx=e=>{const r=svg.getBoundingClientRect();return Math.max(0,Math.min(P-1,Math.floor((e.clientX-r.left)/r.width*P)));};
+  svg.addEventListener('pointerdown',e=>{const i=idx(e),cl=(e.target.getAttribute&&e.target.getAttribute('class'))||'';
+    drag=cl==='h0'?{m:'a'}:cl==='h1'?{m:'b'}:cl==='body'?{m:'move',o:i-sel.a,len:sel.b-sel.a}:{m:Math.abs(i-sel.a)<Math.abs(i-sel.b)?'a':'b'};
+    svg.setPointerCapture(e.pointerId);move(e);});
+  function move(e){if(!drag)return;const i=idx(e);if(drag.m==='a')sel.a=Math.min(i,sel.b);else if(drag.m==='b')sel.b=Math.max(i,sel.a);
+    else{let a=i-drag.o;a=Math.max(0,Math.min(P-1-drag.len,a));sel.a=a;sel.b=a+drag.len;}update();}
+  svg.addEventListener('pointermove',move);svg.addEventListener('pointerup',()=>{drag=null;});svg.addEventListener('pointercancel',()=>{drag=null;});})();
+function drawQuick(){const q=$('quick');q.innerHTML='';[['All',0],['Last 12 months',12],['Last 6 months',6],['Last 3 months',3]].forEach(([t,n])=>{
+  const a=n?P-n:0,b=el('button',{class:'btn',type:'button','aria-pressed':String(sel.a===a&&sel.b===P-1)},q,t);b.onclick=()=>{sel.a=a;sel.b=P-1;update();};});}
+/* ---------------------------------------------------------------- chips */
+function drawChips(){const c=$('chips');c.innerHTML='';
+  const add=(t,fn)=>{const s=el('span',{class:'chip'},c);s.appendChild(document.createTextNode(t));const b=el('button',{type:'button','aria-label':'Remove filter '+t},s,'×');b.onclick=fn;};
+  if(sel.a>0||sel.b<P-1)add('Time: '+MONTHS[sel.a]+' to '+MONTHS[sel.b],()=>{sel.a=0;sel.b=P-1;update();});
+  if(sel.state)add('State: '+sel.state,()=>{sel.state=null;update();});
+  if(sel.lin!=null)add('Lineage: '+lab(sel.lin),()=>{sel.lin=null;update();});
+  if(!c.children.length)el('span',{class:'hint'},c,'No filters. Drag the time bar, or click a lineage card, a state, a map bubble, a matrix cell or a tree tip to drill down.');
+  else{const r=el('button',{class:'btn',type:'button'},c,'Reset all');r.onclick=()=>{sel.a=0;sel.b=P-1;sel.state=null;sel.lin=null;update();};}}
+/* ---------------------------------------------------------------- lineages */
+function drawLineages(){const box=$('lineages');box.innerHTML='';const D=denom();
+  $('lincount').textContent=LIN.length+' with a call';
+  ORDER.forEach(g=>{const members=LIN.map((_,l)=>l).filter(l=>STAT[l].status===g);if(!members.length)return;
+    const grp=el('div',null,box),t=el('div',{class:'gtitle'},grp,g);el('small',null,t,BLURB[g]);const cards=el('div',{class:'cards'},grp);
+    members.sort((a,b)=>rsum(series(b))-rsum(series(a))).forEach(l=>card(cards,l,D));});
+  const so=series(OTHER_L);if(so.some(v=>v)){const grp=el('div',null,box),t=el('div',{class:'gtitle'},grp,'Pooled');el('small',null,t,'Lineages below '+K+' genomes in a month');card(el('div',{class:'cards'},grp),OTHER_L,D);}}
+function card(parent,l,D){const ser=series(l),n=rsum(ser),b=el('button',{class:'card',type:'button','aria-pressed':String(sel.lin===l)},parent);
+  const nm=el('div',{class:'nm'},b);el('i',{class:'sw',style:'background:'+color(l)},nm);nm.appendChild(document.createTextNode(lab(l)));
+  spark(b,ser,color(l));
+  const ft=el('div',{class:'ft'},b);const st=l===OTHER_L?'Pooled':STAT[l].status;el('span',{class:'st '+st},ft,st);const r=el('span',null,ft);r.innerHTML='<b>'+fmt(n)+'</b>'+(D?' · '+(100*n/D).toFixed(n/D<.1?1:0)+'%':'');
+  b.onclick=()=>{sel.lin=sel.lin===l?null:l;update();};
+  hover(b,()=>'<b>'+lab(l)+'</b><br>'+(l===OTHER_L?'Pooled small cells':STAT[l].status+': '+STAT[l].reason)+'<br>'+fmt(n)+' genomes in the window'+(sel.state?' in '+sel.state:''));}
+/* ---------------------------------------------------------------- mutations */
+function drawMuts(){const box=$('muts');box.innerHTML='';
+  const inl=m=>{let n=0,nc=0;for(let i=sel.a;i<=sel.b;i++){const c=m.cells[i];if(c){n+=c.n;nc+=c.nc;}}return{n:n,nc:nc};};
+  let list=MUT.map(m=>({m:m,t:inl(m)}));let head;
+  if(sel.lin!=null&&sel.lin!==OTHER_L){const lt=STAT[sel.lin].total;const ok=lt!=null&&lt>=K;
+    list=ok?list.filter(x=>x.m.prob(sel.lin)>=.9):[];head='Present in 90% or more of '+lab(sel.lin);}
+  else{list.sort((a,b)=>b.t.nc-a.t.nc);list=list.slice(0,8);head='Most frequent in the window';}
+  $('mutcount').textContent=list.length+' shown';
+  el('h3',null,box,head);el('p',null,box,'Share of assessed genomes carrying the change. Months with a withheld cell are left blank.');
+  if(!list.length)el('p',{class:'hint'},box,'No change meets that rule in this lineage, or the lineage has too few genomes.');
+  list.forEach(x=>{const d=el('div',{class:'mut'},box);el('b',null,d,x.m.id);el('span',null,d,fmt(x.t.nc)+' carriers · '+(x.t.n?(100*x.t.nc/x.t.n).toFixed(0):0)+'%');
+    const ser=x.m.cells.map(c=>c&&c.n?c.nc/c.n:0);const svg=spark(d,ser.map(v=>v*100),sel.lin!=null?color(sel.lin):'#0a6b5c',{w:70,h:30});});
+  el('p',{class:'note'},box,'Synthetic ids. State filter does not apply here: carriers by state and month are not in the payload.');}
+/* ---------------------------------------------------------------- places */
+function placeRows(){const out=[];for(let s=0;s<=S;s++){const per=MONTHS.map((_,i)=>{const g=PLC[i].find(g=>g.s===s);return g?g.v:Array(L+1).fill(0);});
+  const tot=per.reduce((a,v,i)=>a+(i>=sel.a&&i<=sel.b?v.reduce((x,y)=>x+y,0):0),0);if(tot)out.push({s:s,per:per,tot:tot});}return out;}
+function drawGeo(){const box=$('geo');box.innerHTML='';const rows=placeRows(),named=rows.filter(r=>r.s!==OTHER_P).sort((a,b)=>b.tot-a.tot);
+  $('stcount').textContent=named.length+' shown';
+  const vb=$('geoview');vb.innerHTML='';[['cards','Cards'],['map','Map'],['matrix','Lineage × state']].forEach(([v,t])=>{const b=el('button',{class:'btn',type:'button','aria-pressed':String(sel.view===v)},vb,t);b.onclick=()=>{sel.view=v;drawGeo();};});
+  $('geonote').textContent='Counts are genomes sequenced per state, summed over the window. Places with fewer than '+K+' genomes in a month are pooled and not drawn. Map bubbles sit at approximate state positions, not sample locations.';
+  if(sel.view==='cards')geoCards(box,rows);else if(sel.view==='map')geoMap(box,named);else geoMatrix(box,named);}
+function geoCards(box,rows){const g=el('div',{class:'scards'},box);
+  rows.sort((a,b)=>(a.s===OTHER_P)-(b.s===OTHER_P)||b.tot-a.tot).forEach(r=>{const nm=r.s===OTHER_P?'Other places (pooled)':STATES[r.s][0];
+    const b=el('button',{class:'scard'+(r.s===OTHER_P?' pooled':''),type:'button','aria-pressed':String(sel.state===nm)},g);
+    const svg=sv('svg',{viewBox:'0 0 150 86',preserveAspectRatio:'none'},b);const w=150,h=86,x=i=>i*w/(P-1);
+    const mx=Math.max(1,...r.per.map(v=>v.reduce((a,c)=>a+c,0)));let base=Array(P).fill(0);
+    for(let l=0;l<=L;l++){const lo=base.slice(),hi=base.map((y,i)=>y+r.per[i][l]);if(hi.some((v,i)=>v!==lo[i])){let d='M'+x(0)+','+(h-hi[0]/mx*(h-16)-2);
+      for(let i=1;i<P;i++)d+=' L'+x(i)+','+(h-hi[i]/mx*(h-16)-2);for(let i=P-1;i>=0;i--)d+=' L'+x(i)+','+(h-lo[i]/mx*(h-16)-2);sv('path',{d:d+'Z',fill:color(l),opacity:.95},svg);}base=hi;}
+    sv('rect',{x:x(sel.a),width:Math.max(1,x(sel.b)-x(sel.a)),y:0,height:h,fill:'#fff',opacity:0},svg);
+    el('span',{class:'lb'},b,nm);el('span',{class:'ct'},b,fmt(r.tot)+' genomes');
+    if(r.s!==OTHER_P)b.onclick=()=>{sel.state=sel.state===nm?null:nm;update();};
+    hover(b,()=>'<b>'+nm+'</b><br>'+fmt(r.tot)+' genomes in the window');});}
+function geoMap(box,named){const W=620,H=420,svg=sv('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Bubble map of genomes by state',style:'width:100%'},box);
+  sv('rect',{x:0,y:0,width:W,height:H,fill:'#eef2f7',rx:6},svg);
+  const X=lon=>30+(lon-4.5)/(12.5-4.5)*(W-60),Y=lat=>H-30-(lat-4.2)/(11-4.2)*(H-60),mx=Math.max(1,...named.map(r=>r.tot));
+  named.forEach(r=>{const [n,lon,lat]=STATES[r.s];let share=1,col='#0a6b5c';
+    if(sel.lin!=null&&sel.lin!==OTHER_L){let a=0;for(let i=sel.a;i<=sel.b;i++)a+=r.per[i][sel.lin];share=r.tot?a/r.tot:0;col=color(sel.lin);}
+    else{const t=Array(L+1).fill(0);for(let i=sel.a;i<=sel.b;i++)r.per[i].forEach((v,l)=>t[l]+=v);const l=t.indexOf(Math.max(...t));col=color(l);}
+    const c=sv('circle',{cx:X(lon),cy:Y(lat),r:6+22*Math.sqrt(r.tot/mx),fill:col,'fill-opacity':sel.lin!=null?.25+.7*share:.8,stroke:sel.state===n?'#000':'#fff','stroke-width':sel.state===n?2.5:1,style:'cursor:pointer',tabindex:0,role:'button','aria-label':n},svg);
+    sv('text',{x:X(lon),y:Y(lat)+3,'text-anchor':'middle','font-size':10,fill:'#111','pointer-events':'none'},svg,n);
+    const go=()=>{sel.state=sel.state===n?null:n;update();};c.onclick=go;c.onkeydown=e=>{if(e.key==='Enter')go();};
+    hover(c,()=>'<b>'+n+'</b><br>'+fmt(r.tot)+' genomes'+(sel.lin!=null&&sel.lin!==OTHER_L?'<br>'+(100*share).toFixed(0)+'% '+lab(sel.lin):''));});
+  el('p',{class:'note'},box,sel.lin!=null?'Bubble size is all genomes in the state; opacity is the share belonging to the selected lineage.':'Bubble size is genomes; colour is the commonest lineage in the window.');}
+function geoMatrix(box,named){const cols=named.map(r=>r.s),lins=LIN.map((_,l)=>l).filter(l=>STAT[l].status!=='Fewer than k');
+  const t=el('table',{class:'t'},box),h=el('tr',null,el('thead',null,t));el('th',null,h,'Lineage');cols.forEach(s=>el('th',null,h,STATES[s][0]));
+  const tb=el('tbody',null,t);
+  lins.forEach(l=>{const tr=el('tr',null,tb);const th=el('th',null,tr);th.innerHTML='<i class="sw" style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:'+color(l)+'"></i>'+LIN[l];
+    cols.forEach(s=>{const r=named.find(x=>x.s===s);let a=0;for(let i=sel.a;i<=sel.b;i++)a+=r.per[i][l];const td=el('td',{style:'text-align:center;cursor:pointer'},tr);
+      const sh=r.tot?a/r.tot:0;td.style.background=a?'rgba(10,107,92,'+(.1+.8*sh)+')':'#f0f3f6';td.style.color=sh>.55?'#fff':'#1c2733';td.textContent=a?Math.round(100*sh)+'%':'·';
+      td.onclick=()=>{sel.lin=l;sel.state=STATES[s][0];update();};hover(td,()=>'<b>'+LIN[l]+' in '+STATES[s][0]+'</b><br>'+(a?fmt(a)+' genomes ('+Math.round(100*sh)+'% of the state)':'none shown: absent, or pooled because under '+K));});});
+  el('p',{class:'note'},box,'Cell = share of the state’s genomes in the window. A dot means none shown: the lineage is absent there or its monthly cells were pooled. It is not a zero.');}
+/* ---------------------------------------------------------------- detail drawer */
+function drawDetail(){const d=$('detail');if(sel.lin==null&&sel.state==null){d.hidden=true;return;}d.hidden=false;d.innerHTML='';
+  const D=denom();
+  if(sel.lin!=null){const l=sel.lin,s=l===OTHER_L?null:STAT[l],ser=series(l),n=rsum(ser);
+    const h=el('h2',null,d);h.innerHTML='<i class="sw" style="display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;background:'+color(l)+'"></i>'+lab(l)+(sel.state?' in '+sel.state:'');
+    if(s){const c=el('span',{class:'st '+s.status},h,s.status);c.style.marginLeft='8px';}
+    el('p',{class:'hint'},d,(s?s.reason+'. First seen '+(s.first||'n/a')+', last seen '+(s.last||'n/a')+'. ':'')+fmt(n)+' genomes in the window'+(D?' ('+(100*n/D).toFixed(1)+'% of '+fmt(D)+')':'')+'.');
+    const cols=el('div',{class:'cols'},d);
+    const a=el('div',null,cols);el('h3',null,a,'Trend');trend(a,ser,color(l));
+    const b=el('div',null,cols);el('h3',null,b,'Where, in the window');const rows=placeRows().filter(r=>r.s!==OTHER_P).map(r=>({n:STATES[r.s][0],v:r.per.reduce((x,v,i)=>x+(i>=sel.a&&i<=sel.b?v[l]:0),0)})).filter(r=>r.v).sort((x,y)=>y.v-x.v).slice(0,8);
+    const mx=Math.max(1,...rows.map(r=>r.v));if(!rows.length)el('p',{class:'hint'},b,'No state has enough genomes of this lineage to show.');
+    rows.forEach(r=>{const bar=el('div',{class:'bar'},b);el('span',null,bar,r.n);const tr=el('span',{class:'tr'},bar);el('i',{style:'width:'+(100*r.v/mx)+'%;background:'+color(l)},tr);el('span',null,bar,fmt(r.v));bar.style.cursor='pointer';bar.onclick=()=>{sel.state=r.n;update();};});
+    const c2=el('div',null,cols);el('h3',null,c2,'Why this status');el('p',{class:'hint'},c2,s?'Rule: '+BLURB[s.status]+'. This is a rule applied to this page’s own counts, not a public-health classification.':'Cells under '+K+' genomes are pooled; no status is given.');
+    el('p',{class:'hint'},c2,'Data: GenomicLineageByPeriod (Label, Place, Period, NGenomes) summed over the window.');
+  }else{const n=rsum(MONTHS.map((_,i)=>{const g=PLC[i].find(g=>g.s===stateIdx(sel.state));return g?g.v.reduce((a,b)=>a+b,0):0;}));
+    el('h2',null,d,sel.state);el('p',{class:'hint'},d,fmt(n)+' genomes in the window.');const cols=el('div',{class:'cols'},d);
+    const a=el('div',null,cols);el('h3',null,a,'Trend');trend(a,MONTHS.map((_,i)=>{const g=PLC[i].find(g=>g.s===stateIdx(sel.state));return g?g.v.reduce((x,y)=>x+y,0):0;}),'#0a6b5c');
+    const b=el('div',null,cols);el('h3',null,b,'Lineage mix, in the window');const rows=LIN.concat(['Other']).map((_,l)=>({l:l,v:rsum(series(l))})).filter(r=>r.v).sort((x,y)=>y.v-x.v);const mx=Math.max(1,...rows.map(r=>r.v));
+    rows.forEach(r=>{const bar=el('div',{class:'bar'},b);el('span',null,bar,lab(r.l));const tr=el('span',{class:'tr'},bar);el('i',{style:'width:'+(100*r.v/mx)+'%;background:'+color(r.l)},tr);el('span',null,bar,fmt(r.v));bar.style.cursor='pointer';bar.onclick=()=>{if(r.l!==OTHER_L){sel.lin=r.l;update();}};});}
+  const x=el('button',{class:'btn',type:'button'},d,'Close detail');x.style.marginTop='8px';x.onclick=()=>{sel.lin=null;sel.state=null;update();};}
+function trend(parent,ser,col){const w=420,h=130,svg=sv('svg',{viewBox:'0 0 '+w+' '+h,style:'width:100%'},parent),mx=Math.max(1,...ser),x=i=>34+i*(w-44)/(P-1),y=v=>h-22-(h-34)*v/mx;
+  [0,.5,1].forEach(f=>{sv('line',{x1:34,x2:w-8,y1:y(mx*f),y2:y(mx*f),stroke:'#e1e6ec'},svg);sv('text',{x:30,y:y(mx*f)+3,'text-anchor':'end','font-size':9,fill:'#5d6b7a'},svg,Math.round(mx*f));});
+  sv('rect',{x:x(sel.a),y:6,width:Math.max(1,x(sel.b)-x(sel.a)),height:h-28,fill:'#0a6b5c',opacity:.08},svg);
+  let d='M'+x(0)+','+y(0);ser.forEach((v,i)=>d+=' L'+x(i)+','+y(v));d+=' L'+x(P-1)+','+y(0)+'Z';sv('path',{d:d,fill:col,opacity:.25},svg);
+  let ln='';ser.forEach((v,i)=>ln+=(i?' L':'M')+x(i)+','+y(v));sv('path',{d:ln,fill:'none',stroke:col,'stroke-width':2},svg);
+  [0,12,24,34].forEach(i=>sv('text',{x:x(i),y:h-6,'text-anchor':i===34?'end':'middle','font-size':9,fill:'#5d6b7a'},svg,MONTHS[i]));
+  const hit=sv('rect',{x:34,y:0,width:w-44,height:h-20,fill:'transparent'},svg);
+  hit.addEventListener('mousemove',e=>{const r=svg.getBoundingClientRect(),xs=(e.clientX-r.left)/r.width*w,k=Math.max(0,Math.min(P-1,Math.round((xs-34)/((w-44)/(P-1)))));
+    tip.style.display='block';tip.style.left=Math.min(e.clientX+12,innerWidth-270)+'px';tip.style.top=(e.clientY+14)+'px';tip.innerHTML=MONTHS[k]+'<br><b>'+fmt(ser[k])+'</b> genomes shown';});
+  hit.addEventListener('mouseleave',()=>tip.style.display='none');}
+/* ---------------------------------------------------------------- tree (synthetic) */
+const TR=(function(){const nodes=[],tips=[];const mk=(par,len)=>{const n={par:par,len:len,ch:[]};nodes.push(n);if(par)par.ch.push(n);return n;};
+  function stateFor(l){const aff=AFF[LIN[l]],ks=Object.keys(aff),tot=ks.reduce((a,k)=>a+aff[k],0);let r=R()*tot;for(const k of ks){r-=aff[k];if(r<=0)return k;}return ks[0];}
+  function clade(par,l,n,len){const root=mk(par,len);(function split(node,m,d){if(m<=1){const t=mk(node,.002+R()*.01);t.lin=l;t.state=stateFor(l);t.id='T'+(tips.length+1);tips.push(t);return;}
+      const a=Math.max(1,Math.min(m-1,Math.round(m*(.25+R()*.5))));[a,m-a].forEach(q=>{split(mk(node,.003+R()*.012),q,d+1);});})(root,n,0);return root;}
+  const root=mk(null,0),tot=TRUE_NAT.reduce((a,v)=>a+v.reduce((x,y)=>x+y,0),0);
+  const share=l=>Math.max(5,Math.round(TRUE_NAT.reduce((a,v)=>a+v[l],0)/tot*260));
+  const mid=mk(root,.02);clade(mid,0,share(0),.03);clade(mid,3,share(3),.05);
+  const mid2=mk(root,.035);clade(mid2,1,share(1),.04);clade(mid2,2,share(2),.06);clade(mid2,4,share(4),.07);clade(mid2,5,share(5),.08);
+  const v=mk(root,.05);clade(v,6,share(6),.02);clade(v,7,share(7),.015);
+  let y=0;(function lay(n,x){n.x=x+n.len;if(!n.ch.length){n.y=y++;return;}n.ch.forEach(c=>lay(c,n.x));n.y=n.ch.reduce((a,c)=>a+c.y,0)/n.ch.length;})(root,0);
+  return{nodes:nodes,tips:tips,rows:y,maxx:Math.max(...nodes.map(n=>n.x))};})();
+function drawTree(){const svg=$('tree'),W=320,H=560;svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.innerHTML='';
+  const X=x=>6+x/TR.maxx*(W-14),Y=y=>6+y/TR.rows*(H-12);const act=t=>(sel.lin==null||t.lin===sel.lin)&&(sel.state==null||t.state===sel.state);
+  const g=sv('g',null,svg);TR.nodes.forEach(n=>{if(!n.par)return;sv('path',{d:'M'+X(n.par.x)+','+Y(n.par.y)+' V'+Y(n.y)+' H'+X(n.x),fill:'none',stroke:'#b7c1cc','stroke-width':.7},g);});
+  TR.tips.forEach(t=>{const on=act(t),c=sv('circle',{cx:X(t.x),cy:Y(t.y),r:on?2.1:1.3,fill:color(t.lin),opacity:on?1:.18,style:'cursor:pointer'},g);
+    c.onclick=()=>{sel.lin=sel.lin===t.lin?null:t.lin;update();};hover(c,()=>'<b>'+t.id+'</b> (synthetic)<br>Lineage '+LIN[t.lin]+'<br>'+t.state);});
+  const k=$('treekey');k.innerHTML='';LIN.forEach((n,l)=>{const s=el('span',null,k);el('i',{style:'background:'+color(l)},s);s.appendChild(document.createTextNode(n));});
+  const a=TR.tips.filter(act).length;$('treenote').textContent=a+' of '+TR.tips.length+' tips match the lineage and state filters. The tree has no dates, so the time bar does not filter it. A real tree adds one row per genome, so it needs its own disclosure decision (see the table below).';}
+/* ---------------------------------------------------------------- DAVT mapping */
+const MAPROWS=[['Component','DAVT source (GenoSuv payload table)','Status','Disclosure and notes'],
+['Total and volume bars','GenomicSequencingByPeriodPlace (NSequenced by Period and Place); sum over places','Exists','Months with fewer than k genomes have no volume (Suppressed). Sum shown cells only.'],
+['Lineage cards, sparklines, shares','GenomicLineageByPeriod (Period, Place, Label, LabelIsLineage, NGenomes, Suppressed, Pooled)','Exists, place-level only','A national series is a sum of place cells, so it misses cells below k. Ask GenoSuv for a national roll-up rows (Place = "All") in schema 1.1.0 so a thinly spread lineage keeps its national count.'],
+['State filter, state cards, map, lineage × state matrix','GenomicLineageByPeriod (monthly) and GenomicLineageByWeekPlace (weekly); join GenomicDimPlace for names and zones','Exists','Pooled places arrive as "Other places"; never draw them as zero. Map positions come from a DAVT-owned boundary layer, not from the payload.'],
+['Status chip (Emerging, Growing, Established, Declining, Dormant)','Derived in a SQL view from the cells above; GenomicGrowthRates (GrowthRatePerYear, Lo95, Hi95) can back the Growing flag','New recipe','Rules and thresholds are shown on every card; they are settings, not a public-health classification. No status for a lineage under k genomes.'],
+['Emerging alerts','GenomicEarlyWarningSignals (Place, WeekStart, Method, Signal)','Exists','A signal is a prompt to look. Observed is null when below k.'],
+['Mutation list and sparklines','GenomicVariantFrequencyByPeriod (Variant, Period, NGenomes, NCarriers)','Exists, quarterly, not by lineage or state','"Present in 90% of lineage X" needs carriers by lineage: request a table (for example GenomicVariantByLineage) in schema 1.1.0. Variants carried by fewer than k genomes are not listed.'],
+['Tree panel','No table. Options: a static Auspice JSON that GenoSuv already writes (18_auspice) served as a file; or a cluster view from GenomicClusterSummary','Decision needed','A tree is one row per genome with lineage, place and branch lengths, so it is closer to case-level than any payload table. Public release needs the privacy officer. This mock draws a synthetic tree only to show the layout.'],
+['Time brush, chips, drill-down','Front end only: every selection is a sum or filter over the cells above','Build','Because every number is a sum of already-pooled cells, no brush position can reveal a count between 1 and k-1.']];
+(function(){const t=$('maptable');MAPROWS.forEach((r,i)=>{const tr=el('tr',null,t);r.forEach(c=>el(i?'td':'th',null,tr,c));});})();
+/* ---------------------------------------------------------------- main */
+function update(){const D=VOL.slice(sel.a,sel.b+1).reduce((a,b)=>a+(b||0),0);
+  $('tot').textContent=fmt(sel.state?denom():D)+' genomes';
+  $('totsub').textContent=(sel.state?'in '+sel.state+', ':'')+MONTHS[sel.a]+' to '+MONTHS[sel.b]+' of '+fmt(VOL.reduce((a,b)=>a+(b||0),0))+' in all';
+  drawBrush();drawQuick();drawChips();drawDetail();drawLineages();drawMuts();drawGeo();drawTree();}
+/* A link can open a chosen view, so a drill-down can be shared: #lin=VII&state=Edo&view=map&last=12 */
+(function(){const h=new URLSearchParams((location.hash||'').slice(1));
+  if(h.get('lin')){const l=LIN.indexOf(h.get('lin'));if(l>=0)sel.lin=l;}
+  if(h.get('state')&&stateIdx(h.get('state'))>=0)sel.state=h.get('state');
+  if(['cards','map','matrix'].includes(h.get('view')))sel.view=h.get('view');
+  const n=parseInt(h.get('last'),10);if(n>0&&n<P)sel.a=P-n;})();
+update();
+})();
+</script>
+</body>
+</html>

@@ -71,6 +71,17 @@ def cmd_push(a):
     return 0 if r["outcome"] in ("dry_run", "sent", "duplicate") else 1
 
 
+def cmd_health(a):
+    from .davt import push
+    try:
+        r = push.health(timeout=a.timeout, restricted=a.restricted)
+    except push.PushError as e:
+        print(f"davt-health refused: {e}", file=sys.stderr)
+        return 3
+    print(r["message"])
+    return 0 if r["ok"] else 1
+
+
 def cmd_mock(a):
     from .davt import mock
     mock.serve(a.dir, a.host, a.port, a.token, a.fail_first)
@@ -180,6 +191,9 @@ def register(sp):
     s.add_argument("--confirm-restricted", action="store_true"); s.add_argument("--no-gzip", action="store_true")
     s.add_argument("--retries", type=int, default=3); s.add_argument("--timeout", type=float, default=30.0)
     s.set_defaults(f=cmd_push)
+    s = sp.add_parser("davt-health", help="ask DAVT's endpoint whether it is up and which schema it accepts (GET /v1/health; sends no payload). Reads GENOSUV_DAVT_URL")
+    s.add_argument("--timeout", type=float, default=15.0); s.add_argument("--restricted", action="store_true", help="check the restricted endpoint (GENOSUV_DAVT_RESTRICTED_URL and token)")
+    s.set_defaults(f=cmd_health)
     s = sp.add_parser("davt-mock-server", help="reference receiver that validates payloads (a conformance target for DAVT, and for tests)")
     s.add_argument("--dir", default="davt_mock_store"); s.add_argument("--host", default="127.0.0.1"); s.add_argument("--port", type=int, default=8089)
     s.add_argument("--token"); s.add_argument("--fail-first", type=int, default=0)

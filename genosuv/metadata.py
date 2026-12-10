@@ -16,6 +16,9 @@ COLUMN_MAP = {
     "library_complexity": [r"library complexity", r"^complexity$"],
     "batch": [r"^batch", r"extraction batch", r"^plate"],
     "lab_id": [r"specimen id", r"^sample[_ ]?id$", r"^lab[_ ]?id$", r"^sample$", r"^sample[ _-]?(name|no|number)$", r"^specimen$", r"^isolate", r"^id$", r"^accession"],
+    # Link identifiers, supplied by the laboratory when it prepares the sheet. Direct identifiers: they never reach a public table.
+    "epid_number": [r"^epid", r"\bepid\b", r"sormas.*(epid|case).*(id|no|number|key)"],
+    "lab_number": [r"^lab(oratory)?[ _-]?(number|no\.?|num|#)$", r"^lab(oratory)?[ _-]?serial"],
     "age": [r"^age", r"\bage\b"],
     "sex": [r"^gender$", r"^sex$"],
     "state": [r"^state$", r"^province$", r"^region$", r"^admin ?1$"],
@@ -279,6 +282,38 @@ def minimal_record(sample_id: str) -> dict:
     return rec
 
 
+EPID_OK = re.compile(r"[A-Z0-9][A-Z0-9/_.\-]{3,39}")
+
+
+def norm_epid(v) -> str:
+    """An EPID number as one token: trimmed, upper case, dashes of every kind as '-', no spaces around separators. Never invents or pads a value."""
+    t = str(v if v is not None else "").replace(" ", " ").strip().upper()
+    t = re.sub(r"[‐-―−]", "-", t)
+    t = re.sub(r"\s*([/_.\-])\s*", r"\1", t)
+    return t
+
+
+def norm_lab_number(v) -> str:
+    t = str(v if v is not None else "").replace(" ", " ").strip()
+    if re.fullmatch(r"\d+\.0", t):                      # a spreadsheet read 1332 as 1332.0
+        t = t[:-2]
+    return t
+
+
+def epid_problem(epid: str) -> str:
+    """'' when the value can be used as a link key, else the reason. The format is deliberately lenient (SORMAS installations differ);
+    what is refused is what can never be a key: spaces left inside, odd characters, too short or too long, or a value that looks like a date."""
+    if not epid:
+        return "missing"
+    if " " in epid:
+        return "contains spaces"
+    if not EPID_OK.fullmatch(epid):
+        return "unexpected characters or length (letters, digits and / _ . - only, 4 to 40 characters)"
+    if re.fullmatch(r"\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}", epid):
+        return "looks like a date, not an EPID number (a spreadsheet may have converted it)"
+    return ""
+
+
 def _normalise(raw: list, cmap: dict) -> tuple[list, list]:
     recs, warnings = [], []
     for r in raw:
@@ -307,6 +342,10 @@ def _normalise(raw: list, cmap: dict) -> tuple[list, list]:
             warnings.extend(f"{rec['lab_id'] or '?'}: {n}" for n in notes)
         for c in ("state", "lga", "sex"):
             rec[c] = (rec.get(c) or "").strip().title()
+        if "epid_number" in rec:
+            rec["epid_number"] = norm_epid(rec.get("epid_number"))
+        if "lab_number" in rec:
+            rec["lab_number"] = norm_lab_number(rec.get("lab_number"))
         parts = rec["lab_id"].split("/")
         rec["year_id"] = "20" + parts[-2] if len(parts) >= 2 and re.fullmatch(r"\d{2}", parts[-2]) else ""
         recs.append(rec)
@@ -316,7 +355,56 @@ def _normalise(raw: list, cmap: dict) -> tuple[list, list]:
     for k, v in seen.items():
         if len(v) > 1:
             warnings.append(f"duplicate lab_id {k} ({len(v)} rows)")
+    warnings.extend(link_id_warnings(recs))
     return recs, warnings
+
+
+def link_id_warnings(recs: list) -> list:
+    """Whole-sheet checks of the link identifiers (only when the sheet has them)."""
+    out = []
+    if not any(r.get("epid_number") or r.get("lab_number") for r in recs):
+        return out
+    by_num: dict = {}
+    for r in recs:
+        if r.get("lab_number"):
+            by_num.setdefault(r["lab_number"], set()).add(r["lab_id"])
+    for num, ids in sorted(by_num.items()):
+        if len(ids) > 1:
+            out.append(f"lab_number {num} belongs to {len(ids)} different sample ids ({', '.join(sorted(ids)[:4])}): a lab number must identify one specimen")
+    by_epid: dict = {}
+    for r in recs:
+        if r.get("epid_number"):
+            by_epid.setdefault(r["epid_number"], []).append(r)
+    for e, rows in sorted(by_epid.items()):
+        sexes = {r.get("sex") for r in rows if r.get("sex")}
+        states = {r.get("state") for r in rows if r.get("state")}
+        if len(sexes) > 1 or len(states) > 1:
+            out.append(f"epid_number {e} is on {len(rows)} rows with different sex or state: one EPID number is one case, check for a mistyped number")
+    lab_like = {r["lab_id"] for r in recs}
+    for r in recs:
+        if r.get("epid_number") and r["epid_number"] in lab_like and r["epid_number"] != r["lab_id"]:
+            out.append(f"{r['lab_id']}: the epid_number equals another row's sample id: the two columns may be swapped")
+    return out
+
+
+def link_id_report(recs: list, cw_rows: list) -> dict:
+    """What the restricted tier needs: for every sequenced library that matched a metadata row, does the sheet give a usable EPID number and a lab number?
+    {rows, n, n_epid_ok, n_lab_ok, sheet_has_columns}. Only the primary library of a case counts as a case; the others are listed, not counted."""
+    by_lab = {r["lab_id"]: r for r in recs}
+    has = bool(recs) and any(("epid_number" in r) or ("lab_number" in r) for r in recs)
+    rows = []
+    for c in cw_rows:
+        r = by_lab.get(c.get("lab_id"))
+        if not r:
+            continue
+        why = epid_problem(r.get("epid_number", "")) if has else "column not in the sheet"
+        rows.append({"sample_id": c["sample_id"], "lab_id": c["lab_id"], "is_primary_library": c.get("is_primary_library", 1),
+                     "epid_number": r.get("epid_number", ""), "lab_number": r.get("lab_number", ""),
+                     "epid_status": "ok" if not why else ("missing" if why == "missing" else "invalid: " + why),
+                     "lab_number_status": "ok" if r.get("lab_number") else "missing"})
+    prim = [x for x in rows if str(x["is_primary_library"]) != "0"]
+    return {"rows": rows, "n": len(prim), "n_epid_ok": sum(1 for x in prim if x["epid_status"] == "ok"),
+            "n_lab_ok": sum(1 for x in prim if x["lab_number_status"] == "ok"), "sheet_has_columns": has}
 
 
 def load(path):
@@ -372,13 +460,22 @@ def qc(recs: list) -> list:
             probs.append("collection_year_vs_id_year")
         if not r.get("state") or not r.get("lga"):
             probs.append("missing_location")
+        if "epid_number" in r:
+            if r.get("result") == "POSITIVE" or r.get("epid_number"):
+                why = epid_problem(r.get("epid_number", ""))
+                if why == "missing":
+                    probs.append("epid_number_missing")
+                elif why:
+                    probs.append("epid_number_invalid: " + why)
+            if r.get("result") == "POSITIVE" and not r.get("lab_number"):
+                probs.append("lab_number_missing")
         if probs:
             out.append({"lab_id": r["lab_id"], "problems": ";".join(probs)})
     return out
 
 
 def completeness(recs: list) -> list:
-    cols = ["age", "sex", "state", "lga", "onset_date", "hosp_date", "collection_date", "ct_gpc", "ct_l", "outcome"]
+    cols = ["age", "sex", "state", "lga", "onset_date", "hosp_date", "collection_date", "ct_gpc", "ct_l", "outcome", "epid_number", "lab_number"]
     extra = ["symptom_duration", "symptoms", "malaria_rdt", "other_tests", "ribavirin", "treatment", "severity",
              "hcw", "ward", "pre_treatment_sample"]
     cols += [c for c in extra if recs and c in recs[0]]

@@ -28,6 +28,7 @@ CREATE TABLE genomics_restricted.GenomicCaseResults (
     [RunId]                     NVARCHAR(128)  NOT NULL,
     [CaseKey]                   NVARCHAR(128)  NOT NULL,
     [CaseKeyKind]               NVARCHAR(400)  NOT NULL,
+    [LabNumber]                 NVARCHAR(400)  NULL,
     [Joinable]                  BIT            NOT NULL,
     [GenomeStatus]              NVARCHAR(400)  NOT NULL,
     [CompletenessS]             FLOAT          NULL,

@@ -367,6 +367,219 @@ def variant_frequency(c: B.Ctx):
     return rows or c.skip("GenomicVariantFrequencyByPeriod", "no variant carried by at least k genomes")
 
 
+def variant_by_lineage(c: B.Ctx):
+    """Schema 1.1.0. The same amino-acid changes as variant_frequency, split by lineage over the whole run.
+    Cell rule per lineage: n >= k and carriers and non-carriers each 0 or >= k; a variant carried by fewer than k genomes of a lineage is not listed."""
+    mut = c.R.tsv("10_gpc/gpc_mutations.tsv")
+    if not mut:
+        return c.skip("GenomicVariantByLineage", "no gpc_mutations.tsv (10_gpc)")
+    field = c.label_field
+    label_of = {r["sample_id"]: str(r.get(field) or "").strip() for r in c.sequenced() if str(r.get(field) or "").strip()}
+    summ = c.R.tsv("10_gpc/gpc_summary.tsv")
+    assessed = {r["sample"] for r in summ if r.get("sample") in label_of} if summ else {s for s in (m.get("sample") for m in mut) if s in label_of}
+    denom = Counter(label_of[s] for s in assessed)
+    carriers: dict = defaultdict(set)
+    for m in mut:
+        s = m.get("sample", "")
+        if s in assessed and m.get("type", "sub") == "sub" and m.get("ref") and m.get("alt") and str(m.get("pos", "")).isdigit():
+            carriers[(int(m["pos"]), m["ref"], m["alt"])].add(s)
+    prof = c.R.profile
+    gene = "GPC" if getattr(prof, "id", "") == "lassa" else str((prof.antigen or {}).get("gene") or "gene of interest")
+    numbering = "1-based position in the reference protein, counted from the first methionine of the precursor"
+    rows, dropped = [], 0
+    for (pos, ref, alt), ss in sorted(carriers.items()):
+        per = Counter(label_of[s] for s in ss)
+        for lab, nc in sorted(per.items()):
+            n = denom[lab]
+            if n < c.k:
+                continue
+            if nc < c.k:
+                dropped += 1
+                continue
+            base = {"Label": lab, "LabelIsLineage": c.curated, "Gene": gene, "Position": pos, "RefAa": ref, "AltAa": alt, "Variant": f"{ref}{pos}{alt}",
+                    "ProteinNumbering": numbering,
+                    "Caveat": "Frequency among sequenced samples of one lineage." + ("" if c.curated else " Labels are nearest-reference groups, NOT lineages.")}
+            if 0 < n - nc < c.k:
+                rows.append(B._withheld_row(**base, NGenomes=None, NCarriers=None))
+                c.withheld("GenomicVariantByLineage")
+            else:
+                rows.append(_row(**base, NGenomes=n, NCarriers=nc))
+    if dropped:
+        c.pooled("GenomicVariantByLineage", dropped)
+    return rows or c.skip("GenomicVariantByLineage", "no variant carried by at least k genomes of one lineage")
+
+
+def resistance_marker_summary(c: B.Ctx):
+    """Schema 1.1.0. Drug-target markers over readable genomes. Unreadable is not reference; variation is not resistance.
+    Same rule as the dashboard panel: under 10 readable genomes there is no estimate; a carrier or non-carrier count of 1..k-1 is withheld."""
+    from .. import sparse
+    status = c.R.read_json("30_amr/amr_status.json") or {}
+    markers = status.get("markers") or []
+    sites = c.R.tsv("30_amr/amr_sites.tsv")
+    if not markers or not sites:
+        return c.skip("GenomicResistanceMarkerSummary", "no drug-target screen (30_amr: amr_status.json and amr_sites.tsv)")
+    by_marker = defaultdict(list)
+    for r in sites:
+        if r.get("state") in ("reference", "variant", "marker_alt", "other_variant", "deletion"):
+            by_marker[r.get("marker_id")].append(r)
+    rows = []
+    for m in sorted(markers, key=lambda x: (str(x.get("target_id", "")), int(x.get("position") or 0), str(x.get("id", "")))):
+        mid = m.get("id")
+        sub = by_marker.get(mid, [])
+        n = len(sub)
+        nc = sum(1 for r in sub if r.get("state") in ("marker_alt", "variant"))
+        pos = m.get("position")
+        base = {"TargetId": str(m.get("target_id", "")), "MarkerId": str(mid), "Position": int(pos) if str(pos).isdigit() else None,
+                "Drug": m.get("drug") or None, "ReportedEffect": m.get("effect") or None, "Evidence": m.get("evidence") or None,
+                "Source": ("; ".join(m.get("sources") or [])[:120] or None),
+                "Caveat": "A marker present says nothing about whether a drug would work; that needs a laboratory measurement."}
+        est = dict(ShareLo95=None, ShareHi95=None, UpperBoundIfNone=None)
+        if n < 10:
+            rows.append(_row(**{**base, "Caveat": base["Caveat"] + " Too few readable genomes for an estimate."}, NReadable=n, NCarriers=None, **est))
+            continue
+        if nc and (nc < c.k or n - nc < c.k):
+            rows.append(B._withheld_row(**base, NReadable=None, NCarriers=None, **est))
+            c.withheld("GenomicResistanceMarkerSummary")
+            continue
+        lo, hi = D.wilson(nc, n)
+        bound = sparse.zero_carrier_bound(nc, n)["high"] if nc == 0 else None
+        rows.append(_row(**base, NReadable=n, NCarriers=nc, ShareLo95=round(lo, 4), ShareHi95=round(hi, 4),
+                         UpperBoundIfNone=round(bound, 4) if bound is not None else None))
+    return B._dedupe(rows, ("TargetId", "MarkerId")) or c.skip("GenomicResistanceMarkerSummary", "no marker could be screened")
+
+
+def lineage_national(c: B.Ctx):
+    """Schema 1.2.0. Country-wide month x label counts. Labels below k are pooled and topped up (disclosure.pool_small); a month under k is one withheld row."""
+    f = c.label_field
+    data = defaultdict(Counter)
+    for r in c.sequenced():
+        m, lab = c.month(r), str(r.get(f) or "").strip()
+        if m and lab:
+            data[m][lab] += 1
+    if not data:
+        return c.skip("GenomicLineageNational", "no collection months or no lineage / reference-group column in the sample table")
+    rows = []
+    cav = "Sequenced samples only, not all cases." + ("" if c.curated else " Labels are nearest-reference groups, NOT lineages.")
+    for m in sorted(data):
+        counts = dict(data[m])
+        if sum(counts.values()) < c.k:
+            rows.append(B._withheld_row(Period=m, Label="Withheld", LabelIsLineage=c.curated, NGenomes=None, Caveat="Fewer than k genomes in the month."))
+            c.withheld("GenomicLineageNational")
+            continue
+        kept, pooled, hidden = D.pool_small(counts, c.k)
+        for lab, n in sorted(kept.items(), key=lambda t: (-t[1], t[0])):
+            rows.append(_row(Period=m, Label=lab, LabelIsLineage=c.curated, NGenomes=n, Caveat=cav))
+        if pooled:
+            rows.append(_row(Period=m, Label="Other", LabelIsLineage=c.curated, NGenomes=pooled, Pooled=True, Caveat=cav))
+            c.pooled("GenomicLineageNational")
+    return B._dedupe(rows, ("Period", "Label"))
+
+
+def _lineage_variant_inputs(c: B.Ctx):
+    mut = c.R.tsv("10_gpc/gpc_mutations.tsv")
+    if not mut:
+        return None
+    field = c.label_field
+    info = {r["sample_id"]: (str(r.get(field) or "").strip(), c.month(r)) for r in c.sequenced()}
+    info = {s: (lab, D.period_of(m, "quarter")) for s, (lab, m) in info.items() if lab and m}
+    summ = c.R.tsv("10_gpc/gpc_summary.tsv")
+    assessed = {r["sample"] for r in summ if r.get("sample") in info} if summ else {s for s in (m.get("sample") for m in mut) if s in info}
+    carriers: dict = defaultdict(set)
+    for m in mut:
+        s = m.get("sample", "")
+        if s in assessed and m.get("type", "sub") == "sub" and m.get("ref") and m.get("alt") and str(m.get("pos", "")).isdigit():
+            carriers[(int(m["pos"]), m["ref"], m["alt"])].add(s)
+    return info, assessed, carriers
+
+
+def variant_by_lineage_period(c: B.Ctx):
+    """Schema 1.2.0. Quarter x lineage x variant. Complementary suppression: the withheld quarters of one lineage-variant pair must together hold
+    0 or at least k genomes, carriers and non-carriers, so subtracting the shown quarters from the run total (GenomicVariantByLineage) recovers nothing."""
+    got = _lineage_variant_inputs(c)
+    if got is None:
+        return c.skip("GenomicVariantByLineagePeriod", "no gpc_mutations.tsv (10_gpc)")
+    info, assessed, carriers = got
+    denom = defaultdict(Counter)
+    for s in assessed:
+        lab, q = info[s]
+        denom[lab][q] += 1
+    prof = c.R.profile
+    gene = "GPC" if getattr(prof, "id", "") == "lassa" else str((prof.antigen or {}).get("gene") or "gene of interest")
+    rows, k = [], c.k
+    for (pos, ref, alt), ss in sorted(carriers.items()):
+        per = defaultdict(Counter)
+        for s in ss:
+            lab, q = info[s]
+            per[lab][q] += 1
+        for lab, pq in sorted(per.items()):
+            if sum(pq.values()) < k:
+                continue
+            quarters = sorted(denom[lab])
+            n_of = {q: denom[lab][q] for q in quarters}
+            nc_of = {q: pq.get(q, 0) for q in quarters}
+            hide = {q for q in quarters if n_of[q] < k or (0 < nc_of[q] < k) or (0 < n_of[q] - nc_of[q] < k)}
+
+            def bad():
+                h = [q for q in hide]
+                return [x for x in (sum(n_of[q] for q in h), sum(nc_of[q] for q in h), sum(n_of[q] - nc_of[q] for q in h)) if 0 < x < k]
+            while bad():
+                rest = [q for q in quarters if q not in hide]
+                if not rest:
+                    break
+                hide.add(min(rest, key=lambda q: (n_of[q], q)))
+            base = {"Label": lab, "LabelIsLineage": c.curated, "Gene": gene, "Position": pos, "RefAa": ref, "AltAa": alt, "Variant": f"{ref}{pos}{alt}",
+                    "Caveat": "Frequency among sequenced samples of one lineage in one quarter."}
+            for q in quarters:
+                if q in hide:
+                    rows.append(B._withheld_row(Period=q, **base, NGenomes=None, NCarriers=None))
+                    c.withheld("GenomicVariantByLineagePeriod")
+                else:
+                    rows.append(_row(Period=q, **base, NGenomes=n_of[q], NCarriers=nc_of[q]))
+    return rows or c.skip("GenomicVariantByLineagePeriod", "no variant carried by at least k genomes of one lineage")
+
+
+def lineage_distance(c: B.Ctx):
+    """Schema 1.2.0. Aggregated pairwise SNP distances between lineages: enough for DAVT to draw a collapsed lineage tree, nothing about two named genomes."""
+    field = c.label_field
+    lab_of = {r["sample_id"]: str(r.get(field) or "").strip() for r in c.sequenced()}
+    rows = []
+    for seg in c.R.segments:
+        p = c.R.path(f"07_phylo/{seg}.aln.fasta")
+        if not p.is_file():
+            continue
+        aln = {k_: v for k_, v in seqio.read_fasta(str(p)).items() if not genomes.is_reference_id(k_) and lab_of.get(k_.split("|")[0])}
+        if len(aln) < 3:
+            continue
+        keys = sorted(aln)
+        stride = max(1, -(-len(keys) // MAX_DIST_GENOMES))
+        sub = keys[::stride]
+        _, diff, compared = distances.matrices(aln, sub)
+        labs = np.array([lab_of[k_.split("|")[0]] for k_ in sub])
+        names = sorted(l for l in set(labs) if (labs == l).sum() >= c.k)
+        for i, a in enumerate(names):
+            for b in names[i:]:
+                ia, ib = np.where(labs == a)[0], np.where(labs == b)[0]
+                block = diff[np.ix_(ia, ib)]
+                ok = compared[np.ix_(ia, ib)] > 0
+                if a == b:
+                    keep = np.triu(np.ones_like(ok, dtype=bool), 1) & ok
+                else:
+                    keep = ok
+                vals = block[keep]
+                if vals.size < c.k:
+                    continue
+                q25, med, q75 = np.percentile(vals, [25, 50, 75])
+                rows.append(_row(Segment=seg, LabelA=a, LabelB=b, LabelIsLineage=c.curated, NGenomesA=int(len(ia)), NGenomesB=int(len(ib)), NPairs=int(vals.size),
+                                 MedianSnp=float(med), Q25Snp=float(q25), Q75Snp=float(q75),
+                                 Caveat="Needs overlapping called bases." + (f" Counted on every {stride}th genome." if stride > 1 else "")))
+    if rows:
+        listed = {r["LabelA"] for r in rows}
+        small = len({l for l in lab_of.values() if l} - listed)
+        if small:
+            c.pooled("GenomicLineageDistance", small)
+    return rows or c.skip("GenomicLineageDistance", "no alignment (07_phylo) with at least two lineages of k genomes")
+
+
 def snp_distance_distribution(c: B.Ctx):
     rows = []
     ids_all = {r["sample_id"]: c.place(r) for r in c.sequenced()}

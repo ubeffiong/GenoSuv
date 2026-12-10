@@ -786,3 +786,124 @@ CREATE TABLE genomics.GenomicDataQualityChecks (
 CREATE UNIQUE INDEX UX_GenomicDataQualityChecks_Key ON genomics.GenomicDataQualityChecks ([PayloadId], [RunId], [CheckId]);
 CREATE INDEX IX_GenomicDataQualityChecks_Current ON genomics.GenomicDataQualityChecks (IsCurrent, RunId);
 
+-- GenomicVariantByLineage: label x gene x variant
+CREATE TABLE genomics.GenomicVariantByLineage (
+    RowId                       BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_GenomicVariantByLineage PRIMARY KEY,
+    [PayloadId]                 CHAR(36)       NOT NULL,
+    [RunId]                     NVARCHAR(128)  NOT NULL,
+    [Label]                     NVARCHAR(128)  NOT NULL,
+    [LabelIsLineage]            BIT            NOT NULL,
+    [Gene]                      NVARCHAR(128)  NOT NULL,
+    [Position]                  INT            NOT NULL,
+    [RefAa]                     NVARCHAR(400)  NOT NULL,
+    [AltAa]                     NVARCHAR(400)  NOT NULL,
+    [Variant]                   NVARCHAR(128)  NOT NULL,
+    [ProteinNumbering]          NVARCHAR(400)  NOT NULL,
+    [NGenomes]                  INT            NULL,
+    [NCarriers]                 INT            NULL,
+    [Suppressed]                BIT            NOT NULL,
+    [Pooled]                    BIT            NOT NULL,
+    [Caveat]                    NVARCHAR(MAX)  NULL,
+    IngestedAt                  DATETIME2(0)   NOT NULL CONSTRAINT DF_GenomicVariantByLineage_IngestedAt DEFAULT SYSUTCDATETIME(),
+    IsCurrent                   BIT            NOT NULL CONSTRAINT DF_GenomicVariantByLineage_IsCurrent DEFAULT 1,
+    IsDeleted                   BIT            NOT NULL CONSTRAINT DF_GenomicVariantByLineage_IsDeleted DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicVariantByLineage_Key ON genomics.GenomicVariantByLineage ([PayloadId], [RunId], [Label], [Gene], [Variant]);
+CREATE INDEX IX_GenomicVariantByLineage_Current ON genomics.GenomicVariantByLineage (IsCurrent, RunId);
+
+-- GenomicResistanceMarkerSummary: target x marker
+CREATE TABLE genomics.GenomicResistanceMarkerSummary (
+    RowId                       BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_GenomicResistanceMarkerSummary PRIMARY KEY,
+    [PayloadId]                 CHAR(36)       NOT NULL,
+    [RunId]                     NVARCHAR(128)  NOT NULL,
+    [TargetId]                  NVARCHAR(128)  NOT NULL,
+    [MarkerId]                  NVARCHAR(128)  NOT NULL,
+    [Position]                  INT            NULL,
+    [Drug]                      NVARCHAR(400)  NULL,
+    [ReportedEffect]            NVARCHAR(400)  NULL,
+    [Evidence]                  NVARCHAR(400)  NULL,
+    [Source]                    NVARCHAR(MAX)  NULL,
+    [NReadable]                 INT            NULL,
+    [NCarriers]                 INT            NULL,
+    [ShareLo95]                 FLOAT          NULL,
+    [ShareHi95]                 FLOAT          NULL,
+    [UpperBoundIfNone]          FLOAT          NULL,
+    [Suppressed]                BIT            NOT NULL,
+    [Pooled]                    BIT            NOT NULL,
+    [Caveat]                    NVARCHAR(MAX)  NULL,
+    IngestedAt                  DATETIME2(0)   NOT NULL CONSTRAINT DF_GenomicResistanceMarkerSummary_IngestedAt DEFAULT SYSUTCDATETIME(),
+    IsCurrent                   BIT            NOT NULL CONSTRAINT DF_GenomicResistanceMarkerSummary_IsCurrent DEFAULT 1,
+    IsDeleted                   BIT            NOT NULL CONSTRAINT DF_GenomicResistanceMarkerSummary_IsDeleted DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicResistanceMarkerSummary_Key ON genomics.GenomicResistanceMarkerSummary ([PayloadId], [RunId], [TargetId], [MarkerId]);
+CREATE INDEX IX_GenomicResistanceMarkerSummary_Current ON genomics.GenomicResistanceMarkerSummary (IsCurrent, RunId);
+
+-- GenomicLineageNational: month x label
+CREATE TABLE genomics.GenomicLineageNational (
+    RowId                       BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_GenomicLineageNational PRIMARY KEY,
+    [PayloadId]                 CHAR(36)       NOT NULL,
+    [RunId]                     NVARCHAR(128)  NOT NULL,
+    [Period]                    NVARCHAR(128)  NOT NULL,
+    [Label]                     NVARCHAR(128)  NOT NULL,
+    [LabelIsLineage]            BIT            NOT NULL,
+    [NGenomes]                  INT            NULL,
+    [Suppressed]                BIT            NOT NULL,
+    [Pooled]                    BIT            NOT NULL,
+    [Caveat]                    NVARCHAR(MAX)  NULL,
+    IngestedAt                  DATETIME2(0)   NOT NULL CONSTRAINT DF_GenomicLineageNational_IngestedAt DEFAULT SYSUTCDATETIME(),
+    IsCurrent                   BIT            NOT NULL CONSTRAINT DF_GenomicLineageNational_IsCurrent DEFAULT 1,
+    IsDeleted                   BIT            NOT NULL CONSTRAINT DF_GenomicLineageNational_IsDeleted DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicLineageNational_Key ON genomics.GenomicLineageNational ([PayloadId], [RunId], [Period], [Label]);
+CREATE INDEX IX_GenomicLineageNational_Current ON genomics.GenomicLineageNational (IsCurrent, RunId);
+
+-- GenomicVariantByLineagePeriod: quarter x label x variant
+CREATE TABLE genomics.GenomicVariantByLineagePeriod (
+    RowId                       BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_GenomicVariantByLineagePeriod PRIMARY KEY,
+    [PayloadId]                 CHAR(36)       NOT NULL,
+    [RunId]                     NVARCHAR(128)  NOT NULL,
+    [Period]                    NVARCHAR(128)  NOT NULL,
+    [Label]                     NVARCHAR(128)  NOT NULL,
+    [LabelIsLineage]            BIT            NOT NULL,
+    [Gene]                      NVARCHAR(128)  NOT NULL,
+    [Position]                  INT            NOT NULL,
+    [RefAa]                     NVARCHAR(400)  NOT NULL,
+    [AltAa]                     NVARCHAR(400)  NOT NULL,
+    [Variant]                   NVARCHAR(128)  NOT NULL,
+    [NGenomes]                  INT            NULL,
+    [NCarriers]                 INT            NULL,
+    [Suppressed]                BIT            NOT NULL,
+    [Pooled]                    BIT            NOT NULL,
+    [Caveat]                    NVARCHAR(MAX)  NULL,
+    IngestedAt                  DATETIME2(0)   NOT NULL CONSTRAINT DF_GenomicVariantByLineagePeriod_IngestedAt DEFAULT SYSUTCDATETIME(),
+    IsCurrent                   BIT            NOT NULL CONSTRAINT DF_GenomicVariantByLineagePeriod_IsCurrent DEFAULT 1,
+    IsDeleted                   BIT            NOT NULL CONSTRAINT DF_GenomicVariantByLineagePeriod_IsDeleted DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicVariantByLineagePeriod_Key ON genomics.GenomicVariantByLineagePeriod ([PayloadId], [RunId], [Period], [Label], [Gene], [Variant]);
+CREATE INDEX IX_GenomicVariantByLineagePeriod_Current ON genomics.GenomicVariantByLineagePeriod (IsCurrent, RunId);
+
+-- GenomicLineageDistance: segment x label pair
+CREATE TABLE genomics.GenomicLineageDistance (
+    RowId                       BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_GenomicLineageDistance PRIMARY KEY,
+    [PayloadId]                 CHAR(36)       NOT NULL,
+    [RunId]                     NVARCHAR(128)  NOT NULL,
+    [Segment]                   NVARCHAR(128)  NOT NULL,
+    [LabelA]                    NVARCHAR(128)  NOT NULL,
+    [LabelB]                    NVARCHAR(128)  NOT NULL,
+    [LabelIsLineage]            BIT            NOT NULL,
+    [NGenomesA]                 INT            NULL,
+    [NGenomesB]                 INT            NULL,
+    [NPairs]                    INT            NULL,
+    [MedianSnp]                 FLOAT          NULL,
+    [Q25Snp]                    FLOAT          NULL,
+    [Q75Snp]                    FLOAT          NULL,
+    [Suppressed]                BIT            NOT NULL,
+    [Pooled]                    BIT            NOT NULL,
+    [Caveat]                    NVARCHAR(MAX)  NULL,
+    IngestedAt                  DATETIME2(0)   NOT NULL CONSTRAINT DF_GenomicLineageDistance_IngestedAt DEFAULT SYSUTCDATETIME(),
+    IsCurrent                   BIT            NOT NULL CONSTRAINT DF_GenomicLineageDistance_IsCurrent DEFAULT 1,
+    IsDeleted                   BIT            NOT NULL CONSTRAINT DF_GenomicLineageDistance_IsDeleted DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicLineageDistance_Key ON genomics.GenomicLineageDistance ([PayloadId], [RunId], [Segment], [LabelA], [LabelB]);
+CREATE INDEX IX_GenomicLineageDistance_Current ON genomics.GenomicLineageDistance (IsCurrent, RunId);
+

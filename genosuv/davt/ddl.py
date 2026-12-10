@@ -222,7 +222,8 @@ def load_procedure_tsql(tier: str = "public") -> str:
          "        VALUES (@PayloadId, @Kind, @SchemaVersion, JSON_VALUE(@Json, '$.BatchId'), @RunId, JSON_VALUE(@Json, '$.Supersedes'), @GeneratedAt, JSON_VALUE(@Json, '$.DataCutoff'),",
          "                JSON_VALUE(@Json, '$.GenosuvVersion'), JSON_VALUE(@Json, '$.ParamsHash'), @K, N'loaded', @IsNewest);",
          ""]
-    for t in tables:
+    for ti, t in enumerate(tables):
+        tmp = f"#r{ti}"          # one temp table name per table: SQL Server rejects the same #name created twice in one procedure
         n = t["name"]
         cols = [c["name"] for c in t["columns"]]
         bad = bad_predicate(t)
@@ -230,7 +231,7 @@ def load_procedure_tsql(tier: str = "public") -> str:
               f"        IF JSON_QUERY(@Json, '$.Tables.{n}.Rows') IS NOT NULL",
               "        BEGIN",
               "            SELECT j.[value] AS RowJson, w.*",
-              "            INTO #r",
+              f"            INTO {tmp}",
               f"            FROM OPENJSON(@Json, '$.Tables.{n}.Rows') AS j",
               "            CROSS APPLY OPENJSON(j.[value]) WITH (",
               _with_clause(t, "                "),
@@ -240,21 +241,21 @@ def load_procedure_tsql(tier: str = "public") -> str:
             reason = "CASE\n" + "".join(f"                     WHEN {p} THEN N'{why}'\n" for p, why in bad) + "                   END"
             L += [f"            INSERT INTO {ingest}.IngestQuarantine (PayloadId, TableName, Reason, RowJson)",
                   f"            SELECT @PayloadId, N'{n}', {reason}, r.RowJson",
-                  "            FROM #r AS r",
+                  f"            FROM {tmp} AS r",
                   f"            WHERE {cond};",
                   "            SET @n = @@ROWCOUNT; SET @NQ = @NQ + @n;",
                   f"            INSERT INTO {sch}.{n} ({', '.join('[' + c + ']' for c in cols)}, IsCurrent)",
                   f"            SELECT {', '.join('r.[' + c + ']' for c in cols)}, @IsNewest",
-                  "            FROM #r AS r",
+                  f"            FROM {tmp} AS r",
                   f"            WHERE NOT ({cond});"]
         else:
             L += [f"            SET @n = 0;",
                   f"            INSERT INTO {sch}.{n} ({', '.join('[' + c + ']' for c in cols)}, IsCurrent)",
                   f"            SELECT {', '.join('r.[' + c + ']' for c in cols)}, @IsNewest",
-                  "            FROM #r AS r;"]
+                  f"            FROM {tmp} AS r;"]
         L += [f"            INSERT INTO {ingest}.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)",
-              f"            SELECT @PayloadId, N'{n}', (SELECT COUNT(*) FROM #r), ISNULL(@n, 0);",
-              "            DROP TABLE #r;",
+              f"            SELECT @PayloadId, N'{n}', (SELECT COUNT(*) FROM {tmp}), ISNULL(@n, 0);",
+              f"            DROP TABLE {tmp};",
               "        END;",
               ""]
     L += ["        -- supersession: older payloads of the same run stop being current (only when this payload is the newest)",

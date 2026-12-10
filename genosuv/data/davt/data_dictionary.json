@@ -1,5 +1,5 @@
 {
- "schema_version": "1.0.0",
+ "schema_version": "1.3.0",
  "null_token_in_csv": "\\N",
  "conventions": [
   {
@@ -294,6 +294,38 @@
   },
   {
    "from_table": "GenomicTmrcaSkygrid",
+   "from_column": "Segment",
+   "to_table": "GenomicDimSegment",
+   "to_column": "Segment",
+   "kind": "many-to-one",
+   "note": ""
+  },
+  {
+   "from_table": "GenomicVariantByLineage",
+   "from_column": "Label",
+   "to_table": "GenomicDimLineage",
+   "to_column": "Label",
+   "kind": "many-to-one",
+   "note": "match after the Pooled / 'Other' rows are set aside"
+  },
+  {
+   "from_table": "GenomicLineageNational",
+   "from_column": "Label",
+   "to_table": "GenomicDimLineage",
+   "to_column": "Label",
+   "kind": "many-to-one",
+   "note": "match after the Pooled / 'Other' rows are set aside"
+  },
+  {
+   "from_table": "GenomicVariantByLineagePeriod",
+   "from_column": "Label",
+   "to_table": "GenomicDimLineage",
+   "to_column": "Label",
+   "kind": "many-to-one",
+   "note": "match after the Pooled / 'Other' rows are set aside"
+  },
+  {
+   "from_table": "GenomicLineageDistance",
    "from_column": "Segment",
    "to_table": "GenomicDimSegment",
    "to_column": "Segment",
@@ -2452,7 +2484,7 @@
    "name": "GenomicCaseResults",
    "tier": "restricted",
    "kind": "fact",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "grain": "one row per sequenced sample",
    "key": [
     "RunId",
@@ -2509,6 +2541,15 @@
       "SampleRef"
      ],
      "null_semantics": "Never NULL."
+    },
+    {
+     "name": "LabNumber",
+     "type": "string",
+     "nullable": true,
+     "description": "The laboratory number the lab wrote on the sample sheet. Join it to the SORMAS sample (laboratory) record; null when the sheet had none.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available."
     },
     {
      "name": "Joinable",
@@ -5060,6 +5101,739 @@
      "unit": null,
      "allowed_values": null,
      "null_semantics": "NULL = not applicable or not available."
+    }
+   ]
+  },
+  {
+   "name": "GenomicVariantByLineage",
+   "tier": "public",
+   "kind": "fact",
+   "version": "1.1.0",
+   "grain": "label x gene x variant",
+   "key": [
+    "RunId",
+    "Label",
+    "Gene",
+    "Variant"
+   ],
+   "description": "Amino-acid changes in the gene of interest, split by lineage (or reference group), over the whole run.",
+   "caveat": "Frequency among sequenced samples of one lineage; not a measure of immune escape or of lineage-defining status.",
+   "minimum_n_rule": "Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts. A variant is listed for a lineage only if at least k of its genomes carry it; a lineage with fewer than k assessed genomes is not listed. The row is withheld when the carriers or the non-carriers number fewer than k.",
+   "sormas_join": {},
+   "columns": [
+    {
+     "name": "PayloadId",
+     "type": "string",
+     "nullable": false,
+     "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "RunId",
+     "type": "string",
+     "nullable": false,
+     "description": "GenoSuv run identifier.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Label",
+     "type": "string",
+     "nullable": false,
+     "description": "Lineage or reference group.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "LabelIsLineage",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Gene",
+     "type": "string",
+     "nullable": false,
+     "description": "Gene of interest (GPC for Lassa).",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Position",
+     "type": "integer",
+     "nullable": false,
+     "description": "Amino-acid position in the reference protein (1-based).",
+     "unit": "amino-acid position",
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "RefAa",
+     "type": "string",
+     "nullable": false,
+     "description": "Reference amino acid.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "AltAa",
+     "type": "string",
+     "nullable": false,
+     "description": "Amino acid found in the genome.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Variant",
+     "type": "string",
+     "nullable": false,
+     "description": "RefAa + Position + AltAa (for example A76T).",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "ProteinNumbering",
+     "type": "string",
+     "nullable": false,
+     "description": "Numbering convention: 1-based position in the reference protein, counted from the first methionine of the precursor.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "NGenomes",
+     "type": "integer",
+     "nullable": true,
+     "description": "Genomes of this lineage assessed for the gene.",
+     "unit": "genomes",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "NCarriers",
+     "type": "integer",
+     "nullable": true,
+     "description": "Genomes of this lineage carrying the change.",
+     "unit": "genomes",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "Suppressed",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Pooled",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when this row stands for several small categories pooled together.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Caveat",
+     "type": "string",
+     "nullable": true,
+     "description": "Plain-language limit on how to read this row.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    }
+   ]
+  },
+  {
+   "name": "GenomicResistanceMarkerSummary",
+   "tier": "public",
+   "kind": "fact",
+   "version": "1.1.0",
+   "grain": "target x marker",
+   "key": [
+    "RunId",
+    "TargetId",
+    "MarkerId"
+   ],
+   "description": "For each listed drug-target marker: how many readable genomes carry the listed change. Variation is not resistance.",
+   "caveat": "A marker present says nothing about whether a drug would work: that needs a laboratory measurement. Unreadable is not reference.",
+   "minimum_n_rule": "Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts. A marker with fewer than 10 readable genomes is listed without an estimate (NReadable only). Carriers between 1 and k-1, or non-carriers between 1 and k-1, are withheld; zero carriers is shown exactly, with UpperBoundIfNone.",
+   "sormas_join": {},
+   "columns": [
+    {
+     "name": "PayloadId",
+     "type": "string",
+     "nullable": false,
+     "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "RunId",
+     "type": "string",
+     "nullable": false,
+     "description": "GenoSuv run identifier.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "TargetId",
+     "type": "string",
+     "nullable": false,
+     "description": "Drug target (gene or protein) the marker sits in.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "MarkerId",
+     "type": "string",
+     "nullable": false,
+     "description": "Identifier of the marker in the supplied marker table.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Position",
+     "type": "integer",
+     "nullable": true,
+     "description": "Position of the marker in the target (1-based).",
+     "unit": "amino-acid position",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "Drug",
+     "type": "string",
+     "nullable": true,
+     "description": "Drug the literature links to the marker.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "ReportedEffect",
+     "type": "string",
+     "nullable": true,
+     "description": "Effect reported for the marker in the source table (text as supplied).",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "Evidence",
+     "type": "string",
+     "nullable": true,
+     "description": "Evidence grade or class as supplied with the marker table.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "Source",
+     "type": "string",
+     "nullable": true,
+     "description": "Citation or database for the marker (short text).",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "NReadable",
+     "type": "integer",
+     "nullable": true,
+     "description": "Genomes in which the marker position could be read.",
+     "unit": "genomes",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "NCarriers",
+     "type": "integer",
+     "nullable": true,
+     "description": "Readable genomes carrying the listed change.",
+     "unit": "genomes",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "ShareLo95",
+     "type": "number",
+     "nullable": true,
+     "description": "Lower end of the Wilson 95 percent interval for NCarriers / NReadable.",
+     "unit": "proportion (0-1)",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "ShareHi95",
+     "type": "number",
+     "nullable": true,
+     "description": "Upper end of the Wilson 95 percent interval for NCarriers / NReadable.",
+     "unit": "proportion (0-1)",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "UpperBoundIfNone",
+     "type": "number",
+     "nullable": true,
+     "description": "When no carrier was seen: the highest carrier share (95 percent) still consistent with the genomes read; null otherwise.",
+     "unit": "proportion (0-1)",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "Suppressed",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Pooled",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when this row stands for several small categories pooled together.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Caveat",
+     "type": "string",
+     "nullable": true,
+     "description": "Plain-language limit on how to read this row.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    }
+   ]
+  },
+  {
+   "name": "GenomicLineageNational",
+   "tier": "public",
+   "kind": "fact",
+   "version": "1.2.0",
+   "grain": "month x label",
+   "key": [
+    "RunId",
+    "Period",
+    "Label"
+   ],
+   "description": "Sequenced genomes by collection month and lineage for the whole country, with its own disclosure control.",
+   "caveat": "Sequenced samples only, not all cases. Do not subtract this table from the place tables: the two have separate disclosure control.",
+   "minimum_n_rule": "Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts. Labels below k in a month are pooled into Other (topped up); a month with fewer than k genomes is one withheld row.",
+   "sormas_join": {},
+   "columns": [
+    {
+     "name": "PayloadId",
+     "type": "string",
+     "nullable": false,
+     "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "RunId",
+     "type": "string",
+     "nullable": false,
+     "description": "GenoSuv run identifier.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Period",
+     "type": "string",
+     "nullable": false,
+     "description": "Collection month (YYYY-MM).",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Label",
+     "type": "string",
+     "nullable": false,
+     "description": "Lineage or reference group; Other = small labels pooled.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "LabelIsLineage",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "NGenomes",
+     "type": "integer",
+     "nullable": true,
+     "description": "Sequenced genomes of this label in the month, country-wide.",
+     "unit": "genomes",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "Suppressed",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Pooled",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when this row stands for several small categories pooled together.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Caveat",
+     "type": "string",
+     "nullable": true,
+     "description": "Plain-language limit on how to read this row.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    }
+   ]
+  },
+  {
+   "name": "GenomicVariantByLineagePeriod",
+   "tier": "public",
+   "kind": "fact",
+   "version": "1.2.0",
+   "grain": "quarter x label x variant",
+   "key": [
+    "RunId",
+    "Period",
+    "Label",
+    "Gene",
+    "Variant"
+   ],
+   "description": "Amino-acid changes in the gene of interest by quarter and lineage.",
+   "caveat": "Most cells of a small lineage are withheld; use GenomicVariantByLineage for the whole run.",
+   "minimum_n_rule": "Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts. Listed only for a lineage-variant pair carried by at least k genomes in the run. A quarter is withheld when its genomes, carriers or non-carriers are fewer than k, and further quarters are withheld until the withheld total of each is 0 or at least k, so no cell can be recovered from GenomicVariantByLineage.",
+   "sormas_join": {},
+   "columns": [
+    {
+     "name": "PayloadId",
+     "type": "string",
+     "nullable": false,
+     "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "RunId",
+     "type": "string",
+     "nullable": false,
+     "description": "GenoSuv run identifier.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Period",
+     "type": "string",
+     "nullable": false,
+     "description": "Collection quarter (YYYY-Qn).",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Label",
+     "type": "string",
+     "nullable": false,
+     "description": "Lineage or reference group.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "LabelIsLineage",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Gene",
+     "type": "string",
+     "nullable": false,
+     "description": "Gene of interest (GPC for Lassa).",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Position",
+     "type": "integer",
+     "nullable": false,
+     "description": "Amino-acid position in the reference protein (1-based).",
+     "unit": "amino-acid position",
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "RefAa",
+     "type": "string",
+     "nullable": false,
+     "description": "Reference amino acid.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "AltAa",
+     "type": "string",
+     "nullable": false,
+     "description": "Amino acid found in the genome.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Variant",
+     "type": "string",
+     "nullable": false,
+     "description": "RefAa + Position + AltAa (for example A76T).",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "NGenomes",
+     "type": "integer",
+     "nullable": true,
+     "description": "Genomes of this lineage assessed in the quarter.",
+     "unit": "genomes",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "NCarriers",
+     "type": "integer",
+     "nullable": true,
+     "description": "Genomes of this lineage carrying the change in the quarter.",
+     "unit": "genomes",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "Suppressed",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Pooled",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when this row stands for several small categories pooled together.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Caveat",
+     "type": "string",
+     "nullable": true,
+     "description": "Plain-language limit on how to read this row.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    }
+   ]
+  },
+  {
+   "name": "GenomicLineageDistance",
+   "tier": "public",
+   "kind": "fact",
+   "version": "1.2.0",
+   "grain": "segment x label pair",
+   "key": [
+    "RunId",
+    "Segment",
+    "LabelA",
+    "LabelB"
+   ],
+   "description": "How far apart two lineages are: the distribution of pairwise SNP distances between their genomes. Draw a collapsed lineage tree from it.",
+   "caveat": "Distances need overlapping called bases; a lineage with fewer than k genomes is not listed. No genome-level distance is sent, so there is no tree of individuals.",
+   "minimum_n_rule": "A lineage with fewer than k genomes in the alignment is not listed; a pair needs at least k pairs of genomes. Aggregates only (median and quartiles), never a distance between two named genomes.",
+   "sormas_join": {},
+   "columns": [
+    {
+     "name": "PayloadId",
+     "type": "string",
+     "nullable": false,
+     "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "RunId",
+     "type": "string",
+     "nullable": false,
+     "description": "GenoSuv run identifier.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Segment",
+     "type": "string",
+     "nullable": false,
+     "description": "Genome segment.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "LabelA",
+     "type": "string",
+     "nullable": false,
+     "description": "First lineage (alphabetically first).",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "LabelB",
+     "type": "string",
+     "nullable": false,
+     "description": "Second lineage; equal to LabelA for the spread inside one lineage.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "LabelIsLineage",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True only when the label is a curated lineage designation. False means it is a nearest-reference group, which is NOT a lineage.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "NGenomesA",
+     "type": "integer",
+     "nullable": true,
+     "description": "Genomes of LabelA in the comparison.",
+     "unit": "genomes",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "NGenomesB",
+     "type": "integer",
+     "nullable": true,
+     "description": "Genomes of LabelB in the comparison.",
+     "unit": "genomes",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "NPairs",
+     "type": "integer",
+     "nullable": true,
+     "description": "Genome pairs compared.",
+     "unit": "genome pairs",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "MedianSnp",
+     "type": "number",
+     "nullable": true,
+     "description": "Median number of SNPs between a genome of A and a genome of B.",
+     "unit": "SNPs",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "Q25Snp",
+     "type": "number",
+     "nullable": true,
+     "description": "25th percentile of the SNP distance.",
+     "unit": "SNPs",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "Q75Snp",
+     "type": "number",
+     "nullable": true,
+     "description": "75th percentile of the SNP distance.",
+     "unit": "SNPs",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "Suppressed",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Pooled",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when this row stands for several small categories pooled together.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Caveat",
+     "type": "string",
+     "nullable": true,
+     "description": "Plain-language limit on how to read this row.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
     }
    ]
   }
