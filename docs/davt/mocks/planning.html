@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DAVT mock: Sequencing plan</title><style>
+:root{--bg:#f4f6f8;--panel:#fff;--tint:#eaf0f9;--ink:#1c2733;--mut:#5d6b7a;--line:#d6dde6;--brand:#0a6b5c;--brand-d:#07493f;--bar:#8d9db1;
+--ok:#0a6b5c;--warn:#b86e00;--bad:#b3261e;--sel:#0a6b5c;
+--c1:#0072B2;--c2:#E69F00;--c3:#009E73;--c4:#D55E00;--c5:#CC79A7;--c6:#56B4E9;--c7:#8C6D1F;--c8:#882255;--c9:#9aa5b1}
+body.cb{--c1:#1b9e77;--c2:#d95f02;--c3:#7570b3;--c4:#e7298a;--c5:#66a61e;--c6:#e6ab02;--c7:#a6761d;--c8:#666666}
+body.dense{font-size:13px}body.dense .sec{padding:8px 10px;margin-bottom:9px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+.mock{background:#fff3cd;border-bottom:1px solid #e0c36a;padding:6px 16px;font-size:12.5px}.mock b{color:#7a5a00}
+.secure{background:#fde7e5;border-bottom:1px solid #e8b4b0;padding:6px 16px;font-size:12.5px;color:#7a1f19}
+header.top{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px}
+.brand{font-weight:700;color:var(--brand);font-size:20px;line-height:1.1}.brand small{display:block;font-weight:400;color:var(--mut);font-size:11.5px;margin-top:3px}
+nav.pages{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+nav.pages a{font-size:12.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:#33475b;text-decoration:none;background:#fff}
+nav.pages a:hover{border-color:var(--brand)}nav.pages a.cur{background:var(--brand);color:#fff;border-color:var(--brand)}
+.tools{display:flex;gap:8px;align-items:center}
+.btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 11px;font-size:12.5px}
+.btn:hover{border-color:var(--brand)}.btn[aria-pressed=true],.btn.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.btn.sm{padding:1px 8px;font-size:12px}
+.range{display:flex;gap:8px;align-items:center;padding:7px 16px;background:var(--panel);border-bottom:1px solid var(--line);font-size:12.5px;flex-wrap:wrap}
+.range label{display:flex;gap:6px;align-items:center;color:var(--mut)}.range select{border:1px solid var(--line);border-radius:5px;padding:2px 4px;background:#fff}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:7px 16px;background:var(--panel);border-bottom:1px solid var(--line);min-height:40px;align-items:center}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--tint);border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;font-size:12.5px}
+.chip button{border:0;background:#fff;border-radius:50%;width:18px;height:18px;line-height:16px;padding:0}
+.hint{color:var(--mut);font-size:12.5px}
+main{padding:14px 16px}
+.row{display:grid;gap:14px;margin-bottom:14px}
+.r2{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}.r3{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.r21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}@media(max-width:980px){.r21{grid-template-columns:1fr}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 12px;text-align:left;display:block;width:100%}
+.kpi:hover{border-color:var(--brand)}.kpi .l{font-size:12px;color:var(--mut)}.kpi .v{font-size:24px;font-weight:700;line-height:1.15}.kpi .s{font-size:12px;color:var(--mut)}
+.kpi.bad .v{color:var(--bad)}.kpi.warn .v{color:var(--warn)}.kpi.ok .v{color:var(--ok)}
+.sec{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:0;min-width:0}
+.sec>h2{font-size:15px;margin:0 0 2px;color:var(--brand-d);display:flex;gap:8px;align-items:baseline}
+.sec>h2 .tb{margin-left:auto;display:flex;gap:4px}
+.cap{font-size:12.5px;color:var(--mut);margin:0 0 8px}
+.note{font-size:12px;color:var(--mut);margin:6px 0 0}
+.warnbox{background:#fff1d6;border:1px solid #e9c986;border-radius:6px;padding:6px 10px;font-size:12.5px;margin:6px 0;color:#6b4300}
+.badbox{background:#fde7e5;border:1px solid #e8b4b0;border-radius:6px;padding:6px 10px;font-size:12.5px;margin:6px 0;color:#7a1f19}
+.okbox{background:#dff1ec;border:1px solid #a8d4c9;border-radius:6px;padding:6px 10px;font-size:12.5px;margin:6px 0;color:#07493f}
+table.t{border-collapse:collapse;width:100%;font-size:12.5px}table.t th,table.t td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+table.t th{background:var(--tint);position:sticky;top:0}table.t td.n,table.t th.n{text-align:right}table.t tr.click{cursor:pointer}table.t tr.click:hover td{background:#f3f7fb}
+.scroll{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.legend{display:flex;gap:6px 12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:4px}
+.legend button{border:0;background:none;padding:0;display:inline-flex;align-items:center;gap:4px;color:inherit}
+.legend button[aria-pressed=false]{opacity:.35}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px}
+.st{font-size:11px;border-radius:999px;padding:0 7px;border:1px solid var(--line);background:#fff;color:#33475b}
+.st.bad{background:#fde7e5;border-color:#e8b4b0;color:var(--bad)}.st.warn{background:#fff1d6;border-color:#e9c986;color:var(--warn)}.st.ok{background:#dff1ec;border-color:#a8d4c9;color:var(--ok)}
+.bar{display:grid;grid-template-columns:120px 1fr 120px;gap:6px;align-items:center;font-size:12.5px;margin:2px 0}
+.bar i{display:block;height:11px;border-radius:2px}.bar .tr{background:var(--tint);border-radius:2px}
+svg text{font-family:inherit}svg .click{cursor:pointer}
+#tip{position:fixed;pointer-events:none;background:#16222e;color:#fff;border-radius:5px;padding:5px 8px;font-size:12px;z-index:30;display:none;max-width:280px}
+.drawer{position:fixed;top:0;right:0;height:100%;width:min(520px,100%);background:#fff;border-left:1px solid var(--line);box-shadow:-6px 0 22px #0002;z-index:20;transform:translateX(105%);transition:transform .18s;display:flex;flex-direction:column}
+.drawer.open{transform:none}.drawer header{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.drawer header h3{margin:0;font-size:15px;flex:1;color:var(--brand-d)}.drawer .body{padding:12px 14px;overflow:auto;flex:1}
+.field{display:grid;grid-template-columns:1fr 150px;gap:4px 10px;align-items:center;margin:7px 0;font-size:13px}
+.field .h{grid-column:1/3;color:var(--mut);font-size:11.5px;margin-top:-3px}
+.field input[type=range]{width:100%}.field input[type=number],.field select,.field input[type=text]{border:1px solid var(--line);border-radius:5px;padding:2px 5px;width:100%}
+.drawer h4{margin:14px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#4b6075}
+.ready{font-size:12px}.ready td:first-child{font-family:ui-monospace,Consolas,monospace}
+details.map{margin:0 16px 22px}details.map summary{cursor:pointer;font-weight:650;padding:8px 0}
+:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+@media print{.mock,.secure,nav.pages,.tools,.range,.drawer,.tb{display:none!important}body{background:#fff}}
+
+</style></head><body>
+<script>
+const CONTRACT={"GenomicRunSummary": {"tier": "public", "version": "1.0.0"}, "GenomicSegmentSummary": {"tier": "public", "version": "1.0.0"}, "GenomicLineageByPeriod": {"tier": "public", "version": "1.0.0"}, "GenomicSequencingByPeriodPlace": {"tier": "public", "version": "1.0.0"}, "GenomicCompletenessByPeriod": {"tier": "public", "version": "1.0.0"}, "GenomicQcFailureReasons": {"tier": "public", "version": "1.0.0"}, "GenomicClusterSummary": {"tier": "public", "version": "1.0.0"}, "GenomicDiversityByGroup": {"tier": "public", "version": "1.0.0"}, "GenomicRtEstimates": {"tier": "public", "version": "1.0.0"}, "GenomicPhylogeographyTransitions": {"tier": "public", "version": "1.0.0"}, "GenomicEarlyWarningSignals": {"tier": "public", "version": "1.0.0"}, "GenomicSequencedDemographics": {"tier": "public", "version": "1.0.0"}, "GenomicMetadataCompleteness": {"tier": "public", "version": "1.0.0"}, "GenomicPipelineVersions": {"tier": "public", "version": "1.0.0"}, "GenomicCatalog": {"tier": "public", "version": "1.0.0"}, "GenomicSuppressionReport": {"tier": "public", "version": "1.0.0"}, "GenomicClusterConcordanceSummary": {"tier": "public", "version": "1.0.0"}, "GenomicContactLinkConcordance": {"tier": "restricted", "version": "1.0.0"}, "GenomicCaseResults": {"tier": "restricted", "version": "1.2.0"}, "GenomicDimPlace": {"tier": "public", "version": "1.0.0"}, "GenomicDimDate": {"tier": "public", "version": "1.0.0"}, "GenomicDimLineage": {"tier": "public", "version": "1.0.0"}, "GenomicDimSegment": {"tier": "public", "version": "1.0.0"}, "GenomicDimLab": {"tier": "public", "version": "1.0.0"}, "GenomicDimAssay": {"tier": "public", "version": "1.0.0"}, "GenomicLineageByWeekPlace": {"tier": "public", "version": "1.0.0"}, "GenomicSampleFunnel": {"tier": "public", "version": "1.0.0"}, "GenomicTurnaroundStages": {"tier": "public", "version": "1.0.0"}, "GenomicCtBandByLineage": {"tier": "public", "version": "1.0.0"}, "GenomicAgeSexBandByLineage": {"tier": "public", "version": "1.0.0"}, "GenomicOutcomeByLineage": {"tier": "public", "version": "1.0.0"}, "GenomicVariantFrequencyByPeriod": {"tier": "public", "version": "1.0.0"}, "GenomicSnpDistanceDistribution": {"tier": "public", "version": "1.0.0"}, "GenomicGrowthRates": {"tier": "public", "version": "1.0.0"}, "GenomicDivergenceFromReference": {"tier": "public", "version": "1.0.0"}, "GenomicDepthBands": {"tier": "public", "version": "1.0.0"}, "GenomicAssayMismatchSummary": {"tier": "public", "version": "1.0.0"}, "GenomicNegativesAuditSummary": {"tier": "public", "version": "1.0.0"}, "GenomicEvolutionScreenSummary": {"tier": "public", "version": "1.0.0"}, "GenomicTmrcaSkygrid": {"tier": "public", "version": "1.0.0"}, "GenomicDataQualityChecks": {"tier": "public", "version": "1.0.0"}, "GenomicVariantByLineage": {"tier": "public", "version": "1.1.0"}, "GenomicResistanceMarkerSummary": {"tier": "public", "version": "1.1.0"}, "GenomicLineageNational": {"tier": "public", "version": "1.2.0"}, "GenomicVariantByLineagePeriod": {"tier": "public", "version": "1.2.0"}, "GenomicLineageDistance": {"tier": "public", "version": "1.2.0"}, "GenomicLinkCoverage": {"tier": "public", "version": "1.4.0"}, "GenomicClusterRuleSummary": {"tier": "public", "version": "1.4.0"}};const PLANNED=["GenomicTreeTips", "GenomicCladeSummary", "GenomicCoverageTrack"];const PAGE_LIST=[["index", "Home"], ["situation", "Situation"], ["where", "Where"], ["quality", "Quality"], ["clusters", "Clusters"], ["links", "Link quality"], ["clinical", "Outcomes"], ["countermeasures", "Countermeasures"], ["planning", "Sequencing plan"], ["casepairs", "Case pairs"], ["operations", "Operations"], ["methods", "Methods and limits"]];const SCHEMA_VERSION="1.4.0";
+/* ================================================================ synthetic world (seeded). Every dashboard reads the SAME records, so totals agree across pages.
+   Nothing here is a real Lassa count, lineage call, outcome, EPID number or distance. Lineage names follow the I to VII convention only. */
+const MONTHS=[];for(let i=0;i<36;i++)MONTHS.push((2024+Math.floor(i/12))+'-'+String(i%12+1).padStart(2,'0'));
+const P=MONTHS.length;
+const LIN=['II','III','IV','V','VI','I','VII','VII.2'];
+const STATES=[['Edo',6.0,6.3,1.4,'South South'],['Ondo',5.2,7.25,1.3,'South West'],['Ebonyi',8.1,6.3,1.0,'South East'],['Bauchi',9.8,10.3,1.0,'North East'],['Taraba',9.8,8.9,.7,'North East'],
+ ['Nasarawa',8.5,8.5,.8,'North Central'],['Plateau',9.2,9.9,.7,'North Central'],['Kogi',6.7,7.8,.6,'North Central'],['Benue',8.5,7.3,.5,'North Central'],['Delta',6.2,5.5,.45,'South South'],
+ ['Anambra',7.0,6.2,.4,'South East'],['FCT',7.5,9.1,.5,'North Central'],['Kaduna',7.4,10.5,.3,'North West'],['Gombe',11.2,10.3,.3,'North East'],['Enugu',7.5,6.4,.25,'South East'],['Rivers',7.0,4.8,.2,'South South']];
+const AFF={'II':{Edo:5,Ondo:5,Ebonyi:2,Kogi:1,Delta:1,Enugu:.5},'III':{Bauchi:4,Plateau:3,Nasarawa:3,Taraba:3,Gombe:2,Kaduna:1,FCT:1,Benue:1},'IV':{Delta:2,Anambra:2,Rivers:1,Enugu:1},
+ 'V':{Benue:2,Kogi:1,Taraba:1,Nasarawa:1},'VI':{Edo:1,Ondo:1},'I':{Nasarawa:2,Plateau:1,FCT:1},'VII':{Edo:3,Ondo:3,Ebonyi:3,Kogi:2,Anambra:1},'VII.2':{Ondo:3,Edo:2,Kogi:1}};
+const LABS=['Irrua Specialist Teaching Hospital','Abuja Reference Laboratory','Bauchi Teaching Hospital','Owo Federal Medical Centre','Ebonyi Federal Teaching Hospital','Jos University Teaching Hospital'];
+const LAB_STATES={'Irrua Specialist Teaching Hospital':['Edo','Delta','Rivers','Anambra'],'Abuja Reference Laboratory':['FCT','Kaduna','Nasarawa','Kogi','Benue','Enugu'],
+ 'Bauchi Teaching Hospital':['Bauchi','Gombe','Taraba'],'Owo Federal Medical Centre':['Ondo'],'Ebonyi Federal Teaching Hospital':['Ebonyi'],'Jos University Teaching Hospital':['Plateau']};
+const labOf=s=>{for(const l of LABS)if(LAB_STATES[l].includes(s))return l;return LABS[1];};
+const AGES=['0-19','20-39','40-59','60+'];
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+/* planted truth, stated so a reader can check the dashboards against it */
+const TRUTH={deathBase:.17,deathOR:{'III':1.7,'VII':1.35},survivorSeqBias:1.25,seqCoverage:{Edo:.55,Ondo:.5,Ebonyi:.35,Bauchi:.3,Taraba:.18,Nasarawa:.22,Plateau:.25,Kogi:.2,Benue:.12,Delta:.18,Anambra:.15,FCT:.3,Kaduna:.1,Gombe:.12,Enugu:.1,Rivers:.08}};
+function buildWorld(seed){
+  const R=rng(seed||20261210),gauss=()=>{let u=0;while(!u)u=R();const v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+  const pois=m=>{if(m<=0)return 0;if(m>30)return Math.max(0,Math.round(m+gauss()*Math.sqrt(m)));let L=Math.exp(-m),k=0,p=1;do{k++;p*=R();}while(p>L);return k-1;};
+  const season=i=>1+0.6*Math.cos(2*Math.PI*((i%12)-1)/12);
+  const prev=[i=>22*season(i)*(1-0.012*i),i=>11*season(i),i=>5*Math.exp(-i/14)*season(i),i=>3*season(i),i=>1.4*season(i),i=>i<14?3*season(i):0,i=>0.4+22/(1+Math.exp(-(i-33)/1.6))*season(i),i=>i>=32?[3,7,12][i-32]:0];
+  const recs=[],clusters=[];let id=0;
+  const pick=(w)=>{let t=w.reduce((a,b)=>a+b,0),r=R()*t;for(let i=0;i<w.length;i++){r-=w[i];if(r<=0)return i;}return w.length-1;};
+  for(let m=0;m<P;m++)for(let s=0;s<STATES.length;s++){
+    const nm=STATES[s][0],lw=LIN.map((l,li)=>{const a=AFF[l],tot=Object.values(a).reduce((x,y)=>x+y,0);return prev[li](m)*((a[nm]||0)/tot)*STATES[s][3];});
+    const base=lw.reduce((a,b)=>a+b,0),n=pois(base*4.2);
+    for(let c=0;c<n;c++){
+      const li=pick(lw.map(x=>x+1e-9)),age=Math.min(85,Math.max(1,Math.round(8+R()*60+gauss()*6))),ag=age<20?0:age<40?1:age<60?2:3,sex=R()<.52?'F':'M';
+      const odds=TRUTH.deathBase/(1-TRUTH.deathBase)*(TRUTH.deathOR[LIN[li]]||1)*(ag===3?1.6:ag===0?.8:1),died=R()<odds/(1+odds);
+      const lab=labOf(nm),cov=TRUTH.seqCoverage[nm]*(.55+.45*m/(P-1)),pSeq=Math.min(.95,cov*(died?1:TRUTH.survivorSeqBias));
+      const r={id:++id,m:m,s:s,state:nm,zone:STATES[s][4],sex:sex,age:age,ag:AGES[ag],died:died,reported:true,lab:lab,onsetToSample:Math.max(0,Math.round(3+R()*7+(died?-1:0))),
+        classification:'Confirmed',seq:false};
+      if(R()<pSeq){
+        r.seq=true;r.lin=LIN[li];r.ct=Math.round((24+gauss()*4.5-(died?3:0))*10)/10;
+        const q=R();r.qc=q<.78?'PASS':q<.9?'PARTIAL':'FAIL';r.comp=r.qc==='PASS'?.93+R()*.07:r.qc==='PARTIAL'?.5+R()*.4:R()*.4;
+        r.sampleToSeq=Math.max(4,Math.round(({'Irrua Specialist Teaching Hospital':14,'Abuja Reference Laboratory':19,'Bauchi Teaching Hospital':27,'Owo Federal Medical Centre':16,'Ebonyi Federal Teaching Hospital':24,'Jos University Teaching Hospital':31})[lab]+gauss()*6));
+        r.depth=Math.round(60+R()*900*(r.qc==='FAIL'?.1:1));
+        const g=m/(P-1);r.hasEpid=R()<(.55+.4*g);r.hasLab=R()<(.65+.3*g);r.matched=r.hasEpid?R()<.94:false;r.matchedLab=!r.matched&&r.hasLab?R()<.88:false;
+        r.libs=R()<.04?2:1;
+        r.mut=[];
+      }
+      recs.push(r);
+    }
+  }
+  /* planted clusters: same lineage, same state, close in time, a few SNPs apart; one identical pair; some genomes close across states */
+  const seqd=recs.filter(r=>r.seq&&r.qc!=='FAIL');
+  for(let k=0;k<46;k++){
+    const a=seqd[Math.floor(R()*seqd.length)],pool=seqd.filter(r=>r.lin===a.lin&&r.state===a.state&&Math.abs(r.m-a.m)<=2&&r!==a);
+    if(pool.length<2)continue;const size=Math.min(pool.length,2+Math.floor(R()*7)),mem=[a];for(let i=0;i<size;i++){const p=pool[Math.floor(R()*pool.length)];if(!mem.includes(p))mem.push(p);}
+    if(mem.some(x=>x.cl))continue;const cid='CL'+String(k+1).padStart(3,'0');mem.forEach(x=>x.cl=cid);clusters.push({id:cid,lin:a.lin,state:a.state,mem:mem});
+  }
+  /* variants: a few GPC changes with lineage-specific frequencies */
+  const MUTS=[['K12R',{II:.97}],['T58A',{III:.95}],['S103N',{VII:.96,'VII.2':.96}],['E141D',{VII:.2,V:.7,'VII.2':.15}],['A205T',{I:.9,IV:.05}],['N251S',{III:.35,II:.05,IV:.6}],['G318D',{VI:.8,II:.02}],['V382I',{II:.12,III:.1,IV:.1,V:.1,VI:.1,I:.1,VII:.1,'VII.2':.1}]];
+  seqd.concat(recs.filter(r=>r.seq&&r.qc==='FAIL')).forEach(r=>{MUTS.forEach(mu=>{if(R()<(mu[1][r.lin]||.02))r.mut.push(mu[0]);});});
+  /* assay mismatches by oligo, resistance markers */
+  const ASSAY=[['Lassa-S-assay','LS-F','F'],['Lassa-S-assay','LS-R','R'],['Lassa-S-assay','LS-P','P'],['Lassa-L-assay','LL-F','F'],['Lassa-L-assay','LL-R','R'],['Lassa-L-assay','LL-P','P']];
+  const MARK=[['L','L_p1','Ribavirin-linked change L:D1001N','in vitro','Listed in marker table'],['L','L_p2','Favipiravir-linked change L:K1137R','in vitro','Listed in marker table'],['Z','Z_p1','Z protein change Z:T60A','computational','Listed in marker table'],['NP','NP_p1','NP change NP:G392E','in vitro','Listed in marker table']];
+  return{R:R,recs:recs,seq:recs.filter(r=>r.seq),clusters:clusters,MUTS:MUTS,ASSAY:ASSAY,MARK:MARK,gauss:gauss,seed:seed};
+}
+
+/* ================================================================ shared shell, disclosure helpers and chart parts. SYNTHETIC DATA ONLY. */
+const PAGES=[];const DET={};const PAN={};
+const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const LC=i=>'var(--c'+(i%9+1)+')';
+const lcol=l=>LC(Math.max(0,LIN.indexOf(l)));
+const DEF={k:5,from:0,to:P-1,seed:20261210,cb:0,dense:0,geo:'state',prov:2,linkTarget:90,snp:3,days:42,pairSnp:10,pairDays:180,wCov:50,wCases:30,wDelay:20,minShare:5,growthMin:15,sel:{}};
+let S=Object.assign({},DEF,{sel:{}}),WORLD=null,PAGE=null,LOADED=null;
+function loadState(){try{const h=location.hash.match(/s=([^&]+)/);let j=null;if(h)j=JSON.parse(decodeURIComponent(escape(atob(h[1]))));else if(window.localStorage)j=JSON.parse(localStorage.getItem('davt-mock-set')||'null');if(j)S=Object.assign({},DEF,j,{sel:j.sel||{}});}catch(e){}}
+function saveState(){try{localStorage.setItem('davt-mock-set',JSON.stringify(S));}catch(e){}}
+/* ---------------- disclosure rule (same as the real builders: k-anonymity, pooled, withheld, never zero) */
+const cellOk=(n,nc)=>n>=S.k&&(nc==0||nc>=S.k)&&(n-nc==0||n-nc>=S.k);
+function pool(entries){ /* entries [{key,n}] -> {shown,pooled,withheld,hidden} ; small cells are pooled; a pool still below k is withheld */
+  const shown=entries.filter(e=>e.n>=S.k),small=entries.filter(e=>e.n>0&&e.n<S.k),pn=sum(small.map(e=>e.n));
+  return{shown:shown,pooled:small.length&&pn>=S.k?{keys:small.map(e=>e.key),n:pn}:null,withheld:small.length&&pn<S.k?small.length:0,hidden:small.length};}
+/* ---------------- window and cross filter */
+const inWin=r=>r.m>=S.from&&r.m<=S.to;
+function sel(){return S.sel;}
+function recs(o){o=o||{};return WORLD.recs.filter(r=>inWin(r)&&(o.ignore!=='state'&&S.sel.state?r.state===S.sel.state:1)&&(o.ignore!=='lin'&&S.sel.lin?r.lin===S.sel.lin:1)&&(o.ignore!=='lab'&&S.sel.lab?r.lab===S.sel.lab:1));}
+function seqs(o){return recs(o).filter(r=>r.seq);}
+function good(a){return a.filter(r=>r.qc!=='FAIL');}
+function monthly(a,f){const o=new Array(P).fill(0);a.forEach(r=>{o[r.m]+=f?f(r):1;});return o;}
+function countBy(a,f){const m={};a.forEach(r=>{const k=f(r);m[k]=(m[k]||0)+1;});return m;}
+function median(a){if(!a.length)return null;const s=a.slice().sort((x,y)=>x-y),h=s.length>>1;return s.length%2?s[h]:(s[h-1]+s[h])/2;}
+function pct(a,b){return b?Math.round(1000*a/b)/10:null;}
+const fmtN=n=>n==null?'withheld':n.toLocaleString('en');
+const fmtP=p=>p==null?'n/a':p.toFixed(1)+'%';
+/* ---------------- tooltip + generic clicks */
+function tipOn(e){const t=e.target.closest('[data-tip]');const el=$('#tip');if(!t){el.style.display='none';return;}el.textContent=t.getAttribute('data-tip');el.style.display='block';el.style.left=Math.min(innerWidth-290,e.clientX+12)+'px';el.style.top=(e.clientY+14)+'px';}
+function onClick(e){
+  const b=e.target.closest('[data-act]');
+  if(b){const a=b.dataset.act;
+    if(a==='rows')showRows(b.dataset.p);else if(a==='csv')dlCsv(b.dataset.p);else if(a==='info')showInfo(b.dataset.p);
+    else if(a==='setup')openDrawer('setup');else if(a==='close')closeDrawers();else if(a==='clear'){S.sel={};render();}
+    else if(a==='unsel'){delete S.sel[b.dataset.dim];render();}else if(a==='reset'){S=Object.assign({},DEF,{sel:{}});saveState();location.hash='';location.reload();}
+    else if(a==='link'){location.hash='s='+btoa(unescape(encodeURIComponent(JSON.stringify(S))));b.textContent='Link in address bar';}
+    else if(a==='cb'){S.cb=S.cb?0:1;saveState();render();}else if(a==='dense'){S.dense=S.dense?0:1;saveState();render();}
+    return;}
+  const d=e.target.closest('[data-dim]');
+  if(d){const dim=d.dataset.dim,v=d.dataset.val;if(S.sel[dim]===v)delete S.sel[dim];else S.sel[dim]=v;render();return;}
+  const t=e.target.closest('[data-det]');if(t){const f=DET[t.dataset.det];if(f){const r=f();openDetail(r.title,r.html);}}
+}
+/* ---------------- drawers */
+function openDrawer(w){closeDrawers();$('#drawer-'+w).classList.add('open');if(w==='setup')fillSetup();}
+function closeDrawers(){$$('.drawer').forEach(d=>d.classList.remove('open'));}
+function openDetail(title,html){$('#detail-title').textContent=title;$('#detail-body').innerHTML=html;openDrawer('detail');}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawers();});
+/* ---------------- panels: toolbar (Rows, CSV, Info) */
+function panel(id,title,cap,body,rows,info,note){
+  PAN[id]={title:title,rows:rows||[],info:info||{}};
+  return '<section class="sec" id="p-'+id+'"><h2>'+esc(title)+'<span class="tb"><button class="btn sm" data-act="rows" data-p="'+id+'">Rows</button><button class="btn sm" data-act="csv" data-p="'+id+'">CSV</button><button class="btn sm" data-act="info" data-p="'+id+'">Info</button></span></h2>'
+   +(cap?'<p class="cap">'+cap+'</p>':'')+body+(note?'<p class="note">'+note+'</p>':'')+'</section>';}
+function tblHtml(rows,cols,max){if(!rows.length)return '<p class="hint">No rows in the current window and filters.</p>';cols=cols||Object.keys(rows[0]);
+  return '<div class="scroll"><table class="t"><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(0,max||400).map(r=>'<tr>'+cols.map(c=>'<td class="'+(typeof r[c]==='number'?'n':'')+'">'+(r[c]==null?'<i>withheld</i>':esc(r[c]))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+(rows.length>(max||400)?'<p class="note">Showing the first '+(max||400)+' of '+rows.length+' rows; use CSV for all.</p>':'');}
+function showRows(id){const p=PAN[id];openDetail(p.title+': rows',tblHtml(p.rows)+'<p class="note">These rows are what the chart draws. A blank-looking <i>withheld</i> cell means the real contract row would have Suppressed = true and a null count.</p>');}
+function dlCsv(id){const p=PAN[id],rows=p.rows;if(!rows.length)return;const cols=Object.keys(rows[0]);const q=v=>v==null?'':'"'+String(v).replace(/"/g,'""')+'"';
+  const txt=cols.join(',')+String.fromCharCode(10)+rows.map(r=>cols.map(c=>q(r[c])).join(',')).join(String.fromCharCode(10));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'}));a.download=id+'_mock.csv';a.click();}
+function showInfo(id){const p=PAN[id],i=p.info;
+  openDetail(p.title+': about this chart','<table class="t"><tbody>'+Object.keys(i).map(k=>'<tr><th>'+esc(k)+'</th><td>'+i[k]+'</td></tr>').join('')+'</tbody></table><p class="note">The numbers on this page are synthetic. The contract table names and the wording rules are real.</p>');}
+/* ---------------- chart parts */
+function kpi(label,val,sub,cls,det){return '<button class="kpi '+(cls||'')+'"'+(det?' data-det="'+det+'"':'')+'><div class="l">'+esc(label)+'</div><div class="v">'+val+'</div><div class="s">'+(sub||'')+'</div></button>';}
+function xlab(i){return MONTHS[i].slice(2);}
+/* line chart: series [{name,color,vals,dash}] ; vals may hold null for withheld ; the last prov months are hatched/dashed */
+function lineChart(o){const W=680,H=o.h||220,l=42,r=10,t=10,b=24,n=o.labels.length,max=o.max||Math.max(1e-9,...o.series.map(s=>Math.max(...s.vals.filter(v=>v!=null),0)))*1.08,min=o.min||0;
+  const X=i=>l+(W-l-r)*(n>1?i/(n-1):.5),Y=v=>t+(H-t-b)*(1-(v-min)/(max-min||1));let g='';
+  for(let k=0;k<=4;k++){const v=min+(max-min)*k/4;g+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#e4e9ef"/><text x="'+(l-5)+'" y="'+(Y(v)+4)+'" font-size="10.5" text-anchor="end" fill="#5d6b7a">'+(o.yf?o.yf(v):Math.round(v*10)/10)+'</text>';}
+  for(let i=0;i<n;i+=Math.ceil(n/8))g+='<text x="'+X(i)+'" y="'+(H-7)+'" font-size="10.5" text-anchor="middle" fill="#5d6b7a">'+o.labels[i]+'</text>';
+  const pv=o.prov||0;if(pv&&n>pv)g+='<rect x="'+X(n-pv-.5)+'" y="'+t+'" width="'+(W-r-X(n-pv-.5))+'" height="'+(H-t-b)+'" fill="#b86e0018"/><text x="'+(W-r-3)+'" y="'+(t+11)+'" font-size="10" text-anchor="end" fill="#b86e00">provisional</text>';
+  o.series.forEach((s,si)=>{if(s.off)return;let seg=[],paths=[];s.vals.forEach((v,i)=>{if(v==null){if(seg.length)paths.push(seg);seg=[];}else seg.push([X(i),Y(v)]);});if(seg.length)paths.push(seg);
+    paths.forEach(p=>{g+='<path d="'+p.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join('')+'" fill="none" stroke="'+s.color+'" stroke-width="2"'+(s.dash?' stroke-dasharray="5 3"':'')+'/>';});
+    s.vals.forEach((v,i)=>{if(v!=null)g+='<circle class="'+(o.click?'click':'')+'" cx="'+X(i)+'" cy="'+Y(v)+'" r="'+(o.click?3.6:2.4)+'" fill="'+s.color+'" data-tip="'+esc(s.name+' '+o.labels[i]+': '+(o.yf?o.yf(v):v))+'"'+(o.click?' data-det="'+o.click+'-'+i+'"':'')+'/>';});});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+esc(o.aria||'line chart')+'">'+g+'</svg>'+legend(o.series,o.legendKey);}
+function legend(series,key){return '<div class="legend">'+series.map((s,i)=>'<span style="display:inline-flex;gap:4px;align-items:center"><i style="background:'+s.color+'"></i>'+esc(s.name)+'</span>').join('')+'</div>';}
+/* stacked bars over time, share (normalised) or count */
+function stackChart(o){const W=680,H=o.h||230,l=40,r=10,t=8,b=24,n=o.labels.length,bw=(W-l-r)/n;let g='';
+  const tot=o.labels.map((_,i)=>sum(o.series.map(s=>s.vals[i]||0))),max=o.norm?1:Math.max(1,...tot)*1.05;
+  for(let k=0;k<=4;k++){const v=max*k/4,y=t+(H-t-b)*(1-v/max);g+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+y+'" y2="'+y+'" stroke="#e4e9ef"/><text x="'+(l-5)+'" y="'+(y+4)+'" font-size="10.5" text-anchor="end" fill="#5d6b7a">'+(o.norm?Math.round(v*100)+'%':Math.round(v))+'</text>';}
+  o.labels.forEach((lab,i)=>{let y=H-b;const T=tot[i]||1;o.series.forEach(s=>{const v=s.vals[i]||0;if(!v)return;const hh=(H-t-b)*(o.norm?v/T:v/max);y-=hh;
+    g+='<rect x="'+(l+i*bw+1)+'" y="'+y+'" width="'+Math.max(1,bw-2)+'" height="'+hh+'" fill="'+s.color+'" class="'+(o.dim?'click':'')+'"'+(o.dim?' data-dim="'+o.dim+'" data-val="'+esc(s.name)+'"':'')+' data-tip="'+esc(s.name+' '+lab+': '+v+' of '+tot[i])+'"/>';});
+    if(i%Math.ceil(n/8)==0)g+='<text x="'+(l+i*bw+bw/2)+'" y="'+(H-7)+'" font-size="10.5" text-anchor="middle" fill="#5d6b7a">'+lab+'</text>';});
+  const pv=o.prov||0;if(pv&&n>pv)g+='<rect x="'+(l+(n-pv)*bw)+'" y="'+t+'" width="'+(pv*bw)+'" height="'+(H-t-b)+'" fill="url(#hatch)" opacity=".5"/>';
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+esc(o.aria||'stacked bars')+'"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#b86e00"/></pattern></defs>'+g+'</svg>'+legend(o.series);}
+/* horizontal bars: items [{label,v,text,color,dim,val,sup}] */
+function hbars(items,o){o=o||{};const mx=o.max||Math.max(1e-9,...items.filter(i=>!i.sup).map(i=>i.v));
+  return items.map(i=>'<div class="bar"><span title="'+esc(i.label)+'" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(i.dim?'<a href="#" class="'+(S.sel[i.dim]===i.val?'on':'')+'" data-dim="'+i.dim+'" data-val="'+esc(i.val)+'" onclick="return false" style="color:inherit;'+(S.sel[i.dim]===i.val?'font-weight:700;text-decoration:underline':'')+'">'+esc(i.label)+'</a>':esc(i.label))+'</span><span class="tr">'
+   +(i.sup?'<i style="width:100%;background:repeating-linear-gradient(45deg,#cfd6df,#cfd6df 4px,#eef1f5 4px,#eef1f5 8px)" data-tip="Withheld: fewer than '+S.k+' (pooled or hidden by the disclosure rule)"></i>':'<i style="width:'+Math.max(1,100*i.v/mx)+'%;background:'+(i.color||'var(--c1)')+'" data-tip="'+esc(i.label+': '+(i.text||i.v))+'"'+(i.det?' data-det="'+i.det+'" class="click"':'')+'></i>')+'</span><span>'+(i.sup?'withheld':esc(i.text!=null?i.text:i.v))+'</span></div>').join('');}
+/* dot and whisker */
+function forest(items,o){o=o||{};const W=620,rh=26,H=items.length*rh+34,l=150,r=20,lo=o.lo||0.25,hi=o.hi||4,X=v=>l+(W-l-r)*(Math.log(Math.min(hi,Math.max(lo,v)))-Math.log(lo))/(Math.log(hi)-Math.log(lo));let g='';
+  [0.25,0.5,1,2,4].forEach(v=>{if(v<lo||v>hi)return;g+='<line x1="'+X(v)+'" x2="'+X(v)+'" y1="14" y2="'+(H-20)+'" stroke="'+(v===1?'#5d6b7a':'#e4e9ef')+'"'+(v===1?' stroke-dasharray="4 3"':'')+'/><text x="'+X(v)+'" y="'+(H-6)+'" font-size="10.5" text-anchor="middle" fill="#5d6b7a">'+v+'</text>';});
+  items.forEach((it,i)=>{const y=22+i*rh;g+='<text x="'+(l-8)+'" y="'+(y+4)+'" font-size="11.5" text-anchor="end">'+esc(it.label)+'</text>';
+    if(it.sup)g+='<text x="'+(l+8)+'" y="'+(y+4)+'" font-size="11" fill="#5d6b7a">withheld (cell below k)</text>';
+    else g+='<line x1="'+X(it.lo)+'" x2="'+X(it.hi)+'" y1="'+y+'" y2="'+y+'" stroke="'+(it.color||'#33475b')+'" stroke-width="2"/><circle cx="'+X(it.est)+'" cy="'+y+'" r="5" fill="'+(it.color||'#33475b')+'" data-tip="'+esc(it.label+': '+it.est.toFixed(2)+' ('+it.lo.toFixed(2)+' to '+it.hi.toFixed(2)+')')+'"'+(it.det?' data-det="'+it.det+'" class="click"':'')+'/>';});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+esc(o.aria||'odds ratio plot')+'">'+g+'</svg>';}
+/* heat table: rows, cols, get(r,c)->{v,text,sup} */
+function heat(rows,cols,get,o){o=o||{};let mx=0;const cells=rows.map(r=>cols.map(c=>{const x=get(r,c);if(x&&!x.sup&&x.v>mx)mx=x.v;return x;}));
+  return '<div class="scroll" style="max-height:'+(o.h||360)+'px"><table class="t"><thead><tr><th>'+esc(o.corner||'')+'</th>'+cols.map(c=>'<th class="n" style="font-size:11px">'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,ri)=>'<tr><th style="position:static;background:#fff">'+(o.rowDim?'<a href="#" data-dim="'+o.rowDim+'" data-val="'+esc(r)+'" onclick="return false" style="color:inherit">'+esc(r)+'</a>':esc(r))+'</th>'+cells[ri].map((x,ci)=>{
+    if(!x)return '<td></td>';if(x.sup)return '<td class="n" style="background:repeating-linear-gradient(45deg,#d9dee5,#d9dee5 3px,#f1f3f6 3px,#f1f3f6 6px);color:#5d6b7a" data-tip="Withheld: below k">w</td>';
+    const a=mx?x.v/mx:0;return '<td class="n" style="background:rgba(10,107,92,'+(.08+.7*a).toFixed(2)+');color:'+(a>.55?'#fff':'#1c2733')+'" data-tip="'+esc(rows[ri]+' / '+cols[ci]+': '+(x.text!=null?x.text:x.v))+'"'+(o.det?' data-det="'+o.det(rows[ri],cols[ci])+'"':'')+'>'+(x.text!=null?esc(x.text):x.v)+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div>';}
+/* bubble map of states (schematic lon/lat, not a boundary map) */
+function bubbleMap(vals,o){o=o||{};const W=420,H=330,X=lo=>20+(lo-2.6)*(W-40)/(14.8-2.6),Y=la=>H-20-(la-4)*(H-40)/(13.8-4),mx=Math.max(1,...Object.values(vals).map(v=>v&&v.v||0));let g='';
+  STATES.forEach(s=>{const v=vals[s[0]];if(!v)return;const x=X(s[2]),y=Y(s[1]),on=S.sel.state===s[0];
+    if(v.sup)g+='<circle cx="'+x+'" cy="'+y+'" r="7" fill="url(#hatch2)" stroke="#8d9db1" class="click" data-dim="state" data-val="'+s[0]+'" data-tip="'+s[0]+': withheld"/>';
+    else g+='<circle cx="'+x+'" cy="'+y+'" r="'+(6+22*Math.sqrt(v.v/mx))+'" fill="'+(v.color||'var(--c1)')+'" fill-opacity=".55" stroke="'+(on?'#000':'#fff')+'" stroke-width="'+(on?3:1.5)+'" class="click" data-dim="state" data-val="'+s[0]+'" data-tip="'+esc(s[0]+': '+(v.text!=null?v.text:v.v))+'"/>';
+    g+='<text x="'+x+'" y="'+(y+3)+'" font-size="9.5" text-anchor="middle" pointer-events="none">'+s[0]+'</text>';});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+esc(o.aria||'bubble map of states')+'"><defs><pattern id="hatch2" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.5" height="5" fill="#b7c0cb"/></pattern></defs><rect width="'+W+'" height="'+H+'" fill="#f3f7fb" stroke="#d6dde6" rx="8"/>'+g+'</svg><p class="note">Schematic placement of state centres. Not a boundary map. Click a bubble to filter every panel.</p>';}
+function scatter(pts,o){o=o||{};const W=620,H=o.h||300,l=46,r=14,t=12,b=34,xm=o.xmax||Math.max(1e-9,...pts.map(p=>p.x))*1.08,ym=o.ymax||Math.max(1e-9,...pts.map(p=>p.y))*1.08;const X=v=>l+(W-l-r)*v/xm,Y=v=>t+(H-t-b)*(1-v/ym);let g='';
+  for(let k=0;k<=4;k++){g+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(ym*k/4)+'" y2="'+Y(ym*k/4)+'" stroke="#e4e9ef"/><text x="'+(l-5)+'" y="'+(Y(ym*k/4)+4)+'" font-size="10.5" text-anchor="end" fill="#5d6b7a">'+Math.round(ym*k/4*10)/10+'</text><text x="'+X(xm*k/4)+'" y="'+(H-16)+'" font-size="10.5" text-anchor="middle" fill="#5d6b7a">'+Math.round(xm*k/4*10)/10+'</text>';}
+  if(o.diag)g+='<line x1="'+X(0)+'" y1="'+Y(0)+'" x2="'+X(Math.min(xm,ym))+'" y2="'+Y(Math.min(xm,ym))+'" stroke="#8d9db1" stroke-dasharray="4 3"/>';
+  pts.forEach(p=>{g+='<circle cx="'+X(p.x)+'" cy="'+Y(p.y)+'" r="'+(p.r||5)+'" fill="'+(p.color||'var(--c1)')+'" fill-opacity=".65" stroke="#fff" class="click" '+(p.dim?'data-dim="'+p.dim+'" data-val="'+esc(p.val)+'" ':'')+'data-tip="'+esc(p.tip||p.label)+'"/>'+(p.label&&o.labels?'<text x="'+(X(p.x)+7)+'" y="'+(Y(p.y)+3)+'" font-size="9.5" fill="#33475b" pointer-events="none">'+esc(p.label)+'</text>':'');});
+  g+='<text x="'+(l+(W-l-r)/2)+'" y="'+(H-2)+'" font-size="11" text-anchor="middle" fill="#33475b">'+esc(o.xl||'')+'</text><text transform="rotate(-90)" x="'+(-(t+(H-t-b)/2))+'" y="11" font-size="11" text-anchor="middle" fill="#33475b">'+esc(o.yl||'')+'</text>';
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+esc(o.aria||'scatter')+'">'+g+'</svg>';}
+function funnel(steps){const mx=Math.max(1,steps[0].n);return steps.map((s,i)=>'<div class="bar" style="grid-template-columns:170px 1fr 110px"><span>'+esc(s.label)+'</span><span class="tr"><i style="width:'+Math.max(1,100*s.n/mx)+'%;background:var(--c1)" data-tip="'+esc(s.label+': '+s.n)+'"></i></span><span>'+fmtN(s.n)+(i?' <small class="hint">('+fmtP(pct(s.n,steps[i-1].n))+')</small>':'')+'</span></div>').join('');}
+const st=(txt,cls)=>'<span class="st '+(cls||'')+'">'+esc(txt)+'</span>';
+const mapTable=(rows)=>'<details class="map" open><summary>How this maps to DAVT</summary><div class="scroll"><table class="t"><thead><tr><th>Panel</th><th>Contract table(s)</th><th>Status</th><th>What DAVT joins or adds</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+r[1].split(' + ').map(x=>'<code>'+esc(x)+'</code>').join(' + ')+'</td><td>'+tableStatus(r[1])+'</td><td>'+esc(r[2])+'</td></tr>').join('')+'</tbody></table></div></details>';
+function tableStatus(names){const out=[];names.split(' + ').forEach(n=>{if(PLANNED.includes(n))out.push(st('planned','warn'));else if(CONTRACT[n])out.push(st(CONTRACT[n].tier==='RestrictedCaseLevel'?'restricted':'public','ok'));else if(n.indexOf('SORMAS')===0||n==='SORMAS')out.push(st('DAVT-side','' ));else out.push(st('not in contract','bad'));});return out.join(' ');}
+/* ---------------- shell */
+function shell(){
+  const nav=PAGE_LIST.map(p=>'<a href="'+p[0]+'.html" class="'+(p[0]===PAGE.id?'cur':'')+'">'+esc(p[1])+'</a>').join('')+'<a href="../banyan_mock.html">Banyan overview</a>';
+  const mo=MONTHS.map((m,i)=>'<option value="'+i+'">'+m+'</option>').join('');
+  document.body.className=(S.cb?'cb ':'')+(S.dense?'dense':'');
+  document.body.innerHTML='<div class="mock"><b>MOCK, synthetic data.</b> Nothing here is a real count, lineage call, outcome, EPID number or distance. It shows layout, interaction and the DAVT disclosure rules (k = '+S.k+'). Table names are the real contract; "planned" ones are not yet in the contract.</div>'
+   +(PAGE.restricted?'<div class="secure"><b>Restricted view.</b> This page reads the RestrictedCaseLevel tier (separate token, approval reference, 365 day retention). Per-person rows are shown as codes only, never names. Never publish it.</div>':'')
+   +'<header class="top"><div class="brand">DAVT mock<small>Genomic surveillance, '+esc(PAGE.title)+'</small></div><nav class="pages">'+nav+'</nav><div class="tools"><button class="btn" data-act="setup">Setup</button></div></header>'
+   +'<div class="range"><label>From <select id="from">'+mo+'</select></label><label>To <select id="to">'+mo+'</select></label><span class="hint">collection month window</span>'+(PAGE.noFilter?'':'<span class="hint" style="margin-left:auto">Click a state, lineage or laboratory anywhere to filter every panel.</span>')+'</div>'
+   +'<div class="chips" id="chips"></div><main id="main"></main><div id="map-slot"></div>'
+   +'<aside class="drawer" id="drawer-setup" aria-label="Setup"><header><h3>Setup</h3><button class="btn sm" data-act="close">Close</button></header><div class="body" id="setup-body"></div></aside>'
+   +'<aside class="drawer" id="drawer-detail" aria-label="Detail"><header><h3 id="detail-title"></h3><button class="btn sm" data-act="close">Close</button></header><div class="body" id="detail-body"></div></aside><div id="tip"></div>';
+  $('#from').value=S.from;$('#to').value=S.to;
+  $('#from').onchange=e=>{S.from=+e.target.value;if(S.from>S.to)S.to=S.from;$('#to').value=S.to;saveState();render();};
+  $('#to').onchange=e=>{S.to=+e.target.value;if(S.to<S.from)S.from=S.to;$('#from').value=S.from;saveState();render();};}
+function fld(k,label,type,o,h){o=o||{};const v=S[k];let inp;
+  if(type==='sel')inp='<select data-k="'+k+'">'+o.opts.map(x=>'<option value="'+x[0]+'"'+(String(v)===String(x[0])?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select>';
+  else if(type==='range')inp='<input type="range" data-k="'+k+'" min="'+o.min+'" max="'+o.max+'" step="'+(o.step||1)+'" value="'+v+'"><span style="display:none"></span>';
+  else inp='<input type="number" data-k="'+k+'" min="'+(o.min||0)+'" max="'+(o.max||9999999)+'" value="'+v+'">';
+  return '<div class="field"><label>'+esc(label)+' <b id="v-'+k+'">'+(type==='range'?v:'')+'</b></label>'+inp+(h?'<div class="h">'+h+'</div>':'')+'</div>';}
+function fillSetup(){
+  const need=(PAGE.needs||[]).map(n=>'<tr><td>'+esc(n)+'</td><td>'+tableStatus(n)+'</td><td>'+(LOADED&&LOADED[n]!=null?LOADED[n]+' rows in loaded payload':LOADED?'<span class="st warn">not in loaded payload</span>':'')+'</td></tr>').join('');
+  $('#setup-body').innerHTML='<h4>Disclosure</h4>'+fld('k','k-anonymity threshold','range',{min:2,max:15},'Cells below k are pooled, then withheld if the pool is still below k. DAVT default is 5. Lower it to see how much more the page shows, higher to see how much disappears.')
+   +'<h4>Data</h4>'+fld('seed','Synthetic world seed','num',{min:1},'Changes every number on every page together. Reloads the page.')+fld('prov','Provisional months','range',{min:0,max:4},'Newest months are hatched because lab and sequencing data arrive late.')
+   +'<h4>Display</h4><div class="field"><label>Colour-blind palette</label><button class="btn" data-act="cb" aria-pressed="'+!!S.cb+'">'+(S.cb?'On':'Off')+'</button></div><div class="field"><label>Dense layout</label><button class="btn" data-act="dense" aria-pressed="'+!!S.dense+'">'+(S.dense?'On':'Off')+'</button></div>'
+   +(PAGE.setup?'<h4>This page</h4>'+PAGE.setup():'')
+   +'<h4>Contract readiness for this page</h4><table class="t ready"><thead><tr><th>Table</th><th>Status</th><th>Loaded payload</th></tr></thead><tbody>'+need+'</tbody></table>'
+   +'<h4>Check a real payload</h4><p class="hint">Choose a GenoSuv payload JSON file (from genosuv davt-export). It is read in this browser only and not sent anywhere. The mock lists which tables it carries and their row counts. Charts keep drawing the synthetic world.</p><input type="file" id="pl" accept=".json,application/json"><div id="pl-out"></div>'
+   +'<h4>Share and reset</h4><div class="field"><button class="btn" data-act="link">Copy settings into address bar</button><button class="btn" data-act="reset">Reset all</button></div>';
+  $$('#setup-body [data-k]').forEach(el=>{el.oninput=el.onchange=()=>{let v=el.type==='range'||el.type==='number'?+el.value:el.value;S[el.dataset.k]=v;const o=$('#v-'+el.dataset.k);if(o&&el.type==='range')o.textContent=v;saveState();
+      if(el.dataset.k==='seed'){return;}render(true);};});
+  $('#setup-body [data-k=seed]').onchange=()=>{location.reload();};
+  $('#pl').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const j=JSON.parse(rd.result);LOADED={};const T=j.Tables||j.tables||{};Object.keys(T).forEach(k=>{LOADED[k]=(T[k].Rows||T[k].rows||T[k]||[]).length;});
+    $('#pl-out').innerHTML='<div class="okbox">Read '+Object.keys(LOADED).length+' tables, tier '+esc(j.Tier||j.tier||'unknown')+', schema '+esc(j.SchemaVersion||j.schemaVersion||'unknown')+'.</div>'+Object.keys(LOADED).map(k=>'<div>'+esc(k)+': '+LOADED[k]+' rows '+(CONTRACT[k]?'':st('not in contract','bad'))+'</div>').join('');fillSetupNeeds();}catch(x){$('#pl-out').innerHTML='<div class="badbox">Not valid JSON: '+esc(x.message)+'</div>';}};rd.readAsText(f);};}
+function fillSetupNeeds(){const tb=$('#setup-body .ready tbody');if(!tb)return;tb.innerHTML=(PAGE.needs||[]).map(n=>'<tr><td>'+esc(n)+'</td><td>'+tableStatus(n)+'</td><td>'+(LOADED&&LOADED[n]!=null?LOADED[n]+' rows':'<span class="st warn">not in payload</span>')+'</td></tr>').join('');}
+function chips(){const k=Object.keys(S.sel);$('#chips').innerHTML=k.length?k.map(d=>'<span class="chip">'+({state:'State',lin:'Lineage',lab:'Laboratory'}[d]||d)+': <b>'+esc(S.sel[d])+'</b><button data-act="unsel" data-dim="'+d+'" aria-label="Remove filter">x</button></span>').join('')+'<button class="btn sm" data-act="clear">Clear all</button>':'<span class="hint">No filters. Window '+MONTHS[S.from]+' to '+MONTHS[S.to]+', k = '+S.k+'.</span>';}
+function render(keepDrawer){try{document.body.className=(S.cb?'cb ':'')+(S.dense?'dense':'');chips();for(const k in PAN)delete PAN[k];$('#main').innerHTML=PAGE.render();if(PAGE.after)PAGE.after();$('#map-slot').innerHTML=PAGE.map?mapTable(PAGE.map):'';document.documentElement.dataset.ready='1';}catch(e){document.documentElement.dataset.err=String(e&&e.stack||e);$('#main').innerHTML='<div class="badbox">This page failed to draw: '+esc(e.message)+'</div>';}}
+function boot(id){PAGE=PAGES.find(p=>p.id===id);loadState();WORLD=buildWorld(S.seed);shell();document.addEventListener('click',onClick);document.addEventListener('mousemove',tipOn);render();}
+window.addEventListener('error',e=>{document.documentElement.dataset.err=(e.message||'')+' '+(e.filename||'')+':'+(e.lineno||'');});
+
+/* helpers shared by the dashboard pages */
+function linMonthly(a){ /* per lineage monthly counts among sequenced genomes with a usable lineage; small cells pooled */
+  const per={};LIN.forEach(l=>per[l]=new Array(P).fill(0));a.forEach(r=>{if(r.lin&&per[r.lin])per[r.lin][r.m]++;});
+  const out={};LIN.forEach(l=>out[l]=new Array(P).fill(0));const pooled=new Array(P).fill(0);let withheld=0;
+  for(let m=0;m<P;m++){const p=pool(LIN.map(l=>({key:l,n:per[l][m]})));p.shown.forEach(e=>out[e.key][m]=e.n);if(p.pooled)pooled[m]=p.pooled.n;withheld+=p.withheld;}
+  return{per:per,out:out,pooled:pooled,withheld:withheld};}
+function slope(y){ /* least squares slope of y on index (months) */
+  const n=y.length;if(n<3)return null;const mx=(n-1)/2,my=sum(y)/n;let a=0,b=0;y.forEach((v,i)=>{a+=(i-mx)*(v-my);b+=(i-mx)*(i-mx);});return b?a/b:null;}
+function logit(p){p=Math.min(.995,Math.max(.005,p));return Math.log(p/(1-p));}
+function shareSeries(per,l,from,to){const out=[];for(let m=from;m<=to;m++){const t=sum(LIN.map(x=>per[x][m]));out.push(t>=S.k?per[l][m]/t:null);}return out;}
+function stateRow(s,a){return a.filter(r=>r.state===s);}
+function zoneOf(s){return STATES.find(x=>x[0]===s)[4];}
+function winLabel(){return MONTHS[S.from]+' to '+MONTHS[S.to];}
+function casesByState(a){return countBy(a,r=>r.state);}
+function seqCov(a){const c=a.length,q=a.filter(r=>r.seq).length;return pct(q,c);}
+function labSel(){return LABS.map(l=>({label:l,v:seqs({ignore:'lab'}).filter(r=>r.lab===l).length,dim:'lab',val:l}));}
+function infoRow(table,grain,rule,caveat){return{'Contract table':'<code>'+table+'</code>','Grain':grain,'Disclosure rule':rule,'Caveat shown with the chart':caveat};}
+function csvRowsMonthly(label,series){return MONTHS.map((m,i)=>{const o={Period:m};series.forEach(s=>{o[s.name]=s.vals[i];});return o;}).slice(S.from,S.to+1);}
+
+/* ================================================================ genomic chart parts: trees, clock, coverage, networks, lollipop. SYNTHETIC. */
+function h32(a,b){let h=Math.imul(a^0x9e3779b9,0x85ebca6b)^Math.imul(b+0x7f4a7c15,0xc2b2ae35);h^=h>>>13;h=Math.imul(h,0x27d4eb2f);return(h^h>>>15)>>>0;}
+const LB={'II':62,'III':98,'IV':150,'V':122,'VI':78,'I':172,'VII':44,'VII.2':52};
+const code=r=>'C-'+String(r.id).padStart(5,'0');
+function anchor(r){if(!r.cl)return r;if(!WORLD._cm){WORLD._cm={};WORLD.clusters.forEach(c=>WORLD._cm[c.id]=c.mem[0]);}return WORLD._cm[r.cl]||r;}
+function gx(r){if(r._d==null){const a=anchor(r),off=h32(r.s,3)%8,nz=((h32(r.id,7)%1000)/1000-.5)*(r.cl?2.4:6);r._d=Math.round((LB[r.lin]+.5*a.m+off+nz)*10)/10;}return r._d;}
+function tipDet(r){DET['tip-'+r.id]=()=>({title:'Genome '+code(r),html:tblHtml([{Item:'Lineage',Value:r.lin},{Item:'State',Value:r.state},{Item:'Collection month',Value:MONTHS[r.m]},{Item:'SNPs from root',Value:gx(r)},{Item:'Ct (GPC)',Value:r.ct},{Item:'QC',Value:r.qc},{Item:'Cluster',Value:r.cl||'none'},{Item:'GPC changes',Value:r.mut.join(', ')||'none'}])+'<p class="note">Case code only. Month level date. No name, no exact date. This is the restricted tier.</p>'});}
+/* ---------- tree build: nest by lineage > state > cluster or half-year ; depth is SNPs from the root */
+const TREE_LV=[{gap:16,key:r=>r.lin,name:r=>r.lin},{gap:7,key:r=>r.state,name:r=>r.lin+' '+r.state},{gap:3,key:r=>r.cl||('m'+Math.floor(r.m/6)),name:r=>r.cl||''}];
+function mkNode(list,lv,pd,o){
+  if(list.length===1){const r=list[0];tipDet(r);return{depth:Math.max(gx(r),pd+.3),r:r,kids:[],n:1};}
+  const mn=Math.min(...list.map(gx)),mx=Math.max(...list.map(gx)),d=lv<0?0:Math.min(mn-.1,Math.max(pd+.3,mn-TREE_LV[lv].gap));
+  if(o.collapse===lv)return{depth:d,kids:[],n:list.length,label:TREE_LV[lv].name(list[0]),color:lcol(list[0].lin),tri:{lo:mn,hi:mx},hh:Math.min(22,6+1.7*Math.sqrt(list.length)),lin:list[0].lin};
+  const n={depth:d,kids:[],n:list.length,lv:lv,label:lv>=0?TREE_LV[lv].name(list[0]):'',lin:list[0].lin};
+  if(lv+1<TREE_LV.length){const g={};list.forEach(r=>{const k=TREE_LV[lv+1].key(r);(g[k]=g[k]||[]).push(r);});
+    Object.keys(g).sort().forEach(k=>{const kid=mkNode(g[k],lv+1,d,o);n.kids.push(kid);});}
+  else list.forEach(r=>{tipDet(r);n.kids.push({depth:Math.max(gx(r),d+.3),r:r,kids:[],n:1});});
+  return n.kids.length===1&&lv>=0?n.kids[0]:n;}
+function buildTree(tips,o){o=o||{};let skipped=0,list=tips;
+  if(o.collapse!=null){const g={};tips.forEach(r=>{const k=r.lin+'|'+r.state;(g[k]=g[k]||[]).push(r);});list=[];Object.keys(g).forEach(k=>{if(g[k].length>=S.k)list=list.concat(g[k]);else skipped+=g[k].length;});}
+  if(!list.length)return{root:null,skipped:skipped};
+  const root=mkNode(list,-1,0,o);return{root:root,skipped:skipped};}
+function layoutTree(n,st,rowH){if(!n.kids.length){const h=n.hh||rowH;n.y=st.y+h/2;st.y+=h;return;}n.kids.forEach(k=>layoutTree(k,st,rowH));n.y=(n.kids[0].y+n.kids[n.kids.length-1].y)/2;}
+function paintNode(n,f){if(n.r)n.color=f(n.r);else if(n.tri){}else{n.kids.forEach(k=>paintNode(k,f));const c=[...new Set(n.kids.map(k=>k.color))];n.color=c.length===1?c[0]:'#8d9db1';}}
+function drawTree(root,o){
+  const rowH=o.rowH||5,st={y:0};layoutTree(root,st,rowH);if(o.color)paintNode(root,o.color);
+  const strips=o.strips||[],W=o.W||680,l=10,sw=strips.length*9+(strips.length?6:0),rb=o.labelW||70,H=st.y+44;let mx=0;(function f(n){mx=Math.max(mx,n.tri?n.tri.hi:n.depth);n.kids.forEach(f);})(root);mx=Math.ceil(mx/20)*20;
+  const X=d=>l+(W-l-rb-sw)*d/mx;let g='';
+  for(let t=0;t<=mx;t+=20)g+='<line x1="'+X(t)+'" x2="'+X(t)+'"  y1="0" y2="'+(H-34)+'" stroke="#eef1f5"/><text x="'+X(t)+'" y="'+(H-22)+'" font-size="10" text-anchor="middle" fill="#5d6b7a">'+t+'</text>';
+  g+='<text x="'+(l+(W-l-rb-sw)/2)+'" y="'+(H-6)+'" font-size="10.5" text-anchor="middle" fill="#5d6b7a">SNPs from the root</text>';
+  (function f(n){const c=n.color||'#8d9db1';
+    if(n.kids.length){const y0=n.kids[0].y,y1=n.kids[n.kids.length-1].y;g+='<path d="M'+X(n.depth)+' '+y0+'V'+y1+'" stroke="'+c+'" fill="none"/>';
+      n.kids.forEach(k=>{g+='<path d="M'+X(n.depth)+' '+k.y+'H'+X(k.depth)+'" stroke="'+(k.color||c)+'" stroke-width="'+(k.tri?1.4:1)+'" fill="none"/>';f(k);});}
+    if(n.tri){g+='<polygon points="'+X(n.depth)+','+n.y+' '+X(n.tri.hi)+','+(n.y-n.hh/2+1)+' '+X(n.tri.hi)+','+(n.y+n.hh/2-1)+'" fill="'+n.color+'" fill-opacity=".55" stroke="'+n.color+'" class="click" data-dim="lin" data-val="'+n.lin+'" data-tip="'+esc(n.label+': '+n.n+' genomes, '+Math.round(n.tri.lo)+' to '+Math.round(n.tri.hi)+' SNPs from root')+'"/><text x="'+(X(n.tri.hi)+4)+'" y="'+(n.y+3)+'" font-size="10.5" fill="#33475b">'+esc(n.label)+' ('+n.n+')</text>';}
+    else if(n.r){const r=n.r;g+='<circle cx="'+X(n.depth)+'" cy="'+n.y+'" r="'+(rowH>6?3:2.2)+'" fill="'+(n.color||'#333')+'" class="click" data-det="tip-'+r.id+'" data-tip="'+esc(code(r)+' '+r.lin+' '+r.state+' '+MONTHS[r.m])+'"/>';
+      strips.forEach((s,i)=>{g+='<rect x="'+(W-rb-sw+4+i*9)+'" y="'+(n.y-rowH/2)+'" width="8" height="'+Math.max(2,rowH-.6)+'" fill="'+s.f(r)+'"/>';});}
+    else if(n.lv===0&&n.label)g+='<text x="'+(X(n.depth)+3)+'" y="'+(n.y-4)+'" font-size="11" font-weight="700" fill="'+n.color+'" pointer-events="none">'+esc(n.label)+'</text>';
+  })(root);
+  strips.forEach((s,i)=>{g+='<text transform="translate('+(W-rb-sw+11+i*9)+',8) rotate(-60)" font-size="9" fill="#5d6b7a">'+esc(s.name)+'</text>';});
+  return '<svg viewBox="0 -14 '+W+' '+(H+14)+'" width="100%" style="max-width:820px;display:block;margin:0 auto" role="img" aria-label="'+esc(o.aria||'phylogenetic tree')+'">'+g+'</svg>';}
+function sampleTips(a,n){if(a.length<=n)return a.slice();const s=a.slice().sort((x,y)=>x.id-y.id),out=[],step=s.length/n;for(let i=0;i<n;i++)out.push(s[Math.floor(i*step)]);return out;}
+/* ---------- root to tip: SNPs from the root against collection month; slope is the clock rate */
+function rootToTip(tips,o){o=o||{};const W=620,H=o.h||290,l=44,r=14,t=10,b=34,xm=P,ym=Math.max(1,...tips.map(gx))*1.05,X=m=>l+(W-l-r)*m/xm,Y=v=>t+(H-t-b)*(1-v/ym);let g='';
+  for(let k=0;k<=4;k++){g+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(ym*k/4)+'" y2="'+Y(ym*k/4)+'" stroke="#e4e9ef"/><text x="'+(l-5)+'" y="'+(Y(ym*k/4)+4)+'" font-size="10.5" text-anchor="end" fill="#5d6b7a">'+Math.round(ym*k/4)+'</text>';}
+  for(let m=0;m<P;m+=6)g+='<text x="'+X(m)+'" y="'+(H-16)+'" font-size="10.5" text-anchor="middle" fill="#5d6b7a">'+MONTHS[m].slice(2)+'</text>';
+  const by={};tips.forEach(r=>{(by[r.lin]=by[r.lin]||[]).push(r);});const fits=[];
+  Object.keys(by).forEach(l2=>{const a=by[l2];a.forEach(r=>{g+='<circle cx="'+X(r.m)+'" cy="'+Y(gx(r))+'" r="2.6" fill="'+lcol(l2)+'" fill-opacity=".6" data-tip="'+esc(r.lin+' '+MONTHS[r.m]+': '+gx(r)+' SNPs')+'"/>';});
+    if(a.length>=Math.max(S.k,8)){const n=a.length,mx=sum(a.map(r=>r.m))/n,my=sum(a.map(gx))/n;let sxy=0,sxx=0,syy=0;a.forEach(r=>{sxy+=(r.m-mx)*(gx(r)-my);sxx+=(r.m-mx)**2;syy+=(gx(r)-my)**2;});
+      if(sxx>0){const b1=sxy/sxx,a1=my-b1*mx,r2=syy?sxy*sxy/(sxx*syy):0,m0=Math.min(...a.map(r=>r.m)),m1=Math.max(...a.map(r=>r.m));g+='<line x1="'+X(m0)+'" y1="'+Y(a1+b1*m0)+'" x2="'+X(m1)+'" y2="'+Y(a1+b1*m1)+'" stroke="'+lcol(l2)+'" stroke-width="2"/>';fits.push({lin:l2,n:n,rate:b1*12,r2:r2,x0:-a1/b1});}}});
+  g+='<text x="'+(l+(W-l-r)/2)+'" y="'+(H-2)+'" font-size="11" text-anchor="middle" fill="#33475b">Collection month</text><text transform="rotate(-90)" x="'+(-(t+(H-t-b)/2))+'" y="11" font-size="11" text-anchor="middle" fill="#33475b">SNPs from the root</text>';
+  return{svg:'<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Root to tip regression">'+g+'</svg>',fits:fits};}
+/* ---------- line with an interval band */
+function bandChart(o){const W=680,H=o.h||230,l=44,r=10,t=10,b=24,n=o.labels.length,mx=Math.max(1e-9,...o.series.map(s=>Math.max(...s.hi.filter(v=>v!=null))))*1.05,X=i=>l+(W-l-r)*(n>1?i/(n-1):.5),Y=v=>t+(H-t-b)*(1-v/mx);let g='';
+  for(let k=0;k<=4;k++)g+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(mx*k/4)+'" y2="'+Y(mx*k/4)+'" stroke="#e4e9ef"/><text x="'+(l-5)+'" y="'+(Y(mx*k/4)+4)+'" font-size="10.5" text-anchor="end" fill="#5d6b7a">'+(o.yf?o.yf(mx*k/4):Math.round(mx*k/4))+'</text>';
+  for(let i=0;i<n;i+=Math.ceil(n/8))g+='<text x="'+X(i)+'" y="'+(H-7)+'" font-size="10.5" text-anchor="middle" fill="#5d6b7a">'+o.labels[i]+'</text>';
+  const pv=o.prov||0;if(pv&&n>pv)g+='<rect x="'+X(n-pv-.5)+'" y="'+t+'" width="'+(W-r-X(n-pv-.5))+'" height="'+(H-t-b)+'" fill="#b86e0018"/>';
+  o.series.forEach(s=>{const pts=s.m.map((v,i)=>v==null?null:[X(i),Y(v)]).filter(Boolean),up=s.hi.map((v,i)=>v==null?null:[X(i),Y(v)]).filter(Boolean),lo=s.lo.map((v,i)=>v==null?null:[X(i),Y(v)]).filter(Boolean);
+    if(pts.length>1){g+='<path d="M'+up.map(q=>q.join(' ')).join('L')+'L'+lo.slice().reverse().map(q=>q.join(' ')).join('L')+'Z" fill="'+s.color+'" fill-opacity=".18"/><path d="M'+pts.map(q=>q.join(' ')).join('L')+'" fill="none" stroke="'+s.color+'" stroke-width="2"/>';}
+    s.m.forEach((v,i)=>{if(v!=null)g+='<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="6" fill="transparent" data-tip="'+esc(s.name+' '+o.labels[i]+': '+(o.yf?o.yf(v):Math.round(v*10)/10)+' ('+(o.yf?o.yf(s.lo[i]):Math.round(s.lo[i]*10)/10)+' to '+(o.yf?o.yf(s.hi[i]):Math.round(s.hi[i]*10)/10)+')')+'"/>';});});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+esc(o.aria||'line with interval')+'">'+g+'</svg>'+legend(o.series);}
+/* ---------- arc diagram: nodes on a line, arcs above (left to right) and below (right to left) */
+function arcDiagram(nodes,links,o){o=o||{};const W=640,H=300,mid=150,xs=nodes.map((_,i)=>40+i*(W-80)/Math.max(1,nodes.length-1)),mxn=Math.max(1,...links.map(x=>x.n));let g='';
+  links.forEach(k=>{const i=nodes.indexOf(k.from),j=nodes.indexOf(k.to),up=i<j,x0=xs[i],x1=xs[j],rr=Math.abs(x1-x0)/2,ry=Math.min(130,rr*.9),w=1+8*k.n/mxn;
+    g+='<path d="M'+x0+' '+mid+'A'+rr+' '+ry+' 0 0 '+(up?1:0)+' '+x1+' '+mid+'" fill="none" stroke="'+(up?'var(--c1)':'var(--c4)')+'" stroke-opacity=".55" stroke-width="'+w+'" data-tip="'+esc(k.from+' to '+k.to+': '+k.n+' moves')+'"/>';});
+  nodes.forEach((nd,i)=>{g+='<circle cx="'+xs[i]+'" cy="'+mid+'" r="6" fill="#33475b"/><text transform="translate('+xs[i]+','+(mid+(i%2?24:16))+')" font-size="10.5" text-anchor="middle" fill="#33475b">'+esc(nd)+'</text>';});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Arc diagram of movement between zones">'+g+'</svg><div class="legend"><span><i style="background:var(--c1)"></i>arcs above: left to right</span><span><i style="background:var(--c4)"></i>arcs below: right to left</span></div>';}
+/* ---------- ridgeline: one filled series per row, offset vertically */
+function ridgeline(rows,labels,o){o=o||{};const W=680,rh=o.rh||34,l=110,r=10,t=8,H=t+rows.length*rh+26,n=labels.length,X=i=>l+(W-l-r)*i/(n-1);let g='';
+  for(let i=0;i<n;i+=Math.ceil(n/8))g+='<text x="'+X(i)+'" y="'+(H-8)+'" font-size="10.5" text-anchor="middle" fill="#5d6b7a">'+labels[i]+'</text>';
+  rows.forEach((rw,ri)=>{const base=t+(ri+1)*rh,mx=Math.max(1,...rw.vals.filter(v=>v!=null)),pts=rw.vals.map((v,i)=>[X(i),base-(v==null?0:(rh*1.5)*v/mx)]);
+    g+='<text x="'+(l-8)+'" y="'+(base-3)+'" font-size="11" text-anchor="end" fill="#33475b">'+esc(rw.name)+'</text><path d="M'+X(0)+' '+base+'L'+pts.map(q=>q.join(' ')).join('L')+'L'+X(n-1)+' '+base+'Z" fill="'+(rw.color||'var(--c1)')+'" fill-opacity=".5" stroke="'+(rw.color||'var(--c1)')+'"/>';
+    rw.vals.forEach((v,i)=>{g+='<circle cx="'+X(i)+'" cy="'+(base-6)+'" r="5" fill="transparent" data-tip="'+esc(rw.name+' '+labels[i]+': '+(v==null?'withheld':v))+'"/>';});});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+esc(o.aria||'ridgeline')+'">'+g+'</svg>';}
+/* ---------- genome coverage track on a log scale; segments S and L, windows of 100 nt */
+const SEG={S:{len:3402,drop:[9,22,29]},L:{len:7279,drop:[11,12,38,55,61]}};
+function covProfile(seg,base,w){const d=SEG[seg].drop,n=Math.ceil(SEG[seg].len/100);return Array.from({length:n},(_,i)=>{let v=base*(.75+.25*Math.sin(i/5+(seg==='L'?1:0)));d.forEach(k=>{if(Math.abs(i-k)<=1)v*=Math.abs(i-k)===0?.03:.25;});if(i<2||i>n-3)v*=.4;return Math.max(1,v*(1+((h32(i,seg.length)%100)/100-.5)*.2));});}
+function coverageTrack(groups,o){o=o||{};const W=700,H=230,l=44,r=10,t=10,b=26,tot=SEG.S.len+SEG.L.len+400,gap=400,ymax=3.3,Y=v=>t+(H-t-b)*(1-Math.log10(Math.max(1,v))/ymax),XS=nt=>l+(W-l-r)*nt/tot,XL=nt=>l+(W-l-r)*(SEG.S.len+gap+nt)/tot;let g='';
+  [0,1,2,3].forEach(k=>{g+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(Math.pow(10,k))+'" y2="'+Y(Math.pow(10,k))+'" stroke="#e4e9ef"/><text x="'+(l-5)+'" y="'+(Y(Math.pow(10,k))+4)+'" font-size="10.5" text-anchor="end" fill="#5d6b7a">'+Math.pow(10,k)+'x</text>';});
+  g+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(20)+'" y2="'+Y(20)+'" stroke="#b3261e" stroke-dasharray="5 3"/><text x="'+(W-r)+'" y="'+(Y(20)-3)+'" font-size="10" text-anchor="end" fill="#b3261e">20x call threshold</text>';
+  groups.forEach(gr=>{['S','L'].forEach(seg=>{const pr=covProfile(seg,gr.base,0),X=seg==='S'?XS:XL;g+='<path d="M'+pr.map((v,i)=>X(i*100+50).toFixed(1)+' '+Y(v).toFixed(1)).join('L')+'" fill="none" stroke="'+gr.color+'" stroke-width="2"/>';});});
+  g+='<text x="'+XS(SEG.S.len/2)+'" y="'+(H-8)+'" font-size="11" text-anchor="middle" fill="#33475b">S segment (3.4 kb)</text><text x="'+XL(SEG.L.len/2)+'" y="'+(H-8)+'" font-size="11" text-anchor="middle" fill="#33475b">L segment (7.3 kb)</text>';
+  [['S',9],['S',22],['L',11],['L',38],['L',55]].forEach(d=>{const x=(d[0]==='S'?XS:XL)(d[1]*100+50);g+='<rect x="'+(x-5)+'" y="'+t+'" width="10" height="'+(H-t-b)+'" fill="#b86e0022" data-tip="Amplicon dropout window near '+(d[1]*100)+' nt on '+d[0]+'"/>';});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Genome coverage track">'+g+'</svg>'+legend(groups.map(x=>({name:x.name,color:x.color})))+'<p class="note">Shaded strips are primer pools that drop out in more than one run.</p>';}
+/* ---------- SNP distance matrix inside one cluster */
+function distMatrix(mem,dist){const n=mem.length,c=30,l=70,t=60,W=l+n*c+10,H=t+n*c+10;let g='';
+  mem.forEach((a,i)=>{g+='<text x="'+(l-6)+'" y="'+(t+i*c+19)+'" font-size="10.5" text-anchor="end" fill="#33475b">'+code(a)+'</text><text transform="translate('+(l+i*c+17)+','+(t-6)+') rotate(-55)" font-size="10" fill="#33475b">'+code(a)+'</text>';
+    mem.forEach((b,j)=>{const d=i===j?0:dist(a,b),al=Math.max(.08,1-d/10);g+='<rect x="'+(l+j*c)+'" y="'+(t+i*c)+'" width="'+(c-1)+'" height="'+(c-1)+'" fill="'+(i===j?'#eef1f5':d<=S.snp?'rgba(10,107,92,'+al+')':'rgba(141,157,177,'+al*.6+')')+'" data-tip="'+esc(code(a)+' to '+code(b)+': '+d+' SNP')+'"/><text x="'+(l+j*c+c/2-.5)+'" y="'+(t+i*c+19)+'" font-size="10.5" text-anchor="middle" fill="'+(i!==j&&d<=S.snp&&al>.55?'#fff':'#1c2733')+'" pointer-events="none">'+(i===j?'':d)+'</text>';});});
+  return '<div class="scroll" style="max-height:420px"><svg viewBox="0 0 '+W+' '+H+'" width="'+Math.min(W,520)+'" role="img" aria-label="SNP distance matrix">'+g+'</svg></div><div class="legend"><span><i style="background:rgba(10,107,92,.8)"></i>at most '+S.snp+' SNP (close)</span><span><i style="background:rgba(141,157,177,.5)"></i>further apart</span></div>';}
+/* ---------- minimum spanning haplotype network, simple spring layout */
+function springLayout(nodes,edges,W,H,iters){nodes.forEach((n,i)=>{const a=2*Math.PI*i/nodes.length;n.x=W/2+Math.cos(a)*W*.3;n.y=H/2+Math.sin(a)*H*.3;});
+  for(let it=0;it<(iters||160);it++){const f=nodes.map(()=>[0,0]);for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){let dx=nodes[i].x-nodes[j].x,dy=nodes[i].y-nodes[j].y,d=Math.sqrt(dx*dx+dy*dy)||.1,rep=(Math.min(W,H)*.9)**2/nodes.length/d/ d*(nodes.length>40?.35:1)*60;dx/=d;dy/=d;f[i][0]+=dx*rep;f[i][1]+=dy*rep;f[j][0]-=dx*rep;f[j][1]-=dy*rep;}
+    edges.forEach(e=>{const a=nodes[e.a],b=nodes[e.b];let dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)||.1,want=(e.len||1)*26+14,s=(d-want)*.06;dx/=d;dy/=d;f[e.a][0]+=dx*s*d;f[e.a][1]+=dy*s*d;f[e.b][0]-=dx*s*d;f[e.b][1]-=dy*s*d;});
+    nodes.forEach((n,i)=>{n.x+=Math.max(-8,Math.min(8,f[i][0]*.02));n.y+=Math.max(-8,Math.min(8,f[i][1]*.02));n.x=Math.min(W-14,Math.max(14,n.x));n.y=Math.min(H-14,Math.max(14,n.y));});}}
+function mstEdges(n,dist){const inT=[0],edges=[];while(inT.length<n){let best=null;inT.forEach(a=>{for(let b=0;b<n;b++){if(inT.includes(b))continue;const d=dist(a,b);if(!best||d<best.d)best={a:a,b:b,d:d};}});inT.push(best.b);edges.push({a:best.a,b:best.b,len:best.d});}return edges;}
+function hapNetwork(mem,dist){const nodes=mem.map(r=>({r:r})),ed=mstEdges(nodes.length,(a,b)=>dist(mem[a],mem[b])),W=520,H=340;springLayout(nodes,ed,W,H,200);let g='';
+  ed.forEach(e=>{const a=nodes[e.a],b=nodes[e.b];g+='<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="#8d9db1" stroke-width="1.6"/><text x="'+((a.x+b.x)/2)+'" y="'+((a.y+b.y)/2-3)+'" font-size="10" text-anchor="middle" fill="#b86e00">'+e.len+'</text>';});
+  const m0=Math.min(...mem.map(r=>r.m)),m1=Math.max(...mem.map(r=>r.m))||1;
+  nodes.forEach(n=>{const a=(n.r.m-m0)/Math.max(1,m1-m0);g+='<circle cx="'+n.x+'" cy="'+n.y+'" r="9" fill="'+lcol(n.r.lin)+'" fill-opacity="'+(.35+.6*a)+'" stroke="#fff" stroke-width="2" class="click" data-det="tip-'+n.r.id+'" data-tip="'+esc(code(n.r)+' '+MONTHS[n.r.m])+'"/><text x="'+n.x+'" y="'+(n.y+22)+'" font-size="9.5" text-anchor="middle" fill="#33475b" pointer-events="none">'+code(n.r)+'</text>';});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Minimum spanning network">'+g+'</svg><p class="note">Numbers on lines are SNP differences. Darker nodes were collected later. A minimum spanning tree shows the smallest set of links, not who infected whom.</p>';}
+/* ---------- transmission-style network among close pairs */
+function pairNetwork(pairs,o){o=o||{};const ids={},nodes=[],W=640,H=360;pairs.forEach(p=>[p.a,p.b].forEach(r=>{if(!(r.id in ids)){ids[r.id]=nodes.length;nodes.push({r:r});}}));
+  const ed=pairs.map(p=>({a:ids[p.a.id],b:ids[p.b.id],len:p.snp,p:p}));springLayout(nodes,ed,W,H,120);let g='';
+  ed.forEach(e=>{const a=nodes[e.a],b=nodes[e.b];g+='<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+(e.p.contact?'#0a6b5c':'#8d9db1')+'" stroke-width="'+(1+2.2/(1+e.len))+'"'+(e.p.contact?'':' stroke-dasharray="4 3"')+' data-tip="'+esc(code(e.p.a)+' to '+code(e.p.b)+': '+e.p.snp+' SNP, '+e.p.days+' days')+'"/>';});
+  nodes.forEach(n=>{g+='<circle cx="'+n.x+'" cy="'+n.y+'" r="5.5" fill="'+lcol(n.r.lin)+'" stroke="#fff" stroke-width="1.5" class="click" data-det="tip-'+n.r.id+'" data-tip="'+esc(code(n.r)+' '+n.r.lin+' '+n.r.state)+'"/>';});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Network of close genome pairs">'+g+'</svg><div class="legend"><span><i style="background:#0a6b5c"></i>solid: also a recorded contact</span><span><i style="background:#8d9db1"></i>dashed: genomic link only</span></div>';}
+/* ---------- close-pair rule plot: SNPs against days apart, rule region shaded */
+function ruleScatter(pairs){const W=620,H=300,l=44,r=14,t=12,b=34,xm=S.pairDays,ym=S.pairSnp,X=v=>l+(W-l-r)*v/xm,Y=v=>t+(H-t-b)*(1-v/ym);let g='<rect x="'+X(0)+'" y="'+Y(S.snp)+'" width="'+(X(S.days)-X(0))+'" height="'+(Y(0)-Y(S.snp))+'" fill="#0a6b5c" fill-opacity=".14" stroke="#0a6b5c" stroke-dasharray="4 3"/><text x="'+(X(0)+6)+'" y="'+(Y(S.snp)-4)+'" font-size="10.5" fill="#07493f">close: at most '+S.snp+' SNP and '+S.days+' days</text>';
+  for(let k=0;k<=ym;k+=Math.max(1,Math.round(ym/5)))g+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(k)+'" y2="'+Y(k)+'" stroke="#e4e9ef"/><text x="'+(l-5)+'" y="'+(Y(k)+4)+'" font-size="10.5" text-anchor="end" fill="#5d6b7a">'+k+'</text>';
+  for(let k=0;k<=xm;k+=Math.round(xm/6))g+='<text x="'+X(k)+'" y="'+(H-16)+'" font-size="10.5" text-anchor="middle" fill="#5d6b7a">'+k+'</text>';
+  pairs.slice(0,1500).forEach(p=>{const jx=((h32(p.a.id,p.b.id)%100)/100-.5)*3,jy=((h32(p.b.id,p.a.id)%100)/100-.5)*.5;g+='<circle cx="'+(X(p.days)+jx)+'" cy="'+(Y(p.snp)+jy*8)+'" r="3" fill="'+(p.contact?'#0a6b5c':'#8d9db1')+'" fill-opacity=".6"/>';});
+  g+='<text x="'+(l+(W-l-r)/2)+'" y="'+(H-2)+'" font-size="11" text-anchor="middle" fill="#33475b">Days apart</text><text transform="rotate(-90)" x="'+(-(t+(H-t-b)/2))+'" y="11" font-size="11" text-anchor="middle" fill="#33475b">SNP distance</text>';
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="SNP distance against days apart">'+g+'</svg>';}
+/* ---------- GPC lollipop: change position on the protein, height is share of usable genomes */
+function lollipop(items,o){o=o||{};const W=700,H=250,l=30,r=14,L=491,X=p=>l+(W-l-r)*p/L,base=H-62;let g='';
+  [[1,58,'Signal peptide','#b9c2cd'],[59,259,'GP1','#9db6c9'],[260,491,'GP2','#7fa89e']].forEach(d=>{g+='<rect x="'+X(d[0])+'" y="'+base+'" width="'+(X(d[1])-X(d[0]))+'" height="20" fill="'+d[3]+'" stroke="#fff"/><text x="'+((X(d[0])+X(d[1]))/2)+'" y="'+(base+14)+'" font-size="11" text-anchor="middle" fill="#1c2733">'+d[2]+'</text>';});
+  for(let p=0;p<=L;p+=100)g+='<text x="'+X(p)+'" y="'+(base+36)+'" font-size="10" text-anchor="middle" fill="#5d6b7a">'+p+'</text>';
+  const mx=Math.max(1e-9,...items.map(i=>i.v));items.forEach(it=>{const x=X(it.pos),y=base-8-(base-30)*it.v/mx;g+='<line x1="'+x+'" x2="'+x+'" y1="'+base+'" y2="'+y+'" stroke="#8d9db1"/><circle cx="'+x+'" cy="'+y+'" r="6" fill="'+it.color+'" stroke="#fff" class="click" '+(it.det?'data-det="'+it.det+'" ':'')+'data-tip="'+esc(it.name+': '+it.text)+'"/><text x="'+x+'" y="'+(y-9)+'" font-size="10" text-anchor="middle" fill="#33475b" pointer-events="none">'+it.name+'</text>';});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="GPC change lollipop plot">'+g+'</svg><p class="note">Position along the 491 amino acid GPC. Height is the share of usable genomes carrying the change.</p>';}
+/* ---------- assay map: oligo positions on S and L with mismatch ticks */
+function assayMap(oligos){const W=700,H=210,l=40,r=14,gap=60,tot=SEG.S.len+SEG.L.len+gap,X=(seg,nt)=>l+(W-l-r)*((seg==='S'?0:SEG.S.len+gap)+nt)/tot;let g='';
+  [['S',60],['L',140]].forEach(s=>{g+='<rect x="'+X(s[0],0)+'" y="'+s[1]+'" width="'+(X(s[0],SEG[s[0]].len)-X(s[0],0))+'" height="12" fill="#c6d0db"/><text x="'+X(s[0],0)+'" y="'+(s[1]-26)+'" font-size="11" fill="#33475b">'+(s[0]==='S'?'S segment':'L segment')+'</text>';});
+  oligos.forEach(o=>{const y=o.seg==='S'?60:140,x=X(o.seg,o.pos),mx=Math.max(1,...oligos.map(q=>q.v||0));g+='<rect x="'+(x-4)+'" y="'+(y-10)+'" width="8" height="32" fill="'+(o.kind==='P'?'#E69F00':'#0072B2')+'" data-tip="'+esc(o.name+' at '+o.pos+' nt: '+o.text)+'"/><text x="'+x+'" y="'+(y+38)+'" font-size="10" text-anchor="middle" fill="#33475b">'+o.name+'</text>';
+    if(o.v)g+='<line x1="'+x+'" x2="'+x+'" y1="'+(y-12)+'" y2="'+(y-12-22*o.v/mx)+'" stroke="#b3261e" stroke-width="3"/>';});
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Assay oligo map">'+g+'</svg><div class="legend"><span><i style="background:#0072B2"></i>primer</span><span><i style="background:#E69F00"></i>probe</span><span><i style="background:#b3261e"></i>red bar: share of genomes with a mismatch</span></div>';}
+/* ---------- mutation highlighter: one row per genome (tree order), one column per change */
+function highlighter(tips,cols){const rh=7,l=70,W=l+cols.length*34+10,H=tips.length*rh+36;let g='';
+  cols.forEach((c,j)=>{g+='<text transform="translate('+(l+j*34+14)+',28) rotate(-55)" font-size="10" fill="#33475b">'+c+'</text>';});
+  tips.forEach((r,i)=>{g+='<text x="'+(l-6)+'" y="'+(36+i*rh+6)+'" font-size="7.5" text-anchor="end" fill="'+lcol(r.lin)+'">'+r.lin+'</text>';cols.forEach((c,j)=>{g+='<rect x="'+(l+j*34)+'" y="'+(36+i*rh)+'" width="31" height="'+(rh-1)+'" fill="'+(r.mut.includes(c)?lcol(r.lin):'#eef1f5')+'"'+(r.mut.includes(c)?' data-tip="'+esc(code(r)+' carries '+c)+'"':'')+'/>';});});
+  return '<div class="scroll"><svg viewBox="0 0 '+W+' '+H+'" width="'+Math.min(W,520)+'" role="img" aria-label="Mutation highlighter">'+g+'</svg></div>';}
+/* ---------- strip plot: points by group, with a median bar */
+function stripPlot(groups,o){o=o||{};const W=620,H=270,l=44,r=10,t=10,b=44,ymax=Math.max(1,...groups.flatMap(g=>g.pts))*1.05,ymin=Math.min(...groups.flatMap(g=>g.pts))*.95,bw=(W-l-r)/groups.length,Y=v=>t+(H-t-b)*(1-(v-ymin)/(ymax-ymin||1));let g='';
+  for(let k=0;k<=4;k++){const v=ymin+(ymax-ymin)*k/4;g+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#e4e9ef"/><text x="'+(l-5)+'" y="'+(Y(v)+4)+'" font-size="10.5" text-anchor="end" fill="#5d6b7a">'+Math.round(v*10)/10+'</text>';}
+  groups.forEach((gr,i)=>{const cx=l+bw*(i+.5);if(gr.sup){g+='<text x="'+cx+'" y="'+(H/2)+'" font-size="10.5" text-anchor="middle" fill="#5d6b7a">withheld</text>';}else{gr.pts.forEach((v,j)=>{g+='<circle cx="'+(cx+((h32(j,i)%100)/100-.5)*bw*.6)+'" cy="'+Y(v)+'" r="2.4" fill="'+gr.color+'" fill-opacity=".5"/>';});const m=median(gr.pts);g+='<line x1="'+(cx-bw*.3)+'" x2="'+(cx+bw*.3)+'" y1="'+Y(m)+'" y2="'+Y(m)+'" stroke="#1c2733" stroke-width="2.4" data-tip="'+esc(gr.label+' median '+Math.round(m*10)/10+' ('+gr.pts.length+')')+'"/>';}
+    g+='<text x="'+cx+'" y="'+(H-26)+'" font-size="10.5" text-anchor="middle" fill="#33475b">'+esc(gr.label)+'</text>';});
+  g+='<text transform="rotate(-90)" x="'+(-(t+(H-t-b)/2))+'" y="11" font-size="11" text-anchor="middle" fill="#33475b">'+esc(o.yl||'')+'</text>';
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+esc(o.aria||'strip plot')+'">'+g+'</svg><p class="note">Each dot is one genome; the bar is the median. Groups with fewer than '+S.k+' genomes are withheld.</p>';}
+function boxplots(items,o){o=o||{};const W=680,H=250,l=46,r=10,t=10,b=52,ymax=Math.max(1,...items.map(i=>i.q?i.q[4]:0))*1.05,bw=(W-l-r)/items.length,Y=v=>t+(H-t-b)*(1-v/ymax);let g='';
+  for(let k=0;k<=4;k++)g+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(ymax*k/4)+'" y2="'+Y(ymax*k/4)+'" stroke="#e4e9ef"/><text x="'+(l-5)+'" y="'+(Y(ymax*k/4)+4)+'" font-size="10.5" text-anchor="end" fill="#5d6b7a">'+Math.round(ymax*k/4)+'</text>';
+  items.forEach((it,i)=>{const cx=l+bw*(i+.5),q=it.q;if(q){g+='<line x1="'+cx+'" x2="'+cx+'" y1="'+Y(q[0])+'" y2="'+Y(q[4])+'" stroke="#5d6b7a"/><rect x="'+(cx-bw*.28)+'" y="'+Y(q[3])+'" width="'+bw*.56+'" height="'+Math.max(1,Y(q[1])-Y(q[3]))+'" fill="'+(it.color||'var(--c1)')+'" fill-opacity=".6" stroke="#33475b" data-tip="'+esc(it.label+': median '+q[2]+', n '+it.n)+'"/><line x1="'+(cx-bw*.28)+'" x2="'+(cx+bw*.28)+'" y1="'+Y(q[2])+'" y2="'+Y(q[2])+'" stroke="#1c2733" stroke-width="2"/>';}
+    g+='<text transform="translate('+cx+','+(H-4)+') rotate(-40)" font-size="9.5" text-anchor="end" fill="#33475b">'+esc(it.label)+'</text>';});
+  g+='<text transform="rotate(-90)" x="'+(-(t+(H-t-b)/2))+'" y="11" font-size="11" text-anchor="middle" fill="#33475b">'+esc(o.yl||'')+'</text>';
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+esc(o.aria||'box plots')+'">'+g+'</svg>';}
+function quant(a){if(!a.length)return null;const s=a.slice().sort((x,y)=>x-y),q=p=>s[Math.min(s.length-1,Math.floor(p*(s.length-1)+.5))];return[s[0],q(.25),q(.5),q(.75),s[s.length-1]];}
+/* ---------- UPGMA dendrogram of the reference lineages */
+function lineageDist(a,b){if(a===b)return 0;const i=LIN.indexOf(a),j=LIN.indexOf(b);return Math.round(Math.abs(LB[a]-LB[b])*1.4+60+h32(Math.min(i,j),Math.max(i,j))%12);}
+function upgma(labels,dist){let cl=labels.map(l=>({label:l,depth:0,kids:[],n:1,leaf:true,set:[l]}));while(cl.length>1){let b=null;for(let i=0;i<cl.length;i++)for(let j=i+1;j<cl.length;j++){let d=0;cl[i].set.forEach(x=>cl[j].set.forEach(y=>{d+=dist(x,y);}));d/=cl[i].set.length*cl[j].set.length;if(!b||d<b.d)b={i:i,j:j,d:d};}
+    const A=cl[b.i],B=cl[b.j],node={label:'',depth:b.d/2,kids:[A,B],n:A.n+B.n,set:A.set.concat(B.set)};cl=cl.filter((_,k)=>k!==b.i&&k!==b.j);cl.push(node);}
+  return cl[0];}
+function dendro(root,o){const rowH=26,st={y:0};(function f(n){if(!n.kids.length){n.y=st.y+rowH/2;st.y+=rowH;return;}n.kids.forEach(f);n.y=(n.kids[0].y+n.kids[1].y)/2;})(root);
+  const W=620,l=10,rb=70,H=st.y+30,mx=root.depth,X=d=>l+(W-l-rb)*(1-d/mx);let g='';
+  (function f(n){if(n.kids.length){g+='<path d="M'+X(n.depth)+' '+n.kids[0].y+'V'+n.kids[1].y+'" stroke="#5d6b7a" fill="none"/>';n.kids.forEach(k=>{g+='<path d="M'+X(n.depth)+' '+k.y+'H'+X(k.depth)+'" stroke="#5d6b7a" fill="none"/>';f(k);});g+='<text x="'+(X(n.depth)-3)+'" y="'+(n.y-3)+'" font-size="9.5" text-anchor="end" fill="#5d6b7a">'+Math.round(n.depth*2)+'</text>';}
+    else g+='<circle cx="'+X(0)+'" cy="'+n.y+'" r="4" fill="'+lcol(n.label)+'"/><text x="'+(X(0)+8)+'" y="'+(n.y+4)+'" font-size="12" font-weight="650" fill="#1c2733">'+n.label+'</text>';})(root);
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Lineage dendrogram">'+g+'</svg><p class="note">Numbers at the joins are SNP differences between lineage consensus genomes (UPGMA).</p>';}
+
+PAGES.push({id:'planning',title:'Sequencing plan',
+ needs:['GenomicSequencingByPeriodPlace','GenomicTurnaroundStages','GenomicDiversityByGroup','GenomicLineageByPeriod'],
+ setup:()=>fld('wCov','Weight: coverage gap','range',{min:0,max:100},'How much a low share sequenced raises priority.')+fld('wCases','Weight: case burden','range',{min:0,max:100},'How much many reported cases raises priority.')+fld('wDelay','Weight: slow turnaround','range',{min:0,max:100},'How much a slow laboratory raises priority.')+fld('capacity','Samples to sequence next month','num',{min:10,max:2000},'Split in proportion to priority.'),
+ map:[['Sampling curve','GenomicDiversityByGroup + GenomicLineageByPeriod','Lineages and haplotypes found against genomes sequenced; DAVT reshuffles or GenoSuv sends the curve.'],
+  ['Priority ranking','GenomicSequencingByPeriodPlace + GenomicTurnaroundStages','A recommendation for a person, not a schedule.'],
+  ['Coverage against diversity','GenomicDiversityByGroup + GenomicSequencingByPeriodPlace','Reported cases come from SORMAS.']],
+ render(){
+  if(S.capacity==null)S.capacity=300;const all=recs({ignore:'state'}),W=S.wCov+S.wCases+S.wDelay||1;
+  const rows=STATES.map(s=>{const a=all.filter(r=>r.state===s[0]),q=a.filter(r=>r.seq),cov=a.length?q.length/a.length:0,dl=median(q.map(r=>r.sampleToSeq))||median(all.filter(r=>r.seq&&r.lab===labOf(s[0])).map(r=>r.sampleToSeq))||25;return{state:s[0],cases:a.length,seq:q.length,cov:cov,delay:dl};});
+  const mc=Math.max(1,...rows.map(r=>r.cases)),md=Math.max(1,...rows.map(r=>r.delay));rows.forEach(r=>{r.score=(S.wCov*(1-r.cov)+S.wCases*r.cases/mc+S.wDelay*r.delay/md)/W;});
+  const tot=sum(rows.map(r=>r.score))||1;rows.forEach(r=>{r.alloc=Math.round(S.capacity*r.score/tot);});rows.sort((a,b)=>b.score-a.score);
+  rows.forEach(r=>{DET['pr-'+r.state]=()=>({title:r.state,html:tblHtml([{Part:'Coverage gap',Value:fmtP((1-r.cov)*100)+' of reported cases not sequenced'},{Part:'Case burden',Value:r.cases>=S.k?r.cases+' reported cases':'withheld'},{Part:'Turnaround',Value:r.delay+' days sample to sequence'},{Part:'Priority score',Value:r.score.toFixed(2)},{Part:'Suggested samples next month',Value:r.alloc}])+'<p class="note">The score mixes three things you set in Setup. Change the weights to see the ranking move. It is advice for a person to review.</p>'});});
+  let h='<div class="kpis">'+kpi('Top priority',rows[0].state,'score '+rows[0].score.toFixed(2))+kpi('Least covered',rows.slice().sort((a,b)=>a.cov-b.cov)[0].state,fmtP(rows.slice().sort((a,b)=>a.cov-b.cov)[0].cov*100)+' sequenced','warn')+kpi('Capacity next month',S.capacity,'samples')+'</div>';
+  h+='<div class="row r21">'+(()=>{const gdl=good(all.filter(r=>r.seq)),R=rng(S.seed+3),labs=[],a=[],b=[],ah=[],al=[],bh=[],bl=[];const N=gdl.length;if(N<2*S.k)return panel('acc','Sampling curve','','<p class="hint">Not enough genomes.</p>',[],infoRow('GenomicLineageByPeriod','window','',''));const steps=[];for(let n=S.k;n<=N;n+=Math.max(1,Math.floor(N/18)))steps.push(n);
+ const runs=[];for(let k=0;k<16;k++){const idx=gdl.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}const ls=new Set(),hs=new Set(),A=[],B=[];let p=0;steps.forEach(n=>{while(p<n){const r=gdl[idx[p++]];ls.add(r.lin);hs.add(r.lin+Math.floor(gx(r)/3));}A.push(ls.size);B.push(hs.size);});runs.push([A,B]);}
+ const q=(ar,i,p)=>{const v=ar.map(x=>x[i]).sort((x,y)=>x-y);return v[Math.floor(p*(v.length-1))];};
+ const A=runs.map(r=>r[0]),B=runs.map(r=>r[1]);steps.forEach((n,i)=>{labs.push(String(n));a.push(q(A,i,.5));al.push(q(A,i,.1));ah.push(q(A,i,.9));b.push(q(B,i,.5));bl.push(q(B,i,.1));bh.push(q(B,i,.9));});
+ return panel('acc','Sampling curve: how much diversity is still unseen','Lineages and distinct haplotypes found as more genomes are sequenced, with an 80% band from reshuffling. A curve that is still climbing means more sequencing would still find new diversity.',bandChart({labels:labs,series:[{name:'Haplotypes (3 SNP groups)',color:'var(--c2)',m:b,lo:bl,hi:bh},{name:'Lineages',color:'var(--c1)',m:a,lo:al,hi:ah}],yf:v=>Math.round(v)+'',aria:'Rarefaction curve'}),steps.map((n,i)=>({Genomes:n,Lineages:a[i],Haplotypes:b[i]})),infoRow('GenomicDiversityByGroup + GenomicLineageByPeriod','window','n at least k','A lower bound on diversity. It says nothing about unsampled places.'),'X axis is the number of usable genomes sequenced in the window.');})()
+   +panel('rank','Priority ranking','Weights in Setup. Click a row to see why.',
+   '<div class="scroll"><table class="t"><thead><tr><th>#</th><th>State</th><th class="n">Coverage</th><th class="n">Delay (d)</th><th class="n">Score</th><th class="n">Samples</th></tr></thead><tbody>'+rows.map((r,i)=>'<tr class="click" data-det="pr-'+r.state+'"><td>'+(i+1)+'</td><td>'+r.state+'</td><td class="n">'+fmtP(r.cov*100)+'</td><td class="n">'+r.delay+'</td><td class="n">'+r.score.toFixed(2)+'</td><td class="n">'+r.alloc+'</td></tr>').join('')+'</tbody></table></div>',rows.map(r=>({State:r.state,Coverage:Math.round(r.cov*1000)/10,Delay:r.delay,Score:Math.round(r.score*100)/100,Samples:r.alloc})),infoRow('GenomicSequencingByPeriodPlace + GenomicTurnaroundStages','state','k-anonymity on counts','A recommendation for a person, not a schedule.'))+'</div>';
+  h+='<div class="row">'+(()=>{const g2=good(all.filter(r=>r.seq)),it=STATES.map(st=>{const a=g2.filter(r=>r.state===st[0]),c=all.filter(r=>r.state===st[0]);if(a.length<S.k||c.length<S.k)return null;const hs=new Set(a.map(r=>r.lin+Math.floor(gx(r)/3)));return{x:pct(a.length,c.length),y:Math.round(hs.size/a.length*1000)/10,label:st[0],val:st[0],dim:'state',tip:st[0]+': '+a.length+' genomes, '+hs.size+' haplotypes',r:4+Math.sqrt(a.length)/3,color:'var(--c1)'};}).filter(Boolean);return panel('div','Coverage against diversity found','Haplotypes found per 100 genomes against the share of cases sequenced. Low coverage with high diversity is where more sequencing pays off most.',scatter(it,{xl:'Share of reported cases sequenced (%)',yl:'Haplotypes per 100 genomes',labels:1,aria:'Coverage against diversity'}),it.map(x=>({State:x.label,Coverage:x.x,HaplotypesPer100:x.y})),infoRow('GenomicDiversityByGroup + GenomicSequencingByPeriodPlace','state','k-anonymity on both counts','Diversity per 100 genomes depends on how many were sequenced.'));})()+'</div>';
+  return h;}});
+PAGES.push({id:'casepairs',title:'Case pairs',restricted:true,
+ needs:['GenomicCaseResults','GenomicContactLinkConcordance'],
+ setup:()=>fld('pairSnp','Show pairs up to (SNPs)','range',{min:1,max:10},'GenoSuv sends pairs up to 10 SNPs and 180 days.')+fld('pairDays','Show pairs up to (days apart)','range',{min:14,max:180},'')+fld('snp','Close: at most SNPs','range',{min:0,max:10},'DAVT default 3.')+fld('days','Close: at most days apart','range',{min:7,max:180},'DAVT default 42.'),
+ map:[['Pair list','GenomicContactLinkConcordance','Restricted. PairKeyA and B, SnpDistance, DaysApart; ContactLinked is filled by DAVT from SORMAS contacts.'],
+  ['Network of close pairs','GenomicContactLinkConcordance','Edges from the pair rows; node colour from GenomicCaseResults.'],
+  ['SNP against days apart','GenomicContactLinkConcordance','The close-pair rule drawn on the pair rows.']],
+ render(){
+  const inW=r=>r.m>=S.from&&r.m<=S.to&&(!S.sel.state||r.state===S.sel.state);const pr=worldPairs().filter(p=>inW(p.a)&&inW(p.b)&&p.snp<=S.pairSnp&&p.days<=S.pairDays);
+  const code=r=>'C-'+String(r.id).padStart(5,'0');pr.forEach(p=>{p.close=p.snp<=S.snp&&p.days<=S.days;p.contact=p.close?hash2(p.a.id,p.b.id)%100<62:hash2(p.a.id,p.b.id)%100<4;});
+  const cl=pr.filter(p=>p.close),cc=cl.filter(p=>p.contact),ct=pr.filter(p=>p.contact);
+  let h='<div class="warnbox"><b>Illustrative contact links.</b> ContactLinked is invented here to show the layout. In production DAVT supplies it from SORMAS contacts.</div><div class="kpis">'+kpi('Pairs in view',fmtN(pr.length),'up to '+S.pairSnp+' SNP, '+S.pairDays+' days')+kpi('Close pairs',fmtN(cl.length),'at most '+S.snp+' SNP and '+S.days+' days','ok')+kpi('Close and a recorded contact',fmtP(pct(cc.length,cl.length)),cc.length+' of '+cl.length)+kpi('Contacts that are close',fmtP(pct(cc.length,ct.length)),cc.length+' of '+ct.length)+'</div>';
+  pr.forEach((p,i)=>{DET['pr-'+i]=()=>({title:code(p.a)+' and '+code(p.b),html:tblHtml([{Item:'SNP distance',Value:p.snp},{Item:'Days apart',Value:p.days},{Item:'Same state',Value:p.a.state===p.b.state?'yes ('+p.a.state+')':'no'},{Item:'Lineage',Value:p.a.lin},{Item:'Chain rule',Value:p.close?'consistent with a link (close in SNPs and days)':'not close enough'},{Item:'Recorded contact (illustrative)',Value:p.contact?'yes':'no'}])+'<p class="note">Case codes only. Names and exact dates never appear in this tier.</p>'});});
+  const top=pr.slice().sort((a,b)=>a.snp-b.snp||a.days-b.days).slice(0,200);
+  h+='<div class="row">'+panel('pairs','Case pairs','Closest first, first 200 shown. Click a row for the reading.',
+   '<div class="scroll"><table class="t"><thead><tr><th>Case A</th><th>Case B</th><th class="n">SNP</th><th class="n">Days</th><th>Close</th><th>Contact</th></tr></thead><tbody>'+top.map(p=>'<tr class="click" data-det="pr-'+pr.indexOf(p)+'"><td>'+code(p.a)+'</td><td>'+code(p.b)+'</td><td class="n">'+p.snp+'</td><td class="n">'+p.days+'</td><td>'+(p.close?st('close','ok'):'')+'</td><td>'+(p.contact?st('recorded',''):'')+'</td></tr>').join('')+'</tbody></table></div>',top.map(p=>({CaseA:code(p.a),CaseB:code(p.b),Snp:p.snp,Days:p.days,Close:p.close,Contact:p.contact})),infoRow('GenomicContactLinkConcordance','pair','restricted, no small-cell rule; retention 365 days','Close is consistent with a link, not proof.'),'Restricted tier. Never publish or export this list outside the approved use.')+'</div>';
+  h+='<div class="row r2">'+(()=>{const cp=cl.slice().sort((x,y)=>x.snp-y.snp||x.days-y.days).slice(0,90);return panel('pnet','Network of close genome pairs','Each dot is a case, joined to the cases it is close to. Solid lines are also recorded contacts; dashed lines are genomic links only, which point to missing contact tracing.',cp.length?pairNetwork(cp):'<p class="hint">No close pairs at these limits.</p>',cp.map(p=>({CaseA:code(p.a),CaseB:code(p.b),Snp:p.snp,Days:p.days,Contact:p.contact})),infoRow('GenomicContactLinkConcordance','pair','restricted','A cluster of links is not a transmission tree.'),'First 90 closest pairs shown.');})()+panel('rule2','SNP distance against days apart','The shaded box is the close-pair rule. Pairs inside are consistent with a chain; pairs with few SNPs but many days apart are more likely the same lineage circulating than a direct link.',ruleScatter(pr),top.map(p=>({CaseA:code(p.a),CaseB:code(p.b),Snp:p.snp,Days:p.days})),infoRow('GenomicContactLinkConcordance','pair','restricted','Closeness in SNPs depends on genome completeness and masked sites.'))+'</div>';
+  return h;}});
+
+function hash2(a,b){let h=(a*73856093)^(b*19349663);h=Math.imul(h^h>>>13,0x5bd1e995);return(h^h>>>15)>>>0;}
+function worldPairs(){ /* deterministic pairs among usable genomes: all within clusters, plus nearby same-lineage pairs */
+  if(WORLD._pairs)return WORLD._pairs;const out=[],gd=WORLD.seq.filter(r=>r.qc!=='FAIL'),byLin={};gd.forEach(r=>{(byLin[r.lin]=byLin[r.lin]||[]).push(r);});
+  WORLD.clusters.forEach(c=>{for(let i=0;i<c.mem.length;i++)for(let j=i+1;j<c.mem.length;j++){const a=c.mem[i],b=c.mem[j],h=hash2(a.id,b.id);out.push({a:a,b:b,snp:h%5,days:Math.abs(a.m-b.m)*30+(h>>>8)%25,same:true,cl:c.id});}});
+  Object.keys(byLin).forEach(l=>{const a=byLin[l].filter(r=>!r.cl);for(let i=0;i<a.length&&out.length<6000;i++){const x=a[i];for(let j=i+1;j<Math.min(a.length,i+6);j++){const y=a[j],h=hash2(x.id,y.id);if(x.state===y.state&&Math.abs(x.m-y.m)<=6)out.push({a:x,b:y,snp:5+h%18,days:Math.abs(x.m-y.m)*30+(h>>>8)%25,same:false,cl:null});}}});
+  WORLD._pairs=out;return out;}
+PAGES.push({id:'clusters',title:'Clusters',
+ needs:['GenomicClusterSummary','GenomicContactLinkConcordance','GenomicCaseResults','GenomicClusterRuleSummary'],
+ setup:()=>fld('snp','Close pair: at most this many SNPs','range',{min:0,max:10},'DAVT default is 3.')+fld('days','Close pair: at most this many days apart','range',{min:7,max:180},'DAVT default is 42.'),
+ map:[['Cluster list','GenomicClusterSummary','Size, lineage, place, span. Members are not listed.'],
+  ['Distance matrix and network','GenomicContactLinkConcordance + GenomicCaseResults','Restricted. Pairs up to 10 SNP and 180 days from GenoSuv; the matrix and network are drawn from those pairs.'],
+  ['Cluster rule summary','GenomicClusterRuleSummary','Close and far pairs per state and month; pair rows are restricted.']],
+ render(){
+  const inW=r=>r.m>=S.from&&r.m<=S.to&&(!S.sel.state||r.state===S.sel.state)&&(!S.sel.lin||r.lin===S.sel.lin);
+  const cls=WORLD.clusters.map(c=>({id:c.id,lin:c.lin,state:c.state,mem:c.mem.filter(inW)})).filter(c=>c.mem.length>=2);
+  const sized=cls.map(c=>({id:c.id,lin:c.lin,state:c.state,n:c.mem.length,first:MONTHS[Math.min(...c.mem.map(m=>m.m))],last:MONTHS[Math.max(...c.mem.map(m=>m.m))],span:(Math.max(...c.mem.map(m=>m.m))-Math.min(...c.mem.map(m=>m.m)))}));
+  const pairs=worldPairs().filter(p=>inW(p.a)&&inW(p.b)),close=pairs.filter(p=>p.snp<=S.snp&&p.days<=S.days);
+  let h='<div class="kpis">'+kpi('Clusters',fmtN(sized.length),'2 or more close genomes')+kpi('Largest',sized.length?Math.max(...sized.map(c=>c.n)):'n/a','genomes in one cluster')+kpi('Pairs examined',fmtN(pairs.length),'within '+S.snp+' SNP bands')+kpi('Close pairs',fmtN(close.length),'at most '+S.snp+' SNP and '+S.days+' days','ok')+'</div>';
+  sized.forEach(c=>{DET['cl-'+c.id]=()=>{const cc=WORLD.clusters.find(x=>x.id===c.id),m=cc.mem.filter(inW),ms=MONTHS.slice(S.from,S.to+1).map((_,i)=>{const n=m.filter(x=>x.m===S.from+i).length;return n>=S.k?n:(n?null:0);});
+    return{title:'Cluster '+c.id,html:'<p>Lineage '+c.lin+', '+c.state+', '+c.n+' genomes, '+c.first+' to '+c.last+'.</p>'+lineChart({labels:MONTHS.slice(S.from,S.to+1).map(x=>x.slice(2)),series:[{name:'Genomes per month',color:lcol(c.lin),vals:ms}],aria:'Cluster by month'})+'<p class="note">Members are not listed here. A person-level list is in the restricted tier only. Months below k are left blank.</p>'};};});
+  h+='<div class="row r21">'+panel('list','Clusters','Click a row for the timeline. Click the lineage or state to filter.',
+   '<div class="scroll"><table class="t"><thead><tr><th>Cluster</th><th>Lineage</th><th>State</th><th class="n">Genomes</th><th>First</th><th>Last</th></tr></thead><tbody>'+sized.sort((a,b)=>b.n-a.n).map(c=>'<tr class="click" data-det="cl-'+c.id+'"><td>'+c.id+'</td><td>'+c.lin+'</td><td>'+c.state+'</td><td class="n">'+(c.n>=S.k?c.n:'<i>&lt;'+S.k+'</i>')+'</td><td>'+c.first+'</td><td>'+c.last+'</td></tr>').join('')+'</tbody></table></div>',
+   sized.map(c=>({Cluster:c.id,Lineage:c.lin,State:c.state,Genomes:c.n>=S.k?c.n:null,First:c.first,Last:c.last})),infoRow('GenomicClusterSummary','cluster','sizes below k show as a band','Clusters are defined by a SNP threshold, which is a choice.'))
+  +(()=>{const big=sized.slice().sort((a,b)=>b.n-a.n),cid=(S.sel.cl&&big.find(c=>c.id===S.sel.cl))?S.sel.cl:(big[0]&&big[0].id);if(!cid)return panel('cm','Within-cluster distances','','<p class="hint">No cluster in this window.</p>',[],infoRow('GenomicContactLinkConcordance','pair','restricted',''));
+ if(!WORLD._pm){WORLD._pm={};worldPairs().forEach(p=>{WORLD._pm[Math.min(p.a.id,p.b.id)+'-'+Math.max(p.a.id,p.b.id)]=p.snp;});}
+ const mem=WORLD.clusters.find(c=>c.id===cid).mem.filter(inW).slice(0,12),dist=(a,b)=>{const k=Math.min(a.id,b.id)+'-'+Math.max(a.id,b.id);return WORLD._pm[k]!=null?WORLD._pm[k]:Math.round(Math.abs(gx(a)-gx(b)))};
+ const btn=big.slice(0,10).map(c=>'<button class="btn sm'+(c.id===cid?' on':'')+'" data-dim="cl" data-val="'+c.id+'">'+c.id+' ('+c.n+')</button>').join(' ');
+ return panel('cm','Within-cluster SNP distances and network','Pick a cluster. Left: every pair of genomes with its SNP difference. Right: the smallest set of links joining them (minimum spanning network).',
+  '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px">'+btn+'</div><div class="warnbox">Case level view (restricted). Case codes only.</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px"><div>'+distMatrix(mem,dist)+'</div><div>'+hapNetwork(mem,dist)+'</div></div>',
+  mem.flatMap((a,i)=>mem.slice(i+1).map(b=>({CaseA:code(a),CaseB:code(b),Snp:dist(a,b)}))),infoRow('GenomicContactLinkConcordance + GenomicCaseResults','pair in a cluster','restricted; pairs up to 10 SNP only','A network of the sequenced cases only; the links are not a transmission tree.'));})()+'</div>';
+  /* rule in / out summary by state */
+  const rs=STATES.map(s=>{const p=pairs.filter(x=>x.a.state===s[0]&&x.b.state===s[0]),c=p.filter(x=>x.snp<=S.snp&&x.days<=S.days),o=p.filter(x=>x.snp>8||x.days>S.days*3);return{State:s[0],Pairs:p.length,Close:c.length,Distant:o.length};}).filter(r=>r.Pairs>0);
+  h+='<div class="row">'+panel('rule','Cluster rule summary by state','Close pairs (rule in) and far pairs (rule out) per state. These are counts only.',
+   '<div class="scroll"><table class="t"><thead><tr><th>State</th><th class="n">Pairs</th><th class="n">Close</th><th class="n">Far</th><th>Reading</th></tr></thead><tbody>'+rs.map(r=>'<tr class="click" data-dim="state" data-val="'+r.State+'"><td>'+r.State+'</td><td class="n">'+(r.Pairs>=S.k?r.Pairs:'<i>withheld</i>')+'</td><td class="n">'+(r.Close>=S.k?r.Close:(r.Close?'<i>withheld</i>':0))+'</td><td class="n">'+(r.Distant>=S.k?r.Distant:(r.Distant?'<i>withheld</i>':0))+'</td><td>'+(r.Close>=S.k&&r.Close/r.Pairs>.3?st('many close pairs','warn'):'')+'</td></tr>').join('')+'</tbody></table></div>',rs.map(r=>({State:r.State,Pairs:r.Pairs>=S.k?r.Pairs:null,Close:r.Close>=S.k?r.Close:(r.Close?null:0),Far:r.Distant>=S.k?r.Distant:(r.Distant?null:0)})),infoRow('GenomicClusterRuleSummary','state x period','k-anonymity per cell','Close genomes are consistent with, not proof of, a chain. Use the days apart as well as SNPs.'),'Pair level evidence (who is close to whom) is only in the restricted tier.')+'</div>';
+  return h;}});
+
+boot("planning");
+</script></body></html>
