@@ -21,6 +21,10 @@
   {"id": "monthly_forecast_scoring", "title": "Monthly forecast scoring against simple baselines", "status": "simulated",
    "evidence": "tests/test_scoring.py", "date": "2026-12-10", "note": "A forecast that does not beat the baseline is labelled as such."},
   {"id": "baseline_lock", "title": "Frozen baseline for 'new since the baseline' comparisons", "status": "simulated",
-   "evidence": "tests/test_baseline_lock.py", "date": "2026-12-10", "note": "Planted substitutions on the shared fixture; no pre-vaccine Lassa baseline has been locked from real data."}
+   "evidence": "tests/test_baseline_lock.py", "date": "2026-12-10", "note": "Planted substitutions on the shared fixture; no pre-vaccine Lassa baseline has been locked from real data."},
+  {"id": "rt_adjusted", "title": "Rt with serial-interval uncertainty and reporting-delay adjustment", "status": "simulated",
+   "evidence": "tests/test_rtadjust.py", "date": "2026-12-10", "note": "Planted R recovered from deterministic renewal series; uncertainty widths are user-supplied and no real serial interval is shipped."},
+  {"id": "sampling_representativeness", "title": "Genomes against reported cases by place (chi-square)", "status": "simulated",
+   "evidence": "tests/test_sampling_bias.py", "date": "2026-12-10", "note": "Hand-calculated chi-square on the shared fixture; not run on a real case file."}
  ]
 }

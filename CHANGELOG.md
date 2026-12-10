@@ -9,6 +9,16 @@ is in the git log and in the sixty-three addenda of `docs/research_plan.md`.
 
 ## Unreleased
 
+### Added — sequence to decision (2026-12-10, plan package P3)
+
+- `genosuv/rtadjust.py`: Rt with serial-interval uncertainty and reporting-delay adjustment, written to `rt_adjusted.tsv` only when
+  `rt_delay_adjust` or an interval width is set. Widths are supplied by the user; no real serial interval is shipped. `rt.tsv` is unchanged.
+- Phylodynamics panel `pg_sampling_bias`: genomes against reported cases by place, with a chi-square test. A place with 1 to k-1 genomes
+  is left out of table and test. A non-significant result is not read as "representative".
+- Two ledger rows (`rt_adjusted`, `sampling_representativeness`), both `simulated`.
+- Not done: Nextflow does not read the image digests, `containers/image-digests.json` is not written (needs a real build), and the CI
+  digest step and drill job have not run on GitHub.
+
 ### Added — trust and sharing (2026-12-10, from the strategic review)
 
 All of these are tested on planted or synthetic data only; the validation ledger says so (`genosuv validation`).

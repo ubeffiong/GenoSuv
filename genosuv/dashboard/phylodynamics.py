@@ -913,6 +913,74 @@ def p_onset_sensitivity(S):
                    " The genomes with an onset date are not a random subset of the rest, so this is a comparison of two views, not a correction of one.")
 
 
+def _norm_place(x):
+    """Place names compared case-blind, with a trailing 'State' dropped, so 'Bauchi' in the genomes meets 'Bauchi State' in the case file."""
+    return re.sub(r"\s+state$", "", re.sub(r"\s+", " ", str(x or "").strip().casefold()))
+
+
+def p_sampling_bias(S):
+    """G5: are genomes spread across places the way reported cases are? Counts only; a place with 1 to k-1 genomes is left out of table and test."""
+    from .. import seasonality as SN
+    pid, title = "pg_sampling_bias", "Sequencing by place against reported cases"
+    cap = ("Genomes per place against reported cases per place, and a chi-square test of whether the genomes are spread the way the cases are. "
+           "A place with 1 to k-1 genomes is left out of the table and the test, so the test cannot give a withheld count back.")
+    cc = C.case_counts(S.R)
+    if not cc["found"]:
+        return not_assessed(pid, title, (cc["problem"] or "needs a case-count file") + ": setting case_counts", "setting: case_counts", cap)
+    if not cc["has_place"] or not cc["by_place"]:
+        return not_assessed(pid, title, "the case-count file has no place column, so cases cannot be compared place by place: add one (setting case_counts)",
+                            "setting: case_counts", cap)
+    cases, label = {}, {}
+    for place, months in cc["by_place"].items():
+        key = _norm_place(place)
+        cases[key] = cases.get(key, 0) + sum(months.values())
+        label.setdefault(key, place)
+    genomes = Counter(_norm_place(S.pl(r)) for r in S.rows if S.pl(r))
+    outside = sum(n for key, n in genomes.items() if key not in cases)
+    matched = [key for key in cases if cases[key] > 0]
+    withheld = [key for key in matched if 0 < genomes.get(key, 0) < S.k]
+    used = [key for key in matched if key not in withheld]
+    if len(used) < 2:
+        return insufficient(pid, title, len(used), 2, "fewer than two places have both reported cases and either no genomes or at least k genomes", cap)
+    n_gen = sum(genomes.get(key, 0) for key in used)
+    n_cas = sum(cases[key] for key in used)
+    if n_gen < S.k:
+        return insufficient(pid, title, n_gen, S.k, f"fewer than k={S.k} genomes fall in places that also appear in the case file", cap)
+    exp = {key: n_gen * cases[key] / n_cas for key in used}
+    chi2 = sum((genomes.get(key, 0) - e) ** 2 / e for key, e in exp.items() if e > 0)
+    df = len(used) - 1
+    p = SN._chi2_sf(chi2, df)
+    rows = []
+    for key in sorted(matched, key=lambda x: -cases[x]):
+        g = genomes.get(key, 0)
+        if key in withheld:
+            rows.append([label[key], cases[key], round(100 * cases[key] / n_cas, 1), f"<{S.k}", "", "", ""])
+        else:
+            rows.append([label[key], cases[key], round(100 * cases[key] / n_cas, 1), g, round(100 * g / n_gen, 1),
+                         round(100 * g / cases[key], 2), round(g / exp[key], 2) if exp[key] > 0 else ""])
+    low = sum(1 for e in exp.values() if e < 5)
+    over = [label[k_] for k_ in used if exp[k_] >= 5 and genomes.get(k_, 0) / exp[k_] >= 1.5]
+    under = [label[k_] for k_ in used if exp[k_] >= 5 and genomes.get(k_, 0) / exp[k_] <= 0.5]
+    if p < 0.05:
+        reading = (f"The genomes are not spread across places the way reported cases are (chi-square {chi2:.1f} on {df} degree(s) of freedom, p = {p:.3g}). "
+                   + (f"Places with at least 1.5 times their expected share: {', '.join(over)}. " if over else "")
+                   + (f"Places with at most half their expected share: {', '.join(under)}. " if under else ""))
+    else:
+        reading = (f"No difference between the spread of genomes and of reported cases was found (chi-square {chi2:.1f} on {df} degree(s) of freedom, "
+                   f"p = {p:.3g}). That is not evidence that they match: with few genomes the test has little power. ")
+    note = (reading
+            + (f"{low} place(s) have fewer than 5 expected genomes, so the chi-square p-value is approximate. " if low else "")
+            + (f"{len(withheld)} place(s) with 1 to {S.k - 1} genome(s) are left out of the table and the test. " if withheld else "")
+            + (f"{outside} genome(s) are in places that are not in the case file and are left out. " if outside >= S.k else
+               ("Some genomes are in places that are not in the case file and are left out. " if outside else ""))
+            + "This compares places only. It says nothing about age, sex, severity or time (see the sampling-coverage panel for time), or about who was "
+              "chosen for sequencing within a place, and reported cases are themselves a biased count of infections.")
+    return ok(pid, title, cap, type="table",
+              table=table_of(["Place", "Reported cases", "Share of cases (%)", "Genomes", "Share of genomes (%)", "Genomes per 100 cases", "Observed / expected"], rows),
+              test={"chi2": round(chi2, 3), "df": df, "p": round(p, 6), "places": len(used), "genomes": n_gen, "cases": n_cas, "low_expected": low},
+              note=note)
+
+
 def p_ancestral(S):
     pid, title = "ancestral", "Ancestral location at the root and at clusters"
     cap = "Posterior probability of each place at the root and at the common ancestor of each cluster. A probability above 0.8 supports a specific origin; diffuse probabilities are uncertainty, not a finding."
@@ -1432,7 +1500,7 @@ def build(R, **opts) -> dict:
     funcs = [("framing", p_framing), ("tree", lambda s: p_tree(s, shared)), ("sampling", p_sampling), ("onset", p_onset),
              ("dating_gate", p_gate), ("tmrca", p_tmrca), ("timeline", p_timeline), ("clades", p_clades),
              ("perm", p_perm), ("mantel", p_mantel), ("within_between", p_within_between), ("ancestral", p_ancestral),
-             ("pg_introductions", p_introductions), ("pg_dispersal", p_dispersal), ("pg_route_stability", p_route_stability), ("pg_cluster_cards", p_cluster_cards), ("pg_cluster_trend", p_cluster_trend), ("pg_onset_sensitivity", p_onset_sensitivity),
+             ("pg_sampling_bias", p_sampling_bias), ("pg_introductions", p_introductions), ("pg_dispersal", p_dispersal), ("pg_route_stability", p_route_stability), ("pg_cluster_cards", p_cluster_cards), ("pg_cluster_trend", p_cluster_trend), ("pg_onset_sensitivity", p_onset_sensitivity),
              ("routes", p_routes), ("jumps", p_jumps), ("transitions", p_transitions), ("external", p_external),
              ("skygrid", p_skygrid), ("ne_summary", p_ne_summary), ("season", p_season),
              ("cluster_struct", p_cluster_struct), ("years", p_years),
@@ -1444,7 +1512,7 @@ def build(R, **opts) -> dict:
     k = _kpis(S)
     tabs = [
         {"id": "overview", "title": "1 · Overview & phylogeny", "kpis": [C.kpi("Genomes", k["n"]), C.kpi("Dated", k["dated"], "collection date"), C.kpi("With onset date", k["onset"], f"of {k['n']}")],
-         "panels": ["framing", "tree", "sampling", "onset"]},
+         "panels": ["framing", "tree", "sampling", "pg_sampling_bias", "onset"]},
         {"id": "dating", "title": "2 · tMRCA & introduction", "kpis": [C.kpi("Root date", k["root"] or "not estimated", "BEAST posterior mean (year)" if k["root"] else "")],
          "panels": ["dating_gate", "tmrca", "timeline", "clades"]},
         {"id": "spatial", "title": "3 · Spatial structure", "kpis": [C.kpi("Places", k["places"], "with samples")], "panels": ["perm", "mantel", "within_between", "ancestral", "pg_introductions", "pg_dispersal", "pg_route_stability"]},

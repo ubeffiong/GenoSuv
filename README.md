@@ -43,14 +43,14 @@ A profile counts as validated only when real reads gave a whole genome, lineage 
 <!-- facts:ledger -->
 How far each analysis has been checked (from `genosuv/data/validation_ledger.json`; `genosuv validation` prints it, `genosuv validation --check` verifies it):
 
-* **tested on simulated or synthetic data only** (10): Small-count masking (one floor, k >= 3) on every public dashboard pack; Sharing policy, tiers and the tamper-evident release ledger; Reproducibility record and drift check; Container images pinned by content and checked; Readiness drill on a synthetic outbreak; Nanopore read filtering step; Antiviral drug-target site screen; Reproduction number (Cori) model; Monthly forecast scoring against simple baselines; Frozen baseline for 'new since the baseline' comparisons
+* **tested on simulated or synthetic data only** (12): Small-count masking (one floor, k >= 3) on every public dashboard pack; Sharing policy, tiers and the tamper-evident release ledger; Reproducibility record and drift check; Container images pinned by content and checked; Readiness drill on a synthetic outbreak; Nanopore read filtering step; Antiviral drug-target site screen; Reproduction number (Cori) model; Monthly forecast scoring against simple baselines; Frozen baseline for 'new since the baseline' comparisons; Rt with serial-interval uncertainty and reporting-delay adjustment; Genomes against reported cases by place (chi-square)
 <!-- /facts:ledger -->
 Validate any profile on a public dataset before relying on its results (`tools/validate_real.py`). See Addendum 27 and 31 in `docs/research_plan.md`.
 
 ## Quick start (toolkit)
 ```bash
 pip install -e .[test]
-pytest                                       # <!-- facts:tests -->over 2,800<!-- /facts:tests --> tests; the end-to-end benchmark on simulated truth runs with `pytest -m slow`
+pytest                                       # <!-- facts:tests -->over 2,900<!-- /facts:tests --> tests; the end-to-end benchmark on simulated truth runs with `pytest -m slow`
 genosuv demo --outdir tests/data --fastq     # synthetic dataset (nothing real)
 
 # real run: validate/repair the SampleSheet, clean metadata, reconcile IDs
@@ -503,7 +503,7 @@ The models are checked against simulated truth, not against real data; each writ
   real run's reads (2 tiles): it exercises the plumbing, nothing more. Runs on public real reads (Addendum 31) recovered whole genomes
   for several pathogens; the list above says which, and that no profile has met every validation criterion. No conclusion in any
   output of this repository has been confirmed against an orthogonal method.
-* Toolkit: tested (`pytest`, <!-- facts:tests -->over 2,800<!-- /facts:tests --> tests on synthetic data; the benchmark scores checks against
+* Toolkit: tested (`pytest`, <!-- facts:tests -->over 2,900<!-- /facts:tests --> tests on synthetic data; the benchmark scores checks against
   planted truth). CI (`.github/workflows/tests.yml`) runs the suite on Linux across Python 3.10 and
   3.12, builds a wheel and checks the data folders are really inside it; that workflow is new and has
   not yet been seen to pass anywhere. The WSL-dependent tests - the setup checker, the input plan,

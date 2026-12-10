@@ -2,7 +2,7 @@
    (prefix pd_). Every number comes from the embedded JSON; nothing here generates data. Colours are the framework's tokens (categories take the pack's fixed
    place order, never their rank in a chart). */
 GS.pack({id:'phylodynamics',title:'Phylogeography and transmission',tabs:[
- {id:'overview',panels:[{id:'framing',wide:12},{id:'tree',wide:12},{id:'sampling',wide:6},{id:'onset',wide:6}]},
+ {id:'overview',panels:[{id:'framing',wide:12},{id:'tree',wide:12},{id:'sampling',wide:6},{id:'onset',wide:6},{id:'pg_sampling_bias',wide:12}]},
  {id:'dating',panels:[{id:'dating_gate',wide:12},{id:'tmrca',wide:7},{id:'timeline',wide:5},{id:'clades',wide:12}]},
  {id:'spatial',panels:[{id:'perm',wide:12},{id:'mantel',wide:12},{id:'within_between',wide:6},{id:'ancestral',wide:6},{id:'pg_introductions',wide:7},{id:'pg_dispersal',wide:12},{id:'pg_route_stability',wide:5}]},
  {id:'direction',panels:[{id:'routes',wide:7},{id:'jumps',wide:5},{id:'transitions',wide:12},{id:'external',wide:6},{id:'beast_card',wide:6}]},

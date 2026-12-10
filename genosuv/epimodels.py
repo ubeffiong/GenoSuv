@@ -182,7 +182,8 @@ def rt_cori(daily: np.ndarray, w: np.ndarray, window: int = 14, prior_shape: flo
 
     One row per `step` days, counting back from the last day so the newest window always ends on the last date. Windows start only once
     one serial-interval mean of history exists. A window whose Lambda is zero has no estimate. Intervals are the 2.5-97.5% of the posterior.
-    Not accounted for: uncertainty in the serial interval, under-reporting that changes over time, and imported cases."""
+    Not accounted for: uncertainty in the serial interval (see rtadjust.rt_pooled), reporting delay (rtadjust.adjust_daily), under-reporting that
+    changes over time, and imported cases."""
     n = daily.size
     lam = np.convolve(daily, w)[:n]
     first = window - 1 + int(round(float(np.dot(np.arange(w.size), w))))        # one serial-interval mean of history before the first window
@@ -492,8 +493,9 @@ def caveats(basis: str, cfg: dict) -> str:
          "1. " + (CAVEAT_COUNTS if basis == "case_counts" else CAVEAT_SAMPLES),
          "2. " + _validation_line() + " The other parts (nowcast, signals, SEIR) were checked only by unit tests on synthetic data.",
          "3. Rt: sliding-window Gamma posterior (Cori et al. 2013). The serial interval is a setting "
-         f"(mean {cfg.get('rt_si_mean')} d, sd {cfg.get('rt_si_sd')} d). {PLACEHOLDER_NOTE} Uncertainty in the serial interval is not carried into the intervals; "
-         "run it again with other values to see how much the answer moves. Recent windows are marked provisional because late reports are still arriving.",
+         f"(mean {cfg.get('rt_si_mean')} d, sd {cfg.get('rt_si_sd')} d). {PLACEHOLDER_NOTE} Uncertainty in the serial interval is not carried into the intervals of rt.tsv; "
+         "set rt_si_mean_sd / rt_si_sd_sd (your own widths) to get rt_adjusted.tsv, which carries it, and rt_delay_adjust to correct recent windows for late reports. "
+         "Without that, recent windows are only marked provisional because late reports are still arriving.",
          "4. Nowcast: corrects recent weeks for cases not yet collected, using the delay between onset and collection. It assumes that delay does not change over time.",
          "5. Signals: a week is flagged when it exceeds a statistical limit on past weeks. A flag is a prompt to look, not an outbreak. About "
          f"{100 * float(cfg.get('anomaly_alpha', 0.05)):.0f}% of normal weeks are expected to be flagged by chance.",
@@ -506,10 +508,67 @@ def caveats(basis: str, cfg: dict) -> str:
 
 
 DEFAULTS = dict(epi_date_column="auto", epi_by="all", epi_min_cases=20, rt_si_mean=8.0, rt_si_sd=4.0, rt_window_days=14,
+                rt_si_mean_sd=0.0, rt_si_sd_sd=0.0, rt_delay_adjust=0, rt_delay_min_fraction=0.5,
                 nowcast_max_delay_days=28, nowcast_delay_mean=0.0, nowcast_delay_sd=0.0,
                 anomaly_method="both", anomaly_baseline_weeks=26, anomaly_alpha=0.05, anomaly_min_cases=5,
                 seir_population=100000, seir_r0=1.5, seir_incubation_days=7.0, seir_infectious_days=8.0, seir_initial_infectious=10,
                 seir_horizon_days=180, seir_reduction=0.0, seir_intervention_day=30, seir_stochastic_runs=0, epi_seed=1)
+
+
+def _rt_adjusted(adj_rows: list, status: dict, place: str, daily, start, rows: list, cc, c: dict, k: int, apply_k: bool, basis: str):
+    """Rt with serial-interval uncertainty and/or reporting-delay adjustment for one place; rows go to rt_adjusted.tsv."""
+    from . import rtadjust
+    window = int(c["rt_window_days"])
+    adj_on, si_unc = bool(int(c["rt_delay_adjust"])), float(c["rt_si_mean_sd"]) > 0 or float(c["rt_si_sd_sd"]) > 0
+    ser, adjusted, notes = daily, False, []
+    if adj_on:
+        if cc is not None:
+            status["parts"][f"rt_adjusted:{place}"] = ("delay adjustment needs onset and collection dates, which a case-count file lacks: "
+                                                       "only the serial-interval uncertainty was applied")
+        else:
+            pairs, _bad = lags_from_table(rows)
+            pmf, how = _delay_for_adjust(pairs, c)
+            if pmf is None:
+                status["parts"][f"rt_adjusted:{place}"] = "delay adjustment not applied: " + how
+            else:
+                cut = max(cl for _o, cl in pairs)
+                ages = [(cut - (start + dt.timedelta(days=i))).days for i in range(daily.size)]
+                a = rtadjust.adjust_daily(daily, ages, pmf, float(c["rt_delay_min_fraction"]))
+                if a["kept"] < 3 * window:
+                    status["parts"][f"rt_adjusted:{place}"] = (f"only {a['kept']} day(s) remain after dropping the {a['dropped']} newest day(s) "
+                                                               f"with under {float(c['rt_delay_min_fraction']):.0%} of cases expected reported: too short")
+                    return
+                ser, adjusted = a["daily"], True
+                notes.append(f"{how}; the newest {a['dropped']} day(s) were dropped (under {float(c['rt_delay_min_fraction']):.0%} of their cases "
+                             "expected to be reported); adjusted counts are estimates, so the interval is still somewhat too narrow at the end")
+    if not adjusted and not si_unc:
+        return
+    if si_unc:
+        notes.append(f"serial interval drawn around mean {c['rt_si_mean']} d (+/-{c['rt_si_mean_sd']}), sd {c['rt_si_sd']} d (+/-{c['rt_si_sd_sd']}): "
+                     "the widths are yours, not measured")
+    for r in rtadjust.rt_pooled(ser, float(c["rt_si_mean"]), float(c["rt_si_sd"]), float(c["rt_si_mean_sd"]), float(c["rt_si_sd_sd"]),
+                                window, seed=int(c["epi_seed"])):
+        t = r["t"]
+        raw = float(daily[t - window + 1:t + 1].sum())          # masking uses the OBSERVED count, never the inflated adjusted one
+        hide = apply_k and raw < k
+        adj_rows.append([place, (start + dt.timedelta(days=t)).isoformat(), _mask(raw, k, apply_k),
+                         "" if hide else f"{r['median']:.3f}", "" if hide else f"{r['lo']:.3f}", "" if hide else f"{r['hi']:.3f}",
+                         "" if hide else f"{r['mean']:.3f}", "yes" if adjusted else "no", "yes" if si_unc else "no",
+                         f"fewer than k={k} cases in window: withheld" if hide else "; ".join(notes), basis])
+
+
+def _delay_for_adjust(pairs: list, c: dict):
+    """(pmf, how) for the delay adjustment of Rt, or (None, reason). Same law as the nowcast: set by hand, or learned from complete cases."""
+    md = int(c["nowcast_max_delay_days"])
+    if float(c["nowcast_delay_mean"]) > 0 and float(c["nowcast_delay_sd"]) > 0:
+        return delay_pmf_gamma(float(c["nowcast_delay_mean"]), float(c["nowcast_delay_sd"]), md), "delay set by hand"
+    if not pairs:
+        return None, "no cases with both an onset and a collection date"
+    cut = max(cl for _o, cl in pairs)
+    complete = [(cl - o).days for o, cl in pairs if (cut - o).days >= md]
+    if len(complete) < 30:
+        return None, f"only {len(complete)} case(s) with onset at least {md} days before the latest collection (30 needed) to learn the delay"
+    return delay_pmf_from_lags(complete, md), "delay learned from the data"
 
 
 def run_all(table: str | None, outdir: str, case_counts: str | None = None, k: int = 5, which=("rt", "nowcast", "anomaly", "seir"),
@@ -544,7 +603,8 @@ def run_all(table: str | None, outdir: str, case_counts: str | None = None, k: i
             cnt = Counter((r.get("state") or "Unknown") for r in rows)
             places += [p for p, n in sorted(cnt.items()) if n >= max(int(c["epi_min_cases"]), int(k)) and p != "Unknown"]
     basis = status["basis"]
-    wk_rows, rt_rows, nc_rows, an_rows = [], [], [], []
+    wk_rows, rt_rows, nc_rows, an_rows, adj_rows = [], [], [], [], []
+    adj_on, si_unc = bool(int(c["rt_delay_adjust"])), float(c["rt_si_mean_sd"]) > 0 or float(c["rt_si_sd_sd"]) > 0
     w = serial_interval_pmf(float(c["rt_si_mean"]), float(c["rt_si_sd"]))
     rt_series = []
     for place in places:
@@ -579,6 +639,8 @@ def run_all(table: str | None, outdir: str, case_counts: str | None = None, k: i
                                     "yes" if r["provisional"] else "no", f"fewer than k={k} cases in window: withheld" if hide else "", basis])
                     if place == "ALL":
                         rt_series.append((end.isoformat(), None if hide else r["median"], None if hide else r["lo"], None if hide else r["hi"]))
+                if adj_on or si_unc:
+                    _rt_adjusted(adj_rows, status, place, daily, start, rows, cc, c, k, apply_k, basis)
         if "nowcast" in which:
             if cc is not None:
                 status["parts"]["nowcast"] = "not provided for a case-count file (it has no onset-to-collection delays); use the sample table"
@@ -618,6 +680,9 @@ def run_all(table: str | None, outdir: str, case_counts: str | None = None, k: i
         if rt_series:
             _svg(out / "rt.svg", "Effective reproduction number (95% interval)", [x[0] for x in rt_series], [("Rt", [x[1] for x in rt_series],
                  [x[2] for x in rt_series], [x[3] for x in rt_series])], "Rt")
+    if "rt" in which and (adj_on or si_unc):
+        _write_tsv(out / "rt_adjusted.tsv", ["place", "window_end", "cases_in_window", "rt_median", "rt_lo95", "rt_hi95", "rt_mean",
+                                             "delay_adjusted", "si_uncertainty", "note", "basis"], adj_rows)
     if "nowcast" in which:
         _write_tsv(out / "nowcast.tsv", ["place", "week_start", "observed", "fraction_expected_observed", "nowcast", "lo95", "hi95", "note", "method"], nc_rows)
     if "anomaly" in which:

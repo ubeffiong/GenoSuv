@@ -2136,7 +2136,7 @@ simulate-and-recover validation of the wastewater deconvolution; --write records
 |---|---|---|---|
 | `--reps` | int | `60` | - |
 | `--boot` | int | `100` | - |
-| `--seed` | int | `4242` | - |
+| `--seed` | int | `777` | - |
 | `--write` | flag |  | - |
 | `--record` | text |  | - |
 
@@ -2172,7 +2172,7 @@ estimate lineage abundances in a mixed sample from allele counts and a signature
 | `--min-depth` | int | `50` | - |
 | `--min-sites` | int | `10` | - |
 | `--min-reads` | int | `100000` | mean depth x usable sites floor |
-| `--boot` | int | `200` | bootstrap draws over sites |
+| `--boot` | int | `200` | parametric bootstrap draws over reads |
 | `--seed` | int | `1` | - |
 | `--error-rate` | float | `0.005` | assumed sequencing error rate (detection limit only) |
 | `--population-served` | int |  | catchment population, for the release check only |
@@ -2312,6 +2312,10 @@ flag unusual weeks (Farrington-style regression limit and EARS C2)
 | `--rt-si-mean` | float |  | default 8.0 |
 | `--rt-si-sd` | float |  | default 4.0 |
 | `--rt-window-days` | int |  | default 14 |
+| `--rt-si-mean-sd` | float |  | default 0.0 |
+| `--rt-si-sd-sd` | float |  | default 0.0 |
+| `--rt-delay-adjust` | int |  | default 0 |
+| `--rt-delay-min-fraction` | float |  | default 0.5 |
 | `--nowcast-max-delay-days` | int |  | default 28 |
 | `--nowcast-delay-mean` | float |  | default 0.0 |
 | `--nowcast-delay-sd` | float |  | default 0.0 |
@@ -2358,6 +2362,10 @@ all four of the above, from the sample table or your own case-count file
 | `--rt-si-mean` | float |  | default 8.0 |
 | `--rt-si-sd` | float |  | default 4.0 |
 | `--rt-window-days` | int |  | default 14 |
+| `--rt-si-mean-sd` | float |  | default 0.0 |
+| `--rt-si-sd-sd` | float |  | default 0.0 |
+| `--rt-delay-adjust` | int |  | default 0 |
+| `--rt-delay-min-fraction` | float |  | default 0.5 |
 | `--nowcast-max-delay-days` | int |  | default 28 |
 | `--nowcast-delay-mean` | float |  | default 0.0 |
 | `--nowcast-delay-sd` | float |  | default 0.0 |
@@ -2404,6 +2412,10 @@ weekly counts corrected for the reporting delay (nowcast)
 | `--rt-si-mean` | float |  | default 8.0 |
 | `--rt-si-sd` | float |  | default 4.0 |
 | `--rt-window-days` | int |  | default 14 |
+| `--rt-si-mean-sd` | float |  | default 0.0 |
+| `--rt-si-sd-sd` | float |  | default 0.0 |
+| `--rt-delay-adjust` | int |  | default 0 |
+| `--rt-delay-min-fraction` | float |  | default 0.5 |
 | `--nowcast-max-delay-days` | int |  | default 28 |
 | `--nowcast-delay-mean` | float |  | default 0.0 |
 | `--nowcast-delay-sd` | float |  | default 0.0 |
@@ -2450,6 +2462,10 @@ effective reproduction number (Cori-style sliding window, Gamma posterior)
 | `--rt-si-mean` | float |  | default 8.0 |
 | `--rt-si-sd` | float |  | default 4.0 |
 | `--rt-window-days` | int |  | default 14 |
+| `--rt-si-mean-sd` | float |  | default 0.0 |
+| `--rt-si-sd-sd` | float |  | default 0.0 |
+| `--rt-delay-adjust` | int |  | default 0 |
+| `--rt-delay-min-fraction` | float |  | default 0.5 |
 | `--nowcast-max-delay-days` | int |  | default 28 |
 | `--nowcast-delay-mean` | float |  | default 0.0 |
 | `--nowcast-delay-sd` | float |  | default 0.0 |
@@ -2496,6 +2512,10 @@ SEIR transmission scenario (not a prediction)
 | `--rt-si-mean` | float |  | default 8.0 |
 | `--rt-si-sd` | float |  | default 4.0 |
 | `--rt-window-days` | int |  | default 14 |
+| `--rt-si-mean-sd` | float |  | default 0.0 |
+| `--rt-si-sd-sd` | float |  | default 0.0 |
+| `--rt-delay-adjust` | int |  | default 0 |
+| `--rt-delay-min-fraction` | float |  | default 0.5 |
 | `--nowcast-max-delay-days` | int |  | default 28 |
 | `--nowcast-delay-mean` | float |  | default 0.0 |
 | `--nowcast-delay-sd` | float |  | default 0.0 |

@@ -45,7 +45,7 @@ REGISTER = {
                 "seasonal_pattern", "case_clusters", "place_structure",
                 "recurrent_sites", "tree_support", "reassortment_strength",
                 "metadata_completeness", "quality_tiers", "cross_tool"],
-    "phylodynamics": ["pg_introductions", "pg_dispersal", "pg_route_stability", "pg_cluster_cards", "pg_cluster_trend", "pg_onset_sensitivity",
+    "phylodynamics": ["pg_introductions", "pg_dispersal", "pg_route_stability", "pg_cluster_cards", "pg_cluster_trend", "pg_onset_sensitivity", "pg_sampling_bias",
                       "skygrid", "season", "mantel"],
 }
 FIXTURES = {
