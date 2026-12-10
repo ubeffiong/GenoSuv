@@ -68,10 +68,32 @@ def decode(raw: bytes, fixes: list, problems: list) -> str:
 
 
 def _eol(text: str, fixes: list) -> str:
+    """Uniform CRLF is normal for files written on Windows and every reader accepts it, so it is normalised silently. Mixed endings, or a lone
+    CR (old Mac), are a real problem (a reader can split a record in two) and are reported as a fix."""
     if "\r" in text:
+        crlf = text.count("\r\n")
+        lone_cr = text.count("\r") - crlf
+        bare_lf = text.count("\n") - crlf
+        if lone_cr or (crlf and bare_lf):
+            fixes.append("line endings were mixed or old-Mac style; changed to LF")
         text = text.replace("\r\n", "\n").replace("\r", "\n")
-        fixes.append("line endings changed to LF (the file had CRLF or old-Mac endings)")
     return text
+
+
+def _delimiter(lines: list):
+    """The separator a table uses: the first of tab, comma, semicolon, bar that splits the first rows into the SAME number of fields.
+    (A header such as breadth_10X_MK107856.1|LG7|L holds many bars but is tab-separated, so counting characters in the header is wrong.)"""
+    sample = [ln for ln in lines if ln.strip()][:20]
+    if not sample:
+        return None
+    for d in ("\t", ",", ";", "|"):
+        counts = {len(next(csv.reader([ln], delimiter=d))) for ln in sample}
+        if len(counts) == 1 and counts != {1}:
+            return d
+    for d in ("\t", ",", ";", "|"):
+        if sample[0].count(d):
+            return d
+    return None
 
 
 def _kind(path: Path) -> str:
@@ -139,7 +161,20 @@ def repair_json(text: str, r: Result) -> str:
         return text
 
 
+def repair_sectioned(text: str, r: Result) -> str:
+    """An Illumina sample sheet: [Header], [Reads], [Data] ... blocks. Only line ends are tidied; the blocks are checked for their names."""
+    lines = [ln.rstrip() for ln in text.split("\n")]
+    names = [ln.strip(" ,;\t").lower() for ln in lines if ln.strip().startswith("[")]
+    if not any(n in ("[data]", "[bclconvert_data]") for n in names):
+        r.problems.append("no [Data] (or [BCLConvert_Data]) section, so the sheet lists no samples")
+    if len(set(names)) != len(names):
+        r.problems.append("a section name appears twice")
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
 def repair_table(text: str, r: Result, required: tuple = (), delim: str | None = None) -> str:
+    if text.lstrip().startswith("["):
+        return repair_sectioned(text, r)
     lines = text.split("\n")
     kept = [ln for ln in lines if ln.strip(" \t;,|")]
     dropped = len([ln for ln in lines if ln != ""]) - len(kept)
@@ -150,8 +185,8 @@ def repair_table(text: str, r: Result, required: tuple = (), delim: str | None =
         return ""
     head = kept[0]
     if delim is None:
-        delim = max(("\t", ",", ";", "|"), key=head.count)
-        if head.count(delim) == 0:
+        delim = _delimiter(kept)
+        if delim is None:
             r.problems.append("the header row has no separator (tab, comma, semicolon or bar), so there is a single column")
             return "\n".join(kept) + "\n"
     rows = list(csv.reader(io.StringIO("\n".join(kept)), delimiter=delim))

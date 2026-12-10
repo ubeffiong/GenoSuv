@@ -89,3 +89,23 @@ def test_metadata_reads_a_windows_1252_export_without_losing_names(tmp_path):
     p = tmp_path / "m.csv"
     p.write_bytes("sample_id;name\r\nS1;Zo\u00eb\r\n".encode("cp1252"))
     assert metadata.read_table(p) == [{"sample_id": "S1", "name": "Zo\u00eb"}]
+
+
+
+def test_tab_table_with_bars_in_the_header_keeps_its_tabs(tmp_path):
+    head = "\t".join(["sample"] + [f"breadth_10X_MK1{i}.1|LG7|L" for i in range(6)])
+    row = "\t".join(["a"] + ["0.1"] * 6)
+    r = repair.repair_file(_w(tmp_path, "mapstats.tsv", (head + "\n" + row + "\n").encode()))
+    assert r.ok and not r.fixes and not r.repaired      # a real mapstats header: tabs, many bars; nothing to fix
+
+
+def test_uniform_crlf_is_not_a_repair_but_mixed_endings_are(tmp_path):
+    assert not repair.repair_file(_w(tmp_path, "a.tsv", b"a\tb\r\n1\t2\r\n")).fixes
+    assert any("mixed" in x for x in repair.repair_file(_w(tmp_path, "b.tsv", b"a\tb\r\n1\t2\n3\t4\n")).fixes)
+
+
+def test_illumina_sample_sheet_is_not_read_as_one_table(tmp_path):
+    ok = repair.repair_file(_w(tmp_path, "SampleSheet.csv", b"[Header],,\r\nRunName,x,\r\n[Reads],,\r\n151,,\r\n[Data],,\r\nSample_ID,index\r\nS1,AAAA\r\n"))
+    assert ok.ok and not ok.fixes
+    bad = repair.repair_file(_w(tmp_path, "S2.csv", b"[Header],,\nRunName,x,\n"))
+    assert any("[Data]" in x for x in bad.problems)
