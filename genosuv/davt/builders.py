@@ -693,30 +693,6 @@ def cluster_rule_summary(c: Ctx):
     return rows or c.skip("GenomicClusterRuleSummary", "no segment alignment with at least 3 dated genomes")
 
 
-def case_pairs(c: Ctx):
-    """RESTRICTED. The pairs worth a second look: supported or closer than the clock, with case keys the secure side can join to contacts."""
-    rate, slack = _link_settings(c)
-    if rate <= 0:
-        return c.skip("GenomicCasePairs", "no link_rate in the run parameters (substitutions per site per year; pathogen-specific, no default)")
-    by_sample = {r["sample_id"]: r for r in c.sequenced()}
-    rows = []
-    for seg, res in _link_assessments(c):
-        keep = [p for p in res["pairs"] if p["verdict"] in ("supported", "closer_than_clock")][:20000]
-        for p in keep:
-            ra, rb = by_sample.get(p["a"].split("|")[0]), by_sample.get(p["b"].split("|")[0])
-            if not ra or not rb:
-                continue
-            ka, _, ja = _case_key(c, ra)
-            kb, _, jb = _case_key(c, rb)
-            if ka == kb:
-                continue
-            a_, b_ = sorted([(ka, ja), (kb, jb)])
-            rows.append({"Segment": seg, "CaseKeyA": a_[0], "CaseKeyB": b_[0], "JoinableA": a_[1], "JoinableB": b_[1], "SnpDistance": p["snps"],
-                         "ComparedSites": p["compared"], "DaysApart": p["days_apart"], "ExpectedSnps": p["expected_snps"],
-                         "ShareOfPairsThisClose": p["share_of_pairs_this_close"], "Verdict": p["verdict"]})
-    return _dedupe(rows, ("Segment", "CaseKeyA", "CaseKeyB")) if rows else c.skip("GenomicCasePairs", "no pair was supported or closer than the clock")
-
-
 CONTACT_NOTE = ("not available until a SORMAS contact extract is supplied (catalog status future_support; contact field names in docs/davt_sormas_extract.sql are placeholders)")
 
 
@@ -725,9 +701,74 @@ def cluster_concordance_summary(c: Ctx):
     return c.skip("GenomicClusterConcordanceSummary", CONTACT_NOTE)
 
 
+PAIR_MAX_SNPS, PAIR_MAX_DAYS, PAIR_MAX_ROWS, PAIR_MAX_GENOMES = 10, 180, 20000, 1500
+
+
+def _num_param(c: Ctx, name: str, default: float) -> float:
+    try:
+        v = c.R.params.get(name)
+        return float(v) if v not in (None, "") else float(default)
+    except (TypeError, ValueError):
+        return float(default)
+
+
 def contact_link_concordance(c: Ctx):
-    """RESERVED (restricted tier). Same reason."""
-    return c.skip("GenomicContactLinkConcordance", CONTACT_NOTE)
+    """RESTRICTED. Pairs of cases whose genomes are plausibly close, for DAVT to compare with contact data (ContactLinked stays null until SORMAS contact
+    data is supplied). Both cases must carry an EPID number (a SampleRef pair cannot be linked and is not sent). Settings, in the run parameters:
+    pair_max_snps (default 10), pair_max_days (default 180). Not every pair: at most 20000, the closest first."""
+    from .. import distances, seqio
+    max_snps, max_days = _num_param(c, "pair_max_snps", PAIR_MAX_SNPS), _num_param(c, "pair_max_days", PAIR_MAX_DAYS)
+    by_sample = {r["sample_id"]: r for r in c.sequenced()}
+    keyed = {}
+    for sid, r in by_sample.items():
+        if str(r.get("is_primary_library", "")).strip() in ("0", "False", "false"):
+            continue
+        key, kind, joinable = _case_key(c, r)
+        if joinable:
+            keyed[sid] = (key, kind, r.get("collection_date", ""))
+    if len(keyed) < 2:
+        return c.skip("GenomicContactLinkConcordance", "fewer than two sequenced cases with an EPID number: nothing to pair (ask the laboratory for EPID numbers)")
+    from ..core.dates import iso_date
+    rows, seen = [], set()
+    for seg in c.R.segments:
+        p = c.R.path(f"07_phylo/{seg}.aln.fasta")
+        if not p.is_file():
+            continue
+        aln = {k: v for k, v in seqio.read_fasta(str(p)).items() if not genomes.is_reference_id(k) and k.split("|")[0] in keyed}
+        if len(aln) < 2:
+            continue
+        keys = sorted(aln)
+        if len(keys) > PAIR_MAX_GENOMES:
+            keys = keys[::-(-len(keys) // PAIR_MAX_GENOMES)]
+        ids, diff, compared = distances.matrices(aln, keys)
+        when = [iso_date(keyed[i.split("|")[0]][2]) for i in ids]
+        n = len(ids)
+        found = []
+        for a_ in range(n):
+            for b_ in range(a_ + 1, n):
+                if compared[a_, b_] <= 0 or diff[a_, b_] > max_snps or when[a_] is None or when[b_] is None:
+                    continue
+                days = abs((when[a_] - when[b_]).days)
+                if days > max_days:
+                    continue
+                ka, kinda, _ = keyed[ids[a_].split("|")[0]]
+                kb, kindb, _ = keyed[ids[b_].split("|")[0]]
+                if ka == kb or kinda != kindb:
+                    continue
+                x, y = sorted([ka, kb])
+                if (seg, x, y) in seen:
+                    continue
+                seen.add((seg, x, y))
+                found.append((int(diff[a_, b_]), days, seg, x, y, kinda))
+        found.sort()
+        for snps, days, sg, x, y, kind in found[:PAIR_MAX_ROWS]:
+            rows.append({"PairKeyA": x, "PairKeyB": y, "PairKeyKind": kind, "Segment": sg, "SnpDistance": snps, "DaysApart": days,
+                         "ContactLinked": None, "ContactCategory": None})
+        if len(found) > PAIR_MAX_ROWS:
+            c.skip("GenomicContactLinkConcordance (note)", f"segment {seg}: {len(found)} close pairs, the closest {PAIR_MAX_ROWS} were sent")
+    if not rows:
+        return c.skip("GenomicContactLinkConcordance", f"no pair within {max_snps:g} SNPs and {max_days:g} days")
+    return rows
 
 
 # ---------------------------------------------------------------- assembly
@@ -778,9 +819,8 @@ def build_public(c: Ctx) -> dict:
 
 
 def build_restricted(c: Ctx) -> dict:
-    contact_link_concordance(c)
     out = {}
-    for name, fn in (("GenomicCaseResults", case_results), ("GenomicCasePairs", case_pairs)):
+    for name, fn in (("GenomicCaseResults", case_results), ("GenomicContactLinkConcordance", contact_link_concordance)):
         rows = fn(c)
         if rows:
             out[name] = rows

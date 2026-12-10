@@ -75,6 +75,11 @@ BEGIN
                 [CaseKey]                     NVARCHAR(128)  '$.CaseKey',
                 [CaseKeyKind]                 NVARCHAR(400)  '$.CaseKeyKind',
                 [LabNumber]                   NVARCHAR(400)  '$.LabNumber',
+                [IsPrimaryLibrary]            BIT            '$.IsPrimaryLibrary',
+                [NLibraries]                  INT            '$.NLibraries',
+                [CtGpc]                       FLOAT          '$.CtGpc',
+                [CtL]                         FLOAT          '$.CtL',
+                [SequencingMonth]             CHAR(7)        '$.SequencingMonth',
                 [Joinable]                    BIT            '$.Joinable',
                 [GenomeStatus]                NVARCHAR(400)  '$.GenomeStatus',
                 [CompletenessS]               FLOAT          '$.CompletenessS',
@@ -88,8 +93,8 @@ BEGIN
                 [CollectionMonth]             CHAR(7)        '$.CollectionMonth'
             ) AS w;
             SET @n = 0;
-            INSERT INTO genomics_restricted.GenomicCaseResults ([PayloadId], [RunId], [CaseKey], [CaseKeyKind], [LabNumber], [Joinable], [GenomeStatus], [CompletenessS], [CompletenessL], [CompletenessPrimary], [Lineage], [RefGroup], [NextcladeClade], [ClusterLabel], [GpcVariants], [CollectionMonth], IsCurrent)
-            SELECT r.[PayloadId], r.[RunId], r.[CaseKey], r.[CaseKeyKind], r.[LabNumber], r.[Joinable], r.[GenomeStatus], r.[CompletenessS], r.[CompletenessL], r.[CompletenessPrimary], r.[Lineage], r.[RefGroup], r.[NextcladeClade], r.[ClusterLabel], r.[GpcVariants], r.[CollectionMonth], @IsNewest
+            INSERT INTO genomics_restricted.GenomicCaseResults ([PayloadId], [RunId], [CaseKey], [CaseKeyKind], [LabNumber], [IsPrimaryLibrary], [NLibraries], [CtGpc], [CtL], [SequencingMonth], [Joinable], [GenomeStatus], [CompletenessS], [CompletenessL], [CompletenessPrimary], [Lineage], [RefGroup], [NextcladeClade], [ClusterLabel], [GpcVariants], [CollectionMonth], IsCurrent)
+            SELECT r.[PayloadId], r.[RunId], r.[CaseKey], r.[CaseKeyKind], r.[LabNumber], r.[IsPrimaryLibrary], r.[NLibraries], r.[CtGpc], r.[CtL], r.[SequencingMonth], r.[Joinable], r.[GenomeStatus], r.[CompletenessS], r.[CompletenessL], r.[CompletenessPrimary], r.[Lineage], r.[RefGroup], r.[NextcladeClade], r.[ClusterLabel], r.[GpcVariants], r.[CollectionMonth], @IsNewest
             FROM #r1 AS r;
             INSERT INTO genomics.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)
             SELECT @PayloadId, N'GenomicCaseResults', (SELECT COUNT(*) FROM #r1), ISNULL(@n, 0);

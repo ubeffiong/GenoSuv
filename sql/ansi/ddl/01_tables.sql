@@ -351,7 +351,7 @@ CREATE TABLE GenomicClusterConcordanceSummary (
 CREATE UNIQUE INDEX UX_GenomicClusterConcordanceSummary_Key ON GenomicClusterConcordanceSummary (PayloadId, RunId, Segment, SnpThreshold, Stratum);
 CREATE INDEX IX_GenomicClusterConcordanceSummary_Current ON GenomicClusterConcordanceSummary (IsCurrent, RunId);
 
--- GenomicContactLinkConcordance: genome pair (reserved)
+-- GenomicContactLinkConcordance: genome pair
 CREATE TABLE GenomicContactLinkConcordance (
     RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
     PayloadId                   TEXT           NOT NULL,
@@ -379,6 +379,11 @@ CREATE TABLE GenomicCaseResults (
     CaseKey                     TEXT           NOT NULL,
     CaseKeyKind                 TEXT           NOT NULL,
     LabNumber                   TEXT           NULL,
+    IsPrimaryLibrary            INTEGER        NULL,
+    NLibraries                  INTEGER        NULL,
+    CtGpc                       REAL           NULL,
+    CtL                         REAL           NULL,
+    SequencingMonth             TEXT           NULL,
     Joinable                    INTEGER        NOT NULL,
     GenomeStatus                TEXT           NOT NULL,
     CompletenessS               REAL           NULL,
@@ -952,6 +957,51 @@ CREATE TABLE GenomicLineageDistance (
 );
 CREATE UNIQUE INDEX UX_GenomicLineageDistance_Key ON GenomicLineageDistance (PayloadId, RunId, Segment, LabelA, LabelB);
 CREATE INDEX IX_GenomicLineageDistance_Current ON GenomicLineageDistance (IsCurrent, RunId);
+
+-- GenomicLinkCoverage: month x place
+CREATE TABLE GenomicLinkCoverage (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Period                      TEXT           NOT NULL,
+    Place                       TEXT           NOT NULL,
+    NSequenced                  INTEGER        NULL,
+    NWithEpid                   INTEGER        NULL,
+    NWithLabNumber              INTEGER        NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicLinkCoverage_Key ON GenomicLinkCoverage (PayloadId, RunId, Period, Place);
+CREATE INDEX IX_GenomicLinkCoverage_Current ON GenomicLinkCoverage (IsCurrent, RunId);
+
+-- GenomicClusterRuleSummary: segment
+CREATE TABLE GenomicClusterRuleSummary (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Segment                     TEXT           NOT NULL,
+    NSamples                    INTEGER        NULL,
+    NPairsTested                INTEGER        NULL,
+    NRuledOut                   INTEGER        NULL,
+    NSupported                  INTEGER        NULL,
+    NUninformative              INTEGER        NULL,
+    NCloserThanClock            INTEGER        NULL,
+    RatePerSitePerYear          REAL           NOT NULL,
+    SlackDays                   REAL           NOT NULL,
+    MedianPairSnps              REAL           NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicClusterRuleSummary_Key ON GenomicClusterRuleSummary (PayloadId, RunId, Segment);
+CREATE INDEX IX_GenomicClusterRuleSummary_Current ON GenomicClusterRuleSummary (IsCurrent, RunId);
 
 
 CREATE TABLE IngestLog (

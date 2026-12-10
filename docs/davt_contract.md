@@ -1,4 +1,4 @@
-# DAVT data contract (schema 1.3.0)
+# DAVT data contract (schema 1.4.0)
 
 How GenoSuv shares its output with DAVT (public data visualisation, which already holds SORMAS data in SQL Server database `SecureNigeria`).
 
@@ -17,7 +17,7 @@ Why JSON, not CSV-to-endpoint:
 
 | Field | Meaning |
 |---|---|
-| `SchemaVersion` | semver of this contract (`1.3.0`). Additive change = minor; breaking change = major. The endpoint path carries only the major (`/v1/`). |
+| `SchemaVersion` | semver of this contract (`1.4.0`). Additive change = minor; breaking change = major. The endpoint path carries only the major (`/v1/`). |
 | `PayloadKind` | `PublicAggregate` or `RestrictedCaseLevel` |
 | `PayloadId` | uuid4; also sent as the `Idempotency-Key` header |
 | `BatchId` | run id plus a generation counter (`run#3`) |
@@ -66,7 +66,7 @@ DAVT already holds SORMAS (database SecureNigeria), so **the joins are done on D
 
 The columns each table is designed to join with are listed per table in the data dictionary ("SORMAS join guide"): for example `Period` and `IsoWeek` with `DateOfOnset`, `DateSampleCollected` or `DateOfReport` (through `GenomicDimDate`), `Place` with `ResponsibleRegion` / `ResponsibleDistrict` (through `GenomicDimPlace.SormasName`), `Outcome` with `CaseOutcome`, `AgeBand` with `AgeGroup`, and `CaseKey` with `EpidNumber` / `CaseId` / `FieldSampleNumber`.
 
-## Tables (schema 1.3.0)
+## Tables (schema 1.4.0)
 The authoritative description of every table and column is the **data dictionary**, generated from the table specs: `docs/davt_data_dictionary.md` (for people; includes a relationship diagram, units, allowed values, NULL semantics, the minimum-n rule and the SORMAS join columns of every table) and `genosuv/data/davt/data_dictionary.json` (for programs; a copy, `DATA_DICTIONARY.json`, is inside every archived payload). Nothing in them is copied by hand.
 
 **Dimension tables** (no counts): `GenomicDimPlace` (exact place strings, state to SORMAS name mapping rule, geopolitical zone, unmatched places listed with `MatchStatus = unmatched`, never coordinates), `GenomicDimDate` (one row per day with ISO week, Sunday-start epidemiological week, month, quarter, year, season flag), `GenomicDimLineage` (label, whether it is a curated lineage, definition), `GenomicDimSegment`, `GenomicDimLab`, `GenomicDimAssay` (oligo identifiers only, never sequences).
@@ -76,6 +76,8 @@ The authoritative description of every table and column is the **data dictionary
 **Added in 1.1.0** (public, additive): `GenomicVariantByLineage`, `GenomicResistanceMarkerSummary`.
 
 **Added in 1.2.0** (public, additive): `GenomicLineageNational`, `GenomicVariantByLineagePeriod`, `GenomicLineageDistance`.
+
+**Added in 1.4.0** (public, additive): `GenomicLinkCoverage`, `GenomicClusterRuleSummary`; restricted: `GenomicContactLinkConcordance` is now filled with plausibly close pairs.
 
 **Report and provenance tables**: `GenomicMetadataCompleteness`, `GenomicPipelineVersions`, `GenomicCatalog`, `GenomicSuppressionReport` (counts of cells only), `GenomicDataQualityChecks` (every reconciliation check the exporter ran: counts add up per month with the remainder 0 or at least k, no negative count, no count between 1 and k-1, dates plausible, every place and label is in its dimension, no restricted table in a public payload; a failing check is reported, never hidden, and does not stop the export).
 

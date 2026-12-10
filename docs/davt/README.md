@@ -47,7 +47,7 @@ payload (JSON envelope + CSV copies)  --genosuv davt-push (explicit, separate)--
 | Genomic or surveillance epidemiologist | the *Pitfalls* of each recipe you publish | `02_sormas_joins.md` (which date to use) |
 | Biostatistician | the recipe notes on intervals and `reference_sormas.py` | `docs/davt_contract.md` |
 | Privacy and ethics officer | `04_governance_disclosure.md` | the restricted-tier rules in `docs/davt_contract.md` |
-| DAVT team (already building on 1.0.x) | `06_schema_1_1_handover.md`, `07_schema_1_2_update.md`, `08_sending_to_davt.md`, `09_restricted_tier_enabled.md`, `10_epid_lab_number_linking.md` | `05_implementation_plan.md`, `docs/davt_changelog.md` |
+| DAVT team (already building on 1.0.x) | `06_schema_1_1_handover.md`, `07_schema_1_2_update.md`, `08_sending_to_davt.md`, `09_restricted_tier_enabled.md`, `10_epid_lab_number_linking.md`, `11_beyond_surveillance_plan.md`, `12_schema_1_4_update.md` | `05_implementation_plan.md`, `docs/davt_changelog.md` |
 | Laboratory QA | the laboratory and quality recipes | the data dictionary |
 
 ## Commands

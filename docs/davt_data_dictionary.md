@@ -1,4 +1,4 @@
-# DAVT data dictionary (schema 1.3.0)
+# DAVT data dictionary (schema 1.4.0)
 
 Generated from `genosuv/davt/contract.py` by `genosuv davt-dictionary`. Do not edit by hand; the machine-readable copy is `genosuv/data/davt/data_dictionary.json` (and `DATA_DICTIONARY.json` inside every archived payload).
 
@@ -55,6 +55,8 @@ erDiagram
     GenomicLineageNational }o--|| GenomicDimLineage : "Label = Label"
     GenomicVariantByLineagePeriod }o--|| GenomicDimLineage : "Label = Label"
     GenomicLineageDistance }o--|| GenomicDimSegment : "Segment = Segment"
+    GenomicLinkCoverage }o--|| GenomicDimPlace : "Place = PlaceKey"
+    GenomicClusterRuleSummary }o--|| GenomicDimSegment : "Segment = Segment"
 ```
 
 Fact tables relate to dimensions many-to-one. Join on the exact strings; rows with `Pooled = true` or `Suppressed = true` have no dimension row to match.
@@ -504,9 +506,9 @@ Genomic pairs within a SNP threshold, with and without a recorded contact link. 
 
 ### GenomicContactLinkConcordance
 
-Case-level genomic-versus-contact comparison for pairs. RESERVED: no rows until a contact extract is supplied. Secure side only.
+Pairs of cases whose genomes are plausibly close (SNP distance and days apart within the run settings), for DAVT to compare with contact data. ContactLinked stays null until SORMAS contact data is supplied. Secure side only.
 
-- Tier: **restricted**; version 1.0.0; grain: genome pair (reserved); key: `RunId, PairKeyA, PairKeyB`
+- Tier: **restricted**; version 1.0.0; grain: genome pair; key: `RunId, PairKeyA, PairKeyB`
 - Minimum-n rule: Restricted tier; case level; secure side only (reserved).
 
 | Column | Type | Null? | Unit | Allowed values | Description |
@@ -526,7 +528,7 @@ Case-level genomic-versus-contact comparison for pairs. RESERVED: no rows until 
 
 One row per sequenced sample, keyed to the SORMAS join key. Secure side only.
 
-- Tier: **restricted**; version 1.1.0; grain: one row per sequenced sample; key: `RunId, CaseKey`
+- Tier: **restricted**; version 1.2.0; grain: one row per sequenced sample; key: `RunId, CaseKey`
 - Minimum-n rule: Restricted tier; case level; secure side only.
 
 | Column | Type | Null? | Unit | Allowed values | Description |
@@ -536,6 +538,11 @@ One row per sequenced sample, keyed to the SORMAS join key. Secure side only.
 | CaseKey | string | no |  |  | EpidNumber or CaseId when joinable; otherwise the anonymous sample label. |
 | CaseKeyKind | string | no |  | EpidNumber, CaseId, SampleRef | What CaseKey is. |
 | LabNumber | string | yes |  |  | The laboratory number the lab wrote on the sample sheet. Join it to the SORMAS sample (laboratory) record; null when the sheet had none. |
+| IsPrimaryLibrary | boolean | yes |  |  | False for a repeat sequencing library of a case that has another library; analyses count only the primary library as a case. |
+| NLibraries | integer | yes | libraries |  | Sequencing libraries that matched this case (1 = sequenced once). |
+| CtGpc | number | yes | Ct |  | Ct of the GPC target from the laboratory sheet (a viral-load proxy; lower = more virus). |
+| CtL | number | yes | Ct |  | Ct of the L target from the laboratory sheet. |
+| SequencingMonth | month | yes |  |  | Month the sample was sequenced (never a full date). |
 | Joinable | boolean | no |  |  | True when CaseKey is a SORMAS key. |
 | GenomeStatus | string | no |  |  | PASS, PARTIAL, FAIL, REGION_ONLY or NO_GENOME. |
 | CompletenessS | number | yes | proportion (0-1) |  | Segment S completeness (Lassa). |
@@ -991,6 +998,53 @@ How far apart two lineages are: the distribution of pairwise SNP distances betwe
 | MedianSnp | number | yes | SNPs |  | Median number of SNPs between a genome of A and a genome of B. |
 | Q25Snp | number | yes | SNPs |  | 25th percentile of the SNP distance. |
 | Q75Snp | number | yes | SNPs |  | 75th percentile of the SNP distance. |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicLinkCoverage
+
+How many sequenced cases carry an EPID number and a lab number, by collection month and place. The gate for every case-linked analysis.
+
+- Tier: **public**; version 1.4.0; grain: month x place; key: `RunId, Period, Place`
+- Minimum-n rule: Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts. Places below k sequenced samples are pooled into Other places; NWithEpid and NWithLabNumber are null when the with or without count of a place is between 1 and k-1.
+- Reading note: A rate here is the share the laboratory supplied, not the share DAVT matched to a SORMAS case; DAVT measures that on the secure side.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Period | string | no |  |  | Collection month (YYYY-MM). |
+| Place | string | no |  |  | State (or LGA when the payload says so); small places pooled into Other places. |
+| NSequenced | integer | yes | samples |  | Sequenced samples. |
+| NWithEpid | integer | yes | samples |  | Of those, samples with a usable EPID number. |
+| NWithLabNumber | integer | yes | samples |  | Of those, samples with a lab number. |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicClusterRuleSummary
+
+How many pairs of genomes the chain rule supports, rules out or finds uninformative, for the clock the run was given.
+
+- Tier: **public**; version 1.4.0; grain: segment; key: `RunId, Segment`
+- Minimum-n rule: Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no single small cell can be recovered by subtraction); a cell that cannot be shown is a row with Suppressed = true and null counts. A pair count between 1 and k-1 is null (one supported pair is two identifiable cases); a segment with fewer than k genomes is one withheld row.
+- Reading note: The rate and slack are settings: change them and every verdict changes. Supported is not proven; only contact data prove a link.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Segment | string | no |  |  | Genome segment. |
+| NSamples | integer | yes | samples |  | Genomes with a collection date. |
+| NPairsTested | integer | yes | pairs |  | Pairs tested. |
+| NRuledOut | integer | yes | pairs |  | Pairs with more differences than one chain makes plausible. |
+| NSupported | integer | yes | pairs |  | Pairs compatible with one chain and unusually close among all pairs. |
+| NUninformative | integer | yes | pairs |  | Pairs compatible with one chain but so common a closeness that it cannot tell a chain from background. |
+| NCloserThanClock | integer | yes | pairs |  | Pairs closer than the clock predicts (duplicate, contamination or a shared long-lived source). |
+| RatePerSitePerYear | number | no | substitutions per site per year |  | The substitution rate the run was given (a setting, not a finding). |
+| SlackDays | number | no | days |  | The slack the run was given. |
+| MedianPairSnps | number | yes | SNPs |  | Median SNP distance over all pairs. |
 | Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
 | Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
 | Caveat | string | yes |  |  | Plain-language limit on how to read this row. |

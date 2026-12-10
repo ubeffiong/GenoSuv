@@ -43,9 +43,10 @@ def _setup(tmp, link=True, ids=True):
 
 def test_new_tables_are_marked_1_4(tmp_path):
     assert C.SCHEMA_VERSION == "1.4.0"
-    for n in ("GenomicLinkCoverage", "GenomicClusterRuleSummary", "GenomicCasePairs"):
+    for n in ("GenomicLinkCoverage", "GenomicClusterRuleSummary"):
         assert C.TABLES[n].version == "1.4.0"
-    assert C.TABLES["GenomicCasePairs"].tier == C.RESTRICTED and C.TABLES["GenomicCaseResults"].version == "1.2.0"
+    assert "GenomicCasePairs" not in C.TABLES                      # DAVT accepts only two restricted tables
+    assert C.TABLES["GenomicCaseResults"].version == "1.2.0"
 
 
 def test_link_coverage_counts_and_hides_small_with_without_counts(tmp_path):
@@ -76,12 +77,43 @@ def test_rule_summary_needs_a_rate_and_withholds_small_pair_counts(tmp_path):
     assert row["NSupported"] is None                                   # one supported pair is two identifiable cases: withheld, never 1
 
 
-def test_the_close_pair_reaches_the_restricted_tier_only(tmp_path):
+def test_close_pairs_go_in_the_concordance_table_with_the_agreed_thresholds(tmp_path):
     res, rows = _setup(tmp_path)
-    pairs = _env(export.export(res, tmp_path / "o", tier="restricted", confirm_restricted=True))["Tables"]["GenomicCasePairs"]["Rows"]
-    assert len(pairs) == 1
-    p = pairs[0]
-    assert p["Verdict"] == "supported" and p["SnpDistance"] == 0 and p["DaysApart"] == 5 and p["CaseKeyA"] < p["CaseKeyB"]
-    assert p["JoinableA"] and p["JoinableB"] and p["CaseKeyA"].startswith("NIG-BAU-BAU-23-")
+    seqs = {}
+    from genosuv import seqio
+    aln = seqio.read_fasta(str(res / "07_phylo" / "S.aln.fasta"))
+    # plant: case 3 differs from case 1 by 8 SNPs and is 20 days away (kept); case 5 differs by 8 SNPs but is 300 days away (dropped by the 180-day limit);
+    # case 6 differs by 12 SNPs (dropped by the 10-SNP limit)
+    base = aln[f"{rows[1]['sample_id']}|x"]
+
+    def mutate(s, n):
+        out = list(s)
+        for p in range(n):
+            out[p] = "A" if out[p] != "A" else "C"
+        return "".join(out)
+    plant = {3: (8, "2023-01-30"), 5: (8, "2023-12-31"), 6: (12, "2023-01-12")}
+    for i, (n, d) in plant.items():
+        aln[f"{rows[i]['sample_id']}|x"] = mutate(base, n)
+        rows[i]["collection_date"] = d
+    rows[1]["collection_date"] = "2023-01-10"
+    rows[2]["collection_date"] = "2023-01-15"
+    metadata.write_tsv(rows, res / "11_summary" / "sample_table.tsv")
+    (res / "07_phylo" / "S.aln.fasta").write_text("".join(">" + k + chr(10) + v + chr(10) for k, v in aln.items()), encoding="utf-8")
+    env = _env(export.export(res, tmp_path / "o", tier="restricted", confirm_restricted=True))
+    assert set(env["Tables"]) == {"GenomicCaseResults", "GenomicContactLinkConcordance"}     # the only two tables DAVT accepts in a restricted payload
+    pairs = env["Tables"]["GenomicContactLinkConcordance"]["Rows"]
+    key = lambda i: rows[i]["epid_number"]
+    got = {(p["PairKeyA"], p["PairKeyB"]): p for p in pairs}
+    ident = got[tuple(sorted([key(1), key(2)]))]
+    assert ident["SnpDistance"] == 0 and ident["DaysApart"] == 5 and ident["PairKeyKind"] == "EpidNumber" and ident["ContactLinked"] is None
+    assert got[tuple(sorted([key(1), key(3)]))]["SnpDistance"] == 8
+    assert tuple(sorted([key(1), key(5)])) not in got and tuple(sorted([key(1), key(6)])) not in got
+    assert all(p["PairKeyA"] < p["PairKeyB"] and p["SnpDistance"] <= 10 and p["DaysApart"] <= 180 for p in pairs)
     pub = _env(export.export(res, tmp_path / "p"))["Tables"]
-    assert "GenomicCasePairs" not in pub and "NIG-BAU-BAU-23-" not in json.dumps(pub)
+    assert "GenomicContactLinkConcordance" not in pub and "NIG-BAU-BAU-23-" not in json.dumps(pub)
+
+
+def test_pairs_of_unlinked_cases_are_not_sent(tmp_path):
+    res, _ = _setup(tmp_path, ids=False)
+    r = export.export(res, tmp_path / "o", tier="restricted", confirm_restricted=True)
+    assert "GenomicContactLinkConcordance" not in r["tables"] and any("EPID" in s["reason"] for s in r["skipped"])

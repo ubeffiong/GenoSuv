@@ -2,6 +2,13 @@
 
 Versions follow semver. The endpoint path carries the major version (`/v1/payloads`).
 
+## 1.4.0 (2026-12-10) - additive: link coverage, cluster rule summary, close pairs, case-result extras
+- `GenomicLinkCoverage` (public, month x place): how many sequenced cases carry an EPID number and a lab number. Counts only; the gate for every case-linked analysis. Built only when the sample table has the columns.
+- `GenomicClusterRuleSummary` (public, segment): pairs the chain rule supports, rules out, finds uninformative or closer than the clock. Needs `link_rate` (substitutions per site per year, pathogen-specific, no default) in the run parameters. A pair count of 1 to k-1 is null.
+- `GenomicContactLinkConcordance` (restricted) is now **filled**: pairs of cases with an EPID number each whose genomes are plausibly close (defaults: at most 10 SNPs and 180 days apart, run parameters `pair_max_snps`, `pair_max_days`; at most 20000 pairs per segment, closest first). `ContactLinked` and `ContactCategory` stay null until SORMAS contact data is supplied. A pair with a `SampleRef` side is not sent. No column changed.
+- `GenomicCaseResults` (restricted, `TableVersion` 1.2.0) gains nullable `IsPrimaryLibrary`, `NLibraries`, `CtGpc`, `CtL`, `SequencingMonth`. One row per case: repeat libraries are not rows of their own; the same EPID number on two different cases never merges them (the second becomes a `SampleRef`).
+- A restricted payload still contains only `GenomicCaseResults` and `GenomicContactLinkConcordance`.
+
 ## 1.3.0 (2026-12-10) - additive: lab number on the restricted case table
 - `GenomicCaseResults` (restricted) gains one nullable column, `LabNumber`: the laboratory number written on the sample sheet. `TableVersion` is now `1.1.0`.
 - `CaseKey` is now the EPID number the laboratory writes on the sheet (`CaseKeyKind = EpidNumber`, `Joinable = true`). Rows without one still carry an anonymous sample label (`SampleRef`, `Joinable = false`).
@@ -36,7 +43,7 @@ Versions follow semver. The endpoint path carries the major version (`/v1/payloa
 - A table's own `TableVersion` follows the same rules; its major must match the contract's.
 
 ## When filling the reserved contact tables
-Adding rows to `GenomicClusterConcordanceSummary` and `GenomicContactLinkConcordance` is a **minor** change: bump the minor version (1.4.0 after the 1.1.0 to 1.3.0 additions) and add the contact extract reader. No existing column changes.
+Adding rows to `GenomicClusterConcordanceSummary` and `GenomicContactLinkConcordance` is a **minor** change: bump the minor version (1.5.0 after the 1.1.0 to 1.4.0 additions) and add the contact extract reader. No existing column changes.
 
 ## Cookbook 1.0.0 and catalog 1.2.0 (2026-11-14): no schema change
 The payload schema stays at **1.0.0**. What was added around it:

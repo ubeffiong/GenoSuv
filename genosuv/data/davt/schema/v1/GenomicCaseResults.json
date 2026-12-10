@@ -33,6 +33,42 @@
    ],
    "description": "The laboratory number the lab wrote on the sample sheet. Join it to the SORMAS sample (laboratory) record; null when the sheet had none."
   },
+  "IsPrimaryLibrary": {
+   "type": [
+    "boolean",
+    "null"
+   ],
+   "description": "False for a repeat sequencing library of a case that has another library; analyses count only the primary library as a case."
+  },
+  "NLibraries": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Sequencing libraries that matched this case (1 = sequenced once)."
+  },
+  "CtGpc": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Ct of the GPC target from the laboratory sheet (a viral-load proxy; lower = more virus)."
+  },
+  "CtL": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Ct of the L target from the laboratory sheet."
+  },
+  "SequencingMonth": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Month the sample was sequenced (never a full date).",
+   "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+  },
   "Joinable": {
    "type": "boolean",
    "description": "True when CaseKey is a SORMAS key."
@@ -112,6 +148,11 @@
   "CaseKey",
   "CaseKeyKind",
   "LabNumber",
+  "IsPrimaryLibrary",
+  "NLibraries",
+  "CtGpc",
+  "CtL",
+  "SequencingMonth",
   "Joinable",
   "GenomeStatus",
   "CompletenessS",

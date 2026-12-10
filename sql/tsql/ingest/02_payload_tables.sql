@@ -907,3 +907,48 @@ CREATE TABLE genomics.GenomicLineageDistance (
 CREATE UNIQUE INDEX UX_GenomicLineageDistance_Key ON genomics.GenomicLineageDistance ([PayloadId], [RunId], [Segment], [LabelA], [LabelB]);
 CREATE INDEX IX_GenomicLineageDistance_Current ON genomics.GenomicLineageDistance (IsCurrent, RunId);
 
+-- GenomicLinkCoverage: month x place
+CREATE TABLE genomics.GenomicLinkCoverage (
+    RowId                       BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_GenomicLinkCoverage PRIMARY KEY,
+    [PayloadId]                 CHAR(36)       NOT NULL,
+    [RunId]                     NVARCHAR(128)  NOT NULL,
+    [Period]                    NVARCHAR(128)  NOT NULL,
+    [Place]                     NVARCHAR(128)  NOT NULL,
+    [NSequenced]                INT            NULL,
+    [NWithEpid]                 INT            NULL,
+    [NWithLabNumber]            INT            NULL,
+    [Suppressed]                BIT            NOT NULL,
+    [Pooled]                    BIT            NOT NULL,
+    [Caveat]                    NVARCHAR(MAX)  NULL,
+    IngestedAt                  DATETIME2(0)   NOT NULL CONSTRAINT DF_GenomicLinkCoverage_IngestedAt DEFAULT SYSUTCDATETIME(),
+    IsCurrent                   BIT            NOT NULL CONSTRAINT DF_GenomicLinkCoverage_IsCurrent DEFAULT 1,
+    IsDeleted                   BIT            NOT NULL CONSTRAINT DF_GenomicLinkCoverage_IsDeleted DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicLinkCoverage_Key ON genomics.GenomicLinkCoverage ([PayloadId], [RunId], [Period], [Place]);
+CREATE INDEX IX_GenomicLinkCoverage_Current ON genomics.GenomicLinkCoverage (IsCurrent, RunId);
+
+-- GenomicClusterRuleSummary: segment
+CREATE TABLE genomics.GenomicClusterRuleSummary (
+    RowId                       BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_GenomicClusterRuleSummary PRIMARY KEY,
+    [PayloadId]                 CHAR(36)       NOT NULL,
+    [RunId]                     NVARCHAR(128)  NOT NULL,
+    [Segment]                   NVARCHAR(128)  NOT NULL,
+    [NSamples]                  INT            NULL,
+    [NPairsTested]              INT            NULL,
+    [NRuledOut]                 INT            NULL,
+    [NSupported]                INT            NULL,
+    [NUninformative]            INT            NULL,
+    [NCloserThanClock]          INT            NULL,
+    [RatePerSitePerYear]        FLOAT          NOT NULL,
+    [SlackDays]                 FLOAT          NOT NULL,
+    [MedianPairSnps]            FLOAT          NULL,
+    [Suppressed]                BIT            NOT NULL,
+    [Pooled]                    BIT            NOT NULL,
+    [Caveat]                    NVARCHAR(MAX)  NULL,
+    IngestedAt                  DATETIME2(0)   NOT NULL CONSTRAINT DF_GenomicClusterRuleSummary_IngestedAt DEFAULT SYSUTCDATETIME(),
+    IsCurrent                   BIT            NOT NULL CONSTRAINT DF_GenomicClusterRuleSummary_IsCurrent DEFAULT 1,
+    IsDeleted                   BIT            NOT NULL CONSTRAINT DF_GenomicClusterRuleSummary_IsDeleted DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicClusterRuleSummary_Key ON genomics.GenomicClusterRuleSummary ([PayloadId], [RunId], [Segment]);
+CREATE INDEX IX_GenomicClusterRuleSummary_Current ON genomics.GenomicClusterRuleSummary (IsCurrent, RunId);
+

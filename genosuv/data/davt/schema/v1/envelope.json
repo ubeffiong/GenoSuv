@@ -1714,7 +1714,7 @@
        "type": "array",
        "items": {
         "title": "GenomicContactLinkConcordance",
-        "description": "Case-level genomic-versus-contact comparison for pairs. RESERVED: no rows until a contact extract is supplied. Secure side only.",
+        "description": "Pairs of cases whose genomes are plausibly close (SNP distance and days apart within the run settings), for DAVT to compare with contact data. ContactLinked stays null until SORMAS contact data is supplied. Secure side only.",
         "type": "object",
         "properties": {
          "PayloadId": {
@@ -1836,6 +1836,42 @@
           ],
           "description": "The laboratory number the lab wrote on the sample sheet. Join it to the SORMAS sample (laboratory) record; null when the sheet had none."
          },
+         "IsPrimaryLibrary": {
+          "type": [
+           "boolean",
+           "null"
+          ],
+          "description": "False for a repeat sequencing library of a case that has another library; analyses count only the primary library as a case."
+         },
+         "NLibraries": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Sequencing libraries that matched this case (1 = sequenced once)."
+         },
+         "CtGpc": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Ct of the GPC target from the laboratory sheet (a viral-load proxy; lower = more virus)."
+         },
+         "CtL": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Ct of the L target from the laboratory sheet."
+         },
+         "SequencingMonth": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Month the sample was sequenced (never a full date).",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+         },
          "Joinable": {
           "type": "boolean",
           "description": "True when CaseKey is a SORMAS key."
@@ -1915,6 +1951,11 @@
          "CaseKey",
          "CaseKeyKind",
          "LabNumber",
+         "IsPrimaryLibrary",
+         "NLibraries",
+         "CtGpc",
+         "CtL",
+         "SequencingMonth",
          "Joinable",
          "GenomeStatus",
          "CompletenessS",
@@ -4429,6 +4470,221 @@
          "MedianSnp",
          "Q25Snp",
          "Q75Snp",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicLinkCoverage": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicLinkCoverage",
+        "description": "How many sequenced cases carry an EPID number and a lab number, by collection month and place. The gate for every case-linked analysis.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Period": {
+          "type": "string",
+          "description": "Collection month (YYYY-MM)."
+         },
+         "Place": {
+          "type": "string",
+          "description": "State (or LGA when the payload says so); small places pooled into Other places."
+         },
+         "NSequenced": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Sequenced samples."
+         },
+         "NWithEpid": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Of those, samples with a usable EPID number."
+         },
+         "NWithLabNumber": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Of those, samples with a lab number."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Period",
+         "Place",
+         "NSequenced",
+         "NWithEpid",
+         "NWithLabNumber",
+         "Suppressed",
+         "Pooled",
+         "Caveat"
+        ],
+        "additionalProperties": true
+       }
+      }
+     },
+     "required": [
+      "TableVersion",
+      "Rows"
+     ],
+     "additionalProperties": true
+    },
+    "GenomicClusterRuleSummary": {
+     "type": "object",
+     "properties": {
+      "TableVersion": {
+       "type": "string",
+       "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "Rows": {
+       "type": "array",
+       "items": {
+        "title": "GenomicClusterRuleSummary",
+        "description": "How many pairs of genomes the chain rule supports, rules out or finds uninformative, for the clock the run was given.",
+        "type": "object",
+        "properties": {
+         "PayloadId": {
+          "type": "string",
+          "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+         },
+         "RunId": {
+          "type": "string",
+          "description": "GenoSuv run identifier."
+         },
+         "Segment": {
+          "type": "string",
+          "description": "Genome segment."
+         },
+         "NSamples": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Genomes with a collection date."
+         },
+         "NPairsTested": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Pairs tested."
+         },
+         "NRuledOut": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Pairs with more differences than one chain makes plausible."
+         },
+         "NSupported": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Pairs compatible with one chain and unusually close among all pairs."
+         },
+         "NUninformative": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Pairs compatible with one chain but so common a closeness that it cannot tell a chain from background."
+         },
+         "NCloserThanClock": {
+          "type": [
+           "integer",
+           "null"
+          ],
+          "description": "Pairs closer than the clock predicts (duplicate, contamination or a shared long-lived source)."
+         },
+         "RatePerSitePerYear": {
+          "type": "number",
+          "description": "The substitution rate the run was given (a setting, not a finding)."
+         },
+         "SlackDays": {
+          "type": "number",
+          "description": "The slack the run was given."
+         },
+         "MedianPairSnps": {
+          "type": [
+           "number",
+           "null"
+          ],
+          "description": "Median SNP distance over all pairs."
+         },
+         "Suppressed": {
+          "type": "boolean",
+          "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+         },
+         "Pooled": {
+          "type": "boolean",
+          "description": "True when this row stands for several small categories pooled together."
+         },
+         "Caveat": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Plain-language limit on how to read this row."
+         }
+        },
+        "required": [
+         "PayloadId",
+         "RunId",
+         "Segment",
+         "NSamples",
+         "NPairsTested",
+         "NRuledOut",
+         "NSupported",
+         "NUninformative",
+         "NCloserThanClock",
+         "RatePerSitePerYear",
+         "SlackDays",
+         "MedianPairSnps",
          "Suppressed",
          "Pooled",
          "Caveat"

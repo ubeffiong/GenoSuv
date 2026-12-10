@@ -1835,6 +1835,109 @@ BEGIN
             DROP TABLE #r43;
         END;
 
+        -- GenomicLinkCoverage
+        IF JSON_QUERY(@Json, '$.Tables.GenomicLinkCoverage.Rows') IS NOT NULL
+        BEGIN
+            SELECT j.[value] AS RowJson, w.*
+            INTO #r44
+            FROM OPENJSON(@Json, '$.Tables.GenomicLinkCoverage.Rows') AS j
+            CROSS APPLY OPENJSON(j.[value]) WITH (
+                [PayloadId]                   CHAR(36)       '$.PayloadId',
+                [RunId]                       NVARCHAR(128)  '$.RunId',
+                [Period]                      NVARCHAR(128)  '$.Period',
+                [Place]                       NVARCHAR(128)  '$.Place',
+                [NSequenced]                  INT            '$.NSequenced',
+                [NWithEpid]                   INT            '$.NWithEpid',
+                [NWithLabNumber]              INT            '$.NWithLabNumber',
+                [Suppressed]                  BIT            '$.Suppressed',
+                [Pooled]                      BIT            '$.Pooled',
+                [Caveat]                      NVARCHAR(MAX)  '$.Caveat'
+            ) AS w;
+            INSERT INTO genomics.IngestQuarantine (PayloadId, TableName, Reason, RowJson)
+            SELECT @PayloadId, N'GenomicLinkCoverage', CASE
+                     WHEN r.NSequenced < 0 THEN N'NSequenced is negative'
+                     WHEN r.Suppressed = 1 AND r.NSequenced IS NOT NULL THEN N'NSequenced has a value on a Suppressed row (a withheld cell must be NULL)'
+                     WHEN r.Suppressed = 0 AND r.Pooled = 0 AND r.NSequenced BETWEEN 1 AND @K - 1 THEN N'NSequenced is a small cell (1 to k-1) shown without being pooled or suppressed'
+                     WHEN r.NWithEpid < 0 THEN N'NWithEpid is negative'
+                     WHEN r.Suppressed = 1 AND r.NWithEpid IS NOT NULL THEN N'NWithEpid has a value on a Suppressed row (a withheld cell must be NULL)'
+                     WHEN r.Suppressed = 0 AND r.Pooled = 0 AND r.NWithEpid BETWEEN 1 AND @K - 1 THEN N'NWithEpid is a small cell (1 to k-1) shown without being pooled or suppressed'
+                     WHEN r.NWithLabNumber < 0 THEN N'NWithLabNumber is negative'
+                     WHEN r.Suppressed = 1 AND r.NWithLabNumber IS NOT NULL THEN N'NWithLabNumber has a value on a Suppressed row (a withheld cell must be NULL)'
+                     WHEN r.Suppressed = 0 AND r.Pooled = 0 AND r.NWithLabNumber BETWEEN 1 AND @K - 1 THEN N'NWithLabNumber is a small cell (1 to k-1) shown without being pooled or suppressed'
+                   END, r.RowJson
+            FROM #r44 AS r
+            WHERE (r.NSequenced < 0)
+                 OR (r.Suppressed = 1 AND r.NSequenced IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NSequenced BETWEEN 1 AND @K - 1)
+                 OR (r.NWithEpid < 0)
+                 OR (r.Suppressed = 1 AND r.NWithEpid IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NWithEpid BETWEEN 1 AND @K - 1)
+                 OR (r.NWithLabNumber < 0)
+                 OR (r.Suppressed = 1 AND r.NWithLabNumber IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NWithLabNumber BETWEEN 1 AND @K - 1);
+            SET @n = @@ROWCOUNT; SET @NQ = @NQ + @n;
+            INSERT INTO genomics.GenomicLinkCoverage ([PayloadId], [RunId], [Period], [Place], [NSequenced], [NWithEpid], [NWithLabNumber], [Suppressed], [Pooled], [Caveat], IsCurrent)
+            SELECT r.[PayloadId], r.[RunId], r.[Period], r.[Place], r.[NSequenced], r.[NWithEpid], r.[NWithLabNumber], r.[Suppressed], r.[Pooled], r.[Caveat], @IsNewest
+            FROM #r44 AS r
+            WHERE NOT ((r.NSequenced < 0)
+                 OR (r.Suppressed = 1 AND r.NSequenced IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NSequenced BETWEEN 1 AND @K - 1)
+                 OR (r.NWithEpid < 0)
+                 OR (r.Suppressed = 1 AND r.NWithEpid IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NWithEpid BETWEEN 1 AND @K - 1)
+                 OR (r.NWithLabNumber < 0)
+                 OR (r.Suppressed = 1 AND r.NWithLabNumber IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NWithLabNumber BETWEEN 1 AND @K - 1));
+            INSERT INTO genomics.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)
+            SELECT @PayloadId, N'GenomicLinkCoverage', (SELECT COUNT(*) FROM #r44), ISNULL(@n, 0);
+            DROP TABLE #r44;
+        END;
+
+        -- GenomicClusterRuleSummary
+        IF JSON_QUERY(@Json, '$.Tables.GenomicClusterRuleSummary.Rows') IS NOT NULL
+        BEGIN
+            SELECT j.[value] AS RowJson, w.*
+            INTO #r45
+            FROM OPENJSON(@Json, '$.Tables.GenomicClusterRuleSummary.Rows') AS j
+            CROSS APPLY OPENJSON(j.[value]) WITH (
+                [PayloadId]                   CHAR(36)       '$.PayloadId',
+                [RunId]                       NVARCHAR(128)  '$.RunId',
+                [Segment]                     NVARCHAR(128)  '$.Segment',
+                [NSamples]                    INT            '$.NSamples',
+                [NPairsTested]                INT            '$.NPairsTested',
+                [NRuledOut]                   INT            '$.NRuledOut',
+                [NSupported]                  INT            '$.NSupported',
+                [NUninformative]              INT            '$.NUninformative',
+                [NCloserThanClock]            INT            '$.NCloserThanClock',
+                [RatePerSitePerYear]          FLOAT          '$.RatePerSitePerYear',
+                [SlackDays]                   FLOAT          '$.SlackDays',
+                [MedianPairSnps]              FLOAT          '$.MedianPairSnps',
+                [Suppressed]                  BIT            '$.Suppressed',
+                [Pooled]                      BIT            '$.Pooled',
+                [Caveat]                      NVARCHAR(MAX)  '$.Caveat'
+            ) AS w;
+            INSERT INTO genomics.IngestQuarantine (PayloadId, TableName, Reason, RowJson)
+            SELECT @PayloadId, N'GenomicClusterRuleSummary', CASE
+                     WHEN r.NSamples < 0 THEN N'NSamples is negative'
+                     WHEN r.Suppressed = 1 AND r.NSamples IS NOT NULL THEN N'NSamples has a value on a Suppressed row (a withheld cell must be NULL)'
+                     WHEN r.Suppressed = 0 AND r.Pooled = 0 AND r.NSamples BETWEEN 1 AND @K - 1 THEN N'NSamples is a small cell (1 to k-1) shown without being pooled or suppressed'
+                   END, r.RowJson
+            FROM #r45 AS r
+            WHERE (r.NSamples < 0)
+                 OR (r.Suppressed = 1 AND r.NSamples IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NSamples BETWEEN 1 AND @K - 1);
+            SET @n = @@ROWCOUNT; SET @NQ = @NQ + @n;
+            INSERT INTO genomics.GenomicClusterRuleSummary ([PayloadId], [RunId], [Segment], [NSamples], [NPairsTested], [NRuledOut], [NSupported], [NUninformative], [NCloserThanClock], [RatePerSitePerYear], [SlackDays], [MedianPairSnps], [Suppressed], [Pooled], [Caveat], IsCurrent)
+            SELECT r.[PayloadId], r.[RunId], r.[Segment], r.[NSamples], r.[NPairsTested], r.[NRuledOut], r.[NSupported], r.[NUninformative], r.[NCloserThanClock], r.[RatePerSitePerYear], r.[SlackDays], r.[MedianPairSnps], r.[Suppressed], r.[Pooled], r.[Caveat], @IsNewest
+            FROM #r45 AS r
+            WHERE NOT ((r.NSamples < 0)
+                 OR (r.Suppressed = 1 AND r.NSamples IS NOT NULL)
+                 OR (r.Suppressed = 0 AND r.Pooled = 0 AND r.NSamples BETWEEN 1 AND @K - 1));
+            INSERT INTO genomics.IngestTableCounts (PayloadId, TableName, NRows, NQuarantined)
+            SELECT @PayloadId, N'GenomicClusterRuleSummary', (SELECT COUNT(*) FROM #r45), ISNULL(@n, 0);
+            DROP TABLE #r45;
+        END;
+
         -- supersession: older payloads of the same run stop being current (only when this payload is the newest)
         IF @IsNewest = 1
         BEGIN
@@ -1882,6 +1985,8 @@ BEGIN
             UPDATE genomics.GenomicLineageNational SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
             UPDATE genomics.GenomicVariantByLineagePeriod SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
             UPDATE genomics.GenomicLineageDistance SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
+            UPDATE genomics.GenomicLinkCoverage SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
+            UPDATE genomics.GenomicClusterRuleSummary SET IsCurrent = 0 WHERE RunId = @RunId AND PayloadId <> @PayloadId AND IsCurrent = 1;
         END;
         UPDATE genomics.IngestLog SET NQuarantined = @NQ WHERE PayloadId = @PayloadId;
     COMMIT TRANSACTION;

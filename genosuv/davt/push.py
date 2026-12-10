@@ -252,6 +252,9 @@ def push(folder, log_dir=None, send: bool = False, environ=None, use_gzip: bool 
             dup = resp["Status"] == "duplicate"
             rep.update(outcome="duplicate" if dup else "sent",
                        message="DAVT already had this payload (same PayloadId): nothing was applied twice." if dup else f"Delivered: payload {env['PayloadId']} was accepted by DAVT.")
+            if tier == C.RESTRICTED and not dup:
+                rep["message"] += (f" Send the approval reference that covers these case-level results to the DAVT administrator: DAVT records it next to PayloadId {env['PayloadId']} "
+                                   "and keeps the rows 365 days from approval (from receipt if never approved).")
             if quarantined and not dup:
                 rep["message"] += (f" DAVT quarantined {quarantined} row(s) it judged unsafe (a visible small cell or an identifier-like column): "
                                    "report this to the privacy owner and find the cause before the next send.")

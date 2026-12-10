@@ -219,7 +219,7 @@ _add(_t("GenomicClusterConcordanceSummary", PUBLIC, ["RunId", "Segment", "SnpThr
     _c("Stratum", "string", "Pairs split as: linked_close, close_not_linked, linked_not_close, not_close_not_linked."),
     _c("NPairs", "integer", "Pairs in the stratum.", True)] + SUPPRESS + [CAVEAT],
     "Close genomes without a recorded contact link may mean unrecorded contact, a shared source (for example rodents) or chance; it is not evidence of transmission."))
-_add(_t("GenomicContactLinkConcordance", RESTRICTED, ["RunId", "PairKeyA", "PairKeyB"], "Case-level genomic-versus-contact comparison for pairs. RESERVED: no rows until a contact extract is supplied. Secure side only.", [
+_add(_t("GenomicContactLinkConcordance", RESTRICTED, ["RunId", "PairKeyA", "PairKeyB"], "Pairs of cases whose genomes are plausibly close (SNP distance and days apart within the run settings), for DAVT to compare with contact data. ContactLinked stays null until SORMAS contact data is supplied. Secure side only.", [
     _c("PairKeyA", "string", "EpidNumber or anonymous sample label of the first case."),
     _c("PairKeyB", "string", "EpidNumber or anonymous sample label of the second case."),
     _c("PairKeyKind", "string", "What the keys are.", False, ("EpidNumber", "CaseId", "SampleRef")),
@@ -505,19 +505,6 @@ _add(_t("GenomicClusterRuleSummary", PUBLIC, ["RunId", "Segment"], "How many pai
     _c("SlackDays", "number", "The slack the run was given."),
     _c("MedianPairSnps", "number", "Median SNP distance over all pairs.", True)] + SUPPRESS + [CAVEAT],
     "The rate and slack are settings: change them and every verdict changes. Supported is not proven; only contact data prove a link.", "1.4.0"))
-_add(_t("GenomicCasePairs", RESTRICTED, ["RunId", "Segment", "CaseKeyA", "CaseKeyB"], "Pairs of cases the chain rule did not rule out and found unusually close (supported) or closer than the clock (check for duplicates). Secure side only.", [
-    _c("Segment", "string", "Genome segment the distance comes from."),
-    _c("CaseKeyA", "string", "EPID number (when Joinable) or anonymous sample label of the first case."),
-    _c("CaseKeyB", "string", "EPID number (when Joinable) or anonymous sample label of the second case."),
-    _c("JoinableA", "boolean", "True when CaseKeyA is an EPID number."),
-    _c("JoinableB", "boolean", "True when CaseKeyB is an EPID number."),
-    _c("SnpDistance", "integer", "SNP distance between the two genomes."),
-    _c("ComparedSites", "integer", "Sites called in both genomes."),
-    _c("DaysApart", "integer", "Days between the two collection dates."),
-    _c("ExpectedSnps", "number", "SNPs the clock predicts for these days.", True),
-    _c("ShareOfPairsThisClose", "number", "Share of all pairs at most this far apart (small = rare closeness).", True),
-    _c("Verdict", "string", "supported = compatible with one chain and unusually close; closer_than_clock = closer than the clock predicts.", False, ("supported", "closer_than_clock"))],
-    "Not a proof of transmission. Compatible-but-common pairs are not listed; the counts are in GenomicClusterRuleSummary.", "1.4.0"))
 
 # ---------------------------------------------------------------- per-table metadata used by the data dictionary (single source of truth with the specs above)
 _K_RULE = ("Disclosure control with k = the payload's KAnonymity (at least 2, default 5): a count between 1 and k-1 is never shown. Small categories are pooled (the pool is topped up so no "
@@ -532,12 +519,12 @@ GRAIN = {
     "GenomicSampleFunnel": "month x stage", "GenomicTurnaroundStages": "month x interval", "GenomicCtBandByLineage": "Ct target x band x label",
     "GenomicAgeSexBandByLineage": "age band x sex x label", "GenomicOutcomeByLineage": "label x outcome", "GenomicSnpDistanceDistribution": "segment x scope x distance bin",
     "GenomicGrowthRates": "label x method", "GenomicDivergenceFromReference": "segment x label", "GenomicDepthBands": "segment x breadth band",
-    "GenomicVariantByLineage": "label x gene x variant", "GenomicLinkCoverage": "month x place", "GenomicClusterRuleSummary": "segment", "GenomicCasePairs": "segment x case pair", "GenomicLineageNational": "month x label", "GenomicVariantByLineagePeriod": "quarter x label x variant", "GenomicLineageDistance": "segment x label pair", "GenomicResistanceMarkerSummary": "target x marker",
+    "GenomicVariantByLineage": "label x gene x variant", "GenomicLinkCoverage": "month x place", "GenomicClusterRuleSummary": "segment", "GenomicLineageNational": "month x label", "GenomicVariantByLineagePeriod": "quarter x label x variant", "GenomicLineageDistance": "segment x label pair", "GenomicResistanceMarkerSummary": "target x marker",
     "GenomicAssayMismatchSummary": "assay x oligo", "GenomicNegativesAuditSummary": "evidence call", "GenomicEvolutionScreenSummary": "screen x result",
     "GenomicTmrcaSkygrid": "segment x kind x time point", "GenomicDataQualityChecks": "one row per check",
     "GenomicDimPlace": "one row per place", "GenomicDimDate": "one row per calendar day", "GenomicDimLineage": "one row per label", "GenomicDimSegment": "one row per segment",
     "GenomicDimLab": "one row per laboratory", "GenomicDimAssay": "assay x oligo",
-    "GenomicClusterConcordanceSummary": "segment x SNP threshold x stratum (reserved)", "GenomicContactLinkConcordance": "genome pair (reserved)",
+    "GenomicClusterConcordanceSummary": "segment x SNP threshold x stratum (reserved)", "GenomicContactLinkConcordance": "genome pair",
     "GenomicCaseResults": "one row per sequenced sample"}
 JOIN = {  # table column -> the SORMAS column(s) it is designed to be joined with (on DAVT's side)
     "GenomicLineageByPeriod": {"Period": ["DateOfOnset (month)", "DateSampleCollected (month)", "DateOfReport (month)"], "Place": ["ResponsibleRegion", "ResponsibleDistrict"]},
@@ -558,7 +545,6 @@ JOIN = {  # table column -> the SORMAS column(s) it is designed to be joined wit
 MIN_N = {
     "GenomicLinkCoverage": _K_RULE + " Places below k sequenced samples are pooled into Other places; NWithEpid and NWithLabNumber are null when the with or without count of a place is between 1 and k-1.",
     "GenomicClusterRuleSummary": _K_RULE + " A pair count between 1 and k-1 is null (one supported pair is two identifiable cases); a segment with fewer than k genomes is one withheld row.",
-    "GenomicCasePairs": "Restricted tier: case level by design. Only supported and closer_than_clock pairs; at most 20000 pairs per segment (the closest first); no dates other than the day difference.",
     "GenomicLineageNational": _K_RULE + " Labels below k in a month are pooled into Other (topped up); a month with fewer than k genomes is one withheld row.",
     "GenomicVariantByLineagePeriod": _K_RULE + " Listed only for a lineage-variant pair carried by at least k genomes in the run. A quarter is withheld when its genomes, carriers or non-carriers are fewer than k, and further quarters are withheld until the withheld total of each is 0 or at least k, so no cell can be recovered from GenomicVariantByLineage.",
     "GenomicLineageDistance": "A lineage with fewer than k genomes in the alignment is not listed; a pair needs at least k pairs of genomes. Aggregates only (median and quartiles), never a distance between two named genomes.",
