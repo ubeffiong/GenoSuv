@@ -16,7 +16,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from ..dashboard import common as D
-from .. import genomes
+from .. import disclosure, genomes
 from . import contract as C
 
 STATUS_PASS, STATUS_PARTIAL, STATUS_FAIL = ("PASS",), ("PARTIAL", "REGION_ONLY"), ("FAIL", "NO_GENOME")
@@ -35,7 +35,7 @@ class Ctx:
 
     def __init__(self, R: D.Results, k: int | None = None, geo_level: str | None = None):
         self.R = R
-        self.k = max(D.MIN_K, int(k if k is not None else R.k))
+        self.k = disclosure.effective_k(k if k is not None else R.k)
         self.geo = (geo_level or R.geo_level or "state").lower()
         R.geo_level = self.geo
         self.run_id = str(R.params.get("run_id") or R.run.name or "run")

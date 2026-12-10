@@ -26,7 +26,7 @@ QUASI_IDENTIFIERS = ("region", "lga", "collection_month", "age_band", "sex")
 # re-derive the IDs. And a k of 1 or 2 releases small cells as they are: k-anonymity then means
 # nothing. Both are refused where a release is produced, rather than documented.
 MIN_SALT_LENGTH = 12
-MIN_K = 3
+from .disclosure import MIN_K   # noqa: E402  (the one floor: genosuv/disclosure.py)
 RELEASE_GROUP_COLUMNS = ("state", "lga", "region", "lineage", "ref_group", "genome_status", "sex", "age_band")
 
 

@@ -25,9 +25,10 @@ import math
 import sqlite3
 from pathlib import Path
 
+from .. import disclosure
 from . import catalog as catalog_mod, contract as C, ddl, envelope
 
-K = 5
+K = disclosure.DEFAULT_K
 RUN_A, RUN_B = "RUN-2025A", "RUN-2026B"
 MONTHS = [f"2025-{m:02d}" for m in range(1, 13)] + [f"2026-{m:02d}" for m in range(1, 4)]
 PAYLOAD_IDS = {"A1": "00000000-0000-4000-8000-0000000000a1", "A2": "00000000-0000-4000-8000-0000000000a2", "B1": "00000000-0000-4000-8000-0000000000b1",
@@ -249,7 +250,7 @@ def _small_cell_suppress(T):
             continue
         cc = ddl._count_cols(spec[name])
         for r in rows:
-            if cc and not r.get("Pooled") and any(r.get(c) is not None and 1 <= r[c] <= K - 1 for c in cc):
+            if cc and not r.get("Pooled") and any(disclosure.is_small(r.get(c), K) for c in cc):
                 r["Suppressed"] = True
                 for c in cc:
                     r[c] = None

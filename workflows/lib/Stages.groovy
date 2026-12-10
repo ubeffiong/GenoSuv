@@ -51,7 +51,7 @@ class Stages {
             if (!f) return true
             // a dataset or a reference protein given on its own switches its stage on, as it always has
             if (f == 'nextclade_auto' && (params.nextclade_s || params.nextclade_l || params.nextclade_dataset)) return true
-            if (f == 'run_antigen' && params.ref_gpc) return true
+            if (f == 'run_antigen' && (params.ref_protein ?: params.ref_gpc)) return true
             Params.bool(params[f], (S[sid].flag_default ?: false) as boolean)
         }
         Map st = sp.studies[study]

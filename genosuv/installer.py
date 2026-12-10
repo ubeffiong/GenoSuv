@@ -24,7 +24,9 @@ from pathlib import Path
 from . import gitops, proc, wizard, workspace
 
 IS_WIN = os.name == "nt"
-REPO = Path(__file__).resolve().parent.parent
+from .paths import repo_root  # noqa: E402
+
+REPO = repo_root()
 BS_URLS = {"win32": "https://launch.basespace.illumina.com/CLI/latest/amd64-windows/bs.exe",
            "linux": "https://launch.basespace.illumina.com/CLI/latest/amd64-linux/bs",
            "darwin": "https://launch.basespace.illumina.com/CLI/latest/amd64-osx/bs"}
@@ -175,7 +177,7 @@ def _bash_step(title: str, script: str, name: str) -> dict:
     d = workspace.home_dir() / "setup"
     d.mkdir(exist_ok=True)
     p = d / name
-    p.write_bytes(script.encode())
+    p.write_bytes(script.replace("\r\n", "\n").encode())     # a script saved with Windows line endings cannot run under bash
     return {"title": title, "argv": wizard.wrap_bash(p), "progress": None}
 
 
@@ -402,7 +404,7 @@ def plan(selected: list[str], st: list[dict] | None = None) -> dict:
     if unknown:
         raise ValueError("unknown item: " + ", ".join(unknown))
     ready = {s["id"] for s in st if s["ok"]}
-    steps, skipped, restart = [], [], False
+    steps, ids, skipped, restart = [], [], [], False
     for iid in [i for i in ORDER if i in selected]:
         s = by[iid]
         if s["ok"]:
@@ -417,8 +419,9 @@ def plan(selected: list[str], st: list[dict] | None = None) -> dict:
                             if restart else "needs " + ", ".join(BY_ID[m]["label"] for m in missing) + " first (select it too)"})
             continue
         steps.append(step_for(iid))
+        ids.append(iid)
         if s.get("restart"):
             restart = True
         else:
             ready.add(iid)
-    return {"steps": steps, "skipped": skipped, "needs_restart": restart}
+    return {"steps": steps, "ids": ids, "skipped": skipped, "needs_restart": restart}

@@ -1,0 +1,93 @@
+# Design: wastewater and other environmental surveillance (deconvolution core built; the rest not built)
+
+**Status: proposal for review. Only the deconvolution core is implemented (see "What is built (2026-12-10)" at the end); nothing in GenoSuv has been run on real wastewater data.** The repository's
+analyses assume one consensus genome per person. Wastewater gives a mixture of many people's virus in one sample, so most of the existing
+steps (a single consensus, a tree of samples, per-case counts) do not apply. Build only after this design is reviewed and a real dataset is in hand.
+
+## The question it would answer
+Which lineages (and which target-site variants) circulate in a catchment, and how does their share change week to week, where no
+individual cases are sequenced.
+
+## Inputs it would need
+* Reads per sample (Illumina amplicon or capture), as the existing `reads` entry point accepts.
+* A **sample table of its own** (not the patient table): site id, catchment name, population served (if known), collection date and window
+  (grab or composite), sample type, flow or volume, concentration method, extraction batch, and a quantification of the target (copies per litre
+  from RT-qPCR or ddPCR) with its normalisation target (for example a faecal indicator virus), plus negative and positive controls per batch.
+* A **lineage reference set** for the pathogen (defining mutations or a barcode) that matches the profile's lineage scheme. Pathogens with
+  no lineage scheme (profile `lineage.pattern` null) can be reported only as presence/absence of a target.
+
+## What it would compute (to evaluate, not to assume)
+1. Per-sample coverage and depth at the defining positions; samples below a depth floor are `insufficient`, not zero.
+2. **Lineage abundance deconvolution**: estimate lineage proportions from allele frequencies at defining positions. Existing tools do this
+   (Freyja is one; others exist); choose by running candidates on the same mock mixtures before adopting any. Report proportions with an
+   interval (bootstrap over positions or reads), never a bare point.
+3. Detection limit per lineage from depth and the mixture model, shown beside every "absent".
+4. Time series per site with the sample-level quality state; no trend claim from fewer than a stated number of samples.
+
+## What must be validated first
+* **Mock mixtures** with known proportions (synthetic reads from `genosuv/readsim.py`, then wet-lab spike-ins if available): recovery error
+  per lineage and per depth. The existing simulate-and-recover habit applies.
+* **Controls**: the negative-control audit (`14_negatives_audit`) concept extends to extraction and PCR blanks per batch.
+* **Concordance** with clinical sequencing in the same period and place, kept visible when it disagrees. Wastewater and clinical series
+  differ by shedding, sampling and catchment; disagreement is not automatically an error.
+
+## Disclosure
+A catchment is not a person, but a small catchment with one known case is. The one floor (`genosuv/disclosure.py`) applies to any count
+of people or cases; also withhold or pool catchments below a stated population, and never publish site-level results for a catchment
+whose population served is unknown and may be small.
+
+## Where it would sit in the code
+A separate entry point (`--input_type wastewater`) and its own results folder and dashboard pack, so the per-person analyses are never run
+on mixtures by accident. The stage registry (`genosuv/data/studies.json`) would mark which existing stages are not applicable.
+
+## Open questions for the reviewer
+* Which pathogens first, given that only some have a lineage scheme and a usable barcode?
+* Which normalisation target and which quantification method do partner laboratories actually run?
+* Where do the site and population tables come from, and who owns them?
+* Is the output a dashboard pack, an export to a public-health platform, or both?
+
+## What is built (2026-12-10)
+Gap G16, the part that can be built and checked without real wastewater data. Usage: `docs/WASTEWATER.md`.
+
+**Implemented**
+* `genosuv/wastewater.py` (stdlib + numpy): Lawson-Hanson NNLS written here; a sum-to-one, depth-weighted fit of allele frequencies on a
+  lineage signature matrix, with an explicit `unassigned` column (virus that looks like the reference at every signature site);
+  seeded percentile bootstrap over sites; gates (`min_depth` 50 per site, `min_sites` 10 usable sites, `min_lineage_sites` 3 sites separating a
+  lineage from its nearest neighbour) that return status `insufficient` with a what-to-add sentence; a detection limit
+  `max(0.5%, 3 * sqrt(e(1-e) / (depth * sites)))` beside every row, and no lineage reported below it. Readers for VCF (AD, or DP+AF), mpileup
+  and a counts table; a signature reader and a builder from a lineage-labelled alignment.
+* `genosuv wastewater-deconvolve` (`genosuv/cli_wastewater.py`) writes `wastewater_abundance.tsv` and `wastewater_status.json`;
+  `genosuv wastewater-check` runs the validation. No dashboard pack and no Nextflow step were added (no real inputs flow into the pipeline).
+* Disclosure: output is aggregate. No per-site file unless `--per-site`, and then alternative-allele counts under k are masked by
+  `genosuv/disclosure.py`. The status file says whether site-level results may be published: not when the population served is unknown or
+  below a stated minimum (default 10000, a placeholder for a policy value, not a recommendation).
+* Wording: "estimated abundance"; the status file and docs say it is not prevalence and not an infection rate.
+
+**What the simulation validation shows** (`genosuv/data/model_validation.json`, key `wastewater_deconvolution`; criteria written in
+`genosuv/wastewater_check.py` before the run and not changed afterwards). Status: **failed** (first run; see the revision paragraph below for the second, also failed). Gated cells (depth >= 500, >= 50 sites, 480
+replicates): bias under 0.002 for every present lineage (criterion met); interval coverage 0.902 (criterion >= 0.90, met narrowly; the
+largest signature (200 sites) under-covers the dominant lineage, 0.72-0.93); 1% component reported in 98% of replicates (met); the
+unassigned fraction of a reference-like novel lineage recovered with bias -0.001 (met); gates returned `insufficient` in every shallow or
+small-signature replicate (met); no reported value below its limit (met). **The false-positive rate for a lineage that is in the
+signature but absent from the sample was 0.054, above the 0.05 criterion**, so the record says `failed`. It comes from the
+500-read, 50-site cells (0.12 clean, 0.27 with the reference-like novel lineage); it is 0.02-0.03 at 2000 reads, 0 at 200 sites, and up to 0.38 in the
+ungated shallower or smaller cells. A novel lineage that
+carries signature alleles (a descendant of A with 25% of alleles changed) is not reported as unassigned: it is absorbed by the nearest
+lineage and produces false positives for absent lineages in about 60% of replicates and badly under-covered intervals for A. The
+`poor_fit` flag in the status file is the only warning of that. This is a limitation of the method, shown, not hidden.
+
+**Still needs real wastewater data** (none of this exists in the code)
+* A sample table (site, catchment, population served, collection date and window, sample type, flow or volume, concentration and extraction
+  batch, controls) and its joins; time series per site with a minimum number of samples before any trend statement.
+* Flow normalisation and PMMoV (or another faecal-indicator) normalisation of target quantity; abundance here is a within-sample share only.
+* A real-data validation: mock mixtures sequenced in a laboratory, and concordance with clinical sequencing for the same place and period.
+  Amplicon dropout, primer-site mutations, degraded RNA, overdispersion and lineage-specific shedding are not modelled and are not in the simulation.
+* Comparison with Freyja and other deconvolution tools on the same mixtures before adopting this one.
+* Extraction and PCR blank audit per batch, and a decision on the minimum catchment population for release.
+
+**Revision after the failed validation (same day).** The first run's record is kept in the `history` list. The gates were revised afterwards: a
+minimum of 100,000 reads in total (mean depth x usable sites, `min_reads`), chosen from the failure analysis (false positives tracked total
+reads and came only from thin cells), not by searching. Criteria C1-C7 are unchanged. Re-run with a new base seed (4242): bias <= 0.0016,
+false-positive rate 0.004 (met), 1% sensitivity 0.996, unassigned bias -0.0007, gates and detection-limit rule met, but **interval coverage
+0.893 against 0.90: failed again**. The status remains `failed`. The limitation that a novel lineage carrying signature alleles is absorbed
+by the nearest signature lineage (false positives for absent lineages 61-74% in simulation) is unchanged and listed in the status JSON.

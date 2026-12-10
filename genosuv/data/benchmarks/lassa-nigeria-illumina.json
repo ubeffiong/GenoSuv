@@ -1,0 +1,38 @@
+{
+ "id": "lassa-nigeria-illumina",
+ "pathogen": "lassa",
+ "class": "lassa-nigeria",
+ "description": "Lassa virus reads from Nigerian cases (the 2018 outbreak papers).",
+ "accessions": [],
+ "to_fill": "A human must choose, download and VERIFY public run accessions (target 5 to 20 samples) and list them in 'accessions'. None are listed here because none were checked. Public Lassa read sets are often enriched or low in virus; check how much of each run maps before use.",
+ "accession_query": {
+  "ena": "result=read_run&query=tax_tree(11620) AND instrument_platform=\"ILLUMINA\" AND country=\"Nigeria\"&fields=run_accession,sample_accession,country,collection_date",
+  "ncbi": "\"Lassa mammarenavirus\"[Organism] AND illumina[Platform] AND Nigeria[All Fields]"
+ },
+ "reference_pipelines": [
+  {
+   "name": "genosuv",
+   "is_ours": true,
+   "command": [
+    "nextflow run \"$GENOSUV_DIR/workflows/main.nf\" -profile docker --pathogen {pathogen} --fastq_dir \"{fastq_dir}\" --outdir \"{genosuv_out}\""
+   ],
+   "command_verified": false,
+   "note": "Check the parameter names against `nextflow run workflows/main.nf --help` for your installed version; add --prepared_dir or --refs as your data needs."
+  },
+  {
+   "name": "viralrecon",
+   "command": [
+    "nextflow run nf-core/viralrecon -profile docker --input \"{samplesheet}\" --outdir \"{viralrecon_out}\" --platform illumina --protocol amplicon --genome MN908947.3 --primer_set {primer_set} --primer_set_version {primer_set_version}"
+   ],
+   "command_verified": false,
+   "note": "Written from the nf-core/viralrecon usage page as remembered; not run here. Pin a release with -r and check the parameters against that release's docs."
+  },
+  {
+   "name": "v-pipe",
+   "command": null,
+   "manual": "Install V-pipe and create a project as its documentation describes, point its config at the same reads and reference, run it, then write the paths of its consensus FASTA and VCF into the manifest. No command is given because it was not verified.",
+   "command_verified": false
+  }
+ ],
+ "criteria": "Reported as concordance between two pipelines, not accuracy. Every disagreement stays listed. Runtime is wall time on stated hardware."
+}

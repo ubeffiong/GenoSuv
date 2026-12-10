@@ -5,6 +5,7 @@ import re
 from itertools import combinations
 
 from . import pathogens
+from .core.distance import snp_distance as _snp_distance
 from .seqio import kmers
 
 # Lassa defaults, kept for code that imports them. The values used are those of the active pathogen profile
@@ -217,15 +218,7 @@ def lineage_screen(genomes: dict, refs: dict, k: int = 13, divergent_below: floa
     return out
 
 
-def snp_distance(a: str, b: str) -> tuple:
-    """Pairwise differences over positions where both are unambiguous ACGT. Returns (snps, compared)."""
-    d = c = 0
-    for x, y in zip(a, b):
-        if x in "ACGT" and y in "ACGT":
-            c += 1
-            if x != y:
-                d += 1
-    return d, c
+snp_distance = _snp_distance  # one implementation, in core.distance
 
 
 MIN_OVERLAP_FRACTION = 0.5   # pairs compared over less than this share of the alignment are not usable

@@ -576,7 +576,9 @@ def _pathogen_notes(cfg: dict, P: dict, itype: str, mode: str, out: _Findings):
     if str(prof.get("topology") or "").startswith("circular") and itype in ("bcl", "fastq"):
         out.info("pathogen", "circular", f"The {prof.name} genome is circular: reads that span the origin map in two pieces on a linear reference, so the ends have lower depth.")
     if not re.match(r"(?i)^run on real data", prof.status):
-        out.info("pathogen", "pathogen_unvalidated", f"{prof.name}: " + prof.status, "Run it on a small public dataset and check the genomes, lineages and tree before relying on results.")
+        vs = prof.validation
+        out.info("pathogen", "pathogen_unvalidated", f"{prof.name}: {vs['label']}. " + prof.status + (" Still missing: " + "; ".join(vs["missing"]) + "." if vs["missing"] else ""),
+                 "Run it on a small public dataset and check the genomes, lineages and tree before relying on results.")
     if itype in ("bcl", "fastq") and (prof.get("amplicon") or {}).get("typical") and not str(P.get("primer_bed") or "").strip():
         out.info("consensus", "amplicon_no_primers", f"{prof.name} is often sequenced with tiled amplicons, but no primer scheme is set. "
                  "If your reads are amplicons, primer-derived bases can hide real variants.", "Set the primer BED in the mapping step, or ignore this for capture or metagenomic libraries.", field="primer_bed")
@@ -732,9 +734,15 @@ def _optional(cfg: dict, P: dict, itype: str, mode: str, sample_ids: list, recs:
         _guard("The off-target genomes", "assays", _fasta, ot, "assays", "offtarget", "The off-target FASTA", out)
         if not asy:
             out.warn("assays", "offtarget_no_assays", "Off-target genomes are set but there is no assay table, so they will not be used.", field="offtarget")
-    gpc = str(P.get("ref_gpc") or "").strip()
+    gpc = str(P.get("ref_protein") or "").strip()
     if gpc and applicable("gpc"):
-        _guard("The reference GPC", "gpc", _protein, gpc, out)
+        try:
+            from . import pathogens
+            ant = pathogens.load(str(P.get("pathogen") or pathogens.DEFAULT)).antigen or {}
+            expected = (ant.get("gene") or ant.get("product") or "the gene of interest", ant.get("protein_length"))
+        except Exception:  # noqa: BLE001  (an unknown pathogen is reported elsewhere)
+            expected = ("the gene of interest", None)
+        _guard("The reference protein", "gpc", _protein, gpc, expected, out)
     ep = str(P.get("epitopes") or "").strip()
     if ep and applicable("gpc"):
         _guard("The epitope table", "gpc", _epitopes, ep, out)
@@ -768,8 +776,10 @@ def _optional_modules(cfg: dict, P: dict, itype: str, mode: str, out: _Findings)
     if _gate_set(P.get("run_transmission")) and P.get("transmission_method") == "transphylo" and not _gate_set(P.get("run_treetime")):
         out.warn("transmission", "transphylo_needs_treetime", "TransPhylo needs the time-scaled tree, so switch on the TreeTime step too (or choose outbreaker2).",
                  field="transmission_method")
-    if _gate_set(P.get("run_epitope")) and not (_gate_set(P.get("ref_gpc")) or _gate_set(P.get("run_antigen"))):
+    if _gate_set(P.get("run_epitope")) and not (_gate_set(P.get("ref_protein")) or _gate_set(P.get("run_antigen"))):
         out.warn("epitope", "epitope_needs_gene", "Epitope prediction works on the gene of interest: switch on that step (or give a reference protein).", field="run_epitope")
+    if _gate_set(P.get("run_hyphy_tests")) and not (_gate_set(P.get("ref_protein")) or _gate_set(P.get("run_antigen"))):
+        out.warn("selection_tests", "selection_tests_need_gene", "The selection and recombination tests work on the gene of interest: switch on that step (or give a reference protein).", field="run_hyphy_tests")
     if _gate_set(P.get("run_submission")) and not (_gate_set(P.get("confirm_release")) and _gate_set(P.get("salt_file"))):
         out.warn("submission", "submission_needs_consent", "The submission package is only built when you confirm consent for public release and give the salt file; "
                  "otherwise it writes a note and nothing else.", field="confirm_release")
@@ -821,20 +831,23 @@ def _assays(path: str, out: _Findings):
         out.err("assays", "assays_rows", f"{len(bad)} oligo row(s) are invalid: " + "; ".join(bad[:3]) + ("…" if len(bad) > 3 else ""), field="assays")
 
 
-def _protein(path: str, out: _Findings):
+def _protein(path: str, expected: tuple, out: _Findings):
+    """Checks a user-supplied reference protein. `expected` is (gene name, length in the pathogen profile or None)."""
+    gene, want = expected
     p = Path(path)
     if not p.is_file():
-        out.err("gpc", "ref_gpc_missing", f"The reference GPC was not found: {_short(path)}", field="ref_gpc")
+        out.err("gpc", "ref_protein_missing", f"The reference protein was not found: {_short(path)}", field="ref_protein")
         return
     text = "".join(l.strip() for l in p.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip() and not l.startswith(">")).upper()
     if not text:
-        out.err("gpc", "ref_gpc_empty", "The reference GPC has no sequence.", field="ref_gpc")
+        out.err("gpc", "ref_protein_empty", "The reference protein has no sequence.", field="ref_protein")
     elif set(text) - PROTEIN:
-        out.err("gpc", "ref_gpc_not_protein", "The reference GPC has characters that are not amino acids.", "It must be the protein sequence, not nucleotides.", field="ref_gpc")
-    elif len(text) < 300 or len(text) > 700:
-        out.warn("gpc", "ref_gpc_length", f"The reference GPC is {len(text)} residues; the Lassa glycoprotein precursor is about 490.", field="ref_gpc")
+        out.err("gpc", "ref_protein_not_protein", "The reference protein has characters that are not amino acids.", "It must be the protein sequence, not nucleotides.", field="ref_protein")
     elif set(text) <= set("ACGTUN") and len(text) > 50:
-        out.warn("gpc", "ref_gpc_looks_dna", "This sequence uses only A, C, G, T: is it DNA rather than a protein?", field="ref_gpc")
+        out.warn("gpc", "ref_protein_looks_dna", "This sequence uses only A, C, G, T: is it DNA rather than a protein?", field="ref_protein")
+    elif want and not (0.6 * want <= len(text) <= 1.6 * want):
+        out.warn("gpc", "ref_protein_length", f"The reference protein is {len(text)} residues; this pathogen's {gene} is about {want}. "
+                 "Is it the right gene?", field="ref_protein")
 
 
 def _epitopes(path: str, out: _Findings):
@@ -1054,7 +1067,7 @@ def check(cfg: dict, runs_dir, *, user_defaults=None, running=(), env=None, deep
     _guard("The run name", "run", _run_name, cfg, runs_dir, running, out)
     watch = [("The run folder", cfg.get("run_dir")), ("Your data", cfg.get("input_path")), ("The reference panel", cfg.get("refs")),
              ("The sample sheet", cfg.get("samplesheet")), ("The metadata", cfg.get("metadata")), ("The working folder", str(runs_dir))]
-    watch += [(wizard.PARAM_BY_ID[k]["label"], P.get(k)) for k in ("host_ref", "kraken_db", "assays", "ref_gpc", "nextclade_s", "nextclade_l") if P.get(k)]
+    watch += [(wizard.PARAM_BY_ID[k]["label"], P.get(k)) for k in ("host_ref", "kraken_db", "assays", "ref_protein", "nextclade_s", "nextclade_l") if P.get(k)]
     _guard("The computer", "run", _computer, cfg, mode, itype, env, watch, out)
     order = {"error": 0, "warning": 1, "info": 2}
     return sorted(out.items, key=lambda f: order[f["level"]])

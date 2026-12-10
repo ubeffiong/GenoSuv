@@ -253,7 +253,7 @@ process MAP_CONSENSUS {
     output:
     tuple val(sid), path("${sid}.consensus.fasta"), emit: consensus
     tuple val(sid), path("${sid}.flagstat"), path("${sid}.mosdepth.summary.txt"), path("${sid}.thresholds.bed.gz"), emit: stats
-    path "${sid}.bam"
+    path "${sid}.bam", emit: bam
     path "${sid}.bam.bai"
     tuple val(sid), path("${sid}.isnv.vcf"), emit: isnv_vcf
     path "${sid}.reference_choice.tsv", emit: ref_choice
@@ -263,6 +263,7 @@ process MAP_CONSENSUS {
     // Every value below is validated by ToolArgs (numbers inside their limits) before it reaches a shell or awk.
     def segs = Pathogen.segmentWords(params, workflow.projectDir)  // the pathogen's segments: S L for Lassa, G for a single-segment virus
     def mx  = ToolArgs.mapExtra(params)
+    def preset = ToolArgs.mapPreset(params)     // 'sr' for Illumina, 'map-ont' for nanopore (read_platform)
     def bq  = ToolArgs.baseQ(params)
     def md  = ToolArgs.maxDepth(params)
     def cq  = ToolArgs.callQual(params)
@@ -271,6 +272,16 @@ process MAP_CONSENSUS {
     def smq = ToolArgs.screenMapq(params)
     def mq  = ToolArgs.minMapq(params)
     def haveBed = primers.name != 'NO_FILE'
+    // default off; ToolArgs refuses it when a primer BED is set (amplicon data) unless mark_duplicates_amplicon_override is true
+    def markdup = ToolArgs.markDuplicates(params)
+    // flags read from the samtools fixmate and markdup manuals: fixmate needs name-sorted input and -m (adds ms tags); markdup needs
+    // coordinate-sorted input that went through fixmate -m. Duplicates are MARKED (flag 0x400), not removed; the downstream filters
+    // (-F 0x904 for the stats BAM) already exclude flag 0x400. Not run in real Nextflow.
+    def markdupCmd = '''samtools sort -n -@2 -o $SEG.nsort.bam $SEG.bam
+        samtools fixmate -m -@2 $SEG.nsort.bam $SEG.fix.bam
+        samtools sort -@2 -o $SEG.csort.bam $SEG.fix.bam
+        samtools markdup -@2 -s -f $SEG.markdup_stats.txt $SEG.csort.bam $SEG.bam
+        rm -f $SEG.nsort.bam $SEG.fix.bam $SEG.csort.bam'''
     def syn = Pathogen.synonymList(params, workflow.projectDir)
     def pe = r2.name != 'NO_FILE' && r2.size() > 0
     def reads = pe ? "${r1} ${r2}" : "${r1}"                  // single-end: map the one file
@@ -290,7 +301,7 @@ process MAP_CONSENSUS {
     #    several references tie, and a MAPQ>=20 cut would discard exactly that evidence. The stricter
     #    min_mapq is applied later, against the single chosen reference.
     if [ -s "${r1}" ]; then
-        minimap2 -ax sr ${mx} -t ${task.cpus} ${refs} ${reads} | samtools sort -@2 -o screen.bam -
+        minimap2 -ax ${preset} ${mx} -t ${task.cpus} ${refs} ${reads} | samtools sort -@2 -o screen.bam -
     else
         # A sample with no reads at all (a short pilot run, a failed library): minimap2 writes no header for empty input, so
         # make an empty alignment with the panel's header. The sample then reads "no reference mapped" instead of ending the run.
@@ -318,8 +329,9 @@ process MAP_CONSENSUS {
         printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "${sid}" "\$SEG" "\$BEST" "\$BESTN" "\${RU:-}" "\${RUN:-}" >> ${sid}.reference_choice.tsv
         samtools faidx ${refs} "\$BEST" > ref_\$SEG.fa
         samtools faidx ref_\$SEG.fa
-        minimap2 -ax sr ${mx} -t ${task.cpus} ref_\$SEG.fa ${reads} | samtools sort -@2 -o \$SEG.bam -
+        minimap2 -ax ${preset} ${mx} -t ${task.cpus} ref_\$SEG.fa ${reads} | samtools sort -@2 -o \$SEG.bam -
         ${haveBed ? primerClip(sid, primers, syn) : ''}
+        ${markdup ? markdupCmd : ''}
         samtools index \$SEG.bam
         # depth filters must match the mpileup that calls the variants, or the mask and the calls
         # disagree about which sites had evidence (-q 13 = mpileup's default min base quality)

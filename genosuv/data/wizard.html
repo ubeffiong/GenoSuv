@@ -576,7 +576,7 @@ body.g-resizing{cursor:row-resize;user-select:none}
    <button class="ib" id="rn_tidy" type="button" title="Older runs that repeat a newer one (same settings): choose which to remove" aria-label="Tidy up repeated runs" hidden><svg class="ico"><use href="#i-trash"/></svg>Tidy up<span class="cnt"></span></button>
    <button class="ib" id="rref" type="button" title="Refresh the list" aria-label="Refresh the list"><svg class="ico"><use href="#i-refresh"/></svg></button>
   </div>
-  <div id="rescard" style="display:none"><div class="rgrp">Needs attention</div><div class="mut" style="margin:-2px 0 8px;font-size:13px">These runs stopped before they finished (an error, a cancel, or a restart). Resume continues from the last saved point; finished work is not redone.</div><div class="rlist" id="resl"></div></div>
+  <div id="rescard" style="display:none"><div class="rgrp">Needs attention</div><div class="mut hnote" style="margin:-2px 0 8px;font-size:13px">These runs stopped before they finished (an error, a cancel, or a restart). Resume continues from the last saved point; finished work is not redone.</div><div class="rlist" id="resl"></div></div>
   <div class="rgrp" id="rghd">Your runs</div>
   <div class="rlist" id="runs"><div class="mut">loading…</div></div>
   <details class="wf" id="wfd"><summary><svg class="ico"><use href="#i-down"/></svg>Browse the working folder<span style="flex:1"></span><span class="mut" style="font-weight:400;font-size:12.5px" id="trroot"></span></summary>
@@ -590,7 +590,7 @@ body.g-resizing{cursor:row-resize;user-select:none}
    <div class="pb" id="ps_body"></div></section>
  
   <section class="card" id="ncbicard" style="margin-top:14px"><h3 style="margin-top:0">NCBI access</h3>
-   <p class="mut" style="margin-top:0">An NCBI API key raises the limit for looking up references and genomes from about 3 to 10 requests a second. It is optional. It is kept in your user profile on this computer, never shown again, never put in a run folder, and only used by commands this app starts on this computer.</p>
+   <p class="mut hnote" style="margin-top:0">An NCBI API key raises the limit for looking up references and genomes from about 3 to 10 requests a second. It is optional. It is kept in your user profile on this computer, never shown again, never put in a run folder, and only used by commands this app starts on this computer.</p>
    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="password" id="nk" autocomplete="off" spellcheck="false" placeholder="paste an NCBI API key" aria-label="NCBI API key" style="max-width:340px">
     <button type="button" id="nks">Save</button><button type="button" class="sec" id="nkt">Test</button><button type="button" class="sec" id="nkr">Remove</button></div>
    <div class="mut" id="nkst" style="margin-top:8px" role="status"></div></section></section>
@@ -627,7 +627,7 @@ body.g-resizing{cursor:row-resize;user-select:none}
 </div>
 
 <dialog id="nrdlg" class="nrdlg" aria-labelledby="nr_t">
- <div class="nrh"><h3 id="nr_t">New run</h3><span class="mut">Answer three things. When you finish, the run is created and you carry on in the left panel.</span></div>
+ <div class="nrh"><h3 id="nr_t">New run</h3><span class="mut hnote">Answer three things. When you finish, the run is created and you carry on in the left panel.</span></div>
  <ol class="nrsteps" id="nr_steps" aria-label="Steps of the new run"></ol>
  <div class="nrbody" id="nr_body"></div>
  <div class="nrf"><button class="sec" id="nr_cancel" type="button">Cancel</button><span style="flex:1"></span><span class="mut" id="nr_msg" role="status" aria-live="polite"></span>
@@ -636,7 +636,7 @@ body.g-resizing{cursor:row-resize;user-select:none}
 <dialog id="wdlg" style="width:min(640px,96vw)">
  <div class="dh"><b>Working folder</b><button class="sec" id="wdx">Cancel</button></div>
  <div class="db">
-  <p class="mut" style="margin-top:0">Where GenoSuv keeps run folders, FASTQ files, results and logs. It can be on this PC's disk, an external drive or a network drive. A full run writes about 160 GB.</p>
+  <p class="mut hnote" style="margin-top:0">Where GenoSuv keeps run folders, FASTQ files, results and logs. It can be on this PC's disk, an external drive or a network drive. A full run writes about 160 GB.</p>
   <label>Folder</label><div class="pick"><input type="text" id="wdi" placeholder="for example D:\GenoSuvData"><button class="sec" id="wdb">Browse…</button><button class="sec" id="wdk">Check</button></div>
   <div id="wdres"></div>
   <div id="wdrec" style="margin-top:10px"></div>
@@ -648,7 +648,7 @@ body.g-resizing{cursor:row-resize;user-select:none}
  <div class="dh"><b id="pt">Choose</b><button class="sec" id="px">Cancel</button></div>
  <div class="db"><div class="pick"><input type="text" id="pp"><button class="sec" id="pg">Go</button></div>
   <div class="list" id="pl" style="margin-top:8px"></div></div>
- <div class="df"><span class="mut" id="pm"></span><button id="ps">Select this folder</button></div>
+ <div class="df"><span class="mut" id="pm" role="alert"></span><button class="sec" id="pa" style="display:none" title="Lets GenoSuv list this folder from now on. System and credential folders cannot be added.">Allow this folder</button><button id="ps">Select this folder</button></div>
 </dialog>
 
 <div id="rpscrim"></div>
@@ -685,7 +685,7 @@ async function restartServer(){const m=$('#stale_m');m.textContent='Restarting�
 const api=async(p,o)=>{const r=await fetch(p,o);const j=await r.json().catch(()=>({error:'bad response'}));
   if(!r.ok){if(r.status===404&&j.error==='unknown endpoint'){showStale('This GenoSuv server is out of date',STALE_MSG+' Press Restart to bring it up to date (not possible while a run is in progress: wait for it or cancel it first).',true);throw new Error('The GenoSuv server is older than this page. Close this window and start GenoSuv again.')}
     if(r.status===403&&/session (key|token)/i.test(j.error||'')){const m='This page belongs to an earlier GenoSuv session: the server was restarted, which changes the access key. Nothing is lost (runs resume from their saved state). Close this page and open the current link printed by "genosuv serve" (or use the GenoSuv window), then press Resume again.';showStale('This page is out of date',m,false);throw new Error(m)}
-    const er=new Error(j.error||r.status);er.findings=j.findings;throw er}return j};
+    const er=new Error(j.error||r.status);er.findings=j.findings;er.blocked=j.blocked;throw er}return j};
 const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const gb=b=>b>=1e9?(b/1e9).toFixed(0)+' GB':(b/1e6).toFixed(0)+' MB';
@@ -852,7 +852,7 @@ function lockedHtml(st){
   if(st.widget==='pathogen')rows=row('Pathogen',profile().name)+(c.params&&c.params.variant?row('Variant',c.params.variant):'');
   else if(st.widget==='data')rows=row('Kind of data',KIND_LABEL[k]||k||'')+row('Folder',baseName(c.input_path||c.run_dir))+(S.det&&S.det.n_samples?row('Samples',String(S.det.n_samples)):'');
   else rows=row('Sample sheet',baseName(c.samplesheet)||'not used')+row('Metadata',baseName(c.metadata)||'none');
-  return `<div class="card lockcard"><div class="lockh"><b>Fixed for run ${esc(S.runName)}</b></div><dl>${rows}</dl><div class="mut">These answers define the run and its workflow, so they cannot be changed here. For different inputs, start a new run.</div>
+  return `<div class="card lockcard"><div class="lockh"><b>Fixed for run ${esc(S.runName)}</b></div><dl>${rows}</dl><div class="mut hnote">These answers define the run and its workflow, so they cannot be changed here. For different inputs, start a new run.</div>
     <p><button class="sec" id="lk_same" type="button">New run with the same inputs</button> <button class="sec" id="lk_new" type="button">New run</button></p></div>`}
 document.addEventListener('click',e=>{const a=e.target.closest('#lk_new,#lk_same,#ov_new');if(a)nrOpen(a.id==='lk_same')});
 document.addEventListener('DOMContentLoaded',()=>{});
@@ -895,7 +895,10 @@ async function pick(title,mode,start,cb){pickCb=cb;pickMode=mode;$('#pt').textCo
   await list(mode==='file'&&start&&!/\.[a-z]+$/i.test(start)?start:(start||'').replace(/[\\/][^\\/]*\.[a-z0-9]+$/i,''))}
 async function list(p){try{const j=await api('/api/browse?path='+encodeURIComponent(p||''));$('#pp').value=j.path;$('#pm').textContent='';
    $('#pl').innerHTML=(j.parent!==''||j.path?`<div data-p="${esc(j.parent)}" data-d="1">⬆ ..</div>`:'')+j.entries.map(e=>`<div data-p="${esc(e.path)}" data-d="${e.dir?1:0}">${e.dir?'📁':'📄'} ${esc(e.name)}</div>`).join('');
-   $('#pl').querySelectorAll('div').forEach(d=>d.onclick=()=>{if(d.dataset.d==='1')list(d.dataset.p);else if(pickMode==='file'){pickCb(d.dataset.p);$('#pick').close()}})}catch(e){$('#pm').textContent=e.message}}
+   $('#pl').querySelectorAll('div').forEach(d=>d.onclick=()=>{if(d.dataset.d==='1')list(d.dataset.p);else if(pickMode==='file'){pickCb(d.dataset.p);$('#pick').close()}});
+   $('#ps').disabled=!!j.start;$('#pa').style.display='none';if(j.start)$('#pm').textContent='Choose where your data is. Only these places can be opened; other folders need "Allow this folder".'}
+  catch(e){$('#pm').textContent=e.message;$('#pa').style.display=e.blocked&&$('#pp').value.trim()?'':'none'}}
+$('#pa').onclick=async()=>{try{await post('/api/browse/roots',{path:$('#pp').value});await list($('#pp').value)}catch(e){$('#pm').textContent=e.message}};
 $('#pg').onclick=()=>list($('#pp').value);$('#px').onclick=()=>$('#pick').close();
 $('#ps').onclick=()=>{pickCb($('#pp').value);$('#pick').close()};
 
@@ -1264,7 +1267,7 @@ function renderSetup(){
   const n=[...SU.sel].filter(id=>SU.items.find(i=>i.id===id&&!i.ok)).length;
   const nUp=[...SU.sel].filter(id=>SU.items.find(i=>i.id===id&&i.ok&&i.auto&&i.id!=='python')).length;
   const nRm=[...SU.sel].filter(id=>SU.items.find(i=>i.id===id&&i.ok&&i.removable)).length;
-  b.innerHTML=`<p class="mut" style="margin-top:0">Tick what you want installed and press the button. Items already installed are skipped. Windows may ask for administrator approval; WSL and Docker need a restart, after which you press the same button again for the rest.</p>
+  b.innerHTML=`<p class="mut hnote" style="margin-top:0">Tick what you want installed and press the button. Items already installed are skipped. Windows may ask for administrator approval; WSL and Docker need a restart, after which you press the same button again for the rest.</p>
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button id="su_go" ${n&&!SU.running?'':'disabled'}>Install selected (${n})</button><button class="sec" id="su_all" ${SU.running?'disabled':''}>Select everything missing</button><button class="sec" id="su_req" ${SU.running?'disabled':''}>Select required only</button><button class="sec" id="su_upd" ${nUp&&!SU.running?'':'disabled'}>Update selected (${nUp})</button><button class="sec" id="su_rm" ${nRm&&!SU.running?'':'disabled'}>Remove selected (${nRm})</button><button class="sec" id="su_re" ${SU.running?'disabled':''}>Re-check</button></div>
    <div class="gh2">Required to run analyses</div>${grp('required')}<div class="gh2">Optional extras</div>${grp('optional')}<div id="wslcard"></div><div id="su_job" style="margin-top:12px"></div>`;
   b.querySelectorAll('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SU.sel.add(c.dataset.sel):SU.sel.delete(c.dataset.sel);renderSetup()});
@@ -1373,7 +1376,7 @@ function gitRender(){
   const projTip='Project directory: '+(S.ws?S.ws.path:'')+'. The repository is tied to it: change the project directory (top bar) and this switches with it.';
   const repoBar=`<div class="gproj"><svg class="ico" data-tip="${esc(projTip)}" tabindex="0" role="img" aria-label="Project directory"><use href="#i-folder"/></svg><span class="mut gpath">${esc(S.ws?S.ws.path:'')}</span></div>`;
   if(!i.installed){b.innerHTML=repoBar+`<div class="wdr bad"><b>Git is not installed.</b> <button id="g_inst">Install Git</button></div>`;$('#g_inst').onclick=()=>{SU.sel.add('git');panelOpen('p_setup');loadSetup()};gitBind();return}
-  if(!i.is_repo){b.innerHTML=repoBar+`<div class="wdr"><b>This folder is not tracked by Git yet.</b>${i.kind==='runs'?`<p class="mut"><b>A run is tracked as a record.</b> Git keeps its settings (<code>params_used.json</code>), the run state, the stage plan, the tree and signal status tables, and the provenance of public records you fetched. It <b>never</b> keeps heavy files (BAM, SAM, CRAM, VCF, raw signal, anything over a few MB) or anything that can identify a person: FASTA and FASTQ files, alignments and trees (their names are sample IDs), metadata and sample sheets, sample tables, line lists and exports, reports, Nextflow's own reports, <code>work</code> folders or credentials. These are ignored by a protective <code>.gitignore</code>, and a commit that tries to include them is blocked.</p>`:`<p class="mut">Starting tracking creates a hidden .git folder and adds a protective .gitignore, so run data, FASTQ/BAM files, spreadsheets, logs and credentials are never committed by accident.</p>`}
+  if(!i.is_repo){b.innerHTML=repoBar+`<div class="wdr"><b>This folder is not tracked by Git yet.</b>${i.kind==='runs'?`<p class="mut hnote"><b>A run is tracked as a record.</b> Git keeps its settings (<code>params_used.json</code>), the run state, the stage plan, the tree and signal status tables, and the provenance of public records you fetched. It <b>never</b> keeps heavy files (BAM, SAM, CRAM, VCF, raw signal, anything over a few MB) or anything that can identify a person: FASTA and FASTQ files, alignments and trees (their names are sample IDs), metadata and sample sheets, sample tables, line lists and exports, reports, Nextflow's own reports, <code>work</code> folders or credentials. These are ignored by a protective <code>.gitignore</code>, and a commit that tries to include them is blocked.</p>`:`<p class="mut hnote">Starting tracking creates a hidden .git folder and adds a protective .gitignore, so run data, FASTQ/BAM files, spreadsheets, logs and credentials are never committed by accident.</p>`}
      <label>First branch name</label><input type="text" id="g_branch" value="main" style="max-width:240px">
      <label class="opt" style="margin:8px 0"><input type="checkbox" id="g_first"><span>Also make a first commit of the current files</span></label>
      <button id="g_init">Start tracking with Git</button></div>
@@ -1415,7 +1418,7 @@ function gitRender(){
      <div class="gh2">GitHub</div>${i.gh?`<div class="mut">GitHub CLI: ${i.gh_logged_in?'<span class="ok">signed in</span>':'<span class="warn">not signed in</span>'}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><button class="sec" id="g_ghlogin">Sign in to GitHub</button><button class="sec" id="g_ghsetup" title="Let git use your GitHub sign-in">Use it for git</button></div>
       <div class="pick"><input type="text" id="g_ghname" placeholder="new repository name"><select id="g_ghvis" style="padding:6px"><option value="private">private</option><option value="public">public</option></select><button class="sec" id="g_ghcreate">Create on GitHub</button></div>
-      <div class="mut">Creates the repository and adds it as the remote 'origin'; then press Push.</div>`
+      <div class="mut hnote">Creates the repository and adds it as the remote 'origin'; then press Push.</div>`
       :`<div class="mut">GitHub CLI is not installed. <a href="#" id="g_ghinst">Install it</a> to sign in and create repositories here, or paste an address above.</div>`}`}
   const nCh=i.n_files||0,stat=`${esc(i.branch||'?')}${i.upstream?` · ${i.ahead}↑ ${i.behind}↓`:''} · ${nCh?nCh+' changed':'clean'}`;
   b.innerHTML=`<div class="gsplit" id="g_split"><div class="gtop" id="g_top" style="flex:${G.split} 1 0"><div class="gbarrow"><div class="tabs">${tabs}</div><span class="gstat" data-tip="${esc(projTip)}" tabindex="0">${i.kind==='runs'?'run record · ':''}${stat}</span></div>${body}</div>`+
@@ -1521,7 +1524,7 @@ async function bsAction(a){
   }catch(e){toast(e.message)}}
 /* ---- tab 1: health check */
 function bsCheck(b){
-  b.innerHTML=`<p class="mut" style="margin-top:0">Checks everything before credits are spent: the CLI, sign-in, the network, the app, your uploaded run and its statistics, the sample sheet against the run's real cycles, disk space and earlier sessions.</p>${bsRunSel()}
+  b.innerHTML=`<p class="mut hnote" style="margin-top:0">Checks everything before credits are spent: the CLI, sign-in, the network, the app, your uploaded run and its statistics, the sample sheet against the run's real cycles, disk space and earlier sessions.</p>${bsRunSel()}
    <div style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap"><button id="bs_chk">Run health check</button></div><div id="bs_res"></div>`;
   bsBindRun();$('#bs_chk').onclick=bsDoctor;if(BS.doctor)bsShowDoctor()}
 async function bsDoctor(){if(!BS.run)return toast('Choose a run first (start one in the setup window)');$('#bs_res').innerHTML='<div class="mut">Checking… this takes several seconds.</div>';
@@ -1569,9 +1572,9 @@ function bsForm(){const a=BS.app,el=$('#ba_form');if(!el||!a)return;
     else if(o.kind==='select'||o.kind==='radio')inp=`<select data-o="${esc(o.name)}"><option value=""></option>${(o.choices||[]).map(c=>`<option ${String(v??o.default)===String(c)?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
     else if(o.kind==='textarea')inp=`<textarea data-o="${esc(o.name)}" rows="2" style="width:100%">${esc(v??o.default)}</textarea>`;
     else inp=`<input type="${o.kind==='number'?'number':'text'}" data-o="${esc(o.name)}" value="${esc(v??(o.kind==='project'||o.kind==='sample'||o.kind==='run'||o.kind==='file'?'':o.default))}" ${['project','sample','run','file'].includes(o.kind)?`placeholder="BaseSpace ${o.kind} id${o.multiselect?'s, comma separated':''}"`:''}>`;
-    return `<div class="af"><label>${esc(o.name)}${o.required?' <span class="err">*</span>':''}</label><div>${inp}</div>${o.help?`<div class="h">${esc(o.help)}</div>`:''}</div>`};
+    return `<div class="af"><label>${esc(o.name)}${o.required?' <span class="err">*</span>':''}</label><div>${inp}</div>${o.help?`<div class="h hnote">${esc(o.help)}</div>`:''}</div>`};
   el.innerHTML=`<div class="card" style="margin-top:10px"><b>${esc(a.name)}</b> <span class="mut">${esc(a.version||'')}</span> <a href="#" id="ba_lic" class="mut" style="margin-left:8px">license page</a>
-   <p class="mut" style="margin:4px 0">The form comes from BaseSpace itself. Fields marked * are required. Project/sample/run/file fields take BaseSpace ids (see the Sessions &amp; account tab). Agreements marked required are never ticked for you.</p>
+   <p class="mut hnote" style="margin:4px 0">The form comes from BaseSpace itself. Fields marked * are required. Project/sample/run/file fields take BaseSpace ids (see the Sessions &amp; account tab). Agreements marked required are never ticked for you.</p>
    ${BS.schema.map(field).join('')}
    <label class="opt" style="margin:10px 0"><input type="checkbox" id="ba_ok"><span><b>I confirm this may send work to Illumina's cloud and use iCredits.</b></span></label><button id="ba_launch">Launch, wait and download the results</button></div>`;
   el.querySelectorAll('[data-o]').forEach(x=>x.onchange=()=>{BS.vals[x.dataset.o]=x.type==='checkbox'?x.checked:x.value});
@@ -2010,7 +2013,7 @@ function renderOverview(){const b=$('#ov_body');if(!b||!PIPE.steps.length)return
     :S.job?`A run is open in this session. <button class="sec" id="ov_prog" type="button">Open “In progress”</button>`:'No run is in progress.';
   if(!hasRun())h+=`<div class="card" style="margin-bottom:12px"><b>No run yet.</b> A run starts with its inputs: pathogen, data, and sample sheet and metadata.<p style="margin:8px 0 0"><button id="ov_new" type="button">New run</button></p></div>`;
   const showCounts=hasRun()||running;
-  h+=`<div class="sh"><h2>Overview</h2><p class="mut">The whole workflow on one page. Open a step to work on it: it opens as a tab beside this one, so you can keep several open and come back. Pages from the left menu, and Git files from the project panel, open as tabs too.</p></div>
+  h+=`<div class="sh"><h2>Overview</h2><p class="mut hnote">The whole workflow on one page. Open a step to work on it: it opens as a tab beside this one, so you can keep several open and come back. Pages from the left menu, and Git files from the project panel, open as tabs too.</p></div>
     ${showCounts?`<div class="card" style="margin-bottom:14px"><b>${nOn}</b> step${nOn===1?'':'s'} will run${iss.length?` · <span style="color:var(--bad)">${iss.length} error${iss.length===1?'':'s'} to fix</span>`:S.vf?' · <span style="color:var(--ok)">checks passed</span>':''}<div style="margin-top:6px">${run}</div></div>`:''}`;
   PIPE.steps.forEach((st,i)=>{
     if(st.phase!==last){if(last)h+='</div>';last=st.phase;h+=`<h3 style="margin:16px 0 6px;font-size:14px">${esc(phaseTitle(st.phase))}</h3><div class="ovl">`}
@@ -2055,13 +2058,13 @@ function msBind(root){root.querySelectorAll('details.msel').forEach(d=>{const p=
 function fieldHtml(p){
   const v=effOf(p),chg=p.id in S.cfg.params&&String(S.cfg.params[p.id])!==String(baseOf(p)),id='f_'+p.id;let inp;
   const rst=`<button class="rst" type="button" data-r="${p.id}" title="Back to default (${esc(baseOf(p)===''?'blank':baseOf(p))})">↺ default</button>`;
-  if(p.kind==='bool')return `<div class="fld tog${chg?' chg':''}" data-f="${p.id}"><div class="ctl"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="${id}" data-p="${p.id}" ${v?'checked':''}> <span>${esc(p.label)}</span></label>${rst}</div>${p.help?`<div class="h">${esc(p.help)}</div>`:''}</div>`;
+  if(p.kind==='bool')return `<div class="fld tog${chg?' chg':''}" data-f="${p.id}"><div class="ctl"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="${id}" data-p="${p.id}" ${v?'checked':''}> <span>${esc(p.label)}</span></label>${rst}</div>${p.help?`<div class="h hnote">${esc(p.help)}</div>`:''}</div>`;
   if(p.kind==='multi')inp=msHtml(p,v);
   else if(p.kind==='choice')inp=`<select id="${id}" data-p="${p.id}">${p.choices.map(c=>`<option ${String(v)===c?'selected':''}>${esc(c)}</option>`).join('')}</select>`;
   else if(p.kind==='int'||p.kind==='float')inp=`<input type="number" id="${id}" data-p="${p.id}" value="${esc(v)}" min="${p.min}" max="${p.max}" step="${p.kind==='int'?1:'any'}"${p.presets?` list="dl_${p.id}"`:''}>${presetList(p)}`;
-  else if(p.kind==='path')inp=`<input type="text" id="${id}" data-p="${p.id}" value="${esc(v)}" placeholder="not set"><button class="sec" type="button" data-b="${p.id}">Browse…</button>${p.id==='context_fasta'?'<button class="sec" type="button" id="ctxfetch">Fetch from NCBI…</button>':''}${p.id==='host_ref'?'<button class="sec" type="button" id="hostfetch" title="Download the human reference genome from NCBI">Download from NCBI…</button>':''}${p.id==='ref_gpc'||p.id==='offtarget'?`<button class="sec" type="button" data-nfetch="${p.id}" title="Fetch this file from NCBI">Fetch from NCBI…</button>`:''}`;
+  else if(p.kind==='path')inp=`<input type="text" id="${id}" data-p="${p.id}" value="${esc(v)}" placeholder="not set"><button class="sec" type="button" data-b="${p.id}">Browse…</button>${p.id==='context_fasta'?'<button class="sec" type="button" id="ctxfetch">Fetch from NCBI…</button>':''}${p.id==='host_ref'?'<button class="sec" type="button" id="hostfetch" title="Download the human reference genome from NCBI">Download from NCBI…</button>':''}${p.id==='ref_protein'||p.id==='offtarget'?`<button class="sec" type="button" data-nfetch="${p.id}" title="Fetch this file from NCBI">Fetch from NCBI…</button>`:''}`;
   else inp=`<input type="text" id="${id}" data-p="${p.id}" value="${esc(v)}"${p.presets?` list="dl_${p.id}"`:''} ${p.kind==='text'&&p.pattern?'spellcheck="false" autocomplete="off"':''}>${presetList(p)}`;
-  return `<div class="fld${chg?' chg':''}" data-f="${p.id}"><label for="${id}">${esc(p.label)}</label><div class="ctl">${inp}${rst}</div>${p.help||rangeNote(p)?`<div class="h">${esc(p.help||'')}${rangeNote(p)}</div>`:''}</div>`}
+  return `<div class="fld${chg?' chg':''}" data-f="${p.id}"><label for="${id}">${esc(p.label)}</label><div class="ctl">${inp}${rst}</div>${p.help||rangeNote(p)?`<div class="h hnote">${esc(p.help||'')}${rangeNote(p)}</div>`:''}</div>`}
 function fieldsHtml(ids,{groups=true}={}){
   const ps=ids.map(pdef).filter(Boolean);if(!ps.length)return '';
   if(groups&&ps.some(p=>p.tool)){                      /* per-tool settings: one collapsible block per program */
@@ -2090,7 +2093,7 @@ function ctxPanel(btn){const host=btn.closest('.fld');let pnl=host.querySelector
   const g=id=>effOf(pdef(id)),pp=pdef('context_country');
   pnl=document.createElement('div');pnl.className='fetchpanel';
   pnl.innerHTML=`<b>What should be pulled from NCBI?</b>
-   <div class="h">Published genomes of ${esc(profile().name)}, chosen near your samples. Nothing is added to the sample table: they only appear in the tree. Needs internet.</div>
+   <div class="h hnote">Published genomes of ${esc(profile().name)}, chosen near your samples. Nothing is added to the sample table: they only appear in the tree. Needs internet.</div>
    <div class="row"><label for="cf_n">How many per segment</label><input type="number" id="cf_n" min="3" max="500" value="${esc(g('context_n'))}" style="max-width:90px" list="cf_nl"><datalist id="cf_nl"><option value="20"><option value="50"><option value="100"><option value="200"></datalist>
     <label for="cf_s">Choose them</label><select id="cf_s">${pdef('context_strategy').choices.map(c=>`<option value="${c}" ${g('context_strategy')===c?'selected':''}>${({closest:'Closest in time and place',temporal_uniform:'Spread evenly over time',geographic_weighted:'In proportion to country',max_diversity:'Most diverse'})[c]||c}</option>`).join('')}</select></div>
    <div class="row" style="align-items:flex-start"><label>From where</label>${msHtml(pp,g('context_country'))}</div>
@@ -2110,7 +2113,7 @@ async function hostPanel(btn){const host=btn.closest('.fld');let pnl=host.queryS
   pnl=document.createElement('div');pnl.className='fetchpanel';pnl.innerHTML='<div class="mut">Asking the server…</div>';host.appendChild(pnl);
   let info;try{info=await api('/api/hostref')}catch(e){pnl.innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
   pnl.innerHTML=`<b>Download the human reference genome from NCBI</b>
-   <div class="h">Used to find and remove human reads. About 1 GB to download and 3 GB on disk; it takes some minutes. The file is checked against NCBI's own checksum, unpacked, and then this field is filled in. Only a public reference is downloaded; no sample data is sent. Needs internet.</div>
+   <div class="h hnote">Used to find and remove human reads. About 1 GB to download and 3 GB on disk; it takes some minutes. The file is checked against NCBI's own checksum, unpacked, and then this field is filled in. Only a public reference is downloaded; no sample data is sent. Needs internet.</div>
    <div class="row"><label for="hf_w">Reference</label><select id="hf_w">${info.options.map(o=>`<option value="${esc(o.id)}">${esc(o.label)} · ${esc(o.accession)}${info.have[o.id]?' · already downloaded':''}</option>`).join('')}</select></div>
    <div class="row"><label for="hf_d">Keep it in</label><input type="text" id="hf_d" value="${esc(info.dest)}" style="flex:1"></div>
    <div class="row"><button type="button" id="hf_go">Download now</button><button type="button" class="sec" id="hf_x">Close</button><span class="mut" id="hf_r" role="status" aria-live="polite"></span></div>`;
@@ -2124,17 +2127,17 @@ async function hostPanel(btn){const host=btn.closest('.fld');let pnl=host.queryS
       if(x.state==='done'&&m){setParam('host_ref',m[1].trim());saveDraft();r.className='ok';r.textContent='Done: the field now points to the downloaded file.';renderSteps();const f=document.querySelector('[data-p="host_ref"]');if(f){f.value=m[1].trim();const fl=f.closest('.fld');if(fl)fl.classList.add('chg')}toast('Human reference ready')}
       else{r.className='err';r.textContent=(String(x.log||'').split('\n').filter(l=>/ERROR|WARNING|stopped/.test(l)).pop()||'The download did not finish.').replace(/^(ERROR|WARNING):\s*/,'')}})}}
 
-/* reference protein (ref_gpc) and off-target genomes (offtarget): fetched from NCBI by a background job; the field is filled in when it finishes */
+/* reference protein (ref_protein) and off-target genomes (offtarget): fetched from NCBI by a background job; the field is filled in when it finishes */
 async function refPanel(btn,field){const host=btn.closest('.fld');let pnl=host.querySelector('.fetchpanel');if(pnl){pnl.remove();return}
-  const what=field==='ref_gpc'?'protein':'offtarget';
+  const what=field==='ref_protein'?'protein':'offtarget';
   pnl=document.createElement('div');pnl.className='fetchpanel';pnl.innerHTML='<div class="mut">Asking the server…</div>';host.appendChild(pnl);
   let info;try{info=await api('/api/fetchref?pathogen='+encodeURIComponent(curPath()))}catch(e){pnl.innerHTML='<div class="err">'+esc(e.message)+'</div>';return}
   pnl.innerHTML=what==='protein'
    ?`<b>Fetch the reference protein from NCBI</b>
-     <div class="h">${info.antigen.product?`The gene of interest for ${esc(info.pathogen)} is the ${esc(info.antigen.product)}. Left blank, GenoSuv reads the protein products of the genome record ${esc(info.antigen.from)} at NCBI and takes the matching one; the result says whether it is identical to the protein GenoSuv already carries.`:`${esc(info.pathogen)} has no gene of interest in its profile: give a protein accession.`} Or enter an accession yourself (a protein such as NP_694870.1, or a genome record to read it from). Needs internet.</div>
+     <div class="h hnote">${info.antigen.product?`The gene of interest for ${esc(info.pathogen)} is the ${esc(info.antigen.product)}. Left blank, GenoSuv reads the protein products of the genome record ${esc(info.antigen.from)} at NCBI and takes the matching one; the result says whether it is identical to the protein GenoSuv already carries.`:`${esc(info.pathogen)} has no gene of interest in its profile: give a protein accession.`} Or enter an accession yourself (a protein such as NP_694870.1, or a genome record to read it from). Needs internet.</div>
      <div class="row"><label for="rf_a">Accession (optional)</label><input type="text" id="rf_a" placeholder="NP_694870.1" style="max-width:220px" spellcheck="false" autocomplete="off"></div>`
    :`<b>Fetch genomes of other organisms from NCBI (off-target)</b>
-     <div class="h">RefSeq genomes of the organisms below are fetched into one FASTA, so the assay check can test whether your primers and probes also match something that is not the target. The list is a suggestion of common look-alikes, not a validated panel: edit it to suit your assay. One name per line. Needs internet.</div>
+     <div class="h hnote">RefSeq genomes of the organisms below are fetched into one FASTA, so the assay check can test whether your primers and probes also match something that is not the target. The list is a suggestion of common look-alikes, not a validated panel: edit it to suit your assay. One name per line. Needs internet.</div>
      <div class="row" style="align-items:flex-start"><label for="rf_o">Organisms</label><textarea id="rf_o" rows="7" style="flex:1;min-width:260px" spellcheck="false">${esc(info.organisms.join('\n'))}</textarea></div>`;
   pnl.insertAdjacentHTML('beforeend',`<div class="row"><label for="rf_d">Keep it in</label><input type="text" id="rf_d" value="${esc(info.dest)}" style="flex:1"></div>
    <div class="row"><button type="button" id="rf_go">Fetch now</button><button type="button" class="sec" id="rf_x">Close</button><span class="mut" id="rf_r" role="status" aria-live="polite"></span></div>`);
@@ -2154,7 +2157,7 @@ async function refPanel(btn,field){const host=btn.closest('.fld');let pnl=host.q
    Applies to explanatory notes (class mut or h) longer than NOTE_MIN characters, wherever they are drawn (also those built later). It leaves alone:
    errors, warnings and validation messages (callouts, .fmsg), the security footnote, and any note that holds a link, button, field, list or table. */
 const NOTE_MIN=170;
-const NOTE_SKIP='.callout,.fmsg,.fm,.footnote,.err,#ntip,#stale,#wsbanner,dialog,.ninfo-host,[data-nofold]';      /* alerts and banners always stay in full */
+const NOTE_SKIP='.callout,.fmsg,.fm,.footnote,.err,#ntip,#stale,#wsbanner,dialog,.ninfo-host,[data-nofold],.hnote';      /* alerts and banners always stay in full */
 function noteLead(t){const m=t.match(/^(.{12,120}?[.!?])(\s|$)/);return m?m[1]:''}
 function foldNotes(root){(root||document).querySelectorAll('.mut,.h').forEach(el=>{
   if(el.dataset.folded||el.closest(NOTE_SKIP)||el.querySelector('a,button,input,select,textarea,ul,ol,table,details,dialog,.ninfo'))return;
@@ -2241,7 +2244,7 @@ function renderStep(){
   const ids=fixedIn?[]:st.params.filter(p=>!skip.includes(p));
   if(ids.length)left+=(st.widget&&st.widget!=='review'?'<div class="grp">Settings</div>':'')+fieldsHtml(ids);
   if(!left)left=`<p class="mut" style="margin:0">${st.optional?'':'Nothing to set here: this step has no settings. '}It runs automatically with the settings of the steps around it.</p>`;
-  const about=`<aside class="card about"><div class="cap">What it does</div><p class="does">${esc(st.does)}</p><div class="cap">What it needs</div><ul>${st.needs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="cap">What you get</div><ul>${st.makes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></aside>`;
+  const about=`<aside class="card about hnote" data-tip-into="#stephead h2 > .gs-help-btn"><div class="cap">What it does</div><p class="does">${esc(st.does)}</p><div class="cap">What it needs</div><ul>${st.needs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="cap">What you get</div><ul>${st.makes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></aside>`;
   const prev=PIPE.steps[idx-1],next=PIPE.steps[idx+1];
   $('#stepbody').innerHTML=`${note}<div class="cols"><section class="card" id="settings"><div class="${editable?'':'dim'}" ${editable?'':'inert'}>${left}</div></section>${about}</div>
    <div class="snav"><span>${prev?`<button class="sec" data-go="${prev.id}">${ico('left')} ${esc(prev.title)}</button>`:''}</span><span>${next?`<button data-go="${next.id}">${esc(next.title)} ${ico('right')}</button>`:''}</span></div>`;
@@ -2253,7 +2256,7 @@ function renderStep(){
 /* ---------- Data ---------- */
 function wDataHtml(){const t=S.cfg.input_type||'auto';
   return `<div class="fld" data-f="run_dir input_path"><label for="rd">Where is your data?</label><div class="ctl"><input type="text" id="rd" value="${esc(S.cfg.input_path||S.cfg.run_dir)}" placeholder="Paste a path, or use Browse"><button class="sec" id="brd" type="button">Folder…</button><button class="sec" id="brf1" type="button">File…</button></div>
-   <div class="h">A sequencing run folder (BCL), a folder of FASTQ reads (paired or single-end, .gz or not, any file naming), or FASTA genomes (one file per genome, or many in one file). GenoSuv recognises which it is.</div></div>
+   <div class="h hnote">A sequencing run folder (BCL), a folder of FASTQ reads (paired or single-end, .gz or not, any file naming), or FASTA genomes (one file per genome, or many in one file). GenoSuv recognises which it is.</div></div>
    <div class="fld" data-f="input_type"><label for="itype">Data type</label><select id="itype">${[['auto','Detect automatically'],['bcl','Sequencing run (BCL)'],['fastq','FASTQ reads'],['fasta','FASTA genomes'],['alignment','A ready alignment (start at the tree)'],['tree','A ready tree (start at the tree analyses)']].map(([v,l])=>`<option value="${v}" ${t===v?'selected':''}>${l}</option>`).join('')}</select></div>
    <div id="det"></div>
    <details class="more" id="facc" ${(S.cfg.input_path||S.cfg.run_dir)?'':'open'}><summary>No data yet? Find a public isolate, or fetch one by its accession</summary>
@@ -2262,13 +2265,13 @@ function wDataHtml(){const t=S.cfg.input_type||'auto';
       <input type="text" id="fs_country" list="fs_countries" placeholder="Country (optional)" aria-label="Country" style="max-width:190px"><datalist id="fs_countries">${['Nigeria','Ghana','Benin','Togo','Sierra Leone','Liberia','Guinea','Mali','Senegal','Cameroon','Kenya','Uganda','Tanzania','South Africa','Ethiopia','Democratic Republic of the Congo','Brazil','India','China','Thailand','USA','United Kingdom'].map(c=>`<option value="${c}">`).join('')}</datalist>
       <input type="text" id="fs_from" placeholder="From year" aria-label="From year" inputmode="numeric" style="max-width:90px"><input type="text" id="fs_to" placeholder="To year" aria-label="To year" inputmode="numeric" style="max-width:90px">
       <button class="sec" id="fs_go" type="button">Find</button></div>
-     <div class="h">Searches the public archives for <b>${esc(profile().name)}</b>, the pathogen chosen on the Pathogen step. Pick one from the list: its accession is filled in for you.</div>
+     <div class="h hnote">Searches the public archives for <b>${esc(profile().name)}</b>, the pathogen chosen on the Pathogen step. Pick one from the list: its accession is filled in for you.</div>
      <div id="fs_res" style="margin-top:6px"></div></div>
     <div class="fld"><label for="fa">Accession(s)</label><div class="ctl"><input type="text" id="fa" placeholder="MZ021680.1  or  SRR1234567" aria-label="Accessions" style="min-width:260px"><button class="sec" id="fal" type="button">Look up</button></div>
     <div id="fapv"></div><div class="ctl"><select id="fap" aria-label="Read pairs to keep" style="display:none"></select><button class="sec" id="fab" type="button">Fetch</button></div>
-    <div class="h">A GenBank genome (MZ123456.1) or a public Illumina sequencing run (SRR, ERR or DRR); several can be given, but genomes and reads separately. It is downloaded from NCBI / ENA with what the submitter recorded (date, place), and then used as your data. Needs internet; the choice of pathogen above is checked against the record.</div></div>
+    <div class="h hnote">A GenBank genome (MZ123456.1) or a public Illumina sequencing run (SRR, ERR or DRR); several can be given, but genomes and reads separately. It is downloaded from NCBI / ENA with what the submitter recorded (date, place), and then used as your data. Needs internet; the choice of pathogen above is checked against the record.</div></div>
     <div class="fld"><label for="cn">Public context genomes for the tree</label><div class="ctl"><input type="number" id="cnn" min="3" max="500" value="50" aria-label="How many" style="max-width:90px"><select id="cns" aria-label="How to choose">${[['closest','Closest in time and place'],['temporal_uniform','Spread over time'],['geographic_weighted','In proportion to country'],['max_diversity','Most diverse']].map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select><button class="sec" id="cnb" type="button">Fetch context</button><span class="mut" id="cnr"></span></div>
-    <div class="h">Published genomes of the same pathogen, chosen near your samples in time and place, so the tree shows where your isolate sits among them. They are shown in the tree but never counted as your samples. Needs internet.</div></div>
+    <div class="h hnote">Published genomes of the same pathogen, chosen near your samples in time and place, so the tree shows where your isolate sits among them. They are shown in the tree but never counted as your samples. Needs internet.</div></div>
    </details>`}
 function bindData(){
   $('#fs_go').onclick=async()=>{const box=$('#fs_res'),k=$('#fs_kind').value,c=$('#fs_country').value.trim(),a=$('#fs_from').value.trim(),b=$('#fs_to').value.trim();
@@ -2288,8 +2291,8 @@ function bindData(){
         +(j.pathogen_ok===false?`<br><b>This does not look like ${esc(profile().name)}: check the pathogen chosen on the Pathogen step.</b>`:'')
         +(j.n_runs>1?`<br>${j.n_runs} runs under this accession; all will be fetched.`:'')+'</div>';
       if(j.pair_choices&&j.pair_choices.length){sel.innerHTML=j.pair_choices.map(c=>`<option value="${c.pairs}">${esc(c.label)}</option>`).join('');sel.style.display='';sel.value=String((j.pair_choices.find(c=>c.depth&&c.depth>=500&&c.pairs)||j.pair_choices[j.pair_choices.length-1]).pairs);
-        h+='<div class="h">How many read pairs to keep: fewer is faster to download and to analyse; about 500x of the genome is plenty for a consensus.</div>'}
-      if(j.suggest&&(j.suggest.countries.length||j.suggest.since)){h+=`<div class="h">For the tree, context genomes could be taken from <b>${esc(j.suggest.countries.join(', ')||'anywhere')}</b>${j.suggest.since?' between '+j.suggest.since+' and '+j.suggest.until:''}. <a href="#" id="fasug">Use this for the context genomes</a></div>`}
+        h+='<div class="h hnote">How many read pairs to keep: fewer is faster to download and to analyse; about 500x of the genome is plenty for a consensus.</div>'}
+      if(j.suggest&&(j.suggest.countries.length||j.suggest.since)){h+=`<div class="h hnote">For the tree, context genomes could be taken from <b>${esc(j.suggest.countries.join(', ')||'anywhere')}</b>${j.suggest.since?' between '+j.suggest.since+' and '+j.suggest.until:''}. <a href="#" id="fasug">Use this for the context genomes</a></div>`}
       pv.innerHTML=h;const sg=$('#fasug');if(sg)sg.onclick=e=>{e.preventDefault();setParam('context_country',j.suggest.countries.join(','));setParam('context_since',j.suggest.since);setParam('context_until',j.suggest.until);saveDraft();toast('Context settings set from this isolate')}
     }catch(e){pv.innerHTML=`<div class="callout warnc">${esc(e.message)}</div>`}};
   $('#fab').onclick=async()=>{const a=$('#fa').value.trim();if(!a)return toast('Type an accession first');
@@ -2331,11 +2334,11 @@ function showDet(){const d=$('#det'),r=S.det;if(!d)return;if(!r){d.innerHTML='';
 /* ---------- Sample sheet & metadata ---------- */
 function wSheetHtml(){const k=dataKind();
   if(!k)return callout('<b>Choose your data first.</b>The files this step needs depend on the kind of data.','warnc')+'';
-  if(k==='bcl')return `<div class="fld" data-f="samplesheet"><label for="ss">SampleSheet (.csv)</label><div class="ctl"><input type="text" id="ss" value="${esc(S.cfg.samplesheet)}"><button class="sec" id="bss" type="button">Browse…</button></div><div class="h">The Illumina sample sheet for this run. If it has errors (for example 151 cycles on a 145-cycle run) a repaired copy is made; the original is never changed.</div></div>
-    <div class="fld" data-f="metadata"><label for="md">Metadata workbook (.xlsx)</label><div class="ctl"><input type="text" id="md" value="${esc(S.cfg.metadata)}"><button class="sec" id="bmd" type="button">Browse…</button></div><div class="h">One row per sample: place, dates, Ct values, outcome. Sample IDs are matched to the sheet.</div></div>
+  if(k==='bcl')return `<div class="fld" data-f="samplesheet"><label for="ss">SampleSheet (.csv)</label><div class="ctl"><input type="text" id="ss" value="${esc(S.cfg.samplesheet)}"><button class="sec" id="bss" type="button">Browse…</button></div><div class="h hnote">The Illumina sample sheet for this run. If it has errors (for example 151 cycles on a 145-cycle run) a repaired copy is made; the original is never changed.</div></div>
+    <div class="fld" data-f="metadata"><label for="md">Metadata workbook (.xlsx)</label><div class="ctl"><input type="text" id="md" value="${esc(S.cfg.metadata)}"><button class="sec" id="bmd" type="button">Browse…</button></div><div class="h hnote">One row per sample: place, dates, Ct values, outcome. Sample IDs are matched to the sheet.</div></div>
     <div style="margin:4px 0 14px"><button class="sec" id="chk" type="button">Check these files now</button> <span id="chkmsg" class="mut" role="status" aria-live="polite">Takes seconds; no reads are touched.</span></div>`;
   return `<div class="fld" data-f="metadata"><label for="md">Sample information table <span class="mut">(optional: .xlsx, .csv or .tsv)</span></label><div class="ctl"><input type="text" id="md" value="${esc(S.cfg.metadata)}" placeholder="not needed: only sample names are required"><button class="sec" id="bmd" type="button">Browse…</button></div>
-    <div class="h">Adds place, date, age, sex, Ct and outcome to the report. Without it the analysis still runs; those tables are left out.</div></div><div id="mapw"></div>`}
+    <div class="h hnote">Adds place, date, age, sex, Ct and outcome to the report. Without it the analysis still runs; those tables are left out.</div></div><div id="mapw"></div>`}
 function bindSheet(){
   const set=(id,key)=>{const e=$(id);if(e)e.onchange=()=>{S.cfg[key]=e.value.trim();saveDraft();renderSteps();if(key==='metadata'&&dataKind()!=='bcl')mapUi()}};
   set('#ss','samplesheet');set('#md','metadata');
@@ -2388,7 +2391,7 @@ function bindDemux(){
 
 /* ---------- Reference panel ---------- */
 function wRefsHtml(){return `<div class="fld" data-f="refs"><label for="rf">${esc(profile().name)} reference panel (FASTA)</label><div class="ctl"><input type="text" id="rf" value="${esc(S.cfg.refs)}" placeholder="not chosen yet"><button class="sec" id="brf" type="button">Browse…</button><button class="sec" id="dlr" type="button">Download from NCBI</button></div>
-   <div class="h">A multi-FASTA whose ids look like accession|label|${esc(profile().segment_ids.join(' or '))} (the last part names the segment${profile().segment_ids.length===1?'; this pathogen has one, '+esc(profile().segment_ids[0]):''}). The NCBI download builds a diverse, data-driven panel (needs internet; a few minutes). Its groups are not curated lineage names.</div></div>`}
+   <div class="h hnote">A multi-FASTA whose ids look like accession|label|${esc(profile().segment_ids.join(' or '))} (the last part names the segment${profile().segment_ids.length===1?'; this pathogen has one, '+esc(profile().segment_ids[0]):''}). The NCBI download builds a diverse, data-driven panel (needs internet; a few minutes). Its groups are not curated lineage names.</div></div>`}
 function bindRefs(){
   const r=$('#rf');r.onchange=()=>{S.cfg.refs=r.value.trim();saveDraft();renderSteps()};
   $('#brf').onclick=()=>pick('Choose the reference FASTA','file',S.cfg.refs||S.cfg.run_dir||S.cfg.input_path||'',p=>{S.cfg.refs=p;saveDraft();renderMain()});
@@ -2414,11 +2417,11 @@ function wPathogenHtml(){
   const regs=(p.target_regions||[]).map(r=>`${esc(r.name)} (about ${Number(r.approx_length).toLocaleString()} bases: ${esc(r.purpose||'')})`).join('<br>');
   const chips=[p.category,p.africa_priority?'Priority in Africa':'',p.genome_type,p.topology,(p.segment_ids||[]).length>1?(p.segment_ids.length+' segments'):''].filter(Boolean).map(c=>`<span class="chip">${esc(c)}</span>`).join(' ');
   const vsel=vars.length?`<div class="fld" data-f="variant"><label for="pthvar">Serotype, subtype or clade</label><div class="pick"><select id="pthvar" aria-label="Variant"><option value="">${esc(vars[0].name)} (default)</option>${vars.slice(1).map(x=>`<option value="${esc(x.id)}" ${String(eff('variant'))===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
-   <div class="h">${esc(p.name)} is more than one virus. This selects the reference and the Nextclade dataset.</div></div>`:'';
+   <div class="h hnote">${esc(p.name)} is more than one virus. This selects the reference and the Nextclade dataset.</div></div>`:'';
   return `<div class="pth"><div class="fld" data-f="pathogen"><label for="pthq">Find a pathogen</label><div class="pick"><input type="text" id="pthq" placeholder="Search by name, family, region or group" aria-label="Search pathogens" style="max-width:340px">
    <select id="pthsel" aria-label="Pathogen">${pthOptions('')}</select><button class="sec" type="button" id="pthrst" ${p.id==='lassa'?'disabled':''}>Back to Lassa virus</button></div>
-   <div class="h">★ marks pathogens of priority in Africa. ${ps.length-1} profiles are included, plus “Other” for an organism that is not listed. The choice sets the segments, expected lengths, lineage scheme and which analyses apply.</div></div>${vsel}
-   <div class="pthcard"><h3>${esc(p.name)}<span class="badge2 ${v?'val':'unv'}">${v?'run on real data here':'profile only: validate first'}</span></h3><div class="fam">${esc(p.family||'')}</div><div style="margin:-2px 0 10px">${chips}</div>
+   <div class="h hnote">★ marks pathogens of priority in Africa. ${ps.length-1} profiles are included, plus “Other” for an organism that is not listed. The choice sets the segments, expected lengths, lineage scheme and which analyses apply.</div></div>${vsel}
+   <div class="pthcard"><h3>${esc(p.name)}<span class="badge2 ${v||(p.validation||{}).tier==='validated'?'val':'unv'}" title="${esc(((p.validation||{}).missing||[]).length?'Still missing: '+p.validation.missing.join('; '):'All validation criteria met')}">${esc((p.validation||{}).label||(v?'run on real data here':'profile only: validate first'))}</span></h3><div class="fam">${esc(p.family||'')}</div><div style="margin:-2px 0 10px">${chips}</div>
     ${pthRow('Where it occurs',esc(p.regions||''))}
     ${pthRow('Genome',esc(p.genome||''))}
     <div class="row"><b>Segments</b><span><table class="seg-t"><tbody>${segs}</tbody></table></span></div>
@@ -2454,7 +2457,7 @@ ncbiStatus();
 async function loadEnv(){try{S.env=(await api('/api/env')).checks}catch(e){S.env=null}try{S.ei=await api('/api/envinfo')}catch(e){S.ei=null}}
 function wReviewHtml(){
   const k=dataKind(),iss=issues(),est=S.run&&S.run.est_fastq_bytes;
-  let h=`<div class="fld" data-f="run_name"><label for="rn">Run name</label><input type="text" id="rn" value="${esc(S.cfg.run_name)}" placeholder="for example lassa_2026_11"><div class="h">The folder this run is stored in, inside your working folder.</div></div>
+  let h=`<div class="fld" data-f="run_name"><label for="rn">Run name</label><input type="text" id="rn" value="${esc(S.cfg.run_name)}" placeholder="for example lassa_2026_11"><div class="h hnote">The folder this run is stored in, inside your working folder.</div></div>
    <div class="fld"><label>How much to do</label><div class="modes">${MODES.filter(m=>m[0]!=='pilot'||!k||k==='bcl').map(([v,t,d])=>`<label class="opt"><input type="radio" name="m" value="${v}" ${S.cfg.mode===v?'checked':''}><b>${t}</b><span class="mut">${d}</span></label>`).join('')}</div></div>`;
 h+=`<div id="revf" class="revf">${S.vf?reviewFindingsHtml():(iss.length?`<div class="callout warnc"><b>${iss.length} thing${iss.length===1?'':'s'} to do before this can start</b><ul>${iss.map(i=>`<li>${esc(i.text)} <a href="#" data-goto="${i.step}">Go to “${esc(stepById(i.step).title)}”</a></li>`).join('')}</ul></div>`:reviewFindingsHtml())}</div>`;
   h+=`<div class="grp">Plan</div><table class="plan">${PIPE.steps.filter(s=>s.id!=='run').map(s=>{const st=stepState(s,iss),lab={ok:'Will run',ready:'Will run',attn:'Needs input',off:'Off',na:'Not used',skip:'Not in this mode'}[st]||st;

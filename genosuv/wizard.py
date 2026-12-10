@@ -18,7 +18,10 @@ from . import paths, proc, tool_params, util
 from pathlib import Path
 
 IS_WIN = os.name == "nt"
-REPO = Path(__file__).resolve().parent.parent
+from .paths import have_workflow, repo_root  # noqa: E402
+
+REPO = repo_root()
+PKG = Path(__file__).resolve().parent
 IMAGE = "genosuv:0.1.0"
 WSL_ENV = 'export JAVA_HOME="$HOME/tools/jdk"; export PATH="$JAVA_HOME/bin:$HOME/tools:/usr/local/bin:/usr/bin:/bin:$PATH"'
 
@@ -124,11 +127,14 @@ def _env_check_uncached() -> list[dict]:
 
 
 # ---------------------------------------------------------------- file browser
-def browse(path: str | None) -> dict:
+def browse(path: str | None, runs=None) -> dict:
+    """List one folder for the picker. Only places `pathguard` allows: the first call (no path) returns the start points (home, the
+    working folder, folders the user added, other drives), never the whole disk. Links that lead out of the allowed places and
+    credential or system folders are left out of the listing; `parent` is '' where going up would leave the allowed places."""
+    from . import pathguard
     if not path:
-        roots = ([f"{d}:\\" for d in string.ascii_uppercase if Path(f"{d}:\\").exists()] if IS_WIN else ["/"])
-        return {"path": "", "parent": "", "entries": [{"name": r, "dir": True, "path": r} for r in roots]}
-    p = Path(path)
+        return {"path": "", "parent": "", "entries": pathguard.start_points(runs), "start": True}
+    p = pathguard.check(path, runs)
     if not p.is_dir():
         raise ValueError("not a folder")
     ents = []
@@ -136,14 +142,23 @@ def browse(path: str | None) -> dict:
         for c in sorted(p.iterdir(), key=lambda c: (not c.is_dir(), c.name.lower())):
             try:
                 d = c.is_dir()
+                if c.name.startswith("$") or c.name.startswith("."):
+                    continue
+                if c.is_symlink() or c.name.lower() in pathguard.SECRET_NAMES:
+                    try:
+                        pathguard.check(c, runs)                       # a link must lead somewhere allowed
+                    except pathguard.PathBlocked:
+                        continue
             except OSError:
-                continue
-            if c.name.startswith("$") or c.name.startswith("."):
                 continue
             ents.append({"name": c.name, "dir": d, "path": str(c)})
     except PermissionError:
         raise ValueError("permission denied")
-    return {"path": str(p), "parent": str(p.parent) if p.parent != p else "", "entries": ents[:2000]}
+    try:
+        par = pathguard.check(p.parent, runs) if p.parent != p else None
+    except pathguard.PathBlocked:
+        par = None
+    return {"path": str(p), "parent": str(par) if par else "", "entries": ents[:2000], "truncated": len(ents) > 2000}
 
 
 # ---------------------------------------------------------------- run detection
@@ -247,12 +262,13 @@ def source_stamp() -> str:
     against an image built from older code (the workflow's pre-flight check would refuse it minutes into the run)."""
     import hashlib
     h = hashlib.sha256()
-    files = sorted(p for p in (REPO / "genosuv").rglob("*")
+    pkg = PKG                                                # the package itself, whether this is a checkout or an installed copy
+    files = sorted(p for p in pkg.rglob("*")
                    if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc" and p.name not in _IMAGE_IRRELEVANT)
     files += [REPO / "pyproject.toml", REPO / "containers" / "environment.yml", REPO / "containers" / "Dockerfile"]
     for p in files:
         if p.is_file():
-            h.update(p.relative_to(REPO).as_posix().encode() + b"|" + p.read_bytes().replace(b"\r\n", b"\n") + b"|")
+            h.update((p.relative_to(pkg.parent) if pkg in p.parents else p.relative_to(REPO)).as_posix().encode() + b"|" + p.read_bytes().replace(b"\r\n", b"\n") + b"|")
     return h.hexdigest()[:16]
 
 
@@ -321,17 +337,23 @@ def nextflow_script(cfg: dict, run: Path) -> str:
     if mode == "auto":
         from . import envinfo
         mode = envinfo.effective_mode()
-    parts = ["nextflow", "run", w(REPO / "workflows" / "main.nf"), "-profile", "local" if mode == "conda" else "docker", "-ansi-log", "false", "$NF_RESUME",
+    if not have_workflow():
+        raise ValueError(f"The pipeline files were not found (looked for workflows/main.nf under {REPO}). This install is missing its data files: "
+                         "reinstall GenoSuv, or run it from a source checkout (GENOSUV_ROOT can point at a folder that holds workflows/).")
+    parts = ["nextflow", "run", w(REPO / "workflows" / "main.nf"), "-profile", PROFILE_OF.get(mode, "docker"), "-ansi-log", "false", "$NF_RESUME",
              "-w", workdir, "--outdir", w(run / "results"),
              "--run_id", re.sub(r"\W+", "_", run.name), *input_args, *(["--lasv_refs", w(refs)] if refs else [])]
     parts += nf_args(cfg.get("_P") or validate_params(cfg.get("params"), cfg.get("_user_defaults")), w)
     q = " ".join(p if p.startswith(("$HOME", "$NF_RESUME")) else shlex.quote(p) for p in parts)
-    guard = image_guard(w, not cfg.get("fresh")) if mode != "conda" else f'NF_RESUME="{"" if cfg.get("fresh") else "-resume"}"\n'
+    guard = image_guard(w, not cfg.get("fresh")) if mode == "docker" else f'NF_RESUME="{"" if cfg.get("fresh") else "-resume"}"\n'
     # Run from the run's own folder: Nextflow keeps its cache and session lock (.nextflow/) in the launch directory, so
     # two runs started from one shared directory fight over the same lock ("Unable to acquire lock on session").
     rd = shlex.quote(w(run))
     env = WSL_ENV + ('\nexport PATH="$HOME/.genosuv/envs/genosuv-tools/bin:$PATH"' if mode == "conda" else "")
     return f"#!/usr/bin/env bash\nset -o pipefail\n{env}\nmkdir -p {rd} && cd {rd}\n{guard}{q}\n"
+
+
+PROFILE_OF = {"conda": "local", "docker": "docker", "apptainer": "apptainer", "singularity": "singularity_sif"}
 
 
 def wrap_bash(script_path: Path) -> list[str]:
@@ -392,6 +414,11 @@ PARAMS: list[dict] = [
          help="Minority variants are only called where depth is at least this."),
     dict(id="isnv_min_af", group="Within-host variants (iSNV)", label="Minimum allele frequency", kind="float", default=0.03, min=0.001, max=0.5,
          target="nf", help="0.03 = 3%. Lower values find more variants and more sequencing noise."),
+    dict(id="isnv_replicates", group="Within-host variants (iSNV)", label="Repeat libraries of one specimen (table)", kind="path", default="", target="nf",
+         help="Optional table with columns 'sample' and 'group'. Samples that share a group are repeat sequencing libraries of the same specimen; a minority variant is "
+              "kept only if the repeat shows it too (at a similar frequency). Blank = every sample on its own."),
+    dict(id="isnv_replicate_tolerance", group="Within-host variants (iSNV)", label="Largest frequency difference between repeats", kind="float", default=0.10, min=0.0, max=0.5,
+         target="nf", help="0.10 = repeat libraries may differ by up to 10 percentage points and still confirm each other."),
     # --- phylogeny and clusters
     dict(id="cluster_snps", group="Clusters and trees", label="SNP distance for a cluster", kind="int", default=5, min=0, max=500, target="nf",
          help="Genomes within this many SNPs are grouped. Closeness is not proof of transmission."),
@@ -399,6 +426,19 @@ PARAMS: list[dict] = [
          target="nf", help="Gives context but makes the tree step slower with a large panel."),
     dict(id="run_treetime", group="Clusters and trees", label="Time-scaled tree (TreeTime)", kind="bool", default=False, target="nf",
          help="Needs collection dates and enough temporal signal; exploratory."),
+    dict(id="run_place", group="Clusters and trees", label="Place new sequences on an existing tree", kind="bool", default=False, target="nf",
+         help="Adds new sequences to a tree you already have without rebuilding it. Parsimony on a fixed topology: not a replacement for a full tree, "
+              "and a periodic full rebuild is still advised."),
+    dict(id="place_tree", group="Clusters and trees", label="Existing tree to place on (Newick)", kind="path", default="", target="nf",
+         help="The tree whose tips are the sequences in the alignment below. Branch lengths are kept; the tree itself is not changed."),
+    dict(id="place_alignment", group="Clusters and trees", label="Alignment of that tree (FASTA)", kind="path", default="", target="nf",
+         help="The alignment the existing tree was built from: one sequence per tip, same names."),
+    dict(id="place_new", group="Clusters and trees", label="New sequences to place (FASTA, aligned to the same columns)", kind="path", default="", target="nf",
+         help="Each is placed where it adds the fewest substitutions. Placement order matters and is recorded: each sequence is added before the next."),
+    dict(id="place_rebuild_pct", group="Clusters and trees", label="Advise a full rebuild above this percentage placed", kind="float", default=20.0, min=1.0, max=100.0,
+         target="nf", help="Advisory only. A default rule of thumb, not a validated cutoff: when more than this share of tips were placed incrementally, rebuild the tree."),
+    dict(id="place_max_ambiguous", group="Clusters and trees", label="Largest share of unknown bases to place a sequence", kind="float", default=0.2, min=0.0, max=1.0,
+         target="nf", help="Sequences with more N, gap or ambiguity-code sites than this are reported but not placed. A default, not a validated cutoff."),
     dict(id="geo_level", group="Reporting", label="Geographic detail in outputs", kind="choice", choices=["state", "lga"], default="state",
          target="nf", help="LGA is finer and increases re-identification risk in any shared file."),
     # --- contamination / other pathogens
@@ -421,14 +461,15 @@ PARAMS: list[dict] = [
     dict(id="nf_workdir", group="Performance", label="Where the pipeline keeps intermediate files", kind="choice", choices=["auto", "wsl", "run"], default="auto",
          target="plan", help="auto = in the run folder for full runs (on your chosen working folder, which was checked for free space) and inside WSL for quick tests (faster). "
                               "A full run's intermediates can be far larger than the free space on the Windows system drive."),
-    dict(id="exec_mode", group="Performance", label="How the analysis tools run", kind="choice", choices=["auto", "docker", "conda"], default="auto",
+    dict(id="exec_mode", group="Performance", label="How the analysis tools run", kind="choice", choices=["auto", "docker", "conda", "apptainer", "singularity"], default="auto",
          target="plan", help="auto = the best for this computer (see Set up this computer). docker = tools come in a container (needs Docker). "
-                              "conda = tools come from a conda environment GenoSuv creates for you (no Docker needed)."),
+                              "conda = tools come from a conda environment GenoSuv creates for you (no Docker needed). "
+                              "apptainer / singularity = container image files (.sif) on a cluster; see `genosuv hpc` and `genosuv runtime sif`."),
     dict(id="max_cpus", group="Performance", label="Maximum CPUs for the pipeline (0 = automatic)", kind="int", default=0, min=0, max=256,
          target="nf", help="Automatic uses all CPUs. Lower it to keep the computer usable while a run is going."),
     # --- optional input files (blank = not used)
     dict(id="assays", group="Optional input files", label="Primer/probe table (verified oligos)", kind="path", default="", target="nf", help="Enables assay-mismatch analysis."),
-    dict(id="ref_gpc", group="Optional input files", label="Reference protein of the gene of interest (FASTA)", kind="path", default="", target="nf",
+    dict(id="ref_protein", group="Optional input files", label="Reference protein of the gene of interest (FASTA)", kind="path", default="", target="nf",
          help="Enables the gene-of-interest analysis (GPC for Lassa virus) with your own reference protein; blank uses the one in the pathogen profile when that is switched on. 'Fetch from NCBI…' reads it from the RefSeq record (or an accession you give) and says whether it matches the profile's."),
     dict(id="epitopes", group="Optional input files", label="Curated epitope table", kind="path", default="", target="nf", help=""),
     dict(id="host_ref", group="Optional input files", label="Host (human) reference FASTA", kind="path", default="", target="nf", help="Removes host reads before analysis. No file yet? Press 'Download from NCBI…' to fetch the human reference (T2T-CHM13v2.0 or GRCh38; about 1 GB to download, 3 GB on disk)."),
@@ -444,9 +485,24 @@ PARAM_BY_ID = {p["id"]: p for p in PARAMS}
 NO_SAVE = {"bs_confirm", "bs_replace_partial"}   # consent-type settings are asked every time, never remembered
 
 
+# Settings that were renamed to a pathogen-neutral name: {old: new}. The old name is still accepted from saved settings, run records and the
+# command line (the new name wins if both are given); the page and every new record use the new name.
+DEPRECATED_PARAMS = {"ref_gpc": "ref_protein"}
+
+
+def rename_deprecated(given: dict | None) -> dict:
+    out = dict(given or {})
+    for old, new in DEPRECATED_PARAMS.items():
+        if old in out:
+            v = out.pop(old)
+            if new not in out or out[new] in ("", None):
+                out[new] = v
+    return out
+
+
 def defaults(user_defaults: dict | None = None) -> dict:
     d = {p["id"]: p["default"] for p in PARAMS}
-    for k, v in (user_defaults or {}).items():
+    for k, v in rename_deprecated(user_defaults).items():
         if k in d:
             d[k] = v
     return d
@@ -503,7 +559,7 @@ def validate_params(given: dict | None, user_defaults: dict | None = None) -> di
     """Full effective settings = defaults (optionally the user's saved defaults) overridden by `given`; every value validated.
     Unknown names are rejected (nothing the user types is ever passed to a command unless it is in the schema)."""
     out = defaults(user_defaults)
-    for k, v in (given or {}).items():
+    for k, v in rename_deprecated(given).items():
         if k not in PARAM_BY_ID:
             raise ValueError(f"unknown setting '{k}'")
         out[k] = v

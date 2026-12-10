@@ -189,3 +189,5 @@ rem Start GenoSuv's web page (an app-style window opens).
 "@ | Set-Content -Encoding ASCII (Join-Path $Target 'run.bat')
 Write-Host "GenoSuv installed (tools=$(if ($ToolsDone) { 'yes' } else { 'no' })). Start it with:  $Target\run.bat" -ForegroundColor Green
 Write-Host "First, check this computer:  $Venv\Scripts\genosuv.exe doctor"
+Write-Host "Check everything the pipeline needs:  $Venv\Scripts\genosuv.exe preflight   (fix what is missing: genosuv.exe setup;  prove it works: genosuv.exe verify)"
+Write-Host "Something failed?  $Venv\Scripts\genosuv.exe diagnose <run folder>"

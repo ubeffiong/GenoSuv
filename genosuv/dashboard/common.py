@@ -26,7 +26,7 @@ from .. import metadata, pathogens
 
 OK, NOT_ASSESSED, INSUFFICIENT = "ok", "not_assessed", "insufficient"
 EMPTY = {"", "na", "n/a", "nan", "none", "null", "unknown", "."}
-MIN_K = 2
+from ..disclosure import MIN_K, effective_k, mask, pool_small   # noqa: E402,F401  (one small-count rule: genosuv/disclosure.py)
 
 
 # ---------------------------------------------------------------- panels
@@ -69,11 +69,8 @@ def wilson(pos, total, z: float = 1.96):
     """
     if not total:
         return None, None
-    p = pos / total
-    den = 1 + z * z / total
-    mid = (p + z * z / (2 * total)) / den
-    half = z * ((p * (1 - p) / total + z * z / (4 * total * total)) ** .5) / den
-    return max(0.0, mid - half), min(1.0, mid + half)
+    from .. import stats
+    return stats.wilson(pos, total, z)
 
 
 # ---------------------------------------------------------------- reported cases, as a denominator
@@ -153,29 +150,6 @@ def case_counts(R) -> dict:
         out["problem"] = f"{out['unusable']} row(s) had no readable date or case count and were left out"
     return out
 
-
-
-def mask(n, k: int):
-    """A single count for display: '<k' when it is between 1 and k-1."""
-    return f"<{k}" if n is not None and 0 < n < k else n
-
-
-def pool_small(counts: dict, k: int):
-    """Return (kept, pooled, hidden_labels): categories with at least k members stay; the rest are pooled.
-
-    Hiding one small cell is not enough while a total is shown: total minus the visible cells gives the hidden count back. So the pool is
-    topped up with the next-smallest visible category until it holds at least k (or nothing visible is left). The pooled number is therefore
-    either 0 or at least k, and no single category below k can be recovered by subtraction.
-    `hidden_labels` are the categories folded into the pool (their own counts are not shown)."""
-    items = sorted(((n, lab) for lab, n in counts.items() if n), key=lambda t: (t[0], str(t[1])))
-    kept = [t for t in items if t[0] >= k]
-    pool = [t for t in items if t[0] < k]
-    pooled = sum(n for n, _ in pool)
-    while 0 < pooled < k and kept:
-        t = kept.pop(0)
-        pool.append(t)
-        pooled += t[0]
-    return {lab: n for n, lab in kept}, pooled, [lab for _, lab in pool]
 
 
 def compose(by_group: dict, k: int, other_group: str = "Other places", other_cat: str = "Other"):
@@ -276,7 +250,7 @@ class Results:
         self.res = Path(results_dir)
         self.run = Path(run_dir) if run_dir else self.res.parent
         self.params = _Params(self.read_json(self.run / "params_used.json", abs_path=True) or {})
-        self.k = max(MIN_K, int(k if k is not None else self.params.get("k_anonymity", 5) or 5))
+        self.k = effective_k(k if k is not None else self.params.get("k_anonymity", 5) or 5)
         self.geo_level = (geo_level or self.params.get("geo_level") or "state").lower()
         self.show_ids = bool(show_ids if show_ids is not None else str(self.params.get("dashboard_show_ids", "")).lower() in ("1", "true"))
         pid = str(self.params.get("pathogen") or "lassa")

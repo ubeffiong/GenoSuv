@@ -114,8 +114,10 @@ def test_the_shipped_catalogue_is_declared_as_package_data():
 def test_every_shipped_pathogen_is_one_the_registry_knows():
     known = {s["pathogen"] for s in AC.SOURCES.values()}
     for pathogen in SHIPPED:
-        assert pathogen in known, (f"a catalogue ships for '{pathogen}' but no registered source covers it; "
-                                   "where did those rows come from?")
+        # a registered fetchable source, or a literature catalogue whose every row has its quote in evidence_quotes.tsv
+        literature = (AC.DATA / pathogen / "evidence_quotes.tsv").is_file()
+        assert pathogen in known or literature, (f"a catalogue ships for '{pathogen}' but no registered source covers it "
+                                                 "and it has no evidence_quotes.tsv; where did those rows come from?")
 
 
 def test_a_pathogen_with_no_catalogue_still_says_so_honestly():

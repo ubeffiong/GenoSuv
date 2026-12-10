@@ -1,4 +1,4 @@
-"""Windows/WSL path translation, in one place.
+"""Windows/WSL path translation, and where the workflow files live, in one place.
 
 There were two implementations (`wizard.win_to_wsl` and `workspace.wsl_path`) that disagreed:
 one returned a wrong path for a UNC share (\\\\server\\share became //server/share, which WSL
@@ -145,3 +145,70 @@ def shorten(p, keep: int = 2) -> str:
     """A path with its leading directories dropped, for logs that must not leak locations."""
     parts = Path(str(p)).parts
     return str(Path(*parts[-keep:])) if len(parts) > keep else str(p)
+
+
+# ---------------------------------------------------------------- where the workflow files live
+# Where GenoSuv's non-Python files live: the Nextflow workflow, containers, tools and the profile data the workflow reads.
+# 
+# A source checkout has them beside the package (`<repo>/workflows`, `<repo>/containers`, `<repo>/tools`).  A wheel install puts the same
+# tree under `<prefix>/share/genosuv/` (see `[tool.setuptools.data-files]` in pyproject.toml), laid out the same way, including
+# `genosuv/data/pathogens` and `genosuv/data/studies.json`, because the workflow's Groovy libraries read `projectDir/../genosuv/data/...`.
+# `repo_root()` returns whichever of those exists, so every caller can keep writing `root / "workflows" / "main.nf"`.
+# 
+# Order: the GENOSUV_ROOT environment variable, the source checkout, then the install locations.  If none has a workflow, the
+# checkout path is returned, and `have_workflow()` says False so callers can refuse in plain words instead of failing inside Nextflow.
+
+import site
+import sys
+import sysconfig
+from functools import lru_cache
+
+PACKAGE = Path(__file__).resolve().parent
+MARKER = Path("workflows") / "main.nf"
+
+
+def _has_workflow(root: Path) -> bool:
+    return (root / MARKER).is_file()
+
+
+def install_roots() -> list:
+    """Candidate `share/genosuv` folders of an installed copy, most specific first."""
+    bases = []
+    for getter in (lambda: sysconfig.get_path("data"), lambda: sys.prefix, lambda: sys.base_prefix, lambda: site.getuserbase()):
+        try:
+            v = getter()
+        except Exception:
+            v = None
+        if v and v not in bases:
+            bases.append(v)
+    return [Path(b) / "share" / "genosuv" for b in bases]
+
+
+@lru_cache(maxsize=1)
+def repo_root() -> Path:
+    env = os.environ.get("GENOSUV_ROOT")
+    if env and _has_workflow(Path(env)):
+        return Path(env).resolve()
+    checkout = PACKAGE.parent
+    if _has_workflow(checkout):
+        return checkout
+    for r in install_roots():
+        if _has_workflow(r):
+            return r.resolve()
+    return checkout
+
+
+def have_workflow() -> bool:
+    return _has_workflow(repo_root())
+
+
+def is_checkout() -> bool:
+    """True when running from a source tree (the only place a container image can be built from)."""
+    return (repo_root() / "pyproject.toml").is_file()
+
+
+def require_checkout(what: str) -> None:
+    """Raise a plain-words error for something that needs the source tree (building the container image, editing the repo)."""
+    if not is_checkout():
+        raise RuntimeError(f"{what} needs a source checkout of GenoSuv; this is an installed copy (workflow files are under {repo_root()}). "
+                           "Clone the repository, or use a prebuilt image.")

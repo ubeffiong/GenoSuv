@@ -166,12 +166,12 @@ def describe() -> dict:
             "stages": {k: {"title": v["title"], "group": v["group"], "needs": v["needs"], "does": v["does"], "flag": v.get("flag", "")} for k, v in sp["stages"].items()}}
 
 
-def capabilities(prof, nextclade_dataset: bool = False, assays: bool = False, ref_gpc: bool = False) -> dict:
+def capabilities(prof, nextclade_dataset: bool = False, assays: bool = False, ref_protein: bool = False) -> dict:
     """What the pathogen profile (and the settings) can supply: the three stages whose inputs depend on it."""
     has_nc = bool(prof.nextclade_datasets() or prof.region_datasets())
     return {"nextclade_ok": has_nc or nextclade_dataset,
             "assays_ok": bool(assays) and prof.has_module("assays"),
-            "antigen_ok": bool(prof.antigen) or ref_gpc}
+            "antigen_ok": bool(prof.antigen) or ref_protein}
 
 
 def plan_for(params: dict, prof=None) -> list[dict]:
@@ -180,12 +180,12 @@ def plan_for(params: dict, prof=None) -> list[dict]:
     prof = prof or pathogens.active()
     entry = entry_for(params.get("run_dir"), params.get("fastq_dir"), params.get("fasta_dir"), params.get("alignment_dir"), params.get("tree_dir"))
     caps = capabilities(prof, bool(params.get("nextclade_s") or params.get("nextclade_l") or params.get("nextclade_dataset")),
-                        bool(params.get("assays")), bool(params.get("ref_gpc")))
+                        bool(params.get("assays")), bool(params.get("ref_protein")))
     flags = {k: str(v).lower() in ("true", "1", "yes", "on") for k, v in params.items() if str(k).startswith("run_") or k == "nextclade_auto"}
     # a dataset or a reference protein given on its own switches its stage on, as it always has
     if params.get("nextclade_s") or params.get("nextclade_l") or params.get("nextclade_dataset"):
         flags["nextclade_auto"] = True
-    if params.get("ref_gpc"):
+    if params.get("ref_protein"):
         flags["run_antigen"] = True
     return resolve(params.get("study") or "full", params.get("stages", ""), params.get("skip_stages", ""), entry, flags,
                    has_alignment=bool(params.get("alignment_dir")), **caps)

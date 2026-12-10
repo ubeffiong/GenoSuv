@@ -51,7 +51,7 @@ def run(tmp_path_factory):
 def test_without_the_selection_step_the_panel_names_the_setting_it_needs(run):
     panel = build(run["results"])["amr_selection"]
     assert panel["status"] == "not_assessed"
-    assert "ref_gpc" in panel["need"]
+    assert "ref_protein" in panel["need"]
 
 
 def test_a_fit_of_a_different_gene_is_refused_and_both_genes_are_named(run, tmp_path):

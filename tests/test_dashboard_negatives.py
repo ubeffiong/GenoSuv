@@ -41,7 +41,7 @@ def test_lasv_recovery_recovers_the_planted_verdicts(tmp_path):
     assert sorted(s for s, c in t["audit_calls"].items() if c in N.CALLS_LASV) == t["lasv_candidates"]       # the fixture itself plants what it says
     assert t["audit_calls"][t["floor"]] == "SIGNAL_AT_CONTAMINATION_FLOOR"                                    # a floor only because the control exists
     cat = rowsum(pack["panels"]["rec_categories"])
-    # one sample at the floor is below k=2 and is pooled with the smallest visible category, so it can never be read off by subtraction
+    # one sample at the floor is below k and is pooled with the smallest visible category, so it can never be read off by subtraction
     assert cat["Recovered: strong read evidence"] == 3 and sum(cat.values()) == 40
     assert cat["Below k (pooled)"] == 4 and "Signal at the contamination floor (not called)" not in cat
     det = pack["panels"]["rec_detail"]
@@ -74,7 +74,9 @@ def test_divergent_versus_clean_split_and_3prime_positions(tmp_path):
 def test_other_organisms_and_control_adjustment(tmp_path):
     pack, fx = build(tmp_path)
     f = rowsum(pack["panels"]["aet_freq"])
-    assert f["Plasmodium falciparum"] == 6 and f["Salmonella enterica"] == 2 and f["Rickettsia africae"] == 3 and f["LASV (read recovery)"] == 6 and "Dengue virus" not in f
+    # the fixture asks for k=2, but the one disclosure floor (genosuv/disclosure.py) is 3: Salmonella (2) is below it, so it is pooled with the
+    # next-smallest category (Rickettsia, 3) and neither is shown on its own
+    assert f == {"Plasmodium falciparum": 6, "LASV (read recovery)": 6, "Below k (pooled)": 5} and "Dengue virus" not in f
     det = {(r[1]): r for r in pack["panels"]["aet_detail"]["table"]["rows"]}
     rows = pack["panels"]["aet_detail"]["table"]["rows"]
     st = {(r[0], r[1]): r[6] for r in rows}

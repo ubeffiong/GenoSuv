@@ -1,0 +1,4457 @@
+{
+ "schema": 1,
+ "note": "Written by `genosuv model-check --write`. 'validated_on_simulation' means the model recovered a planted truth on simulated data under its own assumptions; it never means validated on real data.",
+ "models": {
+  "rt_cori": {
+   "status": "validated_on_simulation",
+   "date": "2026-12-10",
+   "simulated": "renewal epidemic, R 1.6 then 0.9, Poisson counts, generation time known and used (gamma mean 8, sd 4)",
+   "replicates": 300,
+   "trials": 600,
+   "coverage": 0.9483333333333334,
+   "mean_relative_bias": 0.0007181828565782254,
+   "failure_reasons": [],
+   "parameters": {
+    "generation_time_mean": 8.0,
+    "generation_time_sd": 4.0,
+    "pieces": [
+     [
+      0,
+      1.6
+     ],
+     [
+      55,
+      0.9
+     ]
+    ],
+    "days": 110,
+    "seed_cases_per_day": 15,
+    "window_days": 14,
+    "base_seed": 1000,
+    "baseline_replicates": 300,
+    "posterior_draws": 2000
+   },
+   "criteria": {
+    "nominal_coverage": 0.95,
+    "coverage_rule": "|coverage - 0.95| <= 3.0 * sqrt(0.95*0.05/n_trials) + 0.01",
+    "max_abs_relative_bias": 0.05,
+    "min_trials": 100,
+    "gated_scenario": "baseline"
+   },
+   "sensitivity": {
+    "few_cases": {
+     "replicates": 100,
+     "trials": 100,
+     "replicates_without_estimate": 0,
+     "coverage": 0.93,
+     "coverage_se_at_nominal": 0.021794494717703377,
+     "tolerance": 0.07538348415311012,
+     "mean_relative_bias": 0.24178598057422476,
+     "mean_interval_width": 2.08752128088217,
+     "median_window_cases": 18.0,
+     "coverage_windows_under_20_cases": 0.9411764705882353,
+     "n_windows_under_20_cases": 51,
+     "coverage_windows_20_or_more_cases": 0.9183673469387755,
+     "what": "same model but a tiny epidemic (1 seed case per day, R 1.1): intervals from windows with few cases"
+    },
+    "generation_time_too_short": {
+     "replicates": 100,
+     "trials": 200,
+     "replicates_without_estimate": 0,
+     "coverage": 0.225,
+     "coverage_se_at_nominal": 0.015411035007422448,
+     "tolerance": 0.056233105022267346,
+     "mean_relative_bias": -0.0730445034488574,
+     "mean_interval_width": 0.09674642116091561,
+     "median_window_cases": 2055.5,
+     "coverage_windows_under_20_cases": null,
+     "n_windows_under_20_cases": 0,
+     "coverage_windows_20_or_more_cases": 0.225,
+     "what": "data from gamma(8, 4) analysed with gamma(4, 2): wrong generation time"
+    },
+    "generation_time_too_long": {
+     "replicates": 100,
+     "trials": 200,
+     "replicates_without_estimate": 0,
+     "coverage": 0.095,
+     "coverage_se_at_nominal": 0.015411035007422448,
+     "tolerance": 0.056233105022267346,
+     "mean_relative_bias": 0.15025761181387076,
+     "mean_interval_width": 0.12662834637289858,
+     "median_window_cases": 2055.5,
+     "coverage_windows_under_20_cases": null,
+     "n_windows_under_20_cases": 0,
+     "coverage_windows_20_or_more_cases": 0.095,
+     "what": "data from gamma(8, 4) analysed with gamma(14, 7): wrong generation time"
+    },
+    "under_ascertainment_30pct": {
+     "replicates": 100,
+     "trials": 200,
+     "replicates_without_estimate": 0,
+     "coverage": 0.955,
+     "coverage_se_at_nominal": 0.015411035007422448,
+     "tolerance": 0.056233105022267346,
+     "mean_relative_bias": -0.0008501750516960705,
+     "mean_interval_width": 0.19443518392268722,
+     "median_window_cases": 611.0,
+     "coverage_windows_under_20_cases": null,
+     "n_windows_under_20_cases": 0,
+     "coverage_windows_20_or_more_cases": 0.955,
+     "what": "30% of cases are reported (constant), generation time known"
+    },
+    "reporting_delay": {
+     "replicates": 100,
+     "trials": 200,
+     "replicates_without_estimate": 0,
+     "coverage": 0.975,
+     "coverage_se_at_nominal": 0.015411035007422448,
+     "tolerance": 0.056233105022267346,
+     "mean_relative_bias": -0.00018443059946366357,
+     "mean_interval_width": 0.11083590193902143,
+     "median_window_cases": 1903.0,
+     "coverage_windows_under_20_cases": null,
+     "n_windows_under_20_cases": 0,
+     "coverage_windows_20_or_more_cases": 0.975,
+     "what": "reports arrive after a gamma(3, 2) day delay, not corrected; windows start >= 10 days after a change"
+    }
+   },
+   "claim": "rt_cori recovers a planted piecewise-constant R with about nominal 95% interval coverage when its assumptions hold (Poisson counts, known generation time, complete reporting). Coverage collapses when the generation time is wrong (see sensitivity), and with very few cases per window the intervals are wide and the estimate is pulled toward the prior (bias). Not validated on real surveillance data."
+  },
+  "outbreaker2": {
+   "status": "not_run",
+   "date": null,
+   "simulated": "nothing: no R-tool run has been made",
+   "replicates": 0,
+   "coverage": null,
+   "parameters": {
+    "n_cases": 25,
+    "r": 1.6,
+    "gen_mean": 10.0,
+    "gen_sd": 5.0,
+    "mut_per_day": 0.02,
+    "seq_len": 600,
+    "samp_mean": 6.0,
+    "samp_sd": 3.0,
+    "tool": "outbreaker2",
+    "planted": "transmission tree with sequences and dates (simulate_outbreak)"
+   },
+   "criteria": "none stated until a run exists; score_links reports top-1 accuracy and a calibration table",
+   "how_to_run": "tools/validate_transmission.py (outbreaker2, via the wrapper) and tools/validate_transmission.R (TransPhylo), then record the result by hand; this harness does not run R",
+   "claim": "Outputs stay 'hypothesis only'."
+  },
+  "transphylo": {
+   "status": "not_run",
+   "date": null,
+   "simulated": "nothing: no R-tool run has been made",
+   "replicates": 0,
+   "coverage": null,
+   "parameters": {
+    "n_cases": 25,
+    "r": 1.6,
+    "gen_mean": 10.0,
+    "gen_sd": 5.0,
+    "mut_per_day": 0.02,
+    "seq_len": 600,
+    "samp_mean": 6.0,
+    "samp_sd": 3.0,
+    "tool": "transphylo",
+    "planted": "transmission tree with sequences and dates (simulate_outbreak)"
+   },
+   "criteria": "none stated until a run exists; score_links reports top-1 accuracy and a calibration table",
+   "how_to_run": "tools/validate_transmission.py (outbreaker2, via the wrapper) and tools/validate_transmission.R (TransPhylo), then record the result by hand; this harness does not run R",
+   "claim": "Outputs stay 'hypothesis only'."
+  },
+  "wastewater_deconvolution": {
+   "status": "failed",
+   "date": "2026-12-10",
+   "simulated": "mixtures of 6 signature lineages (5 present, 1 at 1%, 1 absent) plus optional novel lineage, binomial reads, symmetric error 0.002; depths [30, 100, 500, 2000], signature sites [8, 20, 50, 200]",
+   "replicates": 60,
+   "trials": 246,
+   "coverage": 0.8926829268292683,
+   "mean_relative_bias": null,
+   "pooled_bias": {
+    "A": -0.0016066400086530632,
+    "B": -0.0006160172949853048,
+    "C": 0.000300799717788198,
+    "D": 0.00053871442612231,
+    "E": 0.00040669739964870836
+   },
+   "false_positive_rate_absent_lineage": 0.0040650406504065045,
+   "sensitivity_1pct_component": 0.9959349593495935,
+   "unassigned_bias_novel_basal": -0.0007161159035705912,
+   "false_positive_rate_absent_lineage_when_novel_lineage_is_derived_from_a_signature_lineage": 0.7372881355932204,
+   "gates_all_insufficient": true,
+   "reported_below_detection_limit": 0,
+   "failure_reasons": [
+    "C2: coverage 0.893 < 0.9"
+   ],
+   "parameters": {
+    "base_seed": 4242,
+    "bootstrap_draws": 100,
+    "scenarios": {
+     "clean": "A 60%, B 25%, C 10%, D 4%, E 1%; F (in signature) absent; no novel lineage",
+     "novel_basal": "as clean but 10% is a lineage outside the signature that looks like the reference at every signature site",
+     "novel_derived": "as clean but 10% is a lineage outside the signature derived from A (25% of A's alleles changed)"
+    },
+    "defaults": {
+     "min_depth": 50,
+     "min_sites": 10,
+     "min_reads": 100000,
+     "min_lineage_sites": 3,
+     "assumed_error_rate": 0.005,
+     "z": 3.0,
+     "floor": 0.005
+    }
+   },
+   "criteria": {
+    "bias_max_A_to_D": 0.01,
+    "bias_max_E": 0.005,
+    "coverage_min": 0.9,
+    "false_positive_max": 0.05,
+    "sensitivity_E_min": 0.8,
+    "gates_return_insufficient": 1.0,
+    "reported_below_detection_limit_max": 0,
+    "unassigned_bias_max": 0.02,
+    "gated_cells": "depth >= 500 and signature sites >= 50, scenarios clean and novel_basal",
+    "stated_before_run": true
+   },
+   "cells": [
+    {
+     "scenario": "clean",
+     "depth": 30,
+     "sites": 8,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 30,
+     "sites": 20,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 30,
+     "sites": 50,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 30,
+     "sites": 200,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 100,
+     "sites": 8,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 100,
+     "sites": 20,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 100,
+     "sites": 50,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 100,
+     "sites": 200,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 500,
+     "sites": 8,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 500,
+     "sites": 20,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 500,
+     "sites": 50,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 500,
+     "sites": 200,
+     "reps": 60,
+     "n_estimated": 34,
+     "n_insufficient": 26,
+     "bias": {
+      "A": -0.0024769440964182007,
+      "B": -7.074704270166582e-06,
+      "C": -7.831405187940077e-05,
+      "D": 0.00015314703006789743,
+      "E": 0.00024900021447200546,
+      "F": 0.0009298714422970686,
+      "unassigned": 0.0012303141657308474
+     },
+     "coverage": {
+      "A": 0.8235294117647058,
+      "B": 0.9411764705882353,
+      "C": 1.0,
+      "D": 0.9411764705882353,
+      "E": 0.8823529411764706
+     },
+     "coverage_n": {
+      "A": 34,
+      "B": 34,
+      "C": 34,
+      "D": 34,
+      "E": 34
+     },
+     "reported_fraction": {
+      "A": 1.0,
+      "B": 1.0,
+      "C": 1.0,
+      "D": 1.0,
+      "E": 1.0,
+      "F": 0.0
+     },
+     "detection_limit_E_mean": 0.005,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 2000,
+     "sites": 8,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 2000,
+     "sites": 20,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 2000,
+     "sites": 50,
+     "reps": 60,
+     "n_estimated": 35,
+     "n_insufficient": 25,
+     "bias": {
+      "A": -0.0014471948834779693,
+      "B": -0.00066204605946231,
+      "C": 0.00018078639155544229,
+      "D": 0.00018908606512802104,
+      "E": 0.00016948028666249738,
+      "F": 0.0009938771645738146,
+      "unassigned": 0.0005760110350205006
+     },
+     "coverage": {
+      "A": 0.8857142857142857,
+      "B": 0.9142857142857143,
+      "C": 0.9714285714285714,
+      "D": 0.8857142857142857,
+      "E": 0.9714285714285714
+     },
+     "coverage_n": {
+      "A": 35,
+      "B": 35,
+      "C": 35,
+      "D": 35,
+      "E": 35
+     },
+     "reported_fraction": {
+      "A": 1.0,
+      "B": 1.0,
+      "C": 1.0,
+      "D": 1.0,
+      "E": 0.9714285714285714,
+      "F": 0.0
+     },
+     "detection_limit_E_mean": 0.005,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "clean",
+     "depth": 2000,
+     "sites": 200,
+     "reps": 60,
+     "n_estimated": 60,
+     "n_insufficient": 0,
+     "bias": {
+      "A": -0.0017601180257605542,
+      "B": -0.0006697860349315563,
+      "C": 0.0002722464309762501,
+      "D": 0.0005092449480028328,
+      "E": 0.00042910417971774614,
+      "F": 0.0008239666049408461,
+      "unassigned": 0.00039534189705447487
+     },
+     "coverage": {
+      "A": 0.6833333333333333,
+      "B": 0.85,
+      "C": 0.95,
+      "D": 0.9,
+      "E": 0.9166666666666666
+     },
+     "coverage_n": {
+      "A": 60,
+      "B": 60,
+      "C": 60,
+      "D": 60,
+      "E": 60
+     },
+     "reported_fraction": {
+      "A": 1.0,
+      "B": 1.0,
+      "C": 1.0,
+      "D": 1.0,
+      "E": 1.0,
+      "F": 0.0
+     },
+     "detection_limit_E_mean": 0.005000000000000001,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 30,
+     "sites": 8,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 30,
+     "sites": 20,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 30,
+     "sites": 50,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 30,
+     "sites": 200,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 100,
+     "sites": 8,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 100,
+     "sites": 20,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 100,
+     "sites": 50,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 100,
+     "sites": 200,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 500,
+     "sites": 8,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 500,
+     "sites": 20,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 500,
+     "sites": 50,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 500,
+     "sites": 200,
+     "reps": 60,
+     "n_estimated": 28,
+     "n_insufficient": 32,
+     "bias": {
+      "A": -0.0012500083387216607,
+      "B": -0.0016370746787094282,
+      "C": 0.0006128760145710242,
+      "D": 0.0011488207504450688,
+      "E": 0.00044206157920960454,
+      "F": 0.0013888922211965852,
+      "unassigned": -0.0007055675479912007
+     },
+     "coverage": {
+      "A": 0.8928571428571429,
+      "B": 0.8571428571428571,
+      "C": 0.8928571428571429,
+      "D": 0.8928571428571429,
+      "E": 0.8571428571428571
+     },
+     "coverage_n": {
+      "A": 28,
+      "B": 28,
+      "C": 28,
+      "D": 28,
+      "E": 28
+     },
+     "reported_fraction": {
+      "A": 1.0,
+      "B": 1.0,
+      "C": 1.0,
+      "D": 1.0,
+      "E": 1.0,
+      "F": 0.0
+     },
+     "detection_limit_E_mean": 0.005,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 2000,
+     "sites": 8,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 2000,
+     "sites": 20,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 2000,
+     "sites": 50,
+     "reps": 60,
+     "n_estimated": 29,
+     "n_insufficient": 31,
+     "bias": {
+      "A": -0.0016124502051036744,
+      "B": -0.00045733507042298863,
+      "C": 0.00023007280063389705,
+      "D": 0.0007297773165354985,
+      "E": 0.00028850514995140106,
+      "F": 0.001476071078967973,
+      "unassigned": -0.0006546410705620949
+     },
+     "coverage": {
+      "A": 0.8620689655172413,
+      "B": 1.0,
+      "C": 0.9310344827586207,
+      "D": 0.8620689655172413,
+      "E": 1.0
+     },
+     "coverage_n": {
+      "A": 29,
+      "B": 29,
+      "C": 29,
+      "D": 29,
+      "E": 29
+     },
+     "reported_fraction": {
+      "A": 1.0,
+      "B": 1.0,
+      "C": 1.0,
+      "D": 1.0,
+      "E": 1.0,
+      "F": 0.034482758620689655
+     },
+     "detection_limit_E_mean": 0.005000000000000001,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_basal",
+     "depth": 2000,
+     "sites": 200,
+     "reps": 60,
+     "n_estimated": 60,
+     "n_insufficient": 0,
+     "bias": {
+      "A": -0.0012166191825143243,
+      "B": -0.00048066887329990723,
+      "C": 0.0005027409858401525,
+      "D": 0.0006135586242022943,
+      "E": 0.0006526519773137053,
+      "F": 0.0006790877739198136,
+      "unassigned": -0.0007507513054617466
+     },
+     "coverage": {
+      "A": 0.8333333333333334,
+      "B": 0.8833333333333333,
+      "C": 0.8833333333333333,
+      "D": 0.9333333333333333,
+      "E": 0.8666666666666667
+     },
+     "coverage_n": {
+      "A": 60,
+      "B": 60,
+      "C": 60,
+      "D": 60,
+      "E": 60
+     },
+     "reported_fraction": {
+      "A": 1.0,
+      "B": 1.0,
+      "C": 1.0,
+      "D": 1.0,
+      "E": 1.0,
+      "F": 0.0
+     },
+     "detection_limit_E_mean": 0.005000000000000001,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 30,
+     "sites": 8,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 30,
+     "sites": 20,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 30,
+     "sites": 50,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 30,
+     "sites": 200,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 100,
+     "sites": 8,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 100,
+     "sites": 20,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 100,
+     "sites": 50,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 100,
+     "sites": 200,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 500,
+     "sites": 8,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 500,
+     "sites": 20,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 500,
+     "sites": 50,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 500,
+     "sites": 200,
+     "reps": 60,
+     "n_estimated": 30,
+     "n_insufficient": 30,
+     "bias": {
+      "A": 0.05705621132413041,
+      "B": 0.00656976953636261,
+      "C": 0.006320557749259221,
+      "D": 0.00852489641946742,
+      "E": 0.00990484183695908,
+      "F": 0.009988371899934437,
+      "unassigned": -0.09836464876611321
+     },
+     "coverage": {
+      "A": 0.0,
+      "B": 0.7333333333333333,
+      "C": 0.8333333333333334,
+      "D": 0.7666666666666667,
+      "E": 0.6
+     },
+     "coverage_n": {
+      "A": 30,
+      "B": 30,
+      "C": 30,
+      "D": 30,
+      "E": 30
+     },
+     "reported_fraction": {
+      "A": 1.0,
+      "B": 1.0,
+      "C": 1.0,
+      "D": 1.0,
+      "E": 0.9666666666666667,
+      "F": 0.8
+     },
+     "detection_limit_E_mean": 0.005000000000000001,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 2000,
+     "sites": 8,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 2000,
+     "sites": 20,
+     "reps": 60,
+     "n_estimated": 0,
+     "n_insufficient": 60,
+     "bias": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null,
+      "unassigned": null
+     },
+     "coverage": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null
+     },
+     "coverage_n": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 0,
+      "E": 0
+     },
+     "reported_fraction": {
+      "A": null,
+      "B": null,
+      "C": null,
+      "D": null,
+      "E": null,
+      "F": null
+     },
+     "detection_limit_E_mean": null,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 2000,
+     "sites": 50,
+     "reps": 60,
+     "n_estimated": 28,
+     "n_insufficient": 32,
+     "bias": {
+      "A": 0.056271142358439774,
+      "B": 0.011959442015672487,
+      "C": 0.004873196903112886,
+      "D": 0.007813452754032812,
+      "E": 0.007068231827397859,
+      "F": 0.009043497384764764,
+      "unassigned": -0.09702896324342063
+     },
+     "coverage": {
+      "A": 0.03571428571428571,
+      "B": 0.8928571428571429,
+      "C": 0.8571428571428571,
+      "D": 0.8571428571428571,
+      "E": 0.9285714285714286
+     },
+     "coverage_n": {
+      "A": 28,
+      "B": 28,
+      "C": 28,
+      "D": 28,
+      "E": 28
+     },
+     "reported_fraction": {
+      "A": 1.0,
+      "B": 1.0,
+      "C": 1.0,
+      "D": 1.0,
+      "E": 0.8928571428571429,
+      "F": 0.6428571428571429
+     },
+     "detection_limit_E_mean": 0.005,
+     "reported_below_limit": 0
+    },
+    {
+     "scenario": "novel_derived",
+     "depth": 2000,
+     "sites": 200,
+     "reps": 60,
+     "n_estimated": 60,
+     "n_insufficient": 0,
+     "bias": {
+      "A": 0.05578502187198251,
+      "B": 0.00707173645983589,
+      "C": 0.007662296130988842,
+      "D": 0.008989595789176425,
+      "E": 0.009529467404509146,
+      "F": 0.010079344811707485,
+      "unassigned": -0.0991174624682003
+     },
+     "coverage": {
+      "A": 0.0,
+      "B": 0.75,
+      "C": 0.8,
+      "D": 0.65,
+      "E": 0.6666666666666666
+     },
+     "coverage_n": {
+      "A": 60,
+      "B": 60,
+      "C": 60,
+      "D": 60,
+      "E": 60
+     },
+     "reported_fraction": {
+      "A": 1.0,
+      "B": 1.0,
+      "C": 1.0,
+      "D": 1.0,
+      "E": 0.9833333333333333,
+      "F": 0.75
+     },
+     "detection_limit_E_mean": 0.005000000000000001,
+     "reported_below_limit": 0
+    }
+   ],
+   "claim": "Lineage abundance deconvolution recovers planted proportions with calibrated-enough intervals when its assumptions hold (binomial reads, two-allele sites, signature contains the lineages). A novel lineage that carries signature alleles is absorbed by the nearest signature lineage (see the derived-novel false-positive rate). Estimated abundance is not prevalence. Not validated on real wastewater data.",
+   "history": [
+    {
+     "status": "failed",
+     "date": "2026-12-10",
+     "simulated": "mixtures of 6 signature lineages (5 present, 1 at 1%, 1 absent) plus optional novel lineage, binomial reads, symmetric error 0.002; depths [30, 100, 500, 2000], signature sites [8, 20, 50, 200]",
+     "replicates": 60,
+     "trials": 480,
+     "coverage": 0.9016666666666666,
+     "mean_relative_bias": null,
+     "pooled_bias": {
+      "A": -0.001801153846278447,
+      "B": -0.0004835937515666766,
+      "C": 6.68971679408809e-05,
+      "D": 0.000397253677168648,
+      "E": 0.0005156736014397453
+     },
+     "false_positive_rate_absent_lineage": 0.05416666666666667,
+     "sensitivity_1pct_component": 0.9791666666666666,
+     "unassigned_bias_novel_basal": -0.0011566483395812797,
+     "false_positive_rate_absent_lineage_when_novel_lineage_is_derived_from_a_signature_lineage": 0.6083333333333333,
+     "gates_all_insufficient": true,
+     "reported_below_detection_limit": 0,
+     "failure_reasons": [
+      "C3: false-positive rate for absent F 0.054 > 0.05"
+     ],
+     "parameters": {
+      "base_seed": 2026,
+      "bootstrap_draws": 100,
+      "scenarios": {
+       "clean": "A 60%, B 25%, C 10%, D 4%, E 1%; F (in signature) absent; no novel lineage",
+       "novel_basal": "as clean but 10% is a lineage outside the signature that looks like the reference at every signature site",
+       "novel_derived": "as clean but 10% is a lineage outside the signature derived from A (25% of A's alleles changed)"
+      },
+      "defaults": {
+       "min_depth": 50,
+       "min_sites": 10,
+       "min_lineage_sites": 3,
+       "assumed_error_rate": 0.005,
+       "z": 3.0,
+       "floor": 0.005
+      }
+     },
+     "criteria": {
+      "bias_max_A_to_D": 0.01,
+      "bias_max_E": 0.005,
+      "coverage_min": 0.9,
+      "false_positive_max": 0.05,
+      "sensitivity_E_min": 0.8,
+      "gates_return_insufficient": 1.0,
+      "reported_below_detection_limit_max": 0,
+      "unassigned_bias_max": 0.02,
+      "gated_cells": "depth >= 500 and signature sites >= 50, scenarios clean and novel_basal",
+      "stated_before_run": true
+     },
+     "cells": [
+      {
+       "scenario": "clean",
+       "depth": 30,
+       "sites": 8,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 30,
+       "sites": 20,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 30,
+       "sites": 50,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 30,
+       "sites": 200,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 100,
+       "sites": 8,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 100,
+       "sites": 20,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.005631871309637184,
+        "B": -0.0018385116477613896,
+        "C": -0.001928504890823837,
+        "D": -0.003594956624778043,
+        "E": -0.00017277173441913117,
+        "F": 0.0066034347948103166,
+        "unassigned": 0.006563181412609286
+       },
+       "coverage": {
+        "A": 0.9166666666666666,
+        "B": 0.9333333333333333,
+        "C": 0.9333333333333333,
+        "D": 0.9166666666666666,
+        "E": 0.95
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 0.9666666666666667,
+        "B": 0.9833333333333333,
+        "C": 1.0,
+        "D": 0.9666666666666667,
+        "E": 0.48333333333333334,
+        "F": 0.2833333333333333
+       },
+       "detection_limit_E_mean": 0.008491583333333334,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 100,
+       "sites": 50,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.0038753576549246586,
+        "B": -0.00365750703148783,
+        "C": -0.0038224284100521074,
+        "D": 0.0011647307503846354,
+        "E": 0.0011721267979099492,
+        "F": 0.003410225205695902,
+        "unassigned": 0.0056082103424741295
+       },
+       "coverage": {
+        "A": 0.8666666666666667,
+        "B": 0.9166666666666666,
+        "C": 0.8833333333333333,
+        "D": 0.8666666666666667,
+        "E": 0.95
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.75,
+        "F": 0.3
+       },
+       "detection_limit_E_mean": 0.005227216666666668,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 100,
+       "sites": 200,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.0019091863263305383,
+        "B": -0.0011114977414840303,
+        "C": -0.000613330367845192,
+        "D": 0.00042395343174087046,
+        "E": -0.00012412905284332797,
+        "F": 0.001623890937814778,
+        "unassigned": 0.0017102991189474502
+       },
+       "coverage": {
+        "A": 0.85,
+        "B": 0.8833333333333333,
+        "C": 0.9333333333333333,
+        "D": 0.9333333333333333,
+        "E": 0.95
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.85,
+        "F": 0.11666666666666667
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 500,
+       "sites": 8,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 500,
+       "sites": 20,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.0009012999519962502,
+        "B": -0.0035290709516886407,
+        "C": -0.0021200685956293238,
+        "D": -0.000511757914005061,
+        "E": -0.0005852860376370518,
+        "F": 0.002801883030098197,
+        "unassigned": 0.004845600420858143
+       },
+       "coverage": {
+        "A": 0.9333333333333333,
+        "B": 0.8666666666666667,
+        "C": 0.9,
+        "D": 0.9333333333333333,
+        "E": 0.9333333333333333
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 0.9666666666666667,
+        "D": 1.0,
+        "E": 0.7,
+        "F": 0.3
+       },
+       "detection_limit_E_mean": 0.005007150000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 500,
+       "sites": 50,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.003386926343293299,
+        "B": -5.0067918032944043e-05,
+        "C": -0.0004665109384190407,
+        "D": -0.00016746157215402925,
+        "E": 0.0005723070380215249,
+        "F": 0.0016668948896700923,
+        "unassigned": 0.0018317648442076956
+       },
+       "coverage": {
+        "A": 0.8666666666666667,
+        "B": 0.9166666666666666,
+        "C": 0.9333333333333333,
+        "D": 0.9833333333333333,
+        "E": 0.9166666666666666
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.9333333333333333,
+        "F": 0.11666666666666667
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 500,
+       "sites": 200,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.002145928825279577,
+        "B": -0.0004834329911806263,
+        "C": 0.0002637960092271273,
+        "D": 0.00018289730077275003,
+        "E": -0.00011245011055329273,
+        "F": 0.0011425230154296472,
+        "unassigned": 0.0011525956015839953
+       },
+       "coverage": {
+        "A": 0.7833333333333333,
+        "B": 0.9333333333333333,
+        "C": 0.8833333333333333,
+        "D": 0.9166666666666666,
+        "E": 0.8833333333333333
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.9833333333333333,
+        "F": 0.0
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 2000,
+       "sites": 8,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 2000,
+       "sites": 20,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.003305167319175954,
+        "B": -0.0008548584772773528,
+        "C": -0.00017278375687684243,
+        "D": 0.000370929555156591,
+        "E": 0.00031962837278615966,
+        "F": 0.0018603983147709427,
+        "unassigned": 0.0017818533106164873
+       },
+       "coverage": {
+        "A": 0.8,
+        "B": 0.9,
+        "C": 0.95,
+        "D": 0.95,
+        "E": 0.9333333333333333
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 0.9833333333333333,
+        "E": 0.9333333333333333,
+        "F": 0.11666666666666667
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 2000,
+       "sites": 50,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.0016825674009983563,
+        "B": -0.0010248124390219895,
+        "C": -0.00031293379015894586,
+        "D": 0.0007189270147863851,
+        "E": 0.00011379523835752864,
+        "F": 0.001264195622717589,
+        "unassigned": 0.0009233957543178249
+       },
+       "coverage": {
+        "A": 0.8,
+        "B": 0.9666666666666667,
+        "C": 0.9,
+        "D": 0.8666666666666667,
+        "E": 0.95
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.9833333333333333,
+        "F": 0.03333333333333333
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "clean",
+       "depth": 2000,
+       "sites": 200,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.0015526759821283523,
+        "B": -0.000688352877942848,
+        "C": 0.00012321044185746772,
+        "D": 0.0007274761470832779,
+        "E": 0.0003988386208356871,
+        "F": 0.0006931025762356449,
+        "unassigned": 0.00029840107405912933
+       },
+       "coverage": {
+        "A": 0.7166666666666667,
+        "B": 0.85,
+        "C": 0.9833333333333333,
+        "D": 0.9,
+        "E": 0.9333333333333333
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 1.0,
+        "F": 0.0
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 30,
+       "sites": 8,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 30,
+       "sites": 20,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 30,
+       "sites": 50,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 30,
+       "sites": 200,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 100,
+       "sites": 8,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 100,
+       "sites": 20,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.0030841807826328884,
+        "B": -0.0027428079908572516,
+        "C": -0.00473882096217344,
+        "D": -0.0007494455346632906,
+        "E": 0.001820558660486459,
+        "F": 0.007962862670296441,
+        "unassigned": 0.001531833939543969
+       },
+       "coverage": {
+        "A": 0.9166666666666666,
+        "B": 0.8833333333333333,
+        "C": 0.9333333333333333,
+        "D": 1.0,
+        "E": 0.9666666666666667
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 0.9833333333333333,
+        "B": 1.0,
+        "C": 0.9833333333333333,
+        "D": 0.9333333333333333,
+        "E": 0.5166666666666667,
+        "F": 0.38333333333333336
+       },
+       "detection_limit_E_mean": 0.008765849999999997,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 100,
+       "sites": 50,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.004478476864029137,
+        "B": 0.0005461961444642398,
+        "C": 0.0014094020726143966,
+        "D": -0.0014950128028603312,
+        "E": 0.001008678365357227,
+        "F": 0.00448375726159877,
+        "unassigned": -0.0014745441771451641
+       },
+       "coverage": {
+        "A": 0.9666666666666667,
+        "B": 0.95,
+        "C": 0.95,
+        "D": 0.9166666666666666,
+        "E": 0.9833333333333333
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.7,
+        "F": 0.31666666666666665
+       },
+       "detection_limit_E_mean": 0.005109300000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 100,
+       "sites": 200,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.0020353236320981042,
+        "B": -6.468322948066143e-05,
+        "C": -0.0002296287001357612,
+        "D": 0.00032026072588295444,
+        "E": 0.0006197507378371941,
+        "F": 0.002714051496294274,
+        "unassigned": -0.00132442739829989
+       },
+       "coverage": {
+        "A": 0.9166666666666666,
+        "B": 0.95,
+        "C": 0.9833333333333333,
+        "D": 1.0,
+        "E": 0.9333333333333333
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.9166666666666666,
+        "F": 0.26666666666666666
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 500,
+       "sites": 8,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 500,
+       "sites": 20,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.0019271432017012073,
+        "B": -0.0011890919161120922,
+        "C": -0.0007251283148869363,
+        "D": -0.001840102808240507,
+        "E": 0.0023788175495422477,
+        "F": 0.004337942990113114,
+        "unassigned": -0.0010352942987146313
+       },
+       "coverage": {
+        "A": 0.9,
+        "B": 0.8833333333333333,
+        "C": 0.95,
+        "D": 0.9,
+        "E": 0.8333333333333334
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 0.9833333333333333,
+        "D": 1.0,
+        "E": 0.7666666666666667,
+        "F": 0.35
+       },
+       "detection_limit_E_mean": 0.005036733333333334,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 500,
+       "sites": 50,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.0015682235095357646,
+        "B": -0.00022535794367525377,
+        "C": -0.0005854670404095424,
+        "D": -0.000296153217285198,
+        "E": 0.0013047080190984918,
+        "F": 0.003130799457881081,
+        "unassigned": -0.0017603057660737875
+       },
+       "coverage": {
+        "A": 0.9,
+        "B": 0.9,
+        "C": 0.9333333333333333,
+        "D": 0.95,
+        "E": 0.9333333333333333
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.95,
+        "F": 0.26666666666666666
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 500,
+       "sites": 200,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.00103689286934975,
+        "B": -0.0005611374621598849,
+        "C": 0.000813819328369958,
+        "D": 0.0009685806926035154,
+        "E": 0.0004932800378243939,
+        "F": 0.000875746642265081,
+        "unassigned": -0.0015533963695533056
+       },
+       "coverage": {
+        "A": 0.9333333333333333,
+        "B": 0.95,
+        "C": 1.0,
+        "D": 0.9333333333333333,
+        "E": 0.95
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.9833333333333333,
+        "F": 0.0
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 2000,
+       "sites": 8,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 2000,
+       "sites": 20,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.0008265512062730731,
+        "B": -0.0010469246787829002,
+        "C": 0.0006710450523679109,
+        "D": 0.0006782111093536722,
+        "E": 0.0005744607800613903,
+        "F": 0.0014583538103449493,
+        "unassigned": -0.0015085948670719512
+       },
+       "coverage": {
+        "A": 0.8833333333333333,
+        "B": 0.9,
+        "C": 0.9,
+        "D": 0.8666666666666667,
+        "E": 0.9166666666666666
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.8833333333333333,
+        "F": 0.03333333333333333
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 2000,
+       "sites": 50,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.0014340651926217575,
+        "B": -0.000741673176271492,
+        "C": 0.0003294932646750769,
+        "D": 0.00048620364946043215,
+        "E": 0.0006603731858512492,
+        "F": 0.0013336157607346814,
+        "unassigned": -0.0006339474918281962
+       },
+       "coverage": {
+        "A": 0.8833333333333333,
+        "B": 0.95,
+        "C": 0.9166666666666666,
+        "D": 0.9666666666666667,
+        "E": 0.8166666666666667
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 1.0,
+        "F": 0.016666666666666666
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_basal",
+       "depth": 2000,
+       "sites": 200,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": -0.0016019506470207215,
+        "B": -9.39152042483742e-05,
+        "C": 0.00036977006838494615,
+        "D": 0.000557559402082051,
+        "E": 0.0006945367820823789,
+        "F": 0.0007529433295895341,
+        "unassigned": -0.0006789437308698298
+       },
+       "coverage": {
+        "A": 0.7333333333333333,
+        "B": 0.9,
+        "C": 0.8833333333333333,
+        "D": 0.8833333333333333,
+        "E": 0.8666666666666667
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 1.0,
+        "F": 0.0
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 30,
+       "sites": 8,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 30,
+       "sites": 20,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 30,
+       "sites": 50,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 30,
+       "sites": 200,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 100,
+       "sites": 8,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 100,
+       "sites": 20,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": 0.05909598110216012,
+        "B": 0.0004203338566313816,
+        "C": 0.0007600115713977859,
+        "D": 0.0068278423776661715,
+        "E": 0.007786653791430111,
+        "F": 0.01510445039079562,
+        "unassigned": -0.0899952730900812
+       },
+       "coverage": {
+        "A": 0.45,
+        "B": 0.8833333333333333,
+        "C": 0.9333333333333333,
+        "D": 0.9333333333333333,
+        "E": 0.9166666666666666
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 0.9833333333333333,
+        "B": 0.9666666666666667,
+        "C": 1.0,
+        "D": 0.9166666666666666,
+        "E": 0.5833333333333334,
+        "F": 0.5666666666666667
+       },
+       "detection_limit_E_mean": 0.008454616666666666,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 100,
+       "sites": 50,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": 0.05437244197090149,
+        "B": 0.007904400223930923,
+        "C": 0.006873164763720434,
+        "D": 0.007271667665749687,
+        "E": 0.008020196503678984,
+        "F": 0.009934749374332343,
+        "unassigned": -0.09437662050231385
+       },
+       "coverage": {
+        "A": 0.1,
+        "B": 0.8333333333333334,
+        "C": 0.95,
+        "D": 0.9166666666666666,
+        "E": 0.9
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.7333333333333333,
+        "F": 0.5833333333333334
+       },
+       "detection_limit_E_mean": 0.005169783333333334,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 100,
+       "sites": 200,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": 0.057137122274181544,
+        "B": 0.0069610365733022515,
+        "C": 0.008094782035528304,
+        "D": 0.0079026035700612,
+        "E": 0.00861906209559069,
+        "F": 0.008827254936194497,
+        "unassigned": -0.09754186148485847
+       },
+       "coverage": {
+        "A": 0.0,
+        "B": 0.8166666666666667,
+        "C": 0.8166666666666667,
+        "D": 0.7833333333333333,
+        "E": 0.7666666666666667
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.9833333333333333,
+        "F": 0.6833333333333333
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 500,
+       "sites": 8,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 500,
+       "sites": 20,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": 0.05731461961622426,
+        "B": 0.0031538907206066394,
+        "C": 0.00561972042708159,
+        "D": 0.009905861047827223,
+        "E": 0.006163647106946909,
+        "F": 0.01221386665184262,
+        "unassigned": -0.09437160557052923
+       },
+       "coverage": {
+        "A": 0.4666666666666667,
+        "B": 0.95,
+        "C": 0.9,
+        "D": 0.9,
+        "E": 0.9333333333333333
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 0.95,
+        "E": 0.6833333333333333,
+        "F": 0.5333333333333333
+       },
+       "detection_limit_E_mean": 0.005014683333333335,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 500,
+       "sites": 50,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": 0.057651577388833294,
+        "B": 0.006855742205790249,
+        "C": 0.009420080644478298,
+        "D": 0.005837704621614897,
+        "E": 0.00605494807272391,
+        "F": 0.010004578774571988,
+        "unassigned": -0.09582463170801263
+       },
+       "coverage": {
+        "A": 0.016666666666666666,
+        "B": 0.8833333333333333,
+        "C": 0.8666666666666667,
+        "D": 0.8833333333333333,
+        "E": 0.9
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 0.9833333333333333,
+        "E": 0.7666666666666667,
+        "F": 0.5333333333333333
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 500,
+       "sites": 200,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": 0.0569799521546067,
+        "B": 0.006437199056909071,
+        "C": 0.009952471742750758,
+        "D": 0.00911644310827775,
+        "E": 0.008103563451778591,
+        "F": 0.008482631144786267,
+        "unassigned": -0.09907226065910914
+       },
+       "coverage": {
+        "A": 0.0,
+        "B": 0.7666666666666667,
+        "C": 0.6,
+        "D": 0.6166666666666667,
+        "E": 0.8333333333333334
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.9833333333333333,
+        "F": 0.6666666666666666
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 2000,
+       "sites": 8,
+       "reps": 60,
+       "n_estimated": 0,
+       "n_insufficient": 60,
+       "bias": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null,
+        "unassigned": null
+       },
+       "coverage": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null
+       },
+       "coverage_n": {
+        "A": 0,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 0
+       },
+       "reported_fraction": {
+        "A": null,
+        "B": null,
+        "C": null,
+        "D": null,
+        "E": null,
+        "F": null
+       },
+       "detection_limit_E_mean": null,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 2000,
+       "sites": 20,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": 0.055205266912987425,
+        "B": 0.0008409292243416295,
+        "C": 0.00717954317585793,
+        "D": 0.008337350950819212,
+        "E": 0.008411202843723105,
+        "F": 0.01113409560244087,
+        "unassigned": -0.09110838871017014
+       },
+       "coverage": {
+        "A": 0.36666666666666664,
+        "B": 0.95,
+        "C": 0.8833333333333333,
+        "D": 0.9,
+        "E": 0.9666666666666667
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 0.9833333333333333,
+        "B": 0.9833333333333333,
+        "C": 1.0,
+        "D": 0.9833333333333333,
+        "E": 0.7,
+        "F": 0.48333333333333334
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 2000,
+       "sites": 50,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": 0.05640100383887415,
+        "B": 0.004961519121520054,
+        "C": 0.007219919325654061,
+        "D": 0.00912427783458875,
+        "E": 0.00991868407527563,
+        "F": 0.009885517230887235,
+        "unassigned": -0.09751092142679987
+       },
+       "coverage": {
+        "A": 0.03333333333333333,
+        "B": 0.9166666666666666,
+        "C": 0.8833333333333333,
+        "D": 0.8833333333333333,
+        "E": 0.9
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.9,
+        "F": 0.5833333333333334
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      },
+      {
+       "scenario": "novel_derived",
+       "depth": 2000,
+       "sites": 200,
+       "reps": 60,
+       "n_estimated": 60,
+       "n_insufficient": 0,
+       "bias": {
+        "A": 0.0559143048305085,
+        "B": 0.008621160988861095,
+        "C": 0.008159202566663736,
+        "D": 0.009696700253445014,
+        "E": 0.009063103646819755,
+        "F": 0.007335302399009303,
+        "unassigned": -0.09878977468530738
+       },
+       "coverage": {
+        "A": 0.0,
+        "B": 0.6666666666666666,
+        "C": 0.75,
+        "D": 0.65,
+        "E": 0.6
+       },
+       "coverage_n": {
+        "A": 60,
+        "B": 60,
+        "C": 60,
+        "D": 60,
+        "E": 60
+       },
+       "reported_fraction": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0,
+        "E": 0.9833333333333333,
+        "F": 0.65
+       },
+       "detection_limit_E_mean": 0.005000000000000001,
+       "reported_below_limit": 0
+      }
+     ],
+     "claim": "Lineage abundance deconvolution recovers planted proportions with calibrated-enough intervals when its assumptions hold (binomial reads, two-allele sites, signature contains the lineages). A novel lineage that carries signature alleles is absorbed by the nearest signature lineage (see the derived-novel false-positive rate). Estimated abundance is not prevalence. Not validated on real wastewater data."
+    }
+   ]
+  },
+  "haplotype_linkage": {
+   "status": "validated_on_simulation",
+   "date": "2026-12-10",
+   "simulated": "paired-end reads from planted haplotypes (one linked minority haplotype; two mutually exclusive minority haplotypes; independent alleles as a false-call control), 6 sites 50 bases apart, minority frequency 0.25 per haplotype, substitution error 0.002, fragment length about 300",
+   "replicates": 20,
+   "trials": 300,
+   "coverage": null,
+   "failure_reasons": [],
+   "parameters": {
+    "depths": [
+     100,
+     300,
+     1000,
+     3000
+    ],
+    "read_lengths": [
+     75,
+     150,
+     250
+    ],
+    "min_span": 20,
+    "min_minor": 3,
+    "alpha": 0.01,
+    "exclusive_fraction": 0.05,
+    "min_mapq": 20,
+    "min_baseq": 20,
+    "base_seed": 5000,
+    "baseline": {
+     "depth": 1000,
+     "read_len": 150
+    }
+   },
+   "criteria": {
+    "baseline": "depth 1000, read length 150",
+    "min_linked_recall": 0.9,
+    "min_exclusive_recall": 0.9,
+    "max_false_call_rate_independent": 0.05,
+    "min_pairs_per_scenario": 100,
+    "rule": "at the baseline, at least 90% of planted linked pairs are called linked, at least 90% of planted exclusive pairs are called exclusive, and at most 5% of pairs of independent alleles are called linked or exclusive"
+   },
+   "baseline_result": {
+    "depth": 1000,
+    "read_len": 150,
+    "linked_pairs": 300,
+    "linked_recall": 1.0,
+    "linked_untestable": 0.0,
+    "exclusive_pairs": 180,
+    "exclusive_recall": 1.0,
+    "exclusive_untestable": 0.0,
+    "within_set_linked_recall": 1.0,
+    "wrong_direction": 0.0,
+    "independent_pairs": 300,
+    "false_call_rate": 0.006666666666666667,
+    "independent_untestable": 0.0
+   },
+   "sensitivity": {
+    "depth100_len75": {
+     "depth": 100,
+     "read_len": 75,
+     "linked_pairs": 300,
+     "linked_recall": 0.53,
+     "linked_untestable": 0.47,
+     "exclusive_pairs": 180,
+     "exclusive_recall": 0.07777777777777778,
+     "exclusive_untestable": 0.5611111111111111,
+     "within_set_linked_recall": 0.6666666666666666,
+     "wrong_direction": 0.0,
+     "independent_pairs": 300,
+     "false_call_rate": 0.0033333333333333335,
+     "independent_untestable": 0.4666666666666667
+    },
+    "depth100_len150": {
+     "depth": 100,
+     "read_len": 150,
+     "linked_pairs": 300,
+     "linked_recall": 0.9933333333333333,
+     "linked_untestable": 0.006666666666666667,
+     "exclusive_pairs": 180,
+     "exclusive_recall": 0.5388888888888889,
+     "exclusive_untestable": 0.011111111111111112,
+     "within_set_linked_recall": 1.0,
+     "wrong_direction": 0.0,
+     "independent_pairs": 300,
+     "false_call_rate": 0.006666666666666667,
+     "independent_untestable": 0.01
+    },
+    "depth100_len250": {
+     "depth": 100,
+     "read_len": 250,
+     "linked_pairs": 300,
+     "linked_recall": 0.9333333333333333,
+     "linked_untestable": 0.06666666666666667,
+     "exclusive_pairs": 180,
+     "exclusive_recall": 0.17777777777777778,
+     "exclusive_untestable": 0.11666666666666667,
+     "within_set_linked_recall": 1.0,
+     "wrong_direction": 0.0,
+     "independent_pairs": 300,
+     "false_call_rate": 0.006666666666666667,
+     "independent_untestable": 0.06333333333333334
+    },
+    "depth300_len75": {
+     "depth": 300,
+     "read_len": 75,
+     "linked_pairs": 300,
+     "linked_recall": 0.73,
+     "linked_untestable": 0.27,
+     "exclusive_pairs": 180,
+     "exclusive_recall": 0.46111111111111114,
+     "exclusive_untestable": 0.22777777777777777,
+     "within_set_linked_recall": 0.6666666666666666,
+     "wrong_direction": 0.0,
+     "independent_pairs": 300,
+     "false_call_rate": 0.0033333333333333335,
+     "independent_untestable": 0.26666666666666666
+    },
+    "depth300_len150": {
+     "depth": 300,
+     "read_len": 150,
+     "linked_pairs": 300,
+     "linked_recall": 1.0,
+     "linked_untestable": 0.0,
+     "exclusive_pairs": 180,
+     "exclusive_recall": 0.9611111111111111,
+     "exclusive_untestable": 0.0,
+     "within_set_linked_recall": 1.0,
+     "wrong_direction": 0.0,
+     "independent_pairs": 300,
+     "false_call_rate": 0.0033333333333333335,
+     "independent_untestable": 0.0
+    },
+    "depth300_len250": {
+     "depth": 300,
+     "read_len": 250,
+     "linked_pairs": 300,
+     "linked_recall": 1.0,
+     "linked_untestable": 0.0,
+     "exclusive_pairs": 180,
+     "exclusive_recall": 0.8944444444444445,
+     "exclusive_untestable": 0.0,
+     "within_set_linked_recall": 1.0,
+     "wrong_direction": 0.0,
+     "independent_pairs": 300,
+     "false_call_rate": 0.006666666666666667,
+     "independent_untestable": 0.0
+    },
+    "depth1000_len75": {
+     "depth": 1000,
+     "read_len": 75,
+     "linked_pairs": 300,
+     "linked_recall": 0.7333333333333333,
+     "linked_untestable": 0.26666666666666666,
+     "exclusive_pairs": 180,
+     "exclusive_recall": 0.7722222222222223,
+     "exclusive_untestable": 0.2222222222222222,
+     "within_set_linked_recall": 0.6666666666666666,
+     "wrong_direction": 0.0,
+     "independent_pairs": 300,
+     "false_call_rate": 0.0033333333333333335,
+     "independent_untestable": 0.26666666666666666
+    },
+    "depth1000_len150": {
+     "depth": 1000,
+     "read_len": 150,
+     "linked_pairs": 300,
+     "linked_recall": 1.0,
+     "linked_untestable": 0.0,
+     "exclusive_pairs": 180,
+     "exclusive_recall": 1.0,
+     "exclusive_untestable": 0.0,
+     "within_set_linked_recall": 1.0,
+     "wrong_direction": 0.0,
+     "independent_pairs": 300,
+     "false_call_rate": 0.006666666666666667,
+     "independent_untestable": 0.0
+    },
+    "depth1000_len250": {
+     "depth": 1000,
+     "read_len": 250,
+     "linked_pairs": 300,
+     "linked_recall": 1.0,
+     "linked_untestable": 0.0,
+     "exclusive_pairs": 180,
+     "exclusive_recall": 1.0,
+     "exclusive_untestable": 0.0,
+     "within_set_linked_recall": 1.0,
+     "wrong_direction": 0.0,
+     "independent_pairs": 300,
+     "false_call_rate": 0.006666666666666667,
+     "independent_untestable": 0.0
+    },
+    "depth3000_len75": {
+     "depth": 3000,
+     "read_len": 75,
+     "linked_pairs": 300,
+     "linked_recall": 0.7966666666666666,
+     "linked_untestable": 0.20333333333333334,
+     "exclusive_pairs": 180,
+     "exclusive_recall": 0.7777777777777778,
+     "exclusive_untestable": 0.16666666666666666,
+     "within_set_linked_recall": 0.75,
+     "wrong_direction": 0.0,
+     "independent_pairs": 300,
+     "false_call_rate": 0.0033333333333333335,
+     "independent_untestable": 0.23
+    },
+    "depth3000_len150": {
+     "depth": 3000,
+     "read_len": 150,
+     "linked_pairs": 300,
+     "linked_recall": 1.0,
+     "linked_untestable": 0.0,
+     "exclusive_pairs": 180,
+     "exclusive_recall": 1.0,
+     "exclusive_untestable": 0.0,
+     "within_set_linked_recall": 1.0,
+     "wrong_direction": 0.0,
+     "independent_pairs": 300,
+     "false_call_rate": 0.0033333333333333335,
+     "independent_untestable": 0.0
+    },
+    "depth3000_len250": {
+     "depth": 3000,
+     "read_len": 250,
+     "linked_pairs": 300,
+     "linked_recall": 1.0,
+     "linked_untestable": 0.0,
+     "exclusive_pairs": 180,
+     "exclusive_recall": 1.0,
+     "exclusive_untestable": 0.0,
+     "within_set_linked_recall": 1.0,
+     "wrong_direction": 0.0,
+     "independent_pairs": 300,
+     "false_call_rate": 0.0033333333333333335,
+     "independent_untestable": 0.0
+    }
+   },
+   "claim": "Read-backed linkage and exclusivity of minority alleles are recovered on simulated paired reads when the minority alleles sit on whole haplotypes, the sites are within a fragment, and read error is a small independent substitution rate. Low depth and short reads leave pairs untestable (see sensitivity). Simulation only: no real reads, no PCR duplicates, no amplicon structure, no mapping errors, no recombination. Outputs stay 'hypothesis only'."
+  }
+ }
+}

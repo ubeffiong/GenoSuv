@@ -5,6 +5,8 @@ import gzip
 import itertools
 import re
 
+from .core.errors import UserError
+
 IUPAC = {
     "A": "A", "C": "C", "G": "G", "T": "T", "U": "T",
     "R": "AG", "Y": "CT", "S": "CG", "W": "AT", "K": "GT", "M": "AC",
@@ -21,23 +23,33 @@ for (a, b, c), aa in zip(itertools.product(_bases, repeat=3), _aas):
 
 def _open(path):
     path = str(path)
-    return gzip.open(path, "rt") if path.endswith(".gz") else open(path, "rt")
+    # utf-8-sig drops a byte-order mark (a BOM glued to the first ">" would hide the first record); bad bytes become U+FFFD, caught below
+    return gzip.open(path, "rt", encoding="utf-8-sig", errors="replace") if path.endswith(".gz") else open(path, "rt", encoding="utf-8-sig", errors="replace")
 
 
 def read_fasta(path) -> dict:
+    """Records of a FASTA file as {id: SEQUENCE}. Raises ValueError, in a sentence that says what to do, for a file that is not FASTA
+    (`genosuv repair FILE` fixes line endings, stray blanks and encodings and writes a corrected copy)."""
     seqs: dict = {}
     name = None
     with _open(path) as fh:
-        for line in fh:
+        for n, line in enumerate(fh, 1):
             line = line.strip()
             if not line:
                 continue
             if line.startswith(">"):
-                name = line[1:].split()[0]
+                parts = line[1:].split()
+                if not parts:
+                    raise UserError(f"{path}: line {n} is a FASTA header with no name; give the record a name or run `genosuv repair`")
+                name = parts[0]
                 if name in seqs:
-                    raise ValueError(f"duplicate FASTA id {name} in {path}")
+                    raise UserError(f"duplicate FASTA id {name} in {path} (line {n}); ids must be unique, rename one of them")
                 seqs[name] = []
-            elif name is not None:
+            elif name is None:
+                raise UserError(f"{path}: line {n} has sequence before any '>' header, so this is not a FASTA file (is it a different format?)")
+            else:
+                if "�" in line:
+                    raise UserError(f"{path}: line {n} has bytes that are not text; the file is binary, compressed or in another encoding")
                 seqs[name].append(line)
     return {k: "".join(v).upper().replace("U", "T") for k, v in seqs.items()}
 

@@ -28,8 +28,9 @@ A profile says:
 * **taxonomy and reporting** - NCBI taxon, ICD-10 and SORMAS disease, used by the exports;
 * **verified** - the accessions, lengths and titles NCBI returned when the profile was built (`tools/build_pathogen_profiles.py`).
 
-Only Lassa has been run on real data in this project. The other profiles are starting points: their numbers are
-published values or approximations marked as such, and each needs a validation run before results are relied on.
+How far a profile has been checked on real reads is computed, not typed: see `genosuv/validation.py` and
+`genosuv/data/validation_records.json` (`Profile.validation`). Profiles without a recorded real-read result are starting points: their
+numbers are published values or approximations marked as such, and each needs a validation run before results are relied on.
 """
 from __future__ import annotations
 
@@ -201,6 +202,12 @@ class Profile:
 
     # ---- the richer description (every one has a safe default, so a minimal profile still works)
     @property
+    def validation(self) -> dict:
+        """Real-read validation tier, computed by fixed criteria (genosuv/validation.py), not read from the free-text `status`."""
+        from . import validation
+        return validation.status_for(self.id, bool(self._lineage))
+
+    @property
     def category(self) -> str:
         return self.data.get("category") or "Other"
 
@@ -323,6 +330,7 @@ class Profile:
         """What the page shows: the profile without nothing private (profiles hold no patient data)."""
         d = dict(self.data)
         d["segment_ids"] = self.segment_ids
+        d["validation"] = self.validation
         d.pop("annotation", None)                    # coordinates of every feature: not needed to choose an organism
         if d.get("antigen"):
             d["antigen"] = {k: v for k, v in d["antigen"].items() if k != "protein"}

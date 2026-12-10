@@ -26,7 +26,8 @@ def _run(a):
     for k, v in st["parts"].items():
         print(f"  {k}: {v}")
     print(f"  rows: rt {st.get('n_rt', 0)}, nowcast {st.get('n_nowcast', 0)}, signals {st.get('n_anomaly_rows', 0)}")
-    print("Read caveats.txt: these are exploratory and not validated on real surveillance data.")
+    from . import modelcheck
+    print(modelcheck.label("rt_cori") + " Read caveats.txt.")
     return 0
 
 

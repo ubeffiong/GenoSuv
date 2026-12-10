@@ -1,6 +1,7 @@
 """Run a pathogen profile on REAL public sequencing reads and report what came out, next to what the submitter recorded.
 
-    python tools/validate_real.py PATHOGEN [--runs 2] [--max-pairs 300000] [--workdir DIR] [--variant ID] [--skip-run]
+    python tools/validate_real.py PATHOGEN [--runs 2] [--max-pairs 300000] [--workdir DIR] [--variant ID] [--skip-run] [--record]
+                                    [--negative-control RUN_ACCESSION|FASTQ_DIR] [--control-id SAMPLE ...]
 
 The steps: find Illumina paired runs of the organism in NCBI SRA (E-utilities, with the user's NCBI key when one is set), keep a few of
 a sensible size, read what the submitter wrote about each sample from NCBI BioSample (subtype, genotype, serotype, clade ...), take the
@@ -9,8 +10,11 @@ download the profile's own reference panel with `genosuv fetch-panel`, and run t
 table pairs each sample's QC status, completeness, nearest-reference label and Nextclade call with the submitter's statement.
 
 What it can and cannot show: it shows the profile's references, QC and typing working on real data of the organism. A mismatch with
-the submitter's label is a lead to look at, not a verdict: labels use several naming schemes and some are wrong. Nothing is judged
-automatically beyond completeness. Run it from the repository root; needs Docker Desktop and WSL as for any run.
+the submitter's label is a lead to look at, not a verdict: labels use several naming schemes and some are wrong. Beyond completeness, two
+fixed criteria are measured from the run's own outputs (see genosuv/validation.py): lineage agreement (our screen label against the
+Nextclade clade, only for samples with both labels; the unpaired count goes into the record note) and a negative control (--negative-control
+is processed like a sample; --control-id names a no-template control already among the reads). The control is clean when it yields no genome
+at or above the profile's partial fraction. Nothing is marked validated by hand. Run it from the repository root; needs Docker Desktop and WSL as for any run.
 """
 from __future__ import annotations
 
@@ -155,6 +159,30 @@ def mapped_pairs(r1: Path, r2: Path, panel: Path) -> int:
     return int(out) if out.isdigit() else 0
 
 
+def add_negative_control(spec: str, reads: Path, pairs: int) -> str:
+    """Put a negative control's reads into `reads` and return the sample id it will carry through the pipeline.
+    `spec` is a directory of paired FASTQ files (copied; the id is the first file's name before _R1/_1) or an ENA run accession."""
+    import shutil
+    d = Path(spec)
+    if d.is_dir():
+        fq = sorted(f for f in d.iterdir() if re.search(r"\.f(ast)?q(\.gz)?$", f.name))
+        if not fq:
+            raise SystemExit(f"--negative-control: no FASTQ files in {d}")
+        for f in fq:
+            shutil.copy2(f, reads / f.name)
+        return re.split(r"[_.](?:R?[12])(?:[_.]|$)", fq[0].name)[0]
+    if not re.fullmatch(r"[SED]RR\d+", spec):
+        raise SystemExit(f"--negative-control: {spec!r} is neither a directory nor a run accession (SRR/ERR/DRR...)")
+    urls = ena_fastq_urls(spec)
+    r1 = next((u for u in urls if u.endswith("_1.fastq.gz")), None)
+    r2 = next((u for u in urls if u.endswith("_2.fastq.gz")), None)
+    if not (r1 and r2):
+        raise SystemExit(f"--negative-control: ENA lists no paired FASTQ for {spec}")
+    head_fastq(r1, reads / f"{spec}_R1.fastq.gz", pairs)
+    head_fastq(r2, reads / f"{spec}_R2.fastq.gz", pairs)
+    return spec
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("pathogen")
@@ -164,6 +192,9 @@ def main() -> int:
     ap.add_argument("--workdir", default=str(ROOT.parent / "genosuv_validation"))
     ap.add_argument("--variant", default="")
     ap.add_argument("--skip-run", action="store_true", help="only find and download the data")
+    ap.add_argument("--negative-control", default="", help="a run accession (fetched from ENA) or a directory of FASTQ files, processed like a sample")
+    ap.add_argument("--control-id", action="append", default=[], help="sample id of a no-template control already among the reads (repeatable)")
+    ap.add_argument("--record", action="store_true", help="write the result into genosuv/data/validation_records.json (replaces that pathogen's record)")
     a = ap.parse_args()
     global CANDIDATES
     CANDIDATES = a.candidates
@@ -220,6 +251,10 @@ def main() -> int:
         print(f"[{prof.id}] NO CANDIDATE HAD ENOUGH OF THE ORGANISM ({len(rejected)} tried)")
         (work / "result.json").write_text(json.dumps({"pathogen": prof.id, "status": f"no public run with enough of the organism among {len(rejected)} tried", "rejected": rejected[:10]}), encoding="utf-8")
         return 2
+    control_ids = list(a.control_id)
+    if a.negative_control:
+        control_ids.append(add_negative_control(a.negative_control, work / "reads", a.max_pairs))
+        print(f"[{prof.id}] negative control {control_ids[-1]} added to the reads", flush=True)
     if a.skip_run:
         return 0
     subprocess.run(py + ["ingest", "--input", str(work / "reads"), "--outdir", str(work / "run"), "--refs", str(work / "panel" / "lasv_refs.fasta")], check=True, cwd=str(ROOT))
@@ -247,15 +282,25 @@ def main() -> int:
         if p.exists():
             for x in csv.DictReader(open(p, encoding="utf-8"), delimiter="\t"):
                 nc[x["seqName"].split("|")[0]] = (x["clade"], x["qc.overallStatus"])
-        for s in samples:
+        for s in samples + [{"run": c, "pairs": 0, "read_length": 0, "probe_mapped_fraction": None, "attrs": {}} for c in control_ids]:
             q = qc.get(s["run"], [])
             rows.append({"run": s["run"], "pairs": s["pairs"], "read_length": s["read_length"], "probe_mapped": s["probe_mapped_fraction"], "submitter_says": s["attrs"],
                          "qc": [f"{x['segment']}:{x['status']}:{float(x['completeness']):.3f}" for x in q],
                          "screen": sorted({x["ref_group"] for x in lin.get(s["run"], []) if x["ref_group"]}), "nextclade": nc.get(s["run"])})
     except FileNotFoundError as e:
         rows.append({"error": f"the pipeline did not finish: {e}"})
-    (work / "result.json").write_text(json.dumps({"pathogen": prof.id, "samples": rows}, indent=1), encoding="utf-8")
-    print(json.dumps({"pathogen": prof.id, "samples": rows}, indent=1))
+    ctl_rows = [r for r in rows if r.get("run") in control_ids]
+    rows = [r for r in rows if r.get("run") not in control_ids]
+    (work / "result.json").write_text(json.dumps({"pathogen": prof.id, "samples": rows, "controls": ctl_rows}, indent=1), encoding="utf-8")
+    print(json.dumps({"pathogen": prof.id, "samples": rows, "controls": ctl_rows}, indent=1))
+    if a.record:
+        from genosuv import validation
+        lp = validation.lineage_pairs(rows, bool(prof.get("lineage", {}).get("pattern")))
+        ncr = validation.negative_control_result(ctl_rows, prof.partial_frac, ", ".join(control_ids)) if control_ids else None
+        note = lp["note"] + ("" if ncr else "; no negative control was run")
+        rec = validation.record_from_run(prof.id, rows, f"tools/validate_real.py, {time.strftime('%Y-%m-%d')}, runs {', '.join(r_['run'] for r_ in rows if 'run' in r_)}",
+                                         negative_control=ncr, pass_frac=prof.pass_frac, lineage_pairs=lp["pairs"], note=note)
+        print(f"[{prof.id}] recorded in {validation.merge_record(prof.id, rec)}: tier {validation.status_for(prof.id)['tier']} ({note})")
     return 0
 
 

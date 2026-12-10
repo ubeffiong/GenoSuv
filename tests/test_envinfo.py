@@ -73,6 +73,7 @@ def test_the_image_fingerprint_follows_pipeline_code_but_not_the_desktop_app(tmp
     (tmp_path / "genosuv" / "wizard.html").write_text("<p>1</p>")
     (tmp_path / "pyproject.toml").write_text("[project]\n")
     monkeypatch.setattr(wizard, "REPO", tmp_path)
+    monkeypatch.setattr(wizard, "PKG", tmp_path / "genosuv")
     base = wizard.source_stamp()
     (tmp_path / "genosuv" / "wizard.html").write_text("<p>2</p>")
     assert wizard.source_stamp() == base                                         # UI-only edit: no rebuild

@@ -102,14 +102,8 @@ SOURCES = {
 
 
 def _read_tsv(path: Path) -> list:
-    if not path.is_file():
-        return []
-    text = path.read_text(encoding="utf-8-sig", errors="replace")
-    lines = [l for l in text.splitlines() if not l.lstrip().startswith("#")]
-    if not lines:
-        return []
-    return [{(k or "").strip().lower(): ("" if v is None else str(v).strip()) for k, v in r.items() if k}
-            for r in csv.DictReader(lines, delimiter="\t")]
+    from .core.tsv import read_rows
+    return read_rows(path, comments=True, normalise=True, errors="replace")
 
 
 def validate(rows: list, protein_lengths: dict | None = None) -> tuple:

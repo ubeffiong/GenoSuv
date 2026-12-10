@@ -43,7 +43,8 @@
    "whatYouDo": [
     "Type a word in the search box to narrow the list.",
     "Click a topic to read it.",
-    "Use the small ? icon beside any heading for help on just that page or step."
+    "Use the small ? icon beside any heading for help on just that page or step.",
+    "For every command and option, open the command reference listed under Command line and the command reference."
    ],
    "whatYouGet": "A short explanation, what to do, what you get and what to watch out for.",
    "needs": [],
@@ -51,7 +52,8 @@
     "Press ? only when the cursor is not in a text box."
    ],
    "relatedIds": [
-    "app.overview"
+    "app.overview",
+    "app.commands"
    ],
    "learnMore": ""
   },
@@ -59,13 +61,14 @@
    "id": "app.header",
    "group": "Getting around",
    "title": "The top bar",
-   "summary": "Shows the working folder, the reports button, a reload button and the program version.",
+   "summary": "Shows the working folder, the reports button, the Help button, a reload button and the program version.",
    "whatYouDo": [
     "Click the folder name to change where run data is kept.",
     "Click Reports to read the reports of any run.",
+    "Click Help (the ? button near the top right, or press ?) to search every help topic.",
     "Click the circular arrow to reload the page from the server, ignoring cached copies."
    ],
-   "whatYouGet": "Quick access to the folder, the reports and the reload.",
+   "whatYouGet": "Quick access to the folder, the reports, help and the reload.",
    "needs": [],
    "watchOutFor": [
     "After GenoSuv is updated, reload the page; a banner tells you when the server is newer than the page."
@@ -73,6 +76,7 @@
    "relatedIds": [
     "dlg.workingfolder",
     "dlg.reports",
+    "app.helpcentre",
     "app.banner_stale"
    ],
    "learnMore": ""
@@ -181,6 +185,28 @@
     "dlg.workingfolder"
    ],
    "learnMore": "README.md#working-folder-any-disk"
+  },
+  {
+   "id": "app.commands",
+   "group": "Getting around",
+   "title": "Command line and the command reference",
+   "summary": "Everything the page does is also a genosuv command, and a few things are available only as commands. The command reference lists every command and option.",
+   "whatYouDo": [
+    "Open a terminal and run genosuv with a command name, or genosuv doctor to check this computer.",
+    "Add -h to any command for its own help.",
+    "Use the command reference for the full list, grouped by task."
+   ],
+   "whatYouGet": "Exact options, defaults and what each command writes.",
+   "needs": [],
+   "watchOutFor": [
+    "Some commands have no button yet, for example genosuv submit-ncbi, genosuv primer-scheme, genosuv model-check and genosuv hyphy-tests.",
+    "Every command accepts --pathogen to choose the pathogen profile."
+   ],
+   "relatedIds": [
+    "app.overview",
+    "page.setup"
+   ],
+   "learnMore": "docs/COMMANDS.md"
   },
   {
    "id": "page.runs",
@@ -662,16 +688,19 @@
    "id": "dlg.picker",
    "group": "Windows and panels",
    "title": "Choose a file or folder",
-   "summary": "A simple browser for the disks and folders GenoSuv can see.",
+   "summary": "A simple browser for the folders GenoSuv is allowed to open: your home folder, the runs folder, other disks and any folder you have allowed.",
    "whatYouDo": [
     "Click a folder to open it.",
     "Type a path and press Go to jump there.",
+    "If a folder is refused, press Allow this folder to add it to the places GenoSuv may list, then Go again.",
     "Press Select this folder (or click a file)."
    ],
    "whatYouGet": "The path of what you chose.",
    "needs": [],
    "watchOutFor": [
-    "Only choose data you are allowed to use."
+    "Only choose data you are allowed to use.",
+    "System folders and folders that hold passwords or keys can never be added, even with Allow this folder.",
+    "Allowing a folder only lets GenoSuv list it; it does not copy or upload anything."
    ],
    "relatedIds": [
     "step.data"
@@ -764,6 +793,27 @@
     "page.git"
    ],
    "learnMore": ""
+  },
+  {
+   "id": "panel.validation",
+   "group": "Windows and panels",
+   "title": "The validation badge on a pathogen",
+   "summary": "Each pathogen card says how far its profile has been checked on real sequencing reads. The label is worked out from a record of the evidence, not typed in.",
+   "whatYouDo": [
+    "Hover the badge to see what is still missing.",
+    "Read it as a ceiling: nothing above the badge has been checked."
+   ],
+   "whatYouGet": "One of five labels: validated on real reads; whole genomes recovered from real reads with lineage and negative control not yet checked; run on real reads with an incomplete result; no usable public real-read run yet; or profile only: validate first.",
+   "needs": [],
+   "watchOutFor": [
+    "Validated needs all three: whole genomes from real reads, lineage calls agreeing with an outside tool on at least five labelled samples, and a negative control that gave no pathogen genome.",
+    "Results on simulated reads never raise the label.",
+    "A pathogen marked profile only works as a starting point: check it on a public dataset before relying on it."
+   ],
+   "relatedIds": [
+    "step.pathogen"
+   ],
+   "learnMore": "docs/BENCHMARKING.md"
   },
   {
    "id": "step.pathogen",
@@ -905,6 +955,8 @@
     "A human reference genome (FASTA)"
    ],
    "watchOutFor": [
+    "Needs a human reference genome that you supply; with none set the step stays off.",
+    "Off by default because the capture library already enriches for virus.",
     "Off until you switch it on.",
     "Not used when your input is FASTA genomes (it needs reads).",
     "Not part of 'Check files' mode, which only validates your inputs."
@@ -930,6 +982,9 @@
     "Optional: a list of target taxa and the negative-control sample IDs"
    ],
    "watchOutFor": [
+    "Needs a Kraken2 database that you supply.",
+    "A detection is not causation: confirm with another test.",
+    "Counts are compared with your negative controls before anything is called.",
     "Off until you switch it on.",
     "Not used when your input is FASTA genomes (it needs reads).",
     "Not part of 'Check files' mode, which only validates your inputs."
@@ -1033,6 +1088,36 @@
    "learnMore": ""
   },
   {
+   "id": "step.haplotype_link",
+   "group": "Pipeline steps",
+   "title": "Minority-variant linkage (exploratory)",
+   "summary": "For each pair of within-host variants that the same read or read pair covers, counts the four allele combinations and reports the pair as linked (the minority alleles sit on the same reads), exclusive (they never do) or untestable (too few spanning reads). It is not haplotype assembly.",
+   "whatYouDo": [
+    "Switch it on after the within-host variants step has run; it reads the mapped reads and the iSNV table.",
+    "Read haplotype_links.tsv: each row is one pair of variants with the four allele counts and a call.",
+    "Switch the step on or off with the switch beside its name in the left-hand list.",
+    "Open the step to read its settings; each one is explained where you change it.",
+    "Press Review & start when the steps above look right."
+   ],
+   "whatYouGet": "18_haplotype: a table of variant pairs with counts, linkage and a call, and a status file",
+   "needs": [
+    "The within-host variants step and the mapped reads"
+   ],
+   "watchOutFor": [
+    "Linked means the minority alleles sit on the same reads; exclusive means they never do; untestable means too few reads span both. None of these is a haplotype call.",
+    "Two sets that are linked inside and exclusive of each other are only a hypothesis (a mixed sample, a recombinant, a PCR artefact or a mapping artefact look the same).",
+    "Only variants within one read or read pair (a few hundred bases) can be tested; reads from one amplicon are not independent.",
+    "Checked on simulated reads only, not on real reads. Off by default.",
+    "Off until you switch it on.",
+    "Not used when your input is FASTA genomes (it needs reads).",
+    "Not part of 'Check files' mode, which only validates your inputs."
+   ],
+   "relatedIds": [
+    "app.modes"
+   ],
+   "learnMore": ""
+  },
+  {
    "id": "step.tree",
    "group": "Pipeline steps",
    "title": "Alignment, tree & clusters",
@@ -1070,6 +1155,7 @@
     "An alignment per segment (the tree step builds one)"
    ],
    "watchOutFor": [
+    "Everything that reports a share of genomes uses this record as its denominator, so a stretch nobody sequenced is not counted as unchanged.",
     "Not part of 'Check files' mode, which only validates your inputs."
    ],
    "relatedIds": [
@@ -1123,6 +1209,37 @@
     "app.modes"
    ],
    "learnMore": ""
+  },
+  {
+   "id": "step.place",
+   "group": "Pipeline steps",
+   "title": "Place new sequences on an existing tree",
+   "summary": "Attaches each new sequence where it adds the fewest substitutions (maximum parsimony) on the tree you give, which is not changed. It is not a likelihood tree and not a replacement for one: the topology is fixed, the order of placement matters, and a periodic full rebuild is still advised (the advisory threshold is a default rule of thumb, not a validated cutoff).",
+   "whatYouDo": [
+    "Give the tree, its alignment and the new sequences (three files).",
+    "Read placements.tsv for where each new sequence attached and how many other places tied.",
+    "Switch the step on or off with the switch beside its name in the left-hand list.",
+    "Open the step to read its settings; each one is explained where you change it.",
+    "Press Review & start when the steps above look right."
+   ],
+   "whatYouGet": "22_placement: a table of where each sequence was placed (edge, pendant length, tied placements, mutations) and the extended tree",
+   "needs": [
+    "An existing tree and its alignment",
+    "New sequences aligned to the same columns"
+   ],
+   "watchOutFor": [
+    "This is maximum parsimony on a fixed tree: not a likelihood tree, and the tree is not changed.",
+    "The order of placement matters; the order used is recorded.",
+    "A sequence with too many ambiguous bases is not placed.",
+    "Rebuild the tree properly when many tips were added this way; the advisory shows when.",
+    "Nothing here has been checked on real data yet.",
+    "Off until you switch it on.",
+    "Not part of 'Check files' mode, which only validates your inputs."
+   ],
+   "relatedIds": [
+    "app.modes"
+   ],
+   "learnMore": "docs/PLACEMENT.md"
   },
   {
    "id": "step.treetime",
@@ -1218,6 +1335,8 @@
     "AMRFinderPlus and its database (the extras environment)"
    ],
    "watchOutFor": [
+    "Only samples that were assembled were searched; the rest are not counted as free of resistance genes.",
+    "These libraries are probe-captured, so a missing gene is weak evidence.",
     "Off until you switch it on.",
     "Not used when your input is FASTA genomes (it needs reads).",
     "Not part of 'Check files' mode, which only validates your inputs."
@@ -1246,6 +1365,87 @@
     "Predicted binding is not immunogenicity or escape.",
     "The HLA list is a short list of widely used alleles, not matched to any population: choose alleles for the people you study.",
     "NetMHCpan and NetNGlyc are licensed programs you install yourself.",
+    "Off until you switch it on.",
+    "Not part of 'Check files' mode, which only validates your inputs."
+   ],
+   "relatedIds": [
+    "app.modes"
+   ],
+   "learnMore": ""
+  },
+  {
+   "id": "step.selection_tests",
+   "group": "Pipeline steps",
+   "title": "Selection and recombination tests (exploratory)",
+   "summary": "Runs HyPhy BUSTED (gene-wide), aBSREL (per branch, with a false-discovery adjustment across branches) and GARD (recombination breakpoints) on the gene of interest. Exploratory: short outbreaks inflate omega, and recombination invalidates the selection tests, so breakpoints from GARD withhold the other verdicts.",
+   "whatYouDo": [
+    "Switch the step on or off with the switch beside its name in the left-hand list.",
+    "Open the step to read its settings; each one is explained where you change it.",
+    "Press Review & start when the steps above look right."
+   ],
+   "whatYouGet": "21_gpc_selection: selection_tests.tsv and the raw HyPhy JSON for each test",
+   "needs": [
+    "The gene-of-interest step",
+    "At least 4 samples with the gene extracted",
+    "HyPhy"
+   ],
+   "watchOutFor": [
+    "Exploratory. Short outbreaks inflate the selection signal.",
+    "If recombination breakpoints are found, the selection results are withheld rather than reported.",
+    "Off by default; needs HyPhy installed.",
+    "Off until you switch it on.",
+    "Not part of 'Check files' mode, which only validates your inputs."
+   ],
+   "relatedIds": [
+    "app.modes"
+   ],
+   "learnMore": "docs/MODEL_VALIDATION.md"
+  },
+  {
+   "id": "step.pangolin",
+   "group": "Pipeline steps",
+   "title": "Pangolin lineage calls (SARS-CoV-2)",
+   "summary": "Runs Pangolin on the genomes and keeps its lineage report. Only for the SARS-CoV-2 profile; any other pathogen is refused.",
+   "whatYouDo": [
+    "Switch the step on or off with the switch beside its name in the left-hand list.",
+    "Open the step to read its settings; each one is explained where you change it.",
+    "Press Review & start when the steps above look right."
+   ],
+   "whatYouGet": "06_pangolin: lineage_report.csv and pangolin_calls.tsv",
+   "needs": [
+    "Pangolin installed (not bundled)"
+   ],
+   "watchOutFor": [
+    "SARS-CoV-2 only: a run for any other pathogen is refused.",
+    "Off by default; Pangolin is not bundled and must be installed. The command follows Pangolin's documentation and has not been run here.",
+    "When Nextclade also ran, its calls are used and the Pangolin report is only kept alongside.",
+    "Pangolin's own QC status is kept as a separate column; it is not mapped onto Nextclade's good, mediocre and bad.",
+    "Off until you switch it on.",
+    "Not part of 'Check files' mode, which only validates your inputs."
+   ],
+   "relatedIds": [
+    "app.modes"
+   ],
+   "learnMore": ""
+  },
+  {
+   "id": "step.clasv",
+   "group": "Pipeline steps",
+   "title": "CLASV lineage prediction (Lassa)",
+   "summary": "Runs CLASV (clasv find-lassa) on the genomes and publishes its output folder. Only for the Lassa profile.",
+   "whatYouDo": [
+    "Switch the step on or off with the switch beside its name in the left-hand list.",
+    "Open the step to read its settings; each one is explained where you change it.",
+    "Press Review & start when the steps above look right."
+   ],
+   "whatYouGet": "06_clasv: CLASV's extracted sequences, predictions and visuals",
+   "needs": [
+    "CLASV installed (pip install clasv; not bundled)"
+   ],
+   "watchOutFor": [
+    "Lassa only: a run for any other pathogen is refused.",
+    "Off by default; CLASV is not bundled and must be installed (pip install clasv).",
+    "CLASV's prediction table is not documented, so its calls are published but not read into the sample table or the concordance panel.",
     "Off until you switch it on.",
     "Not part of 'Check files' mode, which only validates your inputs."
    ],
@@ -1590,6 +1790,76 @@
     "step.dashboard"
    ],
    "learnMore": "docs/dashboard_framework.md"
+  },
+  {
+   "id": "panel.smallcounts",
+   "group": "Reports and dashboards",
+   "title": "Why a count shows as less than k",
+   "summary": "Dashboards, reports and exports hide any count too small to be safe, so that nobody can be picked out of a table. The cell reads less than k instead of a number.",
+   "whatYouDo": [
+    "Read less than k as: at least one, fewer than the threshold.",
+    "Use a wider group (a state instead of a district, a quarter instead of a month) to see more."
+   ],
+   "whatYouGet": "Numbers you can share more widely. A hidden cell is never shown as zero.",
+   "needs": [],
+   "watchOutFor": [
+    "One rule applies everywhere, with a floor you cannot go below.",
+    "Totals are adjusted as well, so a hidden cell cannot be worked out by subtraction from a row or column total.",
+    "Small groups are pooled into an other group where that is possible."
+   ],
+   "relatedIds": [
+    "report.dashboard",
+    "page.dashboard"
+   ],
+   "learnMore": "docs/davt/04_governance_disclosure.md"
+  },
+  {
+   "id": "panel.modelstatus",
+   "group": "Reports and dashboards",
+   "title": "Model labels: exploratory, validated on simulation",
+   "summary": "Epidemic and transmission models carry a label that says how far they have been tested. It is read from a record, and the real-data caveat is never dropped.",
+   "whatYouDo": [
+    "Read the label before using a number from a model.",
+    "Run genosuv model-check to repeat the simulation check yourself."
+   ],
+   "whatYouGet": "A plain statement of what has been tested: the reproduction-number estimator has been checked on simulated epidemics only; transmission-tree tools are hypothesis only.",
+   "needs": [],
+   "watchOutFor": [
+    "Validated on simulation means the code recovers a planted answer, not that it works on real outbreaks.",
+    "Selection and recombination tests are exploratory: short outbreaks inflate the selection signal, and a recombination breakpoint withholds the selection result."
+   ],
+   "relatedIds": [
+    "step.epimodels",
+    "step.selection_tests"
+   ],
+   "learnMore": "docs/MODEL_VALIDATION.md"
+  },
+  {
+   "id": "report.submission",
+   "group": "Reports and dashboards",
+   "title": "Files for submitting to NCBI",
+   "summary": "genosuv submit-ncbi writes the BioSample and GenBank tables for your genomes. You review them and submit them yourself; GenoSuv never uploads.",
+   "whatYouDo": [
+    "Run genosuv submit-ncbi on a finished run, with the release consent flag and your own salt.",
+    "Read validation_report.tsv before you use the files.",
+    "Paste the columns into the NCBI portal template and submit there."
+   ],
+   "whatYouGet": "A BioSample table, a GenBank source-modifier table, optional sequences, a validation report and a README.",
+   "needs": [
+    "A finished run with public release metadata",
+    "Your consent to release, and a salt that passes the check"
+   ],
+   "watchOutFor": [
+    "Samples whose date or place was hidden by the small-count rule are left out and listed in the report.",
+    "Sample names are salted pseudonyms, never lab identifiers.",
+    "GISAID files are not written: its column list could not be read from public pages.",
+    "Rows marked CHECK in the report are formats the NCBI pages leave unclear: confirm them in the portal."
+   ],
+   "relatedIds": [
+    "step.submission",
+    "panel.smallcounts"
+   ],
+   "learnMore": "docs/COMMANDS.md"
   }
  ]
 }

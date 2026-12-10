@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import math
 
+from .core.distance import pdist_pair
+
 
 # ---------------------------------------------------------------- distances / trees
 def jc_matrix(aln: dict, ids: list | None = None):
@@ -227,12 +229,7 @@ def _window_diff(a: str, b: str, s: int, e: int) -> int:
 
 
 def _pdist(a: str, b: str) -> float:
-    d = c = 0
-    for p, q in zip(a, b):
-        if p in "ACGT" and q in "ACGT":
-            c += 1
-            d += p != q
-    return d / c if c else 1.0
+    return pdist_pair(a, b, 1.0)
 
 
 def recomb_scan(aln: dict, window: int = 300, step: int = 150, rep_threshold: float = 0.02,

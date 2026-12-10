@@ -16,7 +16,9 @@ from pathlib import Path
 from . import pipeline_steps
 
 DATA = Path(__file__).parent / "data"
-REPO = Path(__file__).resolve().parent.parent
+from .paths import repo_root  # noqa: E402
+
+REPO = repo_root()
 SRC = DATA / "help_src.json"
 OUT = DATA / "help.json"
 KEYS = ("id", "group", "title", "summary", "whatYouDo", "whatYouGet", "needs", "watchOutFor", "relatedIds", "learnMore")

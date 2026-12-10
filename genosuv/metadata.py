@@ -238,7 +238,12 @@ def read_table(path) -> list[dict]:
         return read_xlsx_records(path)
     if ext == ".xls":
         raise ValueError("old .xls files are not supported: save the sheet as .xlsx or .csv")
-    text = open(path, encoding="utf-8-sig", errors="replace", newline="").read()
+    raw = open(path, "rb").read()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("cp1252", errors="replace")     # the usual spreadsheet export; keeps accented names instead of U+FFFD
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
     first = text.split("\n", 1)[0]
     delim = max((",", ";", "\t", "|"), key=first.count) if first else ","
     rows = []
@@ -315,8 +320,8 @@ def _normalise(raw: list, cmap: dict) -> tuple[list, list]:
 
 
 def load(path):
-    """Load a metadata workbook (strict: the sample id and result columns must be recognised); return (records, warnings)."""
-    raw = read_xlsx_records(path)
+    """Load a metadata table: .xlsx, .csv, .tsv or .txt (strict: the sample id and result columns must be recognised); return (records, warnings)."""
+    raw = read_table(path)
     if not raw:
         return [], ["empty workbook"]
     cmap = _map_columns(raw[0].keys())
@@ -400,5 +405,5 @@ def write_tsv(rows: list, path):
 
 
 def read_tsv(path) -> list:
-    with open(path, newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh, delimiter="\t"))
+    from .core.tsv import read_rows
+    return read_rows(path, missing_ok=False)

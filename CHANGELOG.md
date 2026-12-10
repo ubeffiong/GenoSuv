@@ -9,6 +9,22 @@ is in the git log and in the sixty-three addenda of `docs/research_plan.md`.
 
 ## Unreleased
 
+### Added — trust and sharing (2026-12-10, from the strategic review)
+
+All of these are tested on planted or synthetic data only; the validation ledger says so (`genosuv validation`).
+
+- **Analysis validation ledger.** `genosuv/data/validation_ledger.json`, `genosuv validation [--check]` and a generated README table say how
+  far each analysis has been checked. A row can claim real-data validation only with a source and an evidence file; an analysis not in the
+  ledger counts as not validated.
+- **Image pinning.** `tools/pin_images.py` writes `containers/image-digests.json` from a real build; `genosuv verify` and the reproducibility
+  record report an image that is not the pinned one. The workflow config does not read the file (that cannot be tested without a Nextflow
+  run), and no pin file is shipped: it has to come from a real build.
+- **Sharing destinations.** A policy destination may name a format. GISAID and AGARI are declared `not_available` (their rules have not been
+  supplied) and a release to them is refused with the reason; ENA and Pathoplexus are marked as built by `genosuv submit-package`.
+- **Frozen baseline.** `genosuv baseline-lock RUN` writes a hashed lock; the "new since the baseline" panel then uses the locked set, says it is
+  locked, and reports when samples dated inside the window have changed since. An existing lock is never replaced without `--force`.
+- **CI.** The workflow-smoke job records the image digest; a drill job runs the readiness drill and the ledger check. Both are written, never run.
+
 ### Added — analytics
 
 Ten models, each a pure-Python module with its own gates, uncertainty and simulate-and-recover tests.

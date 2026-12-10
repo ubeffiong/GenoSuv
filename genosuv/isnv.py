@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import gzip
 import math
+from pathlib import Path
 
 from . import stats
 
@@ -110,6 +111,73 @@ def call_vcf(path, sample: str, min_depth=100, min_af=0.03, min_alt=5, sb_p=0.00
                                  "status": "PASS", "reason": "reference_supporting_minor_allele",
                                  "caller": "bcftools call -mv -A"})
     return rows
+
+
+# ---------------------------------------------------------------- technical replicates
+def read_replicates(path) -> dict:
+    """{sample: group} from a TSV/CSV with a `sample` column and a `group` column (samples that share a group are repeat libraries of ONE specimen).
+
+    Raises ValueError for a file that does not have both columns, so a typo cannot silently switch the check off."""
+    import csv
+    text = Path(path).read_text(encoding="utf-8-sig")
+    delim = "\t" if "\t" in text.splitlines()[0] else ","
+    rd = csv.DictReader(text.splitlines(), delimiter=delim)
+    heads = {(h or "").strip().lower(): h for h in (rd.fieldnames or [])}
+    if "sample" not in heads or "group" not in heads:
+        raise ValueError(f"{path}: the replicate table needs the columns 'sample' and 'group' (found: {', '.join(rd.fieldnames or []) or 'none'})")
+    out = {}
+    for r in rd:
+        s, g = (r.get(heads["sample"]) or "").strip(), (r.get(heads["group"]) or "").strip()
+        if s and g:
+            out[s] = g
+    return out
+
+
+def apply_replicates(rows_by_sample: dict, groups: dict, min_replicates: int = 2, tolerance: float = 0.10) -> list:
+    """Require a minor allele to be seen again in a repeat library of the same specimen.
+
+    A specimen sequenced more than once gives the cheapest filter against read error and library artefacts: a real minority variant should be
+    called in the repeat too, at a similar frequency; an artefact usually is not. For every group of two or more samples that have rows here:
+    a PASS call is kept when it is also a PASS call (same chrom, position, allele) in at least `min_replicates` - 1 OTHER members of the group
+    with frequencies within `tolerance` (absolute) of it. Otherwise it becomes FILTERED with reason `not_replicated`. Every row of a grouped
+    sample gets `replicate_support` = "<libraries that confirm it>/<libraries in the group>" (counting itself); other samples are left alone.
+
+    Returns one summary row per group. A group of one is not a replicate group: nothing is filtered and the summary says so. This lowers
+    sensitivity by design: an allele below the depth threshold in the repeat library cannot confirm it, and is not counted as contradicting it."""
+    by_group: dict = {}
+    for s in rows_by_sample:
+        g = groups.get(s)
+        if g:
+            by_group.setdefault(g, []).append(s)
+    summary = []
+    for g, members in sorted(by_group.items()):
+        if len(members) < 2:
+            summary.append({"group": g, "samples": ",".join(members), "libraries": 1, "pass_calls": sum(1 for r in rows_by_sample[members[0]] if r["status"] == "PASS"),
+                            "confirmed": "", "not_replicated": "", "note": "only one library in this group: not a replicate group, nothing was filtered"})
+            continue
+        key = lambda r: (r.get("chrom"), r.get("pos"), r.get("alt"))
+        passing = {s: {key(r): float(r.get("alt_freq") or 0) for r in rows_by_sample[s] if r["status"] == "PASS"} for s in members}
+        conf = dropped = 0
+        for s in members:
+            for r in rows_by_sample[s]:
+                if r["status"] == "NOTE":
+                    continue
+                n_ok = 1 if r["status"] == "PASS" else 0
+                for o in members:
+                    if o != s and r["status"] == "PASS":
+                        f = passing[o].get(key(r))
+                        if f is not None and abs(f - float(r.get("alt_freq") or 0)) <= tolerance:
+                            n_ok += 1
+                r["replicate_support"] = f"{n_ok}/{len(members)}" if r["status"] == "PASS" else ""
+                if r["status"] == "PASS":
+                    if n_ok >= max(2, min_replicates):
+                        conf += 1
+                    else:
+                        r["status"], r["reason"] = "FILTERED", "not_replicated"
+                        dropped += 1
+        summary.append({"group": g, "samples": ",".join(members), "libraries": len(members), "pass_calls": conf + dropped, "confirmed": conf, "not_replicated": dropped,
+                        "note": f"a call must be PASS in {max(2, min_replicates)} libraries within {tolerance:.0%} (absolute) frequency"})
+    return summary
 
 
 def summarize(rows_by_sample: dict, table: list | None = None, genome_len: dict | None = None) -> list:

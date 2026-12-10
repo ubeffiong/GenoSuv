@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from . import (concordance, assoc, audit, auspice, conservation, diversity, dnds, evolution, forecast,
@@ -39,6 +40,13 @@ def cmd_hyphy_summary(a):
     _w(summary, Path(a.out).with_name("selection_summary.tsv"))
     for r in summary:
         print(r["analysis"], "sites=", r.get("sites"), r.get("gene_dn_ds", ""), r.get("caveat", ""))
+
+
+def cmd_hyphy_tests(a):
+    rows = selection.summarise_tests(a.outdir, a.p)
+    _w(rows, a.out)
+    for r in rows:
+        print(r["test"], r.get("name", ""), r.get("status"), r.get("verdict"), r.get("recombination_gate", ""))
 
 
 def cmd_negatives_audit(a):
@@ -103,10 +111,12 @@ def cmd_diversity(a):
 def cmd_variant_outcome(a):
     muts = _read(a.mutations)
     qc = _read(a.consensus_qc) if getattr(a, "consensus_qc", None) else []
+    from . import pathogens
+    seg = pathogens.active().primary               # S for Lassa; the one segment of a single-segment pathogen
     rows = assoc.variant_outcome(muts, _read(a.table), a.min_carriers, genome_qc=qc or None,
-                                 min_completeness=a.min_completeness)
+                                 min_completeness=a.min_completeness, segment=seg)
     _w(rows, a.out)
-    risk = len(assoc.sequenced_samples(muts, qc or None, a.min_completeness, table=_read(a.table)))
+    risk = len(assoc.sequenced_samples(muts, qc or None, a.min_completeness, segment=seg, table=_read(a.table)))
     print(f"{len(rows)} variants tested; risk set = {risk} sequenced samples "
           f"(unsequenced cases are NOT counted as non-carriers)")
     for r in rows[:3]:
@@ -137,9 +147,15 @@ def cmd_isnv(a):
     for p in a.vcf:
         sid = Path(p).name.split(".")[0]
         by[sid] = isnv.call_vcf(p, sid, a.min_depth, a.min_af, a.min_alt, primer_sites=sites)
-        allrows += by[sid]
     out = Path(a.outdir)
     out.mkdir(parents=True, exist_ok=True)
+    if getattr(a, "replicates", None):
+        rep = isnv.apply_replicates(by, isnv.read_replicates(a.replicates), a.min_replicates, a.replicate_tolerance)
+        _w(rep, out / "isnv_replicates.tsv")
+        print(f"replicate check: {sum(1 for r in rep if r['libraries'] > 1)} group(s) of repeat libraries, "
+              f"{sum(int(r['not_replicated'] or 0) for r in rep)} call(s) not confirmed in the repeat")
+    for rows in by.values():
+        allrows += rows
     _w(allrows, out / "isnv_calls.tsv")
     table = _read(a.table)
     _w(isnv.summarize(by, table), out / "isnv_summary.tsv")
@@ -259,7 +275,11 @@ def cmd_nextclade_merge(a):
             for r in csv.DictReader(fh, delimiter="\t"):
                 name = r.get("seqName") or r.get("seqname") or ""
                 if name and kind not in rows.setdefault(name, {}):
-                    rows[name][kind] = {"seqName": name, "clade": r.get("clade", ""), "qc.overallStatus": r.get("qc.overallStatus", ""), "source": pth.stem}
+                    row = {"seqName": name, "clade": r.get("clade", ""), "qc.overallStatus": r.get("qc.overallStatus", ""), "source": pth.stem}
+                    for col, val in r.items():                 # the per-rule QC results the file holds (missing data, mixed sites, private mutations ...): only columns that exist
+                        if col and re.fullmatch(r"qc\.\w+\.status|qc\.overallScore", col):
+                            row[col] = val
+                    rows[name][kind] = row
     seen = {}
     for name, d in rows.items():
         order = ("region", "genome") if name in region_ids else ("genome", "region")
@@ -411,12 +431,21 @@ def cmd_codon_align(a):
 
 
 def cmd_lineage_concordance(a):
-    rep = concordance.compare(_read(a.screen), _read(a.external), a.id_col, a.label_col, a.segment)
+    from . import pathogens
+    rep = concordance.compare(_read(a.screen), _read(a.external), a.id_col, a.label_col, a.segment or pathogens.active().primary)
     out = Path(a.outdir)
     out.mkdir(parents=True, exist_ok=True)
     _w(rep["rows"], out / "lineage_concordance.tsv")
     _w(rep["confusion"], out / "lineage_confusion.tsv")
     print(f"n={rep['n']} agreement={rep['accuracy']:.3f}; only_screen={len(rep['only_internal'])} only_external={len(rep['only_external'])}")
+
+
+def cmd_compare_pipelines(a):
+    from . import refcompare
+    res = refcompare.compare(a.ours_consensus, a.theirs_consensus, a.ours_vcf, a.theirs_vcf, a.ours_lineage,
+                             a.theirs_lineage, a.id_col, a.label_col, a.ours_seconds, a.theirs_seconds, a.theirs_name)
+    got = refcompare.write(a.outdir, res)
+    print(f"wrote {got['rows']} metric rows to {got['tsv']} (concordance with {a.theirs_name}; neither pipeline is truth)")
 
 
 def cmd_training_table(a):
@@ -678,6 +707,7 @@ _STATIC_REQUIREMENTS = [
     ("diversity", ["--include-refs"]),
     ("sample-stats", []),
     ("hyphy-summary", []),
+    ("hyphy-tests", []),
     ("dn-ds", []),
     ("clock-signal", []),
     ("mantel", []),
@@ -1009,6 +1039,11 @@ def register(sp):
         s.set_defaults(f=f)
         return s
 
+    s = add("hyphy-tests", "parse HyPhy BUSTED/aBSREL/RELAX/GARD JSON into selection_tests.tsv (exploratory; GARD breakpoints withhold the other verdicts)",
+            cmd_hyphy_tests)
+    s.add_argument("--outdir", default="."); s.add_argument("--p", type=float, default=0.05)
+    s.add_argument("--out", required=True)
+
     s = add("negatives-audit", "was LASV missed? control-adjusted read evidence + timing for PCR-negatives", cmd_negatives_audit)
     s.add_argument("table"); s.add_argument("--mapstats", required=True); s.add_argument("--ntc", nargs="*")
     s.add_argument("--min-breadth10", type=float, default=0.5); s.add_argument("--min-breadth1", type=float, default=0.10)
@@ -1057,6 +1092,9 @@ def register(sp):
     s.add_argument("vcf", nargs="+"); s.add_argument("--table"); s.add_argument("--min-depth", type=int, default=100)
     s.add_argument("--min-af", type=float, default=0.03); s.add_argument("--min-alt", type=int, default=5)
     s.add_argument("--primer-bed", help="amplicon primer sites to mask (required for amplicon data)")
+    s.add_argument("--replicates", help="TSV/CSV with columns sample, group: samples sharing a group are repeat libraries of one specimen; a minor allele must be confirmed in the repeat")
+    s.add_argument("--min-replicates", type=int, default=2, help="libraries (counting itself) that must show an allele (default 2)")
+    s.add_argument("--replicate-tolerance", type=float, default=0.10, help="largest absolute frequency difference between repeat libraries (default 0.10)")
     s.add_argument("--outdir", required=True)
 
     s = add("build-refs", "format/filter a lineage-annotated reference panel", cmd_build_refs)
@@ -1117,9 +1155,17 @@ def register(sp):
 
     s = add("lineage-concordance", "compare the lineage screen with Nextclade/CLASV output", cmd_lineage_concordance)
     s.add_argument("screen"); s.add_argument("external"); s.add_argument("--id-col", default="seqName")
-    s.add_argument("--label-col", default="clade"); s.add_argument("--segment", default="S"); s.add_argument("--outdir", required=True)
+    s.add_argument("--label-col", default="clade"); s.add_argument("--segment", default=None, help="segment to compare (default: the active pathogen's primary segment, S for Lassa)")
+    s.add_argument("--outdir", required=True)
 
-    s = add("training-table", "pair sequences with curated lineage labels for classifier (re)training", cmd_training_table)
+    s = add("compare-pipelines", "compare GenoSuv outputs with a reference pipeline's files (concordance, not accuracy)", cmd_compare_pipelines)
+    for flag in ("ours-consensus", "theirs-consensus", "ours-vcf", "theirs-vcf", "ours-lineage", "theirs-lineage"):
+        s.add_argument("--" + flag)
+    s.add_argument("--id-col", default="sample"); s.add_argument("--label-col", default="lineage")
+    s.add_argument("--ours-seconds", type=float); s.add_argument("--theirs-seconds", type=float)
+    s.add_argument("--theirs-name", default="reference"); s.add_argument("--outdir", required=True)
+
+    s = add("training-table","pair sequences with curated lineage labels for classifier (re)training", cmd_training_table)
     s.add_argument("fasta"); s.add_argument("--annot", required=True); s.add_argument("--outdir", required=True)
 
     s = add("simulate", "synthetic outbreak with known truth", cmd_simulate)

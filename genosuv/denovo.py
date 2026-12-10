@@ -315,11 +315,8 @@ def write_tsv(rows: list, path, columns: list) -> None:
 
 
 def read_tsv(path) -> list:
-    p = Path(path)
-    if not p.exists() or p.stat().st_size == 0:
-        return []
-    with open(p, newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh, delimiter="\t"))
+    from .core.tsv import read_rows
+    return read_rows(path)
 
 
 # ------------------------------------------------------------------ 4. the whole thing for one sample

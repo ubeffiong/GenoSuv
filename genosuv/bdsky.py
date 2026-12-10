@@ -281,6 +281,10 @@ def run_beast2(xml: Path, outdir: Path, prefix: str, seed: int = 1, threads: int
     return res
 
 
+XML_VALIDATION = ("NOT VALIDATED: the generated BEAST2 XML has never been run against BEAST2 and checked against a simulated truth "
+                  "(genosuv/simulate.py). Treat any estimate as unchecked until a person has done that: see docs/MODEL_VALIDATION.md and tools/validate_bdsky.py.")
+
+
 def analyse(aln_path, table_rows: list, outdir, prefix: str = "bdsky", run: bool = True, **opt) -> dict:
     """prepare -> XML -> BEAST2 -> summary. A refusal or failure is recorded in bdsky_status.json and returned; nothing raises for data."""
     import json
@@ -308,5 +312,6 @@ def analyse(aln_path, table_rows: list, outdir, prefix: str = "bdsky", run: bool
                 if summ["status"] == "ok":
                     from . import metadata
                     metadata.write_tsv(summ["rows"], out / "bdsky_summary.tsv")
+    res["xml_validation"] = XML_VALIDATION
     (out / "bdsky_status.json").write_text(json.dumps(res, indent=1, default=str), encoding="utf-8")
     return res

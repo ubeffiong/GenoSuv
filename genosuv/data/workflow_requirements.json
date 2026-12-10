@@ -41,6 +41,7 @@
  "codon-align": [
   "--out"
  ],
+ "consensus-iupac": [],
  "consensus-qc": [
   "--out",
   "--passed",
@@ -131,7 +132,23 @@
  "gpc": [
   "--outdir"
  ],
+ "haplotype-link": [
+  "--isnv",
+  "--ref",
+  "--sam",
+  "--sample"
+ ],
+ "haplotype-merge": [
+  "--links",
+  "--outdir",
+  "--status"
+ ],
  "hyphy-summary": [
+  "--out",
+  "--outdir",
+  "--p"
+ ],
+ "hyphy-tests": [
   "--out",
   "--outdir",
   "--p"
@@ -158,12 +175,22 @@
   "--out",
   "--refs"
  ],
+ "lineage-merge": [
+  "--out",
+  "--pangolin"
+ ],
  "mantel": [
   "--against",
   "--out",
   "--permutations",
   "--place",
   "--table"
+ ],
+ "nanopore-filter": [
+  "--in",
+  "--out",
+  "--sample",
+  "--stats"
  ],
  "negatives-audit": [
   "--mapstats",
@@ -189,6 +216,9 @@
   "--outdir",
   "--prefix",
   "--table"
+ ],
+ "place": [
+  "--outdir"
  ],
  "plan": [],
  "posmap": [

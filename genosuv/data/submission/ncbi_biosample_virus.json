@@ -1,0 +1,212 @@
+{
+ "target": "ncbi_biosample_virus",
+ "title": "NCBI BioSample package Virus.1.0",
+ "package": "Virus.1.0",
+ "retrieved": "2026-12-10",
+ "source_pages": [
+  "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+  "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/",
+  "https://www.ncbi.nlm.nih.gov/virus/vssi/docs/submit/"
+ ],
+ "notes": [
+  "The package page says viral pathogens should use 'Pathogen: Clinical or host-associated pathogen' (Pathogen.cl.1.0) instead; Virus.1.0 is for virus samples not directly associated with disease.",
+  "The package page offers XML and an Excel template (/biosample/docs/templates/packages/Virus.1.0.xlsx), not TSV. The portal's own template also carries columns (e.g. sample name, organism) that the package page does not list; those are not encoded here: unverified."
+ ],
+ "groups": {
+  "Host": {
+   "rule": "at least one of",
+   "members": [
+    "host",
+    "lab host"
+   ]
+  }
+ },
+ "columns": [
+  {
+   "name": "isolate",
+   "harmonized": "isolate",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "Identifies the specific individual the sample came from."
+  },
+  {
+   "name": "collection date",
+   "harmonized": "collection_date",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "Sample collection date; ISO 8601 accepted, ranges allowed."
+  },
+  {
+   "name": "geographic location",
+   "harmonized": "geo_loc_name",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "INSDC vocabulary; 'Country: detail', e.g. 'Canada: Vancouver'."
+  },
+  {
+   "name": "isolation source",
+   "harmonized": "isolation_source",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "Physical, environmental or local geographic source of the sample."
+  },
+  {
+   "name": "host",
+   "harmonized": "host",
+   "requirement": "one_of",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "Natural host, full taxonomic name, e.g. 'Homo sapiens'.",
+   "group": "Host"
+  },
+  {
+   "name": "lab host",
+   "harmonized": "lab_host",
+   "requirement": "one_of",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "Laboratory host used to propagate the source material.",
+   "group": "Host"
+  },
+  {
+   "name": "altitude",
+   "harmonized": "altitude",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "biomaterial provider",
+   "harmonized": "biomaterial_provider",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "collected by",
+   "harmonized": "collected_by",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "culture collection",
+   "harmonized": "culture_collection",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "depth",
+   "harmonized": "depth",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "disease",
+   "harmonized": "disease",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "broad-scale environmental context",
+   "harmonized": "env_broad_scale",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "genotype",
+   "harmonized": "genotype",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "host tissue sampled",
+   "harmonized": "host_tissue_sampled",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "identified by",
+   "harmonized": "identified_by",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "latitude and longitude",
+   "harmonized": "lat_lon",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "passage history",
+   "harmonized": "passage_history",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "sample size",
+   "harmonized": "samp_size",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "serotype",
+   "harmonized": "serotype",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "specimen voucher",
+   "harmonized": "specimen_voucher",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "strain",
+   "harmonized": "strain",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "temperature",
+   "harmonized": "temp",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Virus.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  }
+ ]
+}

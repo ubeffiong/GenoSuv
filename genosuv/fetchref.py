@@ -1,6 +1,6 @@
 """Reference files that NCBI can supply, fetched on request (the user can always supply their own file instead).
 
-* `reference_protein`: the protein of the pathogen's gene of interest (the `ref_gpc` setting). Without an accession it reads the protein products of
+* `reference_protein`: the protein of the pathogen's gene of interest (the `ref_protein` setting). Without an accession it reads the protein products of
   the pathogen profile's own RefSeq genome record from NCBI and picks the one that matches the profile's gene (by name and length); with an
   accession it fetches that protein (NP_/YP_/WP_/AAA00000) or picks from that nucleotide record. The result says whether it is identical to the protein
   the profile already carries, so a changed reference is never silent.

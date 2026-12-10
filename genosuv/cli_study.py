@@ -16,7 +16,7 @@ def _kv(items) -> dict:
 def cmd_plan(a):
     from . import studies
     params = _kv(a.set)
-    for k in ("study", "stages", "skip_stages", "run_dir", "fastq_dir", "fasta_dir", "alignment_dir", "tree_dir", "assays", "ref_gpc"):
+    for k in ("study", "stages", "skip_stages", "run_dir", "fastq_dir", "fasta_dir", "alignment_dir", "tree_dir", "assays", "ref_protein"):
         v = getattr(a, k, None)
         if v:
             params[k] = v
@@ -150,7 +150,7 @@ def register(sp):
     s.add_argument("--skip-stages", dest="skip_stages", help="never run these stages (comma list)")
     s.add_argument("--run-dir"); s.add_argument("--fastq-dir"); s.add_argument("--fasta-dir")
     s.add_argument("--alignment-dir"); s.add_argument("--tree-dir")
-    s.add_argument("--assays"); s.add_argument("--ref-gpc")
+    s.add_argument("--assays"); s.add_argument("--ref-protein", "--ref-gpc", dest="ref_protein", help="reference protein of the gene of interest (--ref-gpc is the old name)")
     s.add_argument("--on", action="append", help="switch an optional module on (treetime, beast, ...); repeatable")
     s.add_argument("--set", action="append", help="name=value for any other setting; repeatable")
     s.add_argument("--all", action="store_true", help="also list the stages that are off")

@@ -1,6 +1,6 @@
 # Antiviral drug-target catalogue for hbv
 
-- Sources: 18 open-access papers, read in full text through NCBI efetch (db=pmc) by `tools/build_literature_catalogue.py hbv`.
+- Source: 18 open-access papers, read in full text through NCBI efetch (db=pmc) by `tools/build_literature_catalogue.py hbv`.
   Citation and licence come from each article's own metadata and appear in every row's `source` and `licence` columns.
   - PMC2820545: Walsh et al. Mechanistic Characterization and Molecular Modeling of Hepatitis B Virus Polymerase Resistance to Entecavir. PLoS ONE 2010. PMID 20169198, doi:10.1371/journal.pone.0009195 (CC BY 4.0 (article text))
   - PMC3933355: Liu et al. rtM204Q May Serve as a Novel Lamivudine-Resistance-Associated Mutation of Hepatitis B Virus. PLoS ONE 2014. PMID 24586482, doi:10.1371/journal.pone.0089015 (CC BY 4.0 (article text))

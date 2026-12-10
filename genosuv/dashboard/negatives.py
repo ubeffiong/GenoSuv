@@ -22,6 +22,7 @@ import json
 import re
 from collections import Counter, defaultdict
 
+from ..core.dates import iso_date
 from .. import assays as assays_mod
 from .. import audit, pathogen, stats
 from . import common as C
@@ -80,10 +81,7 @@ def _sex(v) -> str:
 
 
 def _date(v):
-    try:
-        return dt.date.fromisoformat(str(v or "").strip()[:10])
-    except ValueError:
-        return None
+    return iso_date(v)
 
 
 def wilson(k: int, n: int):
@@ -1047,7 +1045,29 @@ def _kpis(S):
                      kpi("Re-prep priority", mask(len(prio), k), "tier Priority")]}
 
 
+_STANDALONE_LASV = re.compile(r"(?<![A-Za-z_])LASV(?![A-Za-z_])")
+
+
+def _relabel(node, name: str):
+    """The panel texts were written for Lassa virus. For another pathogen, show its short name where the text says LASV. The audit's call codes
+    (LIKELY_MISSED_LASV and so on) are file values the page matches on, so a word that touches a letter or an underscore is left alone."""
+    if isinstance(node, str):
+        return _STANDALONE_LASV.sub(name, node)
+    if isinstance(node, list):
+        return [_relabel(x, name) for x in node]
+    if isinstance(node, dict):
+        return {k: _relabel(v, name) for k, v in node.items()}
+    return node
+
+
 def build(R, **opts) -> dict:
+    pack = _build(R, **opts)
+    prof = getattr(R, "profile", None)
+    name = str((prof.get("short") if prof is not None and hasattr(prof, "get") else "") or "").strip()
+    return _relabel(pack, name) if name and name != "LASV" else pack
+
+
+def _build(R, **opts) -> dict:
     S = _S(R, **opts)
     funcs = [("cohort_definition", p_cohort), ("coh_age", p_age), ("coh_sex", p_sex), ("coh_type", p_type), ("coh_time", p_time), ("coh_quality", p_quality),
              ("rec_thresholds", p_thresholds), ("rec_reads", p_reads), ("rec_categories", p_categories), ("rec_detail", p_recovered),

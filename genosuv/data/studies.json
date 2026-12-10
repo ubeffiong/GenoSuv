@@ -209,6 +209,19 @@
    "flag": "run_phylogeo",
    "does": "Movement between places along the tree."
   },
+  "place": {
+   "title": "Place new sequences on an existing tree",
+   "group": "phylo",
+   "needs": [],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment",
+    "tree*"
+   ],
+   "flag": "run_place",
+   "does": "Adds new sequences to a tree you already have without rebuilding it (parsimony, fixed topology)."
+  },
   "beast": {
    "title": "BEAST skygrid",
    "group": "phylo",
@@ -252,6 +265,18 @@
    ],
    "does": "Was the virus missed in PCR-negatives? Within-host variants. Needs reads."
   },
+  "haplotype_link": {
+   "title": "Minority-variant linkage",
+   "group": "reads",
+   "needs": [
+    "read_evidence"
+   ],
+   "entries": [
+    "reads"
+   ],
+   "flag": "run_haplotype_link",
+   "does": "Which minority variants share reads, which never do. Not haplotype assembly."
+  },
   "denovo": {
    "title": "De novo assembly",
    "group": "reads",
@@ -275,6 +300,48 @@
    ],
    "flag": "run_epitope",
    "does": "MHC binding of the gene of interest."
+  },
+  "selection_tests": {
+   "title": "Selection and recombination tests",
+   "group": "genomes",
+   "needs": [
+    "antigen"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment"
+   ],
+   "flag": "run_hyphy_tests",
+   "does": "Exploratory BUSTED, aBSREL and recombination (GARD) tests on the gene of interest."
+  },
+  "pangolin": {
+   "title": "Pangolin lineage calls",
+   "group": "genomes",
+   "needs": [
+    "qc"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment"
+   ],
+   "flag": "run_pangolin",
+   "does": "Pangolin lineage assignment (SARS-CoV-2 only)."
+  },
+  "clasv": {
+   "title": "CLASV lineage prediction",
+   "group": "genomes",
+   "needs": [
+    "qc"
+   ],
+   "entries": [
+    "reads",
+    "genomes",
+    "alignment"
+   ],
+   "flag": "run_clasv",
+   "does": "CLASV Lassa lineage prediction (Lassa only; published, not parsed)."
   },
   "forecast": {
    "title": "Lineage forecast",
@@ -445,6 +512,7 @@
    "optional": [
     "treetime",
     "phylogeo",
+    "place",
     "beast",
     "transmission"
    ]

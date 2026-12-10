@@ -57,7 +57,7 @@ def test_the_check_only_mode_runs_only_the_checks():
 
 def test_fasta_input_skips_everything_that_needs_reads():
     # amrfinder reads the de novo contigs, so it needs reads exactly as the assembly does
-    reads_only = {"demux", "qc", "host", "screen", "refs", "consensus", "isnv", "denovo", "amrfinder"}
+    reads_only = {"demux", "qc", "host", "screen", "refs", "consensus", "isnv", "haplotype_link", "denovo", "amrfinder"}
     for s in pipeline_steps.STEPS:
         assert (s["id"] in reads_only) == ("fasta" not in s["applies"]), s["id"]
 

@@ -35,7 +35,7 @@ STEPS: list[dict] = [
     dict(id="pathogen", phase="input", title="Pathogen", optional=False, applies=ALL, modes=EVERY_MODE, widget="pathogen", params=[],
          short="Which organism?",
          does="Chooses the pathogen profile: the segments, expected genome lengths, lineage scheme and which organism-specific analyses apply. "
-              "Everything after this step follows from it. Lassa is the default and the only profile run on real data in this project.",
+              "Everything after this step follows from it. Lassa is the default. Each profile shows how far it has been checked on real reads (validated, whole genome only, partial, or none).",
          needs=["Nothing: pick the organism you sequenced"],
          makes=["The settings every later step uses, and notes on what to check for this organism"]),
     dict(id="data", phase="input", title="Data", optional=False, applies=ALL, modes=EVERY_MODE, widget="data", params=[],
@@ -87,7 +87,7 @@ STEPS: list[dict] = [
          needs=["A multi-FASTA with ids accession|lineage|segment, or download one from NCBI (needs internet)"],
          makes=["Used by mapping, lineage and trees"]),
     dict(id="consensus", phase="genomes", title="Mapping & consensus", optional=False, applies=READS, modes=RUNS, widget=None,
-         params=["min_depth"],
+         params=["min_depth", "mark_duplicates", "mark_duplicates_amplicon_override", "iupac_min_maf", "iupac_min_minor_depth"],
          short="Best reference, consensus, depth mask",
          does="Maps each sample to its best reference per segment and writes a consensus genome. Positions with too little depth, or "
               "with unresolved variants, are N - never the reference base.",
@@ -100,11 +100,20 @@ STEPS: list[dict] = [
          needs=["Consensus genomes (made in the previous steps, or your FASTA)"],
          makes=["Genome QC table and nearest-reference calls"]),
     dict(id="isnv", phase="genomes", title="Within-host variants", optional=False, applies=READS, modes=RUNS, widget=None,
-         params=["isnv_min_depth", "isnv_min_af"],
+         params=["isnv_min_depth", "isnv_min_af", "isnv_replicates", "isnv_replicate_tolerance"],
          short="Minority variants (iSNV)",
          does="Calls minority variants within each sample where depth allows. With probe-capture data this is exploratory: read "
               "errors and capture bias look like low-frequency variants.",
          needs=["Mapped reads"], makes=["Per-sample iSNV table and summary"]),
+    dict(id="haplotype_link", phase="genomes", title="Minority-variant linkage (exploratory)", optional=True, applies=READS, modes=RUNS, widget=None,
+         params=["run_haplotype_link", "haplotype_min_span", "haplotype_min_minor"], gate=dict(param="run_haplotype_link", kind="bool"),
+         short="Which minority variants share reads",
+         does="For each pair of within-host variants that the same read or read pair covers, counts the four allele combinations and reports the pair as linked "
+              "(the minority alleles sit on the same reads), exclusive (they never do) or untestable (too few spanning reads). It is not haplotype assembly. "
+              "Two sets that are each linked and exclusive of each other are reported as a hypothesis (consistent with two co-circulating haplotypes), never a call. "
+              "Checked on simulated reads only.",
+         needs=["The within-host variants step and the mapped reads"],
+         makes=["18_haplotype: a table of variant pairs with counts, linkage and a call, and a status file"]),
     dict(id="tree", phase="phylo", title="Alignment, tree & clusters", optional=False, applies=ALL, modes=RUNS, widget=None,
          params=["cluster_snps", "include_refs_in_tree"],
          short="MAFFT + IQ-TREE, SNP clusters",
@@ -132,6 +141,15 @@ STEPS: list[dict] = [
               "lineages link. It describes the sequences you have, not the route of spread: places that sequence more are over-represented.",
          needs=["A tree (at least 4 samples) and a place for each sample in the metadata"],
          makes=["22_phylogeo: summary, expected transitions between places, and a probability for each tree node"]),
+    dict(id="place", phase="modules", title="Place new sequences on an existing tree", optional=True, applies=ALL, modes=RUNS, widget=None,
+         params=["run_place", "place_tree", "place_alignment", "place_new", "place_rebuild_pct", "place_max_ambiguous"],
+         gate=dict(param="run_place", kind="bool"),
+         short="Add sequences to a tree without rebuilding it",
+         does="Attaches each new sequence where it adds the fewest substitutions (maximum parsimony) on the tree you give, which is not changed. "
+              "It is not a likelihood tree and not a replacement for one: the topology is fixed, the order of placement matters, and a periodic full "
+              "rebuild is still advised (the advisory threshold is a default rule of thumb, not a validated cutoff).",
+         needs=["An existing tree and its alignment", "New sequences aligned to the same columns"],
+         makes=["22_placement: a table of where each sequence was placed (edge, pendant length, tied placements, mutations) and the extended tree"]),
     dict(id="treetime", phase="modules", title="Time-scaled tree (TreeTime)", optional=True, applies=ALL, modes=RUNS, widget=None,
          params=["run_treetime"], gate=dict(param="run_treetime", kind="bool"),
          short="Dated phylogeny, exploratory",
@@ -172,6 +190,29 @@ STEPS: list[dict] = [
               "no change) and scans N-glycosylation sequons (retained, lost, gained). Predicted binding is not immunogenicity or escape; the HLA list is yours to choose.",
          needs=["The gene-of-interest step", "MHCflurry (open source) or your own licensed NetMHCpan"],
          makes=["26_epitopes: predictions, per-sample and per-variant summaries, glyco_scan.tsv, caveats"]),
+    dict(id="selection_tests", phase="modules", title="Selection and recombination tests (exploratory)", optional=True, applies=GENOMES, modes=RUNS, widget=None, params=[],
+         gate=dict(param="run_hyphy_tests", kind="bool"),
+         short="BUSTED, aBSREL and GARD on the gene of interest",
+         does="Runs HyPhy BUSTED (gene-wide), aBSREL (per branch, with a false-discovery adjustment across branches) and GARD (recombination breakpoints) on the gene of interest. "
+              "Exploratory: short outbreaks inflate omega, and recombination invalidates the selection tests, so breakpoints from GARD withhold the other verdicts. "
+              "RELAX results are read if you supply them but the pipeline does not run RELAX.",
+         needs=["The gene-of-interest step", "At least 4 samples with the gene extracted", "HyPhy"],
+         makes=["21_gpc_selection: selection_tests.tsv and the raw HyPhy JSON for each test"]),
+    dict(id="pangolin", phase="modules", title="Pangolin lineage calls (SARS-CoV-2)", optional=True, applies=GENOMES, modes=RUNS, widget=None, params=[],
+         gate=dict(param="run_pangolin", kind="bool"),
+         short="Pangolin lineage assignment for SARS-CoV-2",
+         does="Runs Pangolin on the genomes and keeps its lineage report. Only for the SARS-CoV-2 profile; any other pathogen is refused. When Nextclade did not run, "
+              "Pangolin's lineage is the external label the sample table and the lineage concordance panel compare with the k-mer screen; when Nextclade ran, its calls are used and "
+              "the Pangolin report is kept alongside.",
+         needs=["Pangolin installed (not bundled)"],
+         makes=["06_pangolin: lineage_report.csv and pangolin_calls.tsv"]),
+    dict(id="clasv", phase="modules", title="CLASV lineage prediction (Lassa)", optional=True, applies=GENOMES, modes=RUNS, widget=None, params=[],
+         gate=dict(param="run_clasv", kind="bool"),
+         short="CLASV Lassa lineage prediction (published, not parsed)",
+         does="Runs CLASV (clasv find-lassa) on the genomes and publishes its output folder. Only for the Lassa profile. CLASV's prediction table layout is not documented, "
+              "so GenoSuv does not read it: its calls do not reach the sample table.",
+         needs=["CLASV installed (pip install clasv; not bundled)"],
+         makes=["06_clasv: CLASV's extracted sequences, predictions and visuals"]),
     dict(id="beast", phase="modules", title="BEAST skygrid (alternative to TreeTime)", optional=True, applies=ALL, modes=RUNS, widget=None, params=[],
          gate=dict(param="run_beast", kind="bool"), short="Bayesian dated tree and population history",
          does="Runs BEAST with a skygrid tree prior on each segment alignment: clock rate, root date and population-size history with 95% intervals. It refuses "
@@ -194,7 +235,7 @@ STEPS: list[dict] = [
          needs=["A table of verified primer/probe sequences", "Optional: non-target genomes to check specificity"],
          makes=["09_assays: mismatch summary per genome and assay"]),
     dict(id="gpc", phase="modules", title="Gene of interest: mutations, selection & structure", optional=True, applies=GENOMES, modes=RUNS, widget=None,
-         params=["ref_gpc", "epitopes", "pdb_offset", "pdb_chain", "pdb_model", "pdb_file"], gate=dict(param="ref_gpc", kind="path", also=["run_antigen"]),
+         params=["ref_protein", "epitopes", "pdb_offset", "pdb_chain", "pdb_model", "pdb_file"], gate=dict(param="ref_protein", kind="path", also=["run_antigen"]),
          short="Mutations, glycosylation, selection",
          does="Extracts the pathogen's gene of interest (GPC for Lassa virus, the spike for SARS-CoV-2, and so on) from every genome, lists substitutions against "
               "a reference protein, tracks N-glycosylation sites, tests site-wise selection and writes structure-colouring scripts. "

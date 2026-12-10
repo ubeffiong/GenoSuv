@@ -45,3 +45,6 @@ RunInfo.xml
 *.key
 salt.txt
 configs/params_*.json
+
+# downloaded publisher full text used to verify catalogue quotes (not ours to redistribute)
+.cache/

@@ -59,6 +59,8 @@ MODULES = [
     ("19_forecast", "Forecast", "Exploratory short-term projection.", "Exploratory; do not use for planning without validation."),
     ("20_treetime", "Time-scaled tree (TreeTime)", "Dated phylogeny, rate and root date.",
      "Needs collection dates and real temporal signal; without it the numbers come from the model, not the data."),
+    ("21_benchmark", "Comparison with a reference pipeline", "Concordance of consensus, variants, lineage and runtime against another pipeline on the same samples.",
+     "Concordance, not accuracy: neither pipeline is truth. Written by `genosuv benchmark-plan --collect`, not by the workflow."),
     ("21_gpc_selection", "Selection on the gene of interest", "Site-wise selection (HyPhy FEL/MEME).",
      "Raw p-values over hundreds of sites over-call: treat the list as leads."),
     ("22_phylo_signal", "Temporal and spatial signal", "Root-to-tip regression and isolation by distance.", "A precondition check, not a result."),
@@ -67,7 +69,8 @@ MODULES = [
     ("23_beast", "Bayesian dated phylogeny (BEAST)", "Skygrid population-size trajectory and dated tree.",
      "Check convergence (ESS) before reading any number; a skygrid from few samples is mostly the prior."),
     ("24_transmission", "Transmission reconstruction", "Who-infected-whom from a dated tree or alignment.",
-     "Assumes person-to-person spread; Lassa cases are mostly separate rodent spillovers, so treat as hypotheses."),
+     "Assumes person-to-person spread; where cases are mostly separate animal-to-human spillovers (Lassa virus, for example) a chain is not "
+     "what the data show, so treat as hypotheses."),
     ("25_denovo", "De novo assembly", "Assemblies for samples that did not map well to the references.", "Contigs are not curated genomes; check them before use."),
     ("26_epitopes", "Epitope prediction", "Predicted binding of antigen peptides, reference versus observed.",
      "Predictions, not measurements; the allele panel is a choice, not the local population."),
@@ -241,6 +244,15 @@ def _figures(folder: Path, dest: Path, html_only_svg: bool = True) -> list:
     return out
 
 
+def _pathogen_id(run_dir) -> str:
+    """The pathogen of the run, from its params_used.json; lassa when it says nothing (the pipeline's default)."""
+    try:
+        import json
+        return str(json.loads((Path(run_dir) / "params_used.json").read_text(encoding="utf-8")).get("pathogen") or "lassa")
+    except (OSError, ValueError, AttributeError):
+        return "lassa"
+
+
 def build_qmd(results: str | Path, outdir: str | Path | None = None, run_name: str | None = None, run_dir: str | Path | None = None,
               k: int = 5, per_sample: bool = False, title: str | None = None) -> dict:
     """Write `report.qmd` (+ `figures/`) into `outdir` (default `<results>/27_quarto`). Returns {qmd, sections, warnings}."""
@@ -316,7 +328,10 @@ def build_qmd(results: str | Path, outdir: str | Path | None = None, run_name: s
             sections.append("surveillance")
 
     figdir = outdir / "figures"
+    pathogen = _pathogen_id(run_dir)
     for folder, ttl2, what, caveat in MODULES:
+        if folder == "10_gpc" and pathogen != "lassa":
+            ttl2 = "Gene of interest"                  # "GPC" is Lassa virus's glycoprotein; another pathogen's gene is named in its profile
         d = results / folder
         if not d.is_dir():
             continue

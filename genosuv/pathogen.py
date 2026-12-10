@@ -33,6 +33,28 @@ def load_targets(path) -> list:
         return [l.strip() for l in fh if l.strip() and not l.startswith("#")]
 
 
+OUTCOMES = {
+    "detected": "passes every rule",
+    "insufficient_reads": "too few reads to call either way (below min_reads): this is not evidence of absence",
+    "below_rpm": "enough reads but too small a share of the library (below min_rpm)",
+    "explained_by_control": "no more than ntc_fold times the negative control: may be contamination",
+    "low_breadth": "reads cover too little of the genome (below min_breadth): cannot be typed",
+}
+
+
+def outcome_of(reads: int, rpm: float, ntc_rpm: float, breadth, rule: dict) -> str:
+    """One honest state per sample and taxon. Order matters: too few reads is reported before anything that needs reads to judge."""
+    if reads < rule["min_reads"]:
+        return "insufficient_reads"
+    if rpm < rule["min_rpm"]:
+        return "below_rpm"
+    if rpm < rule["ntc_fold"] * ntc_rpm:
+        return "explained_by_control"
+    if breadth is not None and breadth < rule["min_breadth"]:
+        return "low_breadth"
+    return "detected"
+
+
 def call(reports: dict, targets: list, ntc_ids: list | None = None, rule: dict | None = None,
          breadth: dict | None = None) -> list:
     """reports: sample -> parse_kraken_report() output. breadth: (sample,taxon) -> fraction."""
@@ -57,9 +79,10 @@ def call(reports: dict, targets: list, ntc_ids: list | None = None, rule: dict |
             b = (breadth or {}).get((sid, t))
             if b is not None and b < rule["min_breadth"]:
                 ok = False
+            outcome = outcome_of(rd, r, ntc_max[t], b, rule)
             rows.append({"sample": sid, "taxon": t, "reads": rd, "rpm": round(r, 3),
                          "ntc_max_rpm": round(ntc_max[t], 3), "breadth": "" if b is None else b,
-                         "detected": int(ok)})
+                         "detected": int(ok), "outcome": outcome})
     return rows
 
 

@@ -206,11 +206,8 @@ def append_status(path, **row):
 
 
 def _read_tsv(p):
-    p = Path(p)
-    if not p.exists():
-        return []
-    with open(p, newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh, delimiter="\t"))
+    from .core.tsv import read_rows
+    return read_rows(p)
 
 
 def summarise(prefix, outdir, method: str, prep: dict, segment: str = "") -> dict:

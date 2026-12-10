@@ -156,7 +156,7 @@ class _S:
         self.alive = len(self.known) - self.dead
         self.lin_field, self.lin_curated = R.lineage_field()
         self.muts = [m for m in R.tsv("10_gpc/gpc_mutations.tsv") if m.get("sample")]
-        self.seq = assoc.sequenced_samples(self.muts, None, 0.0, table=t) if (self.muts or t) else set()
+        self.seq = assoc.sequenced_samples(self.muts, None, 0.0, segment=getattr(R.profile, "primary", "S"), table=t) if (self.muts or t) else set()
         self.state = {r["sample_id"]: C.canon_state(r.get("state")) or (str(r.get("state") or "").strip() or None) for r in t}
         self._cache: dict = {}
         self.ct_targets = [c for c in ("ct_gpc", "ct_l") if sum(1 for r in self.known if C.num(r.get(c)) is not None) > 0]

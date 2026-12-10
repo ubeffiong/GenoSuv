@@ -49,6 +49,7 @@ STEP_OF = {
     "27_quarto": ("Quarto report", "Quarto"),
     "28_submission": ("Submission package", "GenoSuv"),
     "29_epi_models": ("Case-count models", "GenoSuv"),
+    "21_benchmark": ("Comparison with a reference pipeline", "GenoSuv (genosuv benchmark-plan, compare-pipelines)"),
     "pipeline_info": ("Pipeline record", "Nextflow"),
 }
 

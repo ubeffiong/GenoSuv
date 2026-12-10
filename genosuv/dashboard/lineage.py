@@ -574,7 +574,7 @@ def p_structure(S):
               or S.R.read_json("10_gpc/gpc_structure_status.json") or {})
     if not trace:
         if not S.R.tsv("10_gpc/gpc_site_frequencies.tsv"):
-            return not_assessed(pid, title, "needs the gene-of-interest step (setting ref_gpc) and a structure file for that gene "
+            return not_assessed(pid, title, "needs the gene-of-interest step (setting ref_protein) and a structure file for that gene "
                                 "(setting pdb_file: a PDB or mmCIF file)", "setting: pdb_file", cap)
         return not_assessed(pid, title, "the gene was analysed but no structure file was supplied, so there is nothing to draw it on "
                             "(setting pdb_file: a PDB or mmCIF file of this gene)", "setting: pdb_file", cap)
@@ -734,7 +734,7 @@ def p_gpc_sites(S):
     muts = _gpc(S)
     summ = S.R.tsv("10_gpc/gpc_summary.tsv")
     if not summ:
-        return not_assessed(pid, title, "needs the gene-of-interest step (a reference protein: setting ref_gpc, or 'Gene of interest' for pathogens whose profile has one)", "step: gene of interest", cap)
+        return not_assessed(pid, title, "needs the gene-of-interest step (a reference protein: setting ref_protein, or 'Gene of interest' for pathogens whose profile has one)", "step: gene of interest", cap)
     samples = [r["sample"] for r in summ]
     groups, cnt = _groups_ge_k(S, samples)
     if not groups:
@@ -760,25 +760,17 @@ def p_gpc_sites(S):
               note=f"Groups with fewer than {S.k} genomes are left out. Positions are from the reference protein, not a numbering from the literature.")
 
 
-def p_baseline(S):
-    """Which substitutions are new since a stated baseline window, against a denominator that does not move."""
-    pid, title = "gpc_baseline", "New since the baseline window"
-    cap = ("Substitutions of the gene of interest seen after a stated baseline window but not inside it. The baseline is frozen by the setting, "
-           "so adding samples later does not quietly move the comparison.")
-    window = str(S.R.params.get("baseline_window") or "").strip()
-    if not window:
-        return not_assessed(pid, title, "needs a baseline window to compare against, as two months: for example 2021-01:2022-12 (setting: baseline_window)",
-                            "setting: baseline_window", cap)
-    parts = [x.strip() for x in window.replace("..", ":").split(":") if x.strip()]
-    if len(parts) != 2 or not all(re.fullmatch(r"\d{4}-\d{2}", x) for x in parts):
-        return not_assessed(pid, title, f"the baseline window '{window[:30]}' is not two months in the form 2021-01:2022-12", "setting: baseline_window", cap)
-    start, end = parts
+def _window_parts(window: str):
+    parts = [x.strip() for x in str(window or "").replace("..", ":").split(":") if x.strip()]
+    return parts if len(parts) == 2 and all(re.fullmatch(r"\d{4}-\d{2}", x) for x in parts) else None
+
+
+def baseline_sets(S, start: str, end: str) -> dict:
+    """Substitution keys seen inside / before the window, those seen after it (key -> samples), and the genome counts. Pure reading."""
     muts = _gpc(S)
-    if not muts:
-        return not_assessed(pid, title, "needs the gene-of-interest step (substitutions against a reference protein)", "step: gene of interest", cap)
     inside, after, before = set(), defaultdict(set), set()
     n_in = n_after = n_undated = 0
-    seen_samples = set()
+    seen_samples, in_ids = set(), set()
     for m in muts:
         sid = m.get("sample")
         row = S.by_sample.get(sid)
@@ -795,17 +787,52 @@ def p_baseline(S):
             seen_samples.add(sid)
             n_in += int(start <= month <= end)
             n_after += int(month > end)
+            if start <= month <= end:
+                in_ids.add(sid)
         if month < start:
             before.add(key)
         elif month <= end:
             inside.add(key)
         else:
             after[key].add(sid)
-    if n_in < S.k:
-        return insufficient(pid, title, n_in, S.k, f"the baseline window {start} to {end} holds fewer than k={S.k} genomes with a gene sequence", cap)
+    return {"muts": bool(muts), "inside": inside, "before": before, "after": after, "n_in": n_in, "n_after": n_after, "n_undated": n_undated, "in_ids": in_ids}
+
+
+def p_baseline(S):
+    """Which substitutions are new since a stated baseline window, against a denominator that does not move."""
+    from .. import baselinelock as BL
+    pid, title = "gpc_baseline", "New since the baseline window"
+    cap = ("Substitutions of the gene of interest seen after a stated baseline window but not inside it. Once the baseline is locked "
+           "(`genosuv baseline-lock`), the comparison uses the locked set, so adding samples later cannot quietly move it.")
+    window = str(S.R.params.get("baseline_window") or "").strip()
+    lock = BL.read(S.R.res)
+    if lock is not None and not BL.check(lock):
+        return not_assessed(pid, title, "the baseline lock file has been altered (its own hash no longer matches): restore it or lock again with --force",
+                            "file: provenance/baseline.json", cap)
+    if lock is not None:
+        start, end = lock["window"]["start"], lock["window"]["end"]
+    elif not window:
+        return not_assessed(pid, title, "needs a baseline window to compare against, as two months: for example 2021-01:2022-12 (setting: baseline_window)",
+                            "setting: baseline_window", cap)
+    else:
+        parts = _window_parts(window)
+        if not parts:
+            return not_assessed(pid, title, f"the baseline window '{window[:30]}' is not two months in the form 2021-01:2022-12", "setting: baseline_window", cap)
+        start, end = parts
+    if not _gpc(S):
+        return not_assessed(pid, title, "needs the gene-of-interest step (substitutions against a reference protein)", "step: gene of interest", cap)
+    cur = baseline_sets(S, start, end)
+    n_in, n_after, n_undated, after = cur["n_in"], cur["n_after"], cur["n_undated"], cur["after"]
+    if lock is not None:
+        known, n_in_shown = set(lock["known"]), int(lock["n_baseline"])
+        drift = BL.ids_hash(cur["in_ids"]) != lock["baseline_ids_sha256"]
+    else:
+        known, n_in_shown, drift = cur["inside"] | cur["before"], n_in, False
+    if n_in_shown < S.k:
+        return insufficient(pid, title, n_in_shown, S.k, f"the baseline window {start} to {end} holds fewer than k={S.k} genomes with a gene sequence", cap)
     if n_after < S.k:
         return insufficient(pid, title, n_after, S.k, f"fewer than k={S.k} genomes were collected after {end}, so there is nothing to compare with the baseline", cap)
-    novel = {k: v for k, v in after.items() if k not in inside and k not in before}
+    novel = {k: v for k, v in after.items() if k not in known}
     rows = []
     hidden = 0
     for key, samples in sorted(novel.items(), key=lambda kv: (-len(kv[1]), kv[0])):
@@ -813,16 +840,21 @@ def p_baseline(S):
             hidden += 1
             continue
         rows.append([key, len(samples), n_after, round(100 * len(samples) / n_after, 1)])
-    note = (f"Baseline: {start} to {end}, {n_in} genome(s) with a gene sequence; compared with {n_after} genome(s) collected after it. "
-            f"{len(inside)} substitution(s) were already present in the baseline and are not listed. "
+    stamp = (f"Baseline LOCKED {lock['locked_at'][:10]} (record {lock['sha256'][:10]}): {n_in_shown} genome(s) with a gene sequence. " if lock is not None
+             else "Baseline NOT locked: it is recomputed from the settings on every build, so late samples dated inside the window would move it. "
+                  "Freeze it with `genosuv baseline-lock RUN`. ")
+    note = (stamp + f"Window {start} to {end}; compared with {n_after} genome(s) collected after it. "
+            f"{len(known)} substitution(s) were already present in the baseline and are not listed. "
             + (f"{hidden} substitution(s) appear in fewer than k={S.k} genomes and are withheld. " if hidden else "")
             + (f"{n_undated} genome(s) have no collection date and are left out. " if n_undated else "")
+            + (f"The samples dated inside the window are no longer the ones that were locked ({n_in} now, {n_in_shown} locked); the locked set is still used. " if drift else "")
             + "A substitution listed here is new to this data set, which is not the same as new to the virus: it may simply not have been sequenced before.")
+    extra = {"baseline": {"start": start, "end": end, "n_baseline": n_in_shown, "n_after": n_after},
+             "lock": {"locked": lock is not None, "drift": drift, "record": lock["sha256"][:10] if lock is not None else ""}}
+    head = ["Substitution", "Genomes after the baseline", "Genomes compared", "Share %"]
     if not rows:
-        return ok(pid, title, cap, type="table", table=table_of(["Substitution", "Genomes after the baseline", "Genomes compared", "Share %"], []),
-                  empty_text="No substitution appears after the baseline window in enough genomes to show.", baseline={"start": start, "end": end, "n_baseline": n_in, "n_after": n_after}, note=note)
-    return ok(pid, title, cap, type="table", table=table_of(["Substitution", "Genomes after the baseline", "Genomes compared", "Share %"], rows),
-              baseline={"start": start, "end": end, "n_baseline": n_in, "n_after": n_after}, bars=[3], note=note)
+        return ok(pid, title, cap, type="table", table=table_of(head, []), empty_text="No substitution appears after the baseline window in enough genomes to show.", note=note, **extra)
+    return ok(pid, title, cap, type="table", table=table_of(head, rows), bars=[3], note=note, **extra)
 
 
 def _epitope_state(S):
@@ -897,6 +929,52 @@ def p_dnds(S):
     return ok(pid, title, cap, type="bars", rows=[{"label": o["label"], "mean": o["value"], "se": None, "n": o["pairs"]} for o in out if o["value"] is not None],
               ref=1.0, unit="dN/dS", table=table_of(["Region", "dN/dS", "Pairs", "Note"], [[o["label"], o["value"], o["pairs"], o["note"]] for o in out]),
               note="A ratio of means over pairs of closely related sequences: with few differences it is unstable. " + ("Site-level selection (HyPhy) is in 21_gpc_selection/." if sites else ""))
+
+
+_NODE = re.compile(r"^(node|internal)[_ ]?\d*$", re.I)
+
+
+def p_selection_tests(S):
+    """Optional HyPhy BUSTED / aBSREL / RELAX / GARD results (genosuv/selection.py: summarise_tests), with the standing caveats."""
+    pid, title = "selection_tests", "Formal selection tests and the recombination screen"
+    cap = ("Gene-wide (BUSTED) and per-branch (aBSREL) tests for episodic selection on the gene of interest, a relaxation test (RELAX) when its output "
+           "was supplied, and GARD's search for recombination breakpoints. Every result here is exploratory.")
+    rows = S.R.tsv("21_gpc_selection/selection_tests.tsv")
+    if not rows or all(r.get("test") == "none" for r in rows):
+        return not_assessed(pid, title, "needs the HyPhy tests step (setting run_hyphy_tests); it is off by default and needs the gene-of-interest step", "setting: run_hyphy_tests", cap)
+    lab = S.R.labels
+
+    def name(v):
+        v = str(v or "")
+        if _NODE.match(v) or not v or " " in v:
+            return v
+        s = v.split("|")[0]
+        return lab(s) if s in lab.map else "S???"           # a tip branch carries a sample ID: show the anonymous label
+
+    shown = sorted(rows, key=lambda r: (r.get("test") != "GARD", r.get("test"), num(r.get("q_fdr")) if num(r.get("q_fdr")) is not None else (num(r.get("p")) if num(r.get("p")) is not None else 9)))
+    gard = [r for r in rows if r.get("test") == "GARD"]
+    withheld = sum(1 for r in rows if r.get("verdict") == "withheld_recombination")
+    flags = {"episodic_diversifying_selection", "selection_relaxed", "selection_intensified"}
+    hits = [r for r in rows if r.get("verdict") in flags]
+    if not gard:
+        gate = "GARD was not run, so recombination has not been checked and these p-values may be invalid."
+    elif gard[0].get("status") != "ok":
+        gate = "GARD did not give a result, so recombination has not been checked and these p-values may be invalid."
+    elif gard[0].get("verdict") == "recombination_detected":
+        gate = (f"GARD found recombination breakpoints: the selection tests assume one tree, so {withheld} verdict(s) are withheld "
+                "until the alignment is split at the breakpoints and re-tested.")
+    else:
+        gate = "GARD found no breakpoints; that is not evidence that there is no recombination."
+    n_br = sum(1 for r in rows if r.get("test") == "aBSREL" and r.get("status") == "ok")
+    note = (gate + " Short outbreaks inflate omega, because most differences are young and not yet removed by selection, so a signal over a few weeks of spread is weak evidence of selection. "
+            + (f"aBSREL tested {n_br} branches; the q-value is a Benjamini-Hochberg false-discovery adjustment across them, shown beside HyPhy's own corrected p. " if n_br else "")
+            + f"{len(hits)} result(s) pass the threshold" + ("" if gard and gard[0].get("verdict") != "recombination_detected" else " before the recombination gate") + ". "
+            "Exploratory: " + ", ".join(sorted({r["test"] for r in rows if r.get("exploratory") == "yes"})) + ".")
+    table = table_of(["Test", "Scope", "Branch or set", "Statistic", "p", "q (FDR)", "HyPhy corrected p", "Verdict", "Status", "Exploratory"],
+                     [[r.get("test"), r.get("scope"), name(r.get("name")), r.get("statistic"), r.get("p"), r.get("q_fdr"), r.get("p_hyphy_corrected"),
+                       r.get("verdict"), r.get("status"), r.get("exploratory")] for r in shown[:40]])
+    return ok(pid, title, cap, type="table", table=table, empty_text="No test result was written.", exploratory=sorted({r["test"] for r in rows}),
+              recombination_gate=gate, note=note + (f" Showing the first 40 of {len(rows)} rows." if len(rows) > 40 else ""))
 
 
 def p_reassortment(S):
@@ -1375,6 +1453,104 @@ def p_forecast_skill(S):
               table=table_of(["Quarter", "Genomes", "Observed share", "Fit", "Last quarter", "Average so far",
                               "Brier, fit", "Brier, last quarter", "Brier, average"], tab),
               note=note)
+
+
+def p_nextclade_rules(S):
+    """G12: the per-rule QC results Nextclade reports for each genome (missing data, mixed sites, private mutations, SNP clusters, frame shifts, stop codons)."""
+    pid, title = "nextclade_rules", "Nextclade quality rules, rule by rule"
+    cap = ("Nextclade grades each genome on several quality rules (good, mediocre or bad). Counts of genomes at each grade for every rule "
+           "this run holds, so a failing overall grade can be traced to the rule behind it.")
+    cols = sorted({k for r in S.by_sample.values() for k in r if k.startswith("nextclade_qc_") and not C.blank(r.get(k))})
+    if not cols:
+        return not_assessed(pid, title, "needs Nextclade to have run with its per-rule QC columns (settings nextclade_s / nextclade_l or nextclade_auto)",
+                            "step: Nextclade typing", cap)
+    names = {"missingdata": "Missing data", "mixedsites": "Mixed sites", "privatemutations": "Private mutations", "snpclusters": "Clustered SNPs",
+             "frameshifts": "Frame shifts", "stopcodons": "Stop codons"}
+    grades = ["good", "mediocre", "bad"]
+    rows, tab = [], []
+    for c in cols:
+        key = c[len("nextclade_qc_"):]
+        cnt = Counter(str(r.get(c)).strip().lower() for r in S.by_sample.values() if not C.blank(r.get(c)))
+        n = sum(cnt.values())
+        cells = {g: cnt.get(g, 0) for g in grades}
+        shown = {g: mask(v, S.k) for g, v in cells.items()}
+        # Complementary suppression: with one small cell hidden, the genomes graded in this row minus the visible cells would give it back,
+        # so the smallest visible non-zero cell in the row is hidden as well.
+        if any(isinstance(v, str) for v in shown.values()):
+            vis = [(cells[g], g) for g in grades if not isinstance(shown[g], str) and cells[g] > 0]
+            if vis:
+                shown[min(vis)[1]] = f"<{S.k}"
+        other = {g: v for g, v in cnt.items() if g not in grades}
+        rows.append({"label": names.get(key, key), **{g: shown[g] for g in grades}})
+        tab.append([names.get(key, key)] + [shown[g] for g in grades])
+    return ok(pid, title, cap, type="table", empty_text="No rule results were recorded.",
+              table=table_of(["Rule"] + [g.capitalize() for g in grades], tab),
+              note=("Grades are Nextclade's own, set per dataset; they are quality flags on the sequence, not a statement about the virus. A mixed-site or "
+                    "private-mutation flag can mean contamination, a co-infection or real divergence, and needs a look at the reads. A cell below k is masked, and "
+                    "a second cell in the row may be masked with it so that it cannot be worked out by subtraction."))
+
+
+def p_pipeline_comparison(S):
+    """G9: GenoSuv against a reference pipeline's files, as concordance (neither side is truth)."""
+    pid, title = "pipeline_comparison", "GenoSuv beside a reference pipeline"
+    cap = ("Consensus identity, variant overlap, lineage agreement and runtime for the same samples, one row per measure, "
+           "with every disagreement listed.")
+    rows = S.R.tsv("21_benchmark/pipeline_comparison.tsv")
+    if not rows:
+        return not_assessed(pid, title, "needs the output files of a reference pipeline run on the same samples",
+                            "the comparison step (genosuv compare-pipelines)", cap)
+    tab = [[r.get("sample", ""), r.get("metric", ""), r.get("ours", ""), r.get("theirs", ""), r.get("value", ""), r.get("note", "")]
+           for r in rows]
+    n_dis = sum(1 for r in rows if (r.get("metric") or "").startswith(("disagreement_", "discordant_", "lineage_disagreement")))
+    note = (f"{len(rows)} rows, {n_dis} of them individual disagreements. Neither pipeline is truth, so these are measures of how "
+            "far the two agree, not of which is right. Every disagreement is listed rather than summarised; a position or variant "
+            "that only one side reports needs a look at the reads. Runtimes come from whatever hardware each side used.")
+    return ok(pid, title, cap, type="table",
+              table=table_of(["Sample", "Measure", "GenoSuv", "Reference", "Value", "Note"], tab), note=note)
+
+
+def p_placement(S):
+    """G17: sequences added to an existing tree by parsimony placement (counts by confidence, ties, pendant length and flags; no sequence ids)."""
+    import json
+    pid, title = "placement", "Late additions to the tree, tallied by how firmly they sit"
+    cap = ("Sequences added to a tree that already existed, without rebuilding it. Counts of how many were placed with one best "
+           "position, how many tied, and how far each sits from the tree.")
+    rows = S.R.tsv("22_placement/placements.tsv")
+    if not rows:
+        return not_assessed(pid, title, "needs the placement step to have run on an existing tree (setting run_place with place_tree, place_alignment and place_new)",
+                            "setting: run_place", cap)
+    placed = [r for r in rows if r.get("status") == "placed"]
+
+    def pend(r):
+        try:
+            n = int(float(r.get("pendant_subs") or 0))
+        except ValueError:
+            n = 0
+        return "0" if n == 0 else "1 to 2" if n <= 2 else "3 to 5" if n <= 5 else "6 or more"
+    groups = [
+        ("Confidence", Counter((r.get("confidence") or "unknown") for r in placed)),
+        ("Pendant substitutions", Counter(pend(r) for r in placed)),
+        ("Outcome", Counter(("not placed: " + (r.get("flags") or "other")) if r.get("status") != "placed" else
+                            ("placed, identical to a tip" if "identical" in (r.get("flags") or "") else "placed, other") for r in rows)),
+    ]
+    tab = []
+    for name, cnt in groups:
+        kept, pooled, hidden = pool_small(dict(cnt), S.k)
+        for lab, n in sorted(kept.items(), key=lambda t: (-t[1], str(t[0]))):
+            tab.append([name, lab, n])
+        if hidden:
+            tab.append([name, "Other (pooled)", mask(pooled, S.k)])
+    adv = ""
+    try:
+        sm = json.loads(S.R.text("22_placement/placement_summary.json", 200000) or "{}")
+        adv = (sm.get("advisory") or {}).get("text", "")
+    except ValueError:
+        adv = ""
+    note = ("Placement is by maximum parsimony on the existing tree, whose shape is not changed; it is not a likelihood tree and does not replace "
+            "rebuilding one. Sequences are added one at a time, so the order used can change where a close sequence lands. A tie means several "
+            "positions add the same number of substitutions. " + (adv + " " if adv else "") +
+            f"Groups with fewer than k={S.k} sequences are pooled, and no sequence names are shown. Exploratory.")
+    return ok(pid, title, cap, type="table", table=table_of(["Measure", "Group", "Sequences"], tab), note=note)
 
 
 def p_forecast_scores(S):
@@ -1993,8 +2169,13 @@ def p_mod_epitope(S):
 
 
 def p_mod_epimodels(S):
-    return _module(S, "mod_epimodels", "Case-count models (Rt, nowcast, signals, SEIR)", "29_epi_models", "run_epi_models", ["rt*.tsv", "anomal*.tsv", "nowcast*.tsv", "seir*.tsv"], ["caveats*.txt", "*caveat*.txt"],
-                   "Transmission, reporting delay and unusual weeks. From the sample table these describe sequenced samples only, not incidence.", "Case-count models")
+    p = _module(S, "mod_epimodels", "Case-count models (Rt, nowcast, signals, SEIR)", "29_epi_models", "run_epi_models", ["rt*.tsv", "anomal*.tsv", "nowcast*.tsv", "seir*.tsv"], ["caveats*.txt", "*caveat*.txt"],
+                "Transmission, reporting delay and unusual weeks. From the sample table these describe sequenced samples only, not incidence.", "Case-count models")
+    if p.get("status") == "ok":                  # the Rt status comes from the validation record, never from a fixed phrase
+        from .. import modelcheck
+        p["caption"] = (p.get("caption") or "") + " " + modelcheck.label("rt_cori")
+        p["validation"] = {"rt_cori": modelcheck.label("rt_cori")}
+    return p
 
 
 # ================================================================= assembly
@@ -2019,10 +2200,10 @@ def build(R, **opts) -> dict:
     funcs = [
         ("lineage_by_place", p_lineage_by_place), ("tile_map", p_tile_map), ("explore", p_explore), ("lineage_drill", p_lineage_drill), ("temporal", p_temporal), ("diversity", p_diversity),
         ("tree", lambda s: p_tree(s, shared)), ("novelty", p_novelty), ("candidates", p_candidates), ("rarefaction", p_rarefaction), ("pairdist", p_pairdist),
-        ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("recurrent_sites", p_recurrent), ("tree_support", p_tree_support), ("gpc_structure", p_structure), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("epitope_burden", p_epitope_burden),
+        ("tanglegram", lambda s: p_tangle(s, shared)), ("gpc_sites", p_gpc_sites), ("recurrent_sites", p_recurrent), ("tree_support", p_tree_support), ("placement", p_placement), ("gpc_structure", p_structure), ("epitope_sites", p_epitope_sites), ("dnds", p_dnds), ("selection_tests", p_selection_tests), ("epitope_burden", p_epitope_burden),
         ("segment_concordance", p_concord_matrix), ("reassortment_strength", p_reassortment), ("mod_epitopes", p_mod_epitope), ("gpc_baseline", p_baseline),
         ("completeness", p_completeness), ("ct_scatter", p_ct), ("temporal_signal", p_clock), ("method_perf", p_method), ("depth_profile", p_depth), ("mod_denovo", p_mod_denovo),
-        ("growth", p_growth), ("lineage_advantage", p_advantage), ("forecast_skill", p_forecast_skill), ("forecast_scores", p_forecast_scores), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("seasonal_pattern", p_seasonal), ("case_clusters", p_case_clusters), ("place_structure", p_place_structure), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
+        ("growth", p_growth), ("lineage_advantage", p_advantage), ("forecast_skill", p_forecast_skill), ("forecast_scores", p_forecast_scores), ("pipeline_comparison", p_pipeline_comparison), ("nextclade_rules", p_nextclade_rules), ("cases_vs_seq", p_cases), ("cases_by_place", p_cases_place), ("seasonal_pattern", p_seasonal), ("case_clusters", p_case_clusters), ("place_structure", p_place_structure), ("migration", p_migration), ("mantel", p_mantel), ("mod_beast", p_mod_beast), ("mod_transmission", p_mod_trans), ("mod_epimodels", p_mod_epimodels),
         ("metadata_completeness", p_metadata), ("quality_tiers", p_tiers), ("cross_tool", p_cross_tool), ("qc_fail", p_qc_fail),
     ]
     panels = {}
@@ -2042,7 +2223,7 @@ def build(R, **opts) -> dict:
          "informs": "Helps decide whether to strengthen sequencing, reference coverage or follow-up analysis before drawing conclusions.",
          "limit": "Tree and distance patterns describe the submitted genomes; they do not establish direct transmission or the cause of a pattern.",
          "kpis": [C.kpi("Clusters of 2 or more", k["clusters"], "SNP-distance clusters")],
-         "panels": ["tanglegram", "tree_support", "recurrent_sites", "gpc_sites", "gpc_structure", "gpc_baseline", "epitope_sites", "dnds", "epitope_burden", "segment_concordance", "reassortment_strength", "mod_epitopes"]},
+         "panels": ["tanglegram", "tree_support", "placement", "recurrent_sites", "gpc_sites", "gpc_structure", "gpc_baseline", "epitope_sites", "dnds", "epitope_burden", "selection_tests", "segment_concordance", "reassortment_strength", "mod_epitopes"]},
         {"id": "quality", "title": "3 · Quality & operations",
          "question": "Which samples and sequencing stages are producing complete, analysable genomes for each segment?",
          "informs": "Prioritizes sample-level QC review and helps locate where laboratory workflow improvements may have the greatest yield.",
@@ -2058,7 +2239,7 @@ def build(R, **opts) -> dict:
          "question": "Which missing fields, QC failures or tool disagreements limit interpretation of this run?",
          "informs": "Makes data gaps and failed checks visible before results are compared or shared.",
          "limit": "A missing value means unavailable, not negative; pooled and withheld values must remain unknown.",
-         "kpis": [], "panels": ["metadata_completeness", "quality_tiers", "cross_tool", "qc_fail"]},
+         "kpis": [], "panels": ["metadata_completeness", "quality_tiers", "cross_tool", "nextclade_rules", "pipeline_comparison", "qc_fail"]},
     ]
     pack = C.pack_payload("lineage", TITLE, tabs, panels, [{"title": a, "text": b} for a, b in RULES])
     pack["cats"] = S.cats

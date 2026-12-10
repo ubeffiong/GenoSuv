@@ -40,11 +40,13 @@ process ISNV {
     input:
     path vcfs
     path table
+    path replicates
     output:
     path 'isnv_*.tsv', emit: tables
     script:
+    def rep = replicates.name != 'NO_FILE' ? "--replicates ${replicates} --replicate-tolerance ${params.isnv_replicate_tolerance}" : ''
     """
-    genosuv isnv ${vcfs} --table ${table} --min-depth ${params.isnv_min_depth} --min-af ${params.isnv_min_af} --outdir .
+    genosuv isnv ${vcfs} --table ${table} --min-depth ${params.isnv_min_depth} --min-af ${params.isnv_min_af} ${rep} --outdir .
     """
 }
 
@@ -237,6 +239,40 @@ process GPC_SELECTION {
     """
 }
 
+// Optional gene-wide and branch tests on the same gene: HyPhy BUSTED, aBSREL and GARD (recombination). Off unless run_hyphy_tests is set.
+// Exploratory: short outbreaks inflate omega, and recombination invalidates the tests, so `genosuv hyphy-tests` withholds the verdicts of
+// BUSTED/aBSREL when GARD finds breakpoints. The HyPhy command lines here have not been run against a real HyPhy install.
+// RELAX is not called here (it needs a tree whose branches are labelled Test/Reference); `genosuv hyphy-tests` parses its JSON if you add one.
+process GPC_SELECTION_TESTS {
+    publishDir "${params.outdir}/21_gpc_selection", mode: 'copy'
+    cpus 4
+    input:
+    path gpcfiles
+    output:
+    path 'selection_*'
+    script:
+    """
+    N=\$(grep -c '>' gpc_proteins.faa || true)
+    if [ "\${N:-0}" -lt 4 ]; then
+      echo "HyPhy tests skipped: only \${N:-0} sample(s) have the gene extracted; at least 4 are needed." | tee selection_tests_SKIPPED.txt
+      exit 0
+    fi
+    mafft ${ToolArgs.mafft(params)} --thread ${task.cpus} gpc_proteins.faa > prot.aln.fasta
+    genosuv codon-align prot.aln.fasta gpc_cds.fasta --out codon.aln.fasta
+    IQ=\$(command -v iqtree2 || command -v iqtree3 || command -v iqtree)
+    \$IQ -s codon.aln.fasta -m GTR+G --prefix codon -T ${task.cpus}
+    for M in ${ToolArgs.hyphyTests(params)}; do
+      if [ "\$M" = gard ]; then
+        hyphy gard --alignment codon.aln.fasta --output selection_gard.json > selection_gard.log 2>&1 || mv selection_gard.log selection_gard.FAILED.log
+      else
+        hyphy \$M --alignment codon.aln.fasta --tree codon.treefile --branches All --output selection_\$M.json > selection_\$M.log 2>&1 \
+          || mv selection_\$M.log selection_\$M.FAILED.log
+      fi
+    done
+    genosuv hyphy-tests --outdir . --out selection_tests.tsv --p ${ToolArgs.hyphyP(params)}
+    """
+}
+
 process GPC_STRUCTURE {
     publishDir "${params.outdir}/10_gpc/structure", mode: 'copy'
     input:
@@ -274,5 +310,72 @@ process PHYLOGEO {
       SEG=\$(basename \$T .treefile)
       genosuv phylogeo \$T --table ${table} ${opts} --prefix \$SEG --outdir .
     done
+    """
+}
+
+// Optional external lineage callers, off unless run_pangolin / run_clasv is set. Neither has been run: the command lines follow the
+// tools' own documentation (see genosuv/lineage_tools.py for the URLs and what could not be verified). No container image is built
+// for them: the tools must be on PATH (pip install clasv; conda install -c bioconda pangolin).
+process PANGOLIN {
+    publishDir "${params.outdir}/06_pangolin", mode: 'copy'
+    cpus 4
+    input:
+    path fastas
+    output:
+    path 'lineage_report.csv'
+    path 'pangolin_calls.tsv', emit: calls
+    script:
+    """
+    set -euo pipefail
+    cat ${fastas} > all.fasta
+    pangolin all.fasta --outdir . --outfile lineage_report.csv --threads ${task.cpus}
+    genosuv lineage-merge --pangolin lineage_report.csv --out pangolin_calls.tsv
+    """
+}
+
+process CLASV {
+    publishDir "${params.outdir}/06_clasv", mode: 'copy'
+    cpus 4
+    input:
+    path fastas
+    output:
+    path 'clasv_out/*'
+    script:
+    // CLASV reads a FOLDER of *.fasta files. Its predictions/ CSV layout is not documented, so GenoSuv publishes it but does not parse it.
+    """
+    set -euo pipefail
+    mkdir -p clasv_in
+    cat ${fastas} > clasv_in/all.fasta
+    clasv find-lassa --input clasv_in --output clasv_out --cores ${task.cpus}
+    """
+}
+
+// Read-backed linkage of minority variants (not haplotype assembly). Per sample: the BAM's primary, non-duplicate alignments are streamed
+// to `genosuv haplotype-link` with the reference panel (contig names are the BAM's) and the iSNV table of the ISNV step.
+// Exploratory, default off, simulation-validated only, never run in real Nextflow here.
+process HAPLOTYPE_LINK {
+    publishDir "${params.outdir}/18_haplotype", mode: 'copy'
+    input:
+    path bams
+    path isnv_tables
+    path refs
+    output:
+    path 'haplotype_links*.tsv', emit: links
+    path 'haplotype_status*.json', emit: status
+    script:
+    def span  = ToolArgs.haplotypeMinSpan(params)
+    def minor = ToolArgs.haplotypeMinMinor(params)
+    """
+    set -euo pipefail
+    for B in ${bams}; do
+      SID=\$(basename "\$B")
+      SID=\${SID%%.*}
+      samtools view -h -F 0x904 "\$B" | genosuv haplotype-link --sam - --ref ${refs} --isnv isnv_calls.tsv --sample "\$SID" \
+        --min-span ${span} --min-minor ${minor} --outdir "hap_\$SID"
+      mv "hap_\$SID/haplotype_links.tsv" "haplotype_links_\$SID.tsv"
+      mv "hap_\$SID/haplotype_status.json" "haplotype_status_\$SID.json"
+    done
+    # one table and one counts-only status file for the dashboard (the per-sample files are kept beside them)
+    genosuv haplotype-merge --links haplotype_links_*.tsv --status haplotype_status_*.json --outdir .
     """
 }

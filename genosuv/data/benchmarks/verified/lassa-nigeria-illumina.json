@@ -1,0 +1,194 @@
+{
+ "id": "lassa-nigeria-illumina",
+ "pathogen": "lassa",
+ "class": "lassa-nigeria",
+ "description": "Lassa virus Illumina reads from Nigerian cases: BioProject PRJNA666664 (MiSeq, African Centre of Excellence for Genomics of Infectious Diseases, three runs) and PRJNA436552 (HiSeq 2500, Broad Institute, 2018 outbreak sequencing, two runs).",
+ "accessions": [
+  "SRR12748307",
+  "SRR12748305",
+  "SRR12748303",
+  "SRR24442878",
+  "SRR24442882"
+ ],
+ "to_fill": "A human must choose, download and VERIFY public run accessions (target 5 to 20 samples) and list them in 'accessions'. None are listed here because none were checked. Public Lassa read sets are often enriched or low in virus; check how much of each run maps before use.",
+ "accession_query": {
+  "ena": "result=read_run&query=tax_tree(11620) AND instrument_platform=\"ILLUMINA\" AND country=\"Nigeria\"&fields=run_accession,sample_accession,country,collection_date",
+  "ncbi": "\"Lassa mammarenavirus\"[Organism] AND illumina[Platform] AND Nigeria[All Fields]"
+ },
+ "reference_pipelines": [
+  {
+   "name": "genosuv",
+   "is_ours": true,
+   "command": [
+    "nextflow run \"$GENOSUV_DIR/workflows/main.nf\" -ansi-log false -work-dir \"{workdir}\" --pathogen {pathogen} --fastq_dir \"{fastq_dir}\" --prepared_dir \"{prepared_dir}\" --refs \"{refs}\" --outdir \"{genosuv_out}\" --skip_image_check true --stages qc --run_dashboard false --min_depth 10 --strict_validation false"
+   ],
+   "command_verified": true,
+   "note": "RAN 2026-12-10, same route as the SARS-CoV-2 copy (local PATH tools, --stages qc, snapshot of commit 282e4b7), against the 338-sequence Lassa reference panel from a local GenoSuv run (public GenBank sequences, ids accession|lineage|segment)."
+  },
+  {
+   "name": "reference-style",
+   "command": [
+    "bash tools/run_benchmark_wsl.sh \"{sample}\" \"{r1}\" \"{r2}\" \"{ref_fasta}\" \"{segment}\" \"{refstyle_out}\""
+   ],
+   "command_verified": true,
+   "note": "RAN 2026-12-10, once per sample and segment. NOT a named pipeline: fastp -> minimap2 -ax sr -> samtools -> bcftools mpileup/call/filter/consensus, min depth 10 mask, QUAL>=30, AF>=0.5, MAPQ>=20 reads only. It was given the reference GenoSuv chose for each segment (from reference_choice.tsv), so reference choice is not compared. It shares minimap2, bcftools and the depth gate with GenoSuv by design: high agreement is expected and says little."
+  },
+  {
+   "name": "viralrecon",
+   "command": [
+    "nextflow run nf-core/viralrecon -profile docker --input \"{samplesheet}\" --outdir \"{viralrecon_out}\" --platform illumina --protocol amplicon --genome MN908947.3 --primer_set {primer_set} --primer_set_version {primer_set_version}"
+   ],
+   "command_verified": false,
+   "note": "NOT run on Lassa. viralrecon was run only on the SARS-CoV-2 runs (see the sars2 copy). command_verified stays false."
+  },
+  {
+   "name": "v-pipe",
+   "command": null,
+   "manual": "Install V-pipe and create a project as its documentation describes, point its config at the same reads and reference, run it, then write the paths of its consensus FASTA and VCF into the manifest. No command is given because it was not verified.",
+   "command_verified": false
+  }
+ ],
+ "criteria": "Reported as concordance between two pipelines, not accuracy. Every disagreement stays listed. Runtime is wall time on stated hardware.",
+ "_note": "COPY of the shipped template with verified accessions and evidence, written 2026-12-10 for the first real comparison. The shipped template is unchanged. Not loaded by `genosuv benchmark-plan --list` (that reads only the folder above this one); pass this file's path as DATASET.",
+ "retrieved": "2026-12-10",
+ "evidence": [
+  {
+   "run": "SRR12748307",
+   "bioproject": "PRJNA666664",
+   "biosample": "SAMN16313417",
+   "center": "AFRICAN CENTRE OF EXCELLENCE FOR GENOMICS OF INFECTIOUS DISEASES(ACEGID), REDEEMER'S UNIVERSITY",
+   "platform": "ILLUMINA",
+   "model": "Illumina MiSeq",
+   "layout": "PAIRED",
+   "library_strategy": "WGS",
+   "library_selection": "cDNA",
+   "sra_release_date": "2021-08-21",
+   "spots_in_sra": 1111867,
+   "bases_in_sra": 224597134,
+   "read_length_r1_after_download": 101,
+   "pairs_used": 1000000,
+   "subsampled": true,
+   "subsample_method": "seqtk sample -s42 (same seed and count on R1 and R2) to 1,000,000 pairs",
+   "mapping_check": {
+    "method": "seqtk sample -s7 of 50,000 pairs, minimap2 -ax sr to the GenoSuv reference panel (primary alignments)",
+    "mapped_pct_of_reads": 21.37,
+    "top_reference": "MH887869.1|SG1|S",
+    "top_reference_breadth_depth_ge1_pct_in_sample": 100.0,
+    "mean_depth_on_top_reference_in_sample": 347.91
+   },
+   "biosample_geo_loc_name": "Nigeria",
+   "biosample_collection_date": "2018"
+  },
+  {
+   "run": "SRR12748305",
+   "bioproject": "PRJNA666664",
+   "biosample": "SAMN16313419",
+   "center": "AFRICAN CENTRE OF EXCELLENCE FOR GENOMICS OF INFECTIOUS DISEASES(ACEGID), REDEEMER'S UNIVERSITY",
+   "platform": "ILLUMINA",
+   "model": "Illumina MiSeq",
+   "layout": "PAIRED",
+   "library_strategy": "WGS",
+   "library_selection": "cDNA",
+   "sra_release_date": "2021-08-21",
+   "spots_in_sra": 1373178,
+   "bases_in_sra": 277381956,
+   "read_length_r1_after_download": 101,
+   "pairs_used": 1000000,
+   "subsampled": true,
+   "subsample_method": "seqtk sample -s42 (same seed and count on R1 and R2) to 1,000,000 pairs",
+   "mapping_check": {
+    "method": "seqtk sample -s7 of 50,000 pairs, minimap2 -ax sr to the GenoSuv reference panel (primary alignments)",
+    "mapped_pct_of_reads": 9.51,
+    "top_reference": "MK117854.1|SG1|S",
+    "top_reference_breadth_depth_ge1_pct_in_sample": 99.3,
+    "mean_depth_on_top_reference_in_sample": 121.35
+   },
+   "biosample_geo_loc_name": "Nigeria",
+   "biosample_collection_date": "2018"
+  },
+  {
+   "run": "SRR12748303",
+   "bioproject": "PRJNA666664",
+   "biosample": "SAMN16313421",
+   "center": "AFRICAN CENTRE OF EXCELLENCE FOR GENOMICS OF INFECTIOUS DISEASES(ACEGID), REDEEMER'S UNIVERSITY",
+   "platform": "ILLUMINA",
+   "model": "Illumina MiSeq",
+   "layout": "PAIRED",
+   "library_strategy": "WGS",
+   "library_selection": "cDNA",
+   "sra_release_date": "2021-08-21",
+   "spots_in_sra": 1089901,
+   "bases_in_sra": 220160002,
+   "read_length_r1_after_download": 101,
+   "pairs_used": 1000000,
+   "subsampled": true,
+   "subsample_method": "seqtk sample -s42 (same seed and count on R1 and R2) to 1,000,000 pairs",
+   "mapping_check": {
+    "method": "seqtk sample -s7 of 50,000 pairs, minimap2 -ax sr to the GenoSuv reference panel (primary alignments)",
+    "mapped_pct_of_reads": 5.45,
+    "top_reference": "KF478765.1|SG11|S",
+    "top_reference_breadth_depth_ge1_pct_in_sample": 5.0,
+    "mean_depth_on_top_reference_in_sample": 78.19
+   },
+   "biosample_geo_loc_name": "Nigeria",
+   "biosample_collection_date": "2019"
+  },
+  {
+   "run": "SRR24442878",
+   "bioproject": "PRJNA436552",
+   "biosample": "SAMN09943774",
+   "center": "BROAD INSTITUTE OF HARVARD AND MIT",
+   "platform": "ILLUMINA",
+   "model": "Illumina HiSeq 2500",
+   "layout": "PAIRED",
+   "library_strategy": "WGS",
+   "library_selection": "RT-PCR",
+   "sra_release_date": "2023-05-05",
+   "spots_in_sra": 1177084,
+   "bases_in_sra": 237770968,
+   "read_length_r1_after_download": 101,
+   "pairs_used": 1000000,
+   "subsampled": true,
+   "subsample_method": "seqtk sample -s42 (same seed and count on R1 and R2) to 1,000,000 pairs",
+   "mapping_check": {
+    "method": "seqtk sample -s7 of 50,000 pairs, minimap2 -ax sr to the GenoSuv reference panel (primary alignments)",
+    "mapped_pct_of_reads": 1.22,
+    "top_reference": "KF478765.1|SG11|S",
+    "top_reference_breadth_depth_ge1_pct_in_sample": 5.0,
+    "mean_depth_on_top_reference_in_sample": 18.76
+   },
+   "biosample_geo_loc_name": "Nigeria: EDO",
+   "biosample_collection_date": "2018-03-03"
+  },
+  {
+   "run": "SRR24442882",
+   "bioproject": "PRJNA436552",
+   "biosample": "SAMN09943710",
+   "center": "BROAD INSTITUTE OF HARVARD AND MIT",
+   "platform": "ILLUMINA",
+   "model": "Illumina HiSeq 2500",
+   "layout": "PAIRED",
+   "library_strategy": "WGS",
+   "library_selection": "RT-PCR",
+   "sra_release_date": "2023-05-05",
+   "spots_in_sra": 876379,
+   "bases_in_sra": 177028558,
+   "read_length_r1_after_download": 101,
+   "pairs_used": 876379,
+   "subsampled": false,
+   "subsample_method": "none (all pairs used)",
+   "mapping_check": {
+    "method": "seqtk sample -s7 of 50,000 pairs, minimap2 -ax sr to the GenoSuv reference panel (primary alignments)",
+    "mapped_pct_of_reads": 0.59,
+    "top_reference": "MH888001.1|LG1|L",
+    "top_reference_breadth_depth_ge1_pct_in_sample": 96.9,
+    "mean_depth_on_top_reference_in_sample": 4.72
+   },
+   "biosample_geo_loc_name": "Nigeria: EDO",
+   "biosample_collection_date": "2018-01-18"
+  }
+ ],
+ "country_check": "Verified from the BioSample geo_loc_name attribute of each run's sample (NCBI E-utilities, 2026-12-10): SRR12748307, SRR12748305, SRR12748303: 'Nigeria' (collection_date 2018, 2018, 2019); SRR24442878, SRR24442882: 'Nigeria: EDO' (2018). Host is Homo sapiens, blood, in all five.",
+ "abundance_note": "Virus abundance differs widely. SRR12748307 (21% of reads mapped) and SRR12748305 (9.5%) cover almost all of the S segment. SRR12748303 maps 5.5% of reads but covers only ~5% of its best S reference (a narrow region). SRR24442878 (1.2%) and SRR24442882 (0.6%) are low in virus. Do not read these as typical clinical metagenomes.",
+ "verification_status": "verified 2026-12-10: SRA metadata via NCBI E-utilities; reads from NCBI with SRA Toolkit 3.4.1; mapped to the 338-sequence Lassa reference panel."
+}

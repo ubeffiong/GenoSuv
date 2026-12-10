@@ -6,6 +6,7 @@ from datetime import date
 
 import numpy as np
 
+from ..core.dates import iso_date
 from . import common as C
 from .common import insufficient, not_assessed, ok, pool_small, table_of
 
@@ -13,10 +14,7 @@ TITLE = "Cohort and diagnostics"
 
 
 def _date(v):
-    try:
-        return date.fromisoformat(str(v)[:10])
-    except (TypeError, ValueError):
-        return None
+    return iso_date(v, strip=False)
 
 
 def _wilson(pos, total):

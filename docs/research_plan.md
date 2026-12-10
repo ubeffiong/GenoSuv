@@ -1546,3 +1546,89 @@ The panel sits on the internal operations pack, which is the one tier where nami
 it is for laboratory and pipeline operators, excluded from the default bundle and from public release
 exports.
 
+
+## Addendum 64 - a benchmark harness and measured validation criteria (2026-12-09)
+(Numbered 64 because Addendum 34 is already taken by the help pages.) Two gaps from the gap analysis, G9 (no head-to-head benchmark) and G10
+(profiles called validated on a free-text say-so), are closed in code, not in evidence.
+
+`genosuv benchmark-plan` writes a reproducible plan, one script per pipeline and a manifest template for a dataset definition, and
+`--collect` turns a manifest of explicit file paths into `21_benchmark/pipeline_comparison.{tsv,json}` through `refcompare.compare()`. The
+folder is registered with the provenance and quarto report step lists, and the dashboard panel already reads it. Every figure is concordance
+between two pipelines; neither is truth.
+
+`tools/validate_real.py` now measures lineage agreement from the run's own outputs (our label against the Nextclade clade, only where the
+profile has a lineage scheme and both labels exist; the unpaired count is written into the record note) and a negative control
+(`--negative-control`, clean when no genome reaches the profile's partial fraction). A pathogen reaches `validated` only with the
+whole-genome result, at least 5 labelled samples at 90% agreement or better, and a clean control.
+
+Not yet run, stated plainly:
+- No reference pipeline (viralrecon, V-pipe, INSaFLU, ViralFlow) has been run; the commands are unverified templates and three have none.
+- No public benchmark dataset has been downloaded; the shipped definitions list no accessions because none were verified.
+- `tools/validate_real.py` has not been run end to end with the new options (it needs Docker, WSL and the network). The measuring functions
+  are tested on synthetic rows only.
+- No profile record was changed, so no pathogen has moved to `validated`.
+- No concordance result exists, and none is claimed.
+See `docs/BENCHMARKING.md`.
+
+
+## Addendum 65 - simulate-and-recover checks for Rt, selection and recombination tests, and an honest BDSKY status (2026-12-10)
+Two items from Phase 4 of the gap analysis (18 and 19; G20, G21), built as far as they can be without HyPhy, BEAST2, outbreaker2 or TransPhylo,
+none of which were run.
+
+Rt (`rt_cori`). `genosuv/modelcheck.py` simulates renewal epidemics with a planted piecewise-constant R (1.6 then 0.9) and a known gamma
+generation time (mean 8, sd 4), optionally with under-ascertainment and a reporting delay, and measures bias and 95% interval coverage of
+`rt_cori`. `genosuv model-check [--write]` runs it. Criteria, stated before the run: coverage within 3 binomial standard errors (plus 0.01) of
+0.95 and mean relative bias within 5%, over at least 100 evaluated windows. The run of 300 replicates (600 windows, base seed 1000) gave
+coverage 0.948 and bias +0.001, so `genosuv/data/model_validation.json` records `rt_cori` as `validated_on_simulation`. Sensitivity runs
+(reported, not gated): a generation time that is too short or too long drops coverage to 0.23 and 0.10; a tiny epidemic (about 18 cases per
+window) keeps nominal coverage in this run but with intervals about 20 times wider and a +24% bias toward the prior; 30% reporting and a
+reporting delay leave coverage near nominal here because the data still follow the renewal model closely. The record, `caveats.txt`, the
+epi-models status file, the CLI message and the dashboard panel take their status wording from the record: "Exploratory: validated on
+simulation only, not on real data". Nothing here says the model works on real surveillance data.
+
+Transmission trees. Not run. `modelcheck` has a planted-outbreak simulator, the input writer for the outbreaker2 wrapper, a parser for the
+wrapper's links table and a scorer (top-1 accuracy, probability on the true infector, calibration bins), all unit-tested on synthetic files.
+`tools/validate_transmission.py` drives them for a person with R; `tools/validate_transmission.R` is an unverified TransPhylo skeleton with
+an index-mapping step left for a person. outbreaker2 and TransPhylo stay `not_run` and their outputs stay "hypothesis only".
+
+Selection and recombination. `genosuv/selection.py` gains BUSTED, aBSREL, RELAX and GARD parsers and `summarise_tests`, with
+`genosuv hyphy-tests`. The JSON field names are from memory and are UNVERIFIED against real HyPhy output (listed in the module docstring);
+tests use hand-written JSON. aBSREL rows carry a Benjamini-Hochberg q across branches beside HyPhy's own corrected p. GARD breakpoints withhold
+the verdicts of the other tests; absent GARD the rows say recombination was not checked; every row is marked exploratory. A default-off
+optional step (`run_hyphy_tests`, `hyphy_tests`; process `GPC_SELECTION_TESTS`, errorStrategy ignore; stage `selection_tests`; pipeline step; setting
+group) writes `21_gpc_selection/selection_tests.tsv`, and a new panel `selection_tests` shows it or says it needs the HyPhy tests step. RELAX is
+parsed but not run by the pipeline (it needs a labelled tree). The `hyphy` command lines in the process have not been run.
+
+BDSKY. `bdsky_status.json` now always carries `xml_validation: NOT VALIDATED` (the XML was never run through BEAST2). `docs/MODEL_VALIDATION.md`
+says how a person validates it; `tools/validate_bdsky.py` is a stub. BEAST2 was not run.
+
+DTA Bayes factors: skipped. No statistic in `genosuv/beast_dta.py` was changed and no Bayes-factor helper was added.
+
+## Addendum 66 - IUPAC consensus calling and duplicate marking, both default off (2026-12-10)
+
+Gap G19. `genosuv/consensus_iupac.py` (new, stdlib and numpy) and `genosuv consensus-iupac` call a consensus from per-position allele counts read from a VCF with FORMAT/AD or a samtools mpileup. A site below the depth gate is N. Otherwise the major allele is kept, and any other allele with frequency of at least `iupac_min_maf` (default 0.2) and at least `iupac_min_minor_depth` reads (default 5) is added; two or three bases give the IUPAC code, four bases or a deletion mixed with a base give N, and a lone deletion is written `-`. An unresolved site is never written as the reference base. Both thresholds are defaults, not validated cutoffs.
+
+Validation is on simulation only: `validate_on_simulation` plants mixtures in simulated reads (uniform independent errors) and reports sensitivity and false positives by depth and variant frequency, with the status string "validated on simulation only". No real mixed sample was tested, and no comparison with iVar or another caller was run. The VCF reader counts SNV alleles only; indel alleles are tallied and skipped. The calling is not wired into the Nextflow workflow, which still uses its majority-rule consensus.
+
+Duplicate marking: `mark_duplicates` (default false) makes MAP_CONSENSUS run `samtools sort -n`, `fixmate -m`, `sort`, `markdup` on each segment BAM before calling, using flags read from the samtools manuals. It marks, it does not remove. It is refused with an error when `primer_bed` is set (amplicons share start and end by design, so nearly every read would be flagged) unless `mark_duplicates_amplicon_override` is true. The new Nextflow lines were never run in Nextflow; `tools/nf_lint.py` passes. See `docs/CONSENSUS.md`.
+
+## Addendum 67 - wastewater lineage deconvolution, built as far as simulation allows (2026-12-10)
+Gap G16. `genosuv/wastewater.py` estimates lineage abundances in a mixed sample from per-site allele counts and a signature matrix: Lawson-Hanson NNLS
+(written here, no SciPy), sum-to-one, depth-weighted, with an explicit `unassigned` column, a seeded bootstrap over sites, gates that return
+`insufficient` with a what-to-add sentence, and a detection limit that is a function of depth and informative sites (nothing is reported
+below it). `genosuv wastewater-deconvolve` writes `wastewater_abundance.tsv` and `wastewater_status.json`; `genosuv wastewater-check`
+runs `genosuv/wastewater_check.py`. Output is aggregate; per-site counts are opt-in and masked by `genosuv/disclosure.py`; the status file says
+whether site-level release is acceptable given the population served. Wording is "estimated abundance", never prevalence.
+
+Validation. Criteria C1-C7 were written in the module before the run. Result recorded in `model_validation.json` as `wastewater_deconvolution`:
+**failed**. Bias, coverage (0.902), 1% sensitivity (0.98), unassigned recovery, gates and the detection-limit rule met their criteria; the
+false-positive rate for a signature lineage absent from the sample was 0.054 against a criterion of 0.05, so the status stays failed and the
+criterion was not relaxed. A novel lineage that carries signature alleles is absorbed by the nearest signature lineage (false positives for absent
+lineages in about 60% of replicates; reported, not gated). No pack and no Nextflow step. Not built: sample metadata, flow and PMMoV normalisation,
+time series, controls, any real-data validation or comparison with Freyja. Real wastewater data was not used.
+
+Addendum 67, revision (2026-12-10). The first validation failed C3 (false positives 0.054, seed 2026); it is kept in the record's `history`. The
+gates were then revised: `min_reads` = 100,000 (mean depth x usable sites), from the failure analysis (false positives came only from the 500 x 50
+and other thin cells). Criteria C1-C7 unchanged. Re-run with seed 4242: false positives 0.004 (met) but pooled coverage 0.893 < 0.90, so the
+status is `failed` again; bias, sensitivity, unassigned recovery, gates and the detection-limit rule were met. Not tuned further. The novel-lineage
+limitation (absorbed by the nearest signature lineage) stays prominent in the docs and the status JSON.

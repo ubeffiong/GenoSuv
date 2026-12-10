@@ -1207,7 +1207,7 @@ def p_bacterial_genes(S):
 def _selection_gene(S) -> tuple:
     """(gene name, site rows) from the selection step, or ('', []).
 
-    The selection step fits one gene - the gene of interest named by `ref_gpc` - and numbers its sites by the
+    The selection step fits one gene - the gene of interest named by `ref_protein` - and numbers its sites by the
     codons of that gene's alignment. `dnds.tsv` records which gene that was. Nothing here renumbers anything:
     the name is what lets a marker position be laid beside a site, and without it nothing is joined.
     """
@@ -1232,16 +1232,16 @@ def p_selection(S):
         return blocked
     gene, sites = _selection_gene(S)
     if not sites:
-        return not_assessed(pid, title, "needs the selection step (setting ref_gpc, which fits the gene of interest with HyPhy): "
-                            "no per-site selection table was written", "setting: ref_gpc", cap)
+        return not_assessed(pid, title, "needs the selection step (setting ref_protein, which fits the gene of interest with HyPhy): "
+                            "no per-site selection table was written", "setting: ref_protein", cap)
     target_genes = {str(t.get("gene", "") or "").strip(): t for t in S.targets.values() if t.get("gene")}
     matched = next((g for g in target_genes if gene and g.lower() == gene.lower()), "")
     if not matched:
         return not_assessed(pid, title,
                             f"the selection step fitted {gene or 'an unnamed gene'}, and the drug targets are in "
                             f"{', '.join(sorted(target_genes)) or 'another gene'}. Codon numbers from one gene say nothing about "
-                            "another, so nothing is joined here. Point ref_gpc at the target gene to fill this panel",
-                            "setting: ref_gpc", cap)
+                            "another, so nothing is joined here. Point ref_protein at the target gene to fill this panel",
+                            "setting: ref_protein", cap)
     target = target_genes[matched]
     tid = target.get("id") or target.get("target_id")
     # The site table holds one row per method per codon. A marker is reported against each method that

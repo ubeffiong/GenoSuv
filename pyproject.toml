@@ -31,22 +31,35 @@ test = ["pytest>=7"]
 dev = ["pytest>=7"]
 
 [tool.setuptools]
-packages = ["genosuv"]
 # workflows/, tools/ and containers/ are part of the product: a non-editable install that
 # ships only genosuv/ cannot run the pipeline it documents.
 include-package-data = true
+
+# Every subpackage (dashboard, dashboard.interp, davt, davt.cookbook ...) must ship: listing only "genosuv" left them out of a built wheel.
+[tool.setuptools.packages.find]
+include = ["genosuv", "genosuv.*"]
 
 [tool.setuptools.package-data]
 genosuv = ["data/*", "data/pathogens/*.json", "data/r/*", "data/dashboard/*", "data/davt/*", "data/davt/schema/v1/*",
            # The fetched drug-target catalogues. Without this line a non-editable install ships the
            # code that reads them and none of the rows, so every pathogen silently drops to tier C.
-           "data/amr/*/*"]
+           "data/amr/*/*",
+           # Benchmark dataset definitions read by `genosuv benchmark-plan`.
+           "data/benchmarks/*", "data/submission/*"]
 
 [tool.setuptools.data-files]
+# The same tree as the checkout, under <prefix>/share/genosuv, so `genosuv.paths.repo_root()` finds it and the workflow's Groovy
+# libraries can still read projectDir/../genosuv/data/... . tests/test_packaging.py fails if a workflow, container or tool file
+# is added to the repo and not listed here.
 "share/genosuv/workflows" = ["workflows/main.nf", "workflows/nextflow.config"]
-"share/genosuv/workflows/modules" = ["workflows/modules/processes.nf", "workflows/modules/extras.nf"]
-"share/genosuv/workflows/lib" = ["workflows/lib/Params.groovy"]
-"share/genosuv/containers" = ["containers/Dockerfile", "containers/environment.yml"]
+"share/genosuv/workflows/modules" = ["workflows/modules/*.nf"]
+"share/genosuv/workflows/lib" = ["workflows/lib/*.groovy"]
+"share/genosuv/containers" = ["containers/Dockerfile", "containers/Dockerfile.extras", "containers/environment.yml", "containers/environment-conda.yml"]
+"share/genosuv/containers/env" = ["containers/env/*"]
+"share/genosuv/tools" = ["tools/*.sh", "tools/*.py", "tools/*.js", "tools/*.nf"]
+"share/genosuv/genosuv/data/pathogens" = ["genosuv/data/pathogens/*.json"]
+"share/genosuv/genosuv/data" = ["genosuv/data/studies.json"]
+
 [tool.pytest.ini_options]
 markers = ["slow: end-to-end benchmark on simulated data (minutes; run with -m slow)"]
 # The benchmark takes minutes and is a whole-toolkit run on simulated data, so it is not part

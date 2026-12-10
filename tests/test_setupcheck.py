@@ -287,11 +287,11 @@ def test_assay_table_validation(run):
 def test_reference_gpc_must_be_a_protein(run):
     dna = run["tmp"] / "gpc_dna.fa"
     dna.write_text(">gpc\n" + "ACGT" * 150 + "\n")
-    assert "ref_gpc_looks_dna" in codes(check(run, cfg_for(run, params={"ref_gpc": str(dna)})), "warning")
+    assert "ref_protein_looks_dna" in codes(check(run, cfg_for(run, params={"ref_protein": str(dna)})), "warning")
     notprot = run["tmp"] / "gpc_bad.fa"
     notprot.write_text(">gpc\nMKLV123??\n")
-    assert "ref_gpc_not_protein" in errors(check(run, cfg_for(run, params={"ref_gpc": str(notprot)})))
-    assert not {c for c in errors(check(run, cfg_for(run, params={"ref_gpc": str(DATA / "ref_gpc.faa")}))) if c.startswith("ref_gpc")}
+    assert "ref_protein_not_protein" in errors(check(run, cfg_for(run, params={"ref_protein": str(notprot)})))
+    assert not {c for c in errors(check(run, cfg_for(run, params={"ref_protein": str(DATA / "ref_gpc.faa")}))) if c.startswith("ref_protein")}
 
 
 def test_nextclade_dataset_must_be_a_dataset(run):

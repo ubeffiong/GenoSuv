@@ -35,7 +35,9 @@ from pathlib import Path
 
 from . import bsdoctor, samplesheet
 
-REPO = Path(__file__).resolve().parent.parent
+from .paths import repo_root  # noqa: E402
+
+REPO = repo_root()
 API_HOST = "api.basespace.illumina.com"
 SKIP_DIRS = ("Images", "Thumbnail_Images")
 SKIP_EXT = (".xlsx",)

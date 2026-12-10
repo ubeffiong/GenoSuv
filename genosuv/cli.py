@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -367,6 +369,10 @@ def cmd_summarize(a):
         ncr = nc.get(sid, {})
         row["nextclade_clade"] = ncr.get("clade", "")
         row["nextclade_qc"] = ncr.get("qc.overallStatus", ncr.get("qc_overallStatus", ""))
+        for col, val in ncr.items():                  # one column per Nextclade QC rule: nextclade_qc_missingdata, nextclade_qc_mixedsites, ...
+            m = re.fullmatch(r"qc\.(\w+)\.status", col)
+            if m and m.group(1) != "overall":
+                row["nextclade_qc_" + m.group(1).lower()] = val
         if row["nextclade_clade"]:
             row["lineage"] = row["nextclade_clade"]
             row["lineage_source"] = "nextclade"
@@ -542,7 +548,7 @@ def main(argv=None):
                         "reported for confirmation instead)")
     s.set_defaults(f=cmd_prepare, allow_fuzzy=False)
 
-    s = sp.add_parser("consensus-qc"); s.add_argument("fasta", nargs="+"); s.add_argument("--out", required=True)
+    s = sp.add_parser("consensus-qc", help="per-genome quality control of consensus FASTA files (length, ambiguity, segment completeness)"); s.add_argument("fasta", nargs="+"); s.add_argument("--out", required=True)
     s.add_argument("--passed", help="also write the PASS/PARTIAL genomes to this FASTA")
     s.add_argument("--segments-out", help="also write a per-sample segment-presence table")
     s.add_argument("--region-out", dest="region_out", help="also write the called window of each REGION_ONLY sample (target-region surveillance)")
@@ -773,7 +779,7 @@ def main(argv=None):
     from . import bsapps
     bsapps.register(sp)
     import importlib
-    for _m in ("cli_phylodyn", "cli_denovo", "cli_publish", "cli_epi", "cli_dashboard", "cli_study", "cli_davt", "cli_app", "cli_host", "cli_amr", "cli_posmap", "cli_amrfinder"):        # optional-module commands, one file each
+    for _m in ("cli_phylodyn", "cli_denovo", "cli_publish", "cli_epi", "cli_dashboard", "cli_study", "cli_davt", "cli_app", "cli_host", "cli_amr", "cli_posmap", "cli_amrfinder", "cli_curation", "cli_setup", "cli_ops", "cli_sharing", "cli_repro", "cli_baseline", "cli_validation", "cli_drill", "cli_nanopore", "cli_benchmark", "cli_modelcheck", "cli_submit_more", "cli_primer", "cli_place", "cli_consensus", "cli_lineage_tools", "cli_wastewater", "cli_haplotype", "cli_runyield", "cli_partial", "cli_repair"):        # optional-module commands, one file each
         try:
             importlib.import_module(f"{__package__}.{_m}").register(sp)
         except ModuleNotFoundError as _e:
@@ -781,7 +787,58 @@ def main(argv=None):
                 raise
 
     a = p.parse_args(argv)
-    return a.f(a) or 0
+    return _guarded(a)
+
+
+def _explain(e: BaseException) -> str:
+    """One plain line for the failures a user can fix (a missing, unreadable or malformed file); None for anything else (a bug keeps its traceback)."""
+    import json as _json
+    if isinstance(e, FileNotFoundError):
+        return f"file or folder not found: {e.filename or e}. Check the path, and that the earlier step that writes it has run."
+    if isinstance(e, PermissionError):
+        return f"no permission to use {e.filename or e}. Close any program that has it open, or choose a folder you can write to."
+    if isinstance(e, IsADirectoryError):
+        return f"{e.filename or e} is a folder, but a file was expected."
+    if isinstance(e, NotADirectoryError):
+        return f"{e.filename or e} is a file, but a folder was expected."
+    if isinstance(e, UnicodeDecodeError):
+        return f"a file is not plain UTF-8 text ({e.reason} at byte {e.start}). It may be a binary or compressed file, or saved in another encoding; `genosuv repair FILE` writes a corrected copy."
+    if isinstance(e, _json.JSONDecodeError):
+        return f"a JSON file is malformed (line {e.lineno}, column {e.colno}: {e.msg}). Restore it from a copy or re-run the step that wrote it (`genosuv repair FILE` fixes trailing commas)."
+    if isinstance(e, OSError) and getattr(e, "errno", None) == 28:
+        return "the disk is full. Free space or choose another output folder."
+    return None
+
+
+def _tidy_args(a) -> None:
+    """Auto-repair of pasted paths: spaces or quotes around a value (a path pasted with its quotes) are removed, and said so. The middle of a value is never touched."""
+    from .repair import clean_path
+    for k, v in list(vars(a).items()):
+        if isinstance(v, str) and v and (v != v.strip() or (len(v) > 1 and v[0] == v[-1] and v[0] in "\"'")):
+            c = clean_path(v)
+            if c != v and c:
+                setattr(a, k, c)
+                print(f"note: --{k.replace('_', '-')} had stray spaces or quotes around it; using {c}", file=sys.stderr)
+
+
+def _guarded(a):
+    """Run the chosen command; turn user-fixable file errors into one clear line and exit code 1. Set GENOSUV_DEBUG=1 for the full traceback."""
+    _tidy_args(a)
+    try:
+        return a.f(a) or 0
+    except KeyboardInterrupt:
+        print("interrupted", file=sys.stderr)
+        return 130
+    except Exception as e:                 # noqa: BLE001 - re-raised below unless it is a known, user-fixable file problem
+        from .core.errors import UserError
+        if isinstance(e, UserError) and not os.environ.get("GENOSUV_DEBUG"):
+            print(f"genosuv {getattr(a, 'cmd', '') or ''}: {e}".replace("genosuv : ", "genosuv: "), file=sys.stderr)
+            return 1
+        msg = None if os.environ.get("GENOSUV_DEBUG") else _explain(e)
+        if msg is None:
+            raise
+        print(f"genosuv {getattr(a, 'cmd', '') or ''}: {msg}".replace("genosuv : ", "genosuv: "), file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

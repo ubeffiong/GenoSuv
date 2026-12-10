@@ -27,16 +27,8 @@ LEVELS = ("bad", "warn", "info", "ok", "skipped")
 
 # ---------------------------------------------------------------- small readers
 def _read_tsv(p: Path, limit: int = 100000, delim: str = "\t") -> list[dict]:
-    try:
-        with open(p, encoding="utf-8-sig", newline="") as f:
-            out = []
-            for i, r in enumerate(csv.DictReader(f, delimiter=delim)):
-                if i >= limit:
-                    break
-                out.append(r)
-            return out
-    except (OSError, csv.Error):
-        return []
+    from .core.tsv import read_rows
+    return read_rows(p, delim=delim, missing_ok=False, bom=True, limit=limit, tolerant=True)
 
 
 def _json(p: Path):

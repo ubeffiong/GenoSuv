@@ -1,0 +1,4 @@
+# GenoSuv Python lock: exact versions this release was tested with.
+# Generated 2026-12-10 with Python 3.14.3 by `genosuv repro lock`.
+# Versions only (no file hashes), valid for the Python above; on another Python use the ranges in pyproject.toml. Install: pip install -r requirements.lock && pip install --no-deps .
+numpy==2.4.3

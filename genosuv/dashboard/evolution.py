@@ -41,10 +41,11 @@ RULES = [
 ]
 
 # the order the iSNV caller tests its filters; a rejected call carries the FIRST that failed
-CASCADE = ["primer_site", "low_depth", "low_alt_reads", "low_frequency", "major_allele(consensus-level)", "strand_bias"]
+CASCADE = ["primer_site", "low_depth", "low_alt_reads", "low_frequency", "major_allele(consensus-level)", "strand_bias", "not_replicated"]
 CASCADE_TEXT = {"primer_site": "inside an amplicon primer site", "low_depth": "depth below the setting", "low_alt_reads": "fewer than 5 reads carry the variant",
                 "low_frequency": "frequency below the setting", "major_allele(consensus-level)": "the variant is the majority allele (not minor)",
-                "strand_bias": "reads on one strand only (Fisher p < 0.001)", "PASS": "kept as an iSNV"}
+                "strand_bias": "reads on one strand only (Fisher p < 0.001)",
+                "not_replicated": "seen in one replicate library but not confirmed in its repeat", "PASS": "kept as an iSNV"}
 
 
 def _spearman(x, y):
@@ -555,6 +556,55 @@ def p_noise_floor(S):
               measured=bool(model["status"] == "ok"), note=note)
 
 
+NEED_LINK = "the minority-variant linkage step (18_haplotype/haplotype_links.tsv), which needs mapped reads and the within-host variants step"
+LINK_CLASSES = {"alt_allele+alt_allele": "Both variants differ from the reference",
+                "alt_allele+reference_supporting": "One differs from the reference, one carries the reference base",
+                "reference_supporting+reference_supporting": "Both carry the reference base"}
+LINK_CALLS = [("linked", "Linked"), ("exclusive", "Exclusive"), ("unresolved", "Unresolved"), ("untestable", "Untestable")]
+
+
+def p_linkage(S):
+    pid, title = "isnv_linkage", "Do minority variants share reads?"
+    cap = ("Pairs of minority variants that the same read or read pair covers, counted as linked (the minority alleles sit on the same reads), exclusive (they never do), "
+           "unresolved or untestable (too few spanning reads). Counts only; classes carried by fewer than k samples are pooled and small cells are withheld.")
+    if not S.R.exists("18_haplotype/haplotype_links.tsv"):
+        return not_assessed(pid, title, "needs " + NEED_LINK, "setting: run_haplotype_link", cap)
+    rows = S.R.tsv("18_haplotype/haplotype_links.tsv")
+    if not rows:
+        return insufficient(pid, title, 0, 1, "variant pairs in 18_haplotype/haplotype_links.tsv", cap)
+    samples = {r.get("sample", "") for r in rows}
+    if len(samples) < S.k:
+        return insufficient(pid, title, len(samples), S.k, "samples with a linkage table (a smaller number could identify a person)", cap)
+    by_cls = defaultdict(Counter)
+    who = defaultdict(set)
+    for r in rows:
+        c = r.get("pair_class") or "other"
+        by_cls[c][r.get("call") or "untestable"] += 1
+        who[c].add(r.get("sample", ""))
+    kept, pooled_n, hidden = pool_small({c: len(v) for c, v in who.items()}, S.k)
+    groups = {c: by_cls[c] for c in kept}
+    if hidden:
+        pool = Counter()
+        for c in hidden:
+            pool.update(by_cls[c])
+        groups["Other classes (each below k samples, pooled)"] = pool
+    trows, brows = [], []
+    for c, cnt in groups.items():
+        lab = LINK_CLASSES.get(c, c)
+        trows.append([lab, *[mask(cnt.get(k, 0), S.k) for k, _ in LINK_CALLS]])
+        for k, nm in LINK_CALLS:
+            v = cnt.get(k, 0)
+            if v >= S.k:
+                brows.append({"label": f"{lab}: {nm.lower()}", "value": v, "n": v})
+    st = S.R.read_json("18_haplotype/haplotype_status.json") or {}
+    two = int((st.get("hint_counts") or {}).get("two_haplotype_pattern", 0)) if st.get("merged") else         int((st.get("mixed_infection_hint") or {}).get("status") == "two_haplotype_pattern")
+    two_txt = ("none" if not two else f"fewer than {S.k}" if two < S.k else str(two))
+    return ok(pid, title, cap, type="ev_bars", rows=brows, unit="pairs", empty_text="Every cell is below k and is withheld.",
+              table=table_of(["Variant class", *[nm for _, nm in LINK_CALLS]], trows),
+              note=f"{len(samples)} samples; samples whose linked minority alleles split into two mutually exclusive sets (a pattern consistent with two co-circulating haplotypes, a hypothesis and not a call): {two_txt}. "
+                   "Linkage is read from reads within one fragment, so it cannot reach variants far apart. Checked on simulated reads only.")
+
+
 # ================================================================= tab 3: reassortment
 def _reassort_rows(S):
     return S.R.tsv("15_evolution/reassortment/reassortment_screen.tsv")
@@ -908,7 +958,7 @@ def build(R, **opts) -> dict:
         return lineage.p_tree(L, shared)
 
     funcs = [("depth_gate", p_depth), ("gate_breakdown", p_gate_breakdown), ("gate_bias", p_gate_bias),
-             ("isnv_burden", p_burden), ("isnv_spectrum", p_spectrum), ("isnv_cascade", p_cascade), ("isnv_segments", p_segments), ("isnv_density", p_density), ("isnv_capture", p_capture), ("isnv_load", p_load_diversity), ("isnv_floor", p_noise_floor),
+             ("isnv_burden", p_burden), ("isnv_spectrum", p_spectrum), ("isnv_cascade", p_cascade), ("isnv_segments", p_segments), ("isnv_density", p_density), ("isnv_capture", p_capture), ("isnv_load", p_load_diversity), ("isnv_floor", p_noise_floor), ("isnv_linkage", p_linkage),
              ("_tree", tree), ("tanglegram", lambda s: lineage.p_tangle(L, shared)), ("segment_concordance", lambda s: lineage.p_concord_matrix(L)),
              ("reassort_flags", p_reassort_flags), ("reassort_hits", p_reassort_table),
              ("recomb_flags", p_recomb_flags), ("recomb_table", p_recomb_table), ("recomb_map", p_recomb_map),
@@ -922,7 +972,7 @@ def build(R, **opts) -> dict:
     ks = _kpis(S, panels)
     tabs = [
         {"id": "gate", "title": "1 · Depth gate", "kpis": [ks["samples"], ks["gate"]], "panels": ["depth_gate", "gate_breakdown", "gate_bias"]},
-        {"id": "isnv", "title": "2 · iSNV burden", "kpis": [ks["isnv"]], "panels": ["isnv_burden", "isnv_spectrum", "isnv_cascade", "isnv_segments", "isnv_density", "isnv_capture", "isnv_load", "isnv_floor"]},
+        {"id": "isnv", "title": "2 · iSNV burden", "kpis": [ks["isnv"]], "panels": ["isnv_burden", "isnv_spectrum", "isnv_cascade", "isnv_segments", "isnv_density", "isnv_capture", "isnv_load", "isnv_floor", "isnv_linkage"]},
         {"id": "reassort", "title": "3 · Reassortment", "kpis": [ks["hits"]], "panels": ["tanglegram", "segment_concordance", "reassort_flags", "reassort_hits"]},
         {"id": "recomb", "title": "4 · Recombination", "kpis": [], "panels": ["recomb_flags", "recomb_map", "recomb_table"]},
         {"id": "validation", "title": "5 · Read-level validation", "kpis": [ks["val"]], "panels": ["val_status", "val_detail", "val_howto"]},

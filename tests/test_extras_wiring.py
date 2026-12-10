@@ -8,7 +8,7 @@ REPO = Path(__file__).resolve().parent.parent
 MAIN = (REPO / "workflows" / "main.nf").read_text(encoding="utf-8")
 CONFIG = (REPO / "workflows" / "nextflow.config").read_text(encoding="utf-8")
 
-GATES = {"run_beast": "BEAST_SKYGRID", "run_transmission": "TRANSMISSION", "run_denovo": "DENOVO", "run_epitope": "EPITOPE",
+GATES = {"run_beast": "BEAST_SKYGRID", "run_transmission": "TRANSMISSION", "run_denovo": "DENOVO", "run_epitope": "EPITOPE", "run_hyphy_tests": "GPC_SELECTION_TESTS",
          "run_epi_models": "EPI_MODELS", "run_quarto": "QUARTO_REPORT", "run_submission": "SUBMISSION_PACKAGE"}
 
 

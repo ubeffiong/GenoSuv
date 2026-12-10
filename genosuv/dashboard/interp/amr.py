@@ -373,7 +373,7 @@ ENTRIES = {
     "amr_selection": {
         "what": "The per-site selection fit read at each marker position, when the fitted gene is the gene the targets are in.",
         "why": "A residue under selection in these genomes is a residue something is acting on. That is a reason to ask a laboratory question about it, and it is a different question from whether anything there resists a drug.",
-        "how": ["The selection step (setting ref_gpc) fits one gene with HyPhy and numbers its sites by that gene's codons; dnds.tsv records which gene that was.",
+        "how": ["The selection step (setting ref_protein) fits one gene with HyPhy and numbers its sites by that gene's codons; dnds.tsv records which gene that was.",
                 "A marker is read at the codon its position maps to, using the target table's own numbering offset. Nothing is renumbered silently: when the fitted gene is not the target's gene, the panel says so and joins nothing.",
                 "A codon the fit did not cover is reported as not covered."],
         "significance": ["Read a verdict beside its q-value: the fit tests every codon, so the q-value is what keeps a handful of sites from looking remarkable by chance."],

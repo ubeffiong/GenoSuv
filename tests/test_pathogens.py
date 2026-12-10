@@ -262,3 +262,20 @@ def test_a_sample_with_no_reads_is_reported_not_fatal():
     text = (ROOT / "workflows" / "modules" / "processes.nf").read_text(encoding="utf-8")
     assert "has no reads after QC" in text and "samtools view -b -o screen.bam -" in text
     assert '[ ! -s "${r2}" ] && [ -s "${r1}" ]' in text          # the empty-R2 refusal applies only when R1 has reads
+
+
+def test_outcome_states_are_explicit_and_consistent_with_detected():
+    from genosuv import pathogen as P
+    rule = dict(P.DEFAULT_RULE)
+    cases = [((3, 50.0, 0.0, None), "insufficient_reads"), ((50, 0.5, 0.0, None), "below_rpm"),
+             ((50, 20.0, 5.0, None), "explained_by_control"), ((50, 20.0, 0.0, 0.01), "low_breadth"), ((50, 20.0, 0.0, 0.5), "detected")]
+    for args, want in cases:
+        assert P.outcome_of(*args, rule) == want
+    assert set(P.OUTCOMES) == {w for _, w in cases}
+
+
+def test_call_rows_carry_outcome_matching_detected(tmp_path):
+    from genosuv import pathogen as P
+    rep = {"total": 1_000_000, "taxa": {"X": {"clade_reads": 4}}}
+    rows = P.call({"s1": rep}, ["X"])
+    assert rows[0]["outcome"] == "insufficient_reads" and rows[0]["detected"] == 0

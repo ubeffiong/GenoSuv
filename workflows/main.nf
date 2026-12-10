@@ -15,15 +15,17 @@ include { PREFLIGHT_IMAGE; VALIDATE; BCLCONVERT; MERGE_LANES; FASTP; HOST_DEPLET
           GENOME_QC; NEXTCLADE; NEXTCLADE_AUTO; ALIGN_TREE; CLUSTERS; ASSAYS; GPC; PATHOGEN_CALL;
           SUMMARIZE; SURVEILLANCE; REPORT; EXPORT; MULTIQC } from './modules/processes.nf'
 include { NEG_AUDIT; EVOLUTION; ISNV; CONSERVATION; AUSPICE_EXPORT; FORECAST; TREETIME; PHYLO_SIGNAL;
-          GPC_SELECTION; GPC_STRUCTURE; PHYLOGEO } from './modules/extras.nf'
+          GPC_SELECTION; GPC_SELECTION_TESTS; GPC_STRUCTURE; PHYLOGEO; PANGOLIN; CLASV; HAPLOTYPE_LINK } from './modules/extras.nf'
 include { QUARTO_REPORT; SUBMISSION_PACKAGE } from './modules/publish.nf'
 include { IMPORT_STUDY; TREE_FROM_ALIGNMENT; FETCH_REFS; FETCH_CONTEXT } from './modules/study.nf'
 include { DASHBOARD } from './modules/dashboard.nf'
+include { PLACE } from './modules/placement.nf'
 include { DAVT_EXPORT } from './modules/davt.nf'
 include { EPI_MODELS } from './modules/epimodels.nf'
 include { BEAST_SKYGRID; TRANSMISSION } from './modules/phylodyn.nf'
 include { AMR } from './modules/amr.nf'
 include { POSMAP } from './modules/posmap.nf'
+include { NANOPORE_FILTER } from './modules/nanopore.nf'
 include { AMRFINDER; AMRFINDER_MERGE } from './modules/amrfinder.nf'
 include { DENOVO; DENOVO_MERGE; EPITOPE } from './modules/assembly.nf'
 
@@ -45,8 +47,8 @@ def helpMsg() {
       --metadata       Metadata workbook (.xlsx)            (BCL runs)
       --lasv_refs      Multi-FASTA of references, ids 'accession|lineage|segment' (S/L)
       --outdir         Output directory (default: results)
-    Optional: --host_ref  --kraken_db  --kraken_targets  --ntc_ids  --assays  --ref_gpc  --epitopes
-              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --study --stages --skip_stages --require_tree  --pathogen  --variant  --nextclade_auto  --run_antigen  --run_treetime  --run_phylogeo  --run_quarto  --run_dashboard  --run_davt_export  --run_submission  --run_epi_models  --run_beast  --run_transmission  --run_denovo  --run_epitope  --salt  --salt_file
+    Optional: --host_ref  --kraken_db  --kraken_targets  --ntc_ids  --assays  --ref_protein (old name --ref_gpc)  --epitopes
+              --nextclade_s  --nextclade_l  --min_depth  --cluster_snps  --study --stages --skip_stages --require_tree  --pathogen  --variant  --nextclade_auto  --run_antigen  --run_treetime  --run_phylogeo  --run_quarto  --run_dashboard  --run_davt_export  --run_submission  --run_epi_models  --run_beast  --run_transmission  --run_denovo  --run_epitope  --run_hyphy_tests  --run_pangolin  --run_clasv  --salt  --salt_file
     """.stripIndent()
 }
 
@@ -54,7 +56,15 @@ workflow {
     if (Params.bool(params.help)) { helpMsg(); exit 0 }
     // Booleans arrive as strings from the command line; fail loudly on '--flag maybe'
     // rather than silently treating it as true.
-    Params.validateBooleans(params, ['help', 'strict_validation', 'include_refs_in_tree', 'require_tree', 'context_auto', 'run_treetime', 'run_phylogeo', 'nextclade_auto', 'run_antigen', 'run_quarto', 'run_dashboard', 'run_davt_export', 'dashboard_show_ids', 'run_submission', 'run_epi_models', 'run_beast', 'run_transmission', 'run_denovo', 'run_epitope', 'quarto_per_sample', 'confirm_release'])
+    Params.validateBooleans(params, ['help', 'strict_validation', 'include_refs_in_tree', 'require_tree', 'context_auto', 'run_treetime', 'run_phylogeo', 'run_place', 'run_haplotype_link', 'nextclade_auto', 'run_antigen', 'run_quarto', 'run_dashboard', 'run_davt_export', 'dashboard_show_ids', 'run_submission', 'run_epi_models', 'run_beast', 'run_transmission', 'run_denovo', 'run_epitope', 'run_hyphy_tests', 'run_pangolin', 'run_clasv', 'quarto_per_sample', 'confirm_release'])
+    if (workflow.profile.tokenize(',').any { it in ['awsbatch', 'googlebatch'] } && !(params.container_registry ?: System.getenv('GENOSUV_REGISTRY'))) {
+        error "-profile awsbatch / googlebatch needs the registry that holds the GenoSuv images: --container_registry <path> or GENOSUV_REGISTRY (push the images there first)"
+    }
+    // the reference protein of the gene of interest: --ref_protein (--ref_gpc is the old, Lassa-specific name and still works)
+    def refProtein = params.ref_protein ?: params.ref_gpc
+    if (params.ref_gpc && !params.ref_protein) { log.warn "--ref_gpc is deprecated; use --ref_protein" }
+    if (Params.bool(params.run_pangolin) && Pathogen.id(params) != 'sars-cov-2') error "--run_pangolin assigns SARS-CoV-2 lineages: use it with --pathogen sars-cov-2 (this run's pathogen is '${Pathogen.id(params)}')"
+    if (Params.bool(params.run_clasv) && Pathogen.id(params) != 'lassa') error "--run_clasv assigns Lassa virus lineages: use it with --pathogen lassa (this run's pathogen is '${Pathogen.id(params)}')"
     def prof = Pathogen.load(params, workflow.projectDir)      // fails at once, with the valid names, for an unknown --pathogen
     log.info "Pathogen profile: ${prof.name} (segments: ${Pathogen.segmentWords(params, workflow.projectDir)})"
     Pathogen.variantId(params, workflow.projectDir)            // fails at once for a variant this pathogen does not have
@@ -64,7 +74,7 @@ workflow {
     def userNextclade = (params.nextclade_s || params.nextclade_l || params.nextclade_dataset) as boolean
     def caps = [nextclade: (userNextclade || Pathogen.nextcladeSegments(params, workflow.projectDir) || Pathogen.nextcladeRegions(params, workflow.projectDir)) as boolean,
                 assays: (params.assays && Pathogen.hasModule(params, workflow.projectDir, 'assays')) as boolean,
-                antigen: (params.ref_gpc || prof.antigen) as boolean]
+                antigen: (refProtein || prof.antigen) as boolean]
     def plan = Stages.resolve(params, workflow.projectDir, caps)
     log.info "Study: ${params.study ?: 'full'}; input: ${entry}. Stages that run: ${plan.findAll { it.state in ['run', 'auto'] }.collect { it.id + (it.state == 'auto' ? ' (' + it.reason + ')' : '') }.join(', ')}"
     plan.findAll { it.state in ['unavailable', 'skipped'] }.each { log.info "  not run: ${it.id}: ${it.reason}" }
@@ -124,6 +134,7 @@ workflow {
         ch_fixed     = VALIDATE.out.fixed_sheet
     }
 
+    def nanopore = ToolArgs.isNanopore(params)      // read platform; used by the QC step, minority variants and MultiQC below
     ch_fa = null
     if (entry == 'tree') {
         ch_mapstats = Channel.value(file('NO_FILE'))                       // no sequences at all: only the tree-based analyses
@@ -178,8 +189,17 @@ workflow {
         tuple(sid, r1, r2.size() > 0 ? r2 : file('NO_FILE'))
     }
 
-    FASTP(ch_reads)
-    ch_clean = FASTP.out.reads
+    // Read platform: Illumina reads go through fastp; nanopore reads through a length and mean-quality filter (NANOPORE_FILTER).
+    // Nanopore is written and tested on synthetic reads only: it is not validated on real data (see genosuv/nanopore.py).
+    if (nanopore && params.host_ref)
+        error "host removal (--host_ref) maps short reads and is not available with --read_platform nanopore: leave host_ref empty"
+    if (nanopore) {
+        NANOPORE_FILTER(ch_reads)
+        ch_clean = NANOPORE_FILTER.out.reads
+    } else {
+        FASTP(ch_reads)
+        ch_clean = FASTP.out.reads
+    }
     if (params.host_ref) {
         HOST_DEPLETE(ch_clean, file(params.host_ref, checkIfExists: true))
         ch_clean = HOST_DEPLETE.out.reads
@@ -229,6 +249,11 @@ workflow {
     } else {
         ch_nextclade = Channel.value(file('NO_FILE'))
     }
+    if (Stages.on(plan, 'pangolin')) {
+        PANGOLIN(ch_fa)
+        if (!Stages.on(plan, 'nextclade')) { ch_nextclade = PANGOLIN.out.calls }      // Nextclade's calls win when both ran; Pangolin's report is still published
+    }
+    if (Stages.on(plan, 'clasv')) { CLASV(ch_fa) }
 
     // the tree: built from the genomes (MAFFT + IQ-TREE), built from your alignment (IQ-TREE), or yours as given
     ch_aln = Channel.value(file('NO_FILE'))
@@ -275,7 +300,7 @@ workflow {
     }
     def gpcOn = Stages.on(plan, 'antigen')
     if (gpcOn) {
-        GPC(ch_fa, params.ref_gpc ? file(params.ref_gpc, checkIfExists: true) : file('NO_FILE'), params.epitopes ? file(params.epitopes) : file('NO_FILE'))
+        GPC(ch_fa, refProtein ? file(refProtein, checkIfExists: true) : file('NO_FILE'), params.epitopes ? file(params.epitopes) : file('NO_FILE'))
     }
 
     if (Stages.on(plan, 'summary')) {
@@ -287,7 +312,10 @@ workflow {
     if (Stages.on(plan, 'forecast'))      { FORECAST(SUMMARIZE.out.table) }
     if (Stages.on(plan, 'read_evidence')) {
         NEG_AUDIT(SUMMARIZE.out.table, SUMMARIZE.out.mapstats)
-        ISNV(MAP_CONSENSUS.out.isnv_vcf.map { it[1] }.collect(), SUMMARIZE.out.table)
+        // Minority-variant calling is not meaningful on nanopore's error profile, so it is not run for that platform.
+        if (!nanopore) { ISNV(MAP_CONSENSUS.out.isnv_vcf.map { it[1] }.collect(), SUMMARIZE.out.table, params.isnv_replicates ? file(params.isnv_replicates, checkIfExists: true) : file('NO_FILE')) }
+        // Read-backed linkage of minority variants: exploratory, default off, simulation-validated only
+        if (!nanopore && Stages.on(plan, 'haplotype_link')) { HAPLOTYPE_LINK(MAP_CONSENSUS.out.bam.collect(), ISNV.out.tables.collect(), ch_refs) }
     }
     // What each genome can actually speak to, position by position: the denominator every later claim rests on.
     if (Stages.on(plan, 'posmap')) { POSMAP(ch_aln.map { it[1] }.collect()) }
@@ -320,10 +348,22 @@ workflow {
     if (Stages.on(plan, 'phylogeo')) {
         PHYLOGEO(ch_trees, SUMMARIZE.out.table)
     }
+    // Place new sequences on a tree the user already has (their own files, not the tree built in this run).
+    def ch_pl = Channel.value(true)
+    if (Stages.on(plan, 'place')) {
+        if (!params.place_tree || !params.place_alignment || !params.place_new) {
+            error "--run_place needs --place_tree, --place_alignment and --place_new"
+        }
+        PLACE(file(params.place_tree, checkIfExists: true), file(params.place_alignment, checkIfExists: true), file(params.place_new, checkIfExists: true))
+        ch_pl = PLACE.out.table.collect()
+    }
     if (gpcOn) {
         GPC_SELECTION(GPC.out.files)
+        if (Stages.on(plan, 'selection_tests')) {
+            GPC_SELECTION_TESTS(GPC.out.files)
+        }
         if (Stages.on(plan, 'epitope')) {
-            EPITOPE(GPC.out.files, params.ref_gpc ? file(params.ref_gpc, checkIfExists: true) : file('NO_FILE'))
+            EPITOPE(GPC.out.files, refProtein ? file(refProtein, checkIfExists: true) : file('NO_FILE'))
         }
         GPC_STRUCTURE(GPC.out.files, params.epitopes ? file(params.epitopes) : file('NO_FILE'), params.pdb_file ? file(params.pdb_file, checkIfExists: true) : file('NO_FILE'))
     }
@@ -334,13 +374,13 @@ workflow {
     if (Stages.on(plan, 'report')) { REPORT(SUMMARIZE.out.table) }
     ch_salt = params.salt_file ? Channel.value(file(params.salt_file, checkIfExists: true)) : Channel.value(file('NO_FILE'))
     if (Stages.on(plan, 'export')) { EXPORT(SUMMARIZE.out.table, ch_salt) }
-    if (entry == 'reads') { MULTIQC(FASTP.out.json.collect()) }
+    if (entry == 'reads' && !nanopore) { MULTIQC(FASTP.out.json.collect()) }
     // Reports and repository packages read the published results, so they wait for the tables they summarise.
     if (Stages.on(plan, 'quarto') || Stages.on(plan, 'submission') || Stages.on(plan, 'dashboard') || Stages.on(plan, 'davt')) {
         def ch_surv = SURVEILLANCE.out          // (a variable keeps the static linter from reading '.collect' as an output name)
         def ch_rep = REPORT.out
         def ch_exp = EXPORT.out[0]
-        ch_results = ch_surv.collect().combine(ch_rep).combine(ch_exp.collect()).map { file(params.outdir) }
+        ch_results = ch_surv.collect().combine(ch_rep).combine(ch_exp.collect()).combine(ch_pl).map { file(params.outdir) }
         if (Stages.on(plan, 'dashboard')) {
             def dpu = file("${params.outdir}/../params_used.json")
             def dash_in = [params.assays, params.epitopes, params.vaccine_immunogens, params.mab_contacts, params.hla_frequencies, params.case_counts].findAll { it }.collect { file(it) }

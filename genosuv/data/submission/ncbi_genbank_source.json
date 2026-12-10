@@ -1,0 +1,134 @@
+{
+ "target": "ncbi_genbank_source",
+ "title": "NCBI GenBank source-modifier table (Submission Portal / table2asn .src)",
+ "retrieved": "2026-12-10",
+ "source_pages": [
+  "https://www.ncbi.nlm.nih.gov/virus/vssi/docs/submit/",
+  "https://submit.ncbi.nlm.nih.gov/help/genbank/",
+  "https://www.ncbi.nlm.nih.gov/genbank/mods_fastadefline",
+  "https://www.ncbi.nlm.nih.gov/genbank/table2asn",
+  "https://www.ncbi.nlm.nih.gov/genbank/submit_types/"
+ ],
+ "notes": [
+  "https://www.ncbi.nlm.nih.gov/genbank/virus_submission/ returned HTTP 404 on 2026-12-10; the current page is /virus/vssi/docs/submit/.",
+  "unverified: the full per-modifier requirement list (the portal help gives per-virus lists for SARS-CoV-2, influenza, norovirus, dengue only).",
+  "Annotation (5-column feature table) is required by Bankit/tbl2asn for viruses other than SARS-CoV-2/influenza/norovirus/dengue; GenoSuv does not write it."
+ ],
+ "groups": {
+  "Designation": {
+   "rule": "at least one of",
+   "members": [
+    "isolate",
+    "strain"
+   ]
+  }
+ },
+ "columns": [
+  {
+   "name": "Sequence_ID",
+   "harmonized": "Sequence_ID",
+   "requirement": "mandatory",
+   "doc_url": "https://submit.ncbi.nlm.nih.gov/help/genbank/",
+   "retrieved": "2026-12-10",
+   "description": "First column: the sequence ids of the FASTA file; do not edit headers or ids (portal help). table2asn: first column must be the SeqIDs, first row the qualifier names, tab-separated (https://www.ncbi.nlm.nih.gov/genbank/table2asn)."
+  },
+  {
+   "name": "organism",
+   "harmonized": "organism",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/virus/vssi/docs/submit/",
+   "retrieved": "2026-12-10",
+   "description": "Scientific name from the NCBI Taxonomy; modifier name per https://www.ncbi.nlm.nih.gov/genbank/mods_fastadefline"
+  },
+  {
+   "name": "geo-loc-name",
+   "harmonized": "geo_loc_name",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/virus/vssi/docs/submit/",
+   "retrieved": "2026-12-10",
+   "description": "Geographic location of isolation. Spelling: the modifier list shows 'geo-loc-name'; the portal help prose uses 'geo_loc_name'. Use the header your portal template shows."
+  },
+  {
+   "name": "host",
+   "harmonized": "host",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/virus/vssi/docs/submit/",
+   "retrieved": "2026-12-10",
+   "description": "Host (the per-virus portal sections list host as a source field)."
+  },
+  {
+   "name": "isolation-source",
+   "harmonized": "isolation-source",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/virus/vssi/docs/submit/",
+   "retrieved": "2026-12-10",
+   "description": "Sample type, e.g. nasal swab or serum."
+  },
+  {
+   "name": "collection-date",
+   "harmonized": "collection-date",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/virus/vssi/docs/submit/",
+   "retrieved": "2026-12-10",
+   "description": "The virus page states DD-Mon-YYYY; month-only values were not described: check in the portal."
+  },
+  {
+   "name": "isolate",
+   "harmonized": "isolate",
+   "requirement": "one_of",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/virus/vssi/docs/submit/",
+   "retrieved": "2026-12-10",
+   "description": "Isolate or strain designation.",
+   "group": "Designation"
+  },
+  {
+   "name": "strain",
+   "harmonized": "strain",
+   "requirement": "one_of",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/virus/vssi/docs/submit/",
+   "retrieved": "2026-12-10",
+   "description": "Isolate or strain designation.",
+   "group": "Designation"
+  },
+  {
+   "name": "serotype",
+   "harmonized": "serotype",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/virus/vssi/docs/submit/",
+   "retrieved": "2026-12-10",
+   "description": "'if appropriate'"
+  },
+  {
+   "name": "genotype",
+   "harmonized": "genotype",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/virus/vssi/docs/submit/",
+   "retrieved": "2026-12-10",
+   "description": "'if appropriate'"
+  },
+  {
+   "name": "segment",
+   "harmonized": "segment",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/virus/vssi/docs/submit/",
+   "retrieved": "2026-12-10",
+   "description": "Segment name or number 'if appropriate'"
+  },
+  {
+   "name": "collected-by",
+   "harmonized": "collected-by",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/genbank/mods_fastadefline",
+   "retrieved": "2026-12-10",
+   "description": "listed modifier"
+  },
+  {
+   "name": "note",
+   "harmonized": "note",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/genbank/mods_fastadefline",
+   "retrieved": "2026-12-10",
+   "description": "listed modifier (portal: passage details optional in a source note)"
+  }
+ ]
+}

@@ -52,7 +52,7 @@ def sequenced_samples(mut_rows: list, genome_qc: list | None = None,
 
 def variant_outcome(mut_rows: list, table: list, min_carriers: int = 3, covariates=("age", "ct_gpc"),
                     sequenced: set | None = None, genome_qc: list | None = None,
-                    min_completeness: float = 0.0) -> list:
+                    min_completeness: float = 0.0, segment: str = "S") -> list:
     """Per amino-acid variant: Fisher exact (dead vs alive) + Firth-logistic OR adjusted for covariates.
 
     The risk set is restricted to PCR-positive cases with a known outcome **that were actually
@@ -63,7 +63,7 @@ def variant_outcome(mut_rows: list, table: list, min_carriers: int = 3, covariat
     BH-adjusted p across variants, for the Fisher and the adjusted model separately.
     Association only: outcome ascertainment is non-random and n is small."""
     risk_set = sequenced if sequenced is not None else sequenced_samples(
-        mut_rows, genome_qc, min_completeness, table=table)
+        mut_rows, genome_qc, min_completeness, segment=segment, table=table)
     eligible = {r["sample_id"]: r for r in table
                 if r.get("sample_id") and r.get("result") == "POSITIVE" and r.get("outcome") in ("Dead", "Alive")}
     cases = {s: r for s, r in eligible.items() if s in risk_set}

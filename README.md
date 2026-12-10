@@ -13,6 +13,10 @@ Two layers:
 
 
 
+## Documentation
+
+The full map is in [docs/README.md](docs/README.md). The most-used pages: [command reference](docs/COMMANDS.md) (every command and option, generated from the code), [setup and troubleshooting](docs/SETUP.md), [tutorial](docs/tutorial.md), [dashboard framework](docs/dashboard_framework.md), [validation and benchmarking](docs/BENCHMARKING.md), [model validation](docs/MODEL_VALIDATION.md), and the [gap analysis](docs/gap_analysis.md) of what is still missing.
+
 ## NCBI access (optional)
 
 Reference downloads, profile checks and `tools/validate_real.py` ask NCBI questions. An NCBI API key raises the limit from about 3 to
@@ -25,13 +29,28 @@ and is only given to commands the app starts on this computer (the pipeline's co
 The pipeline is Lassa virus first, and one engine serves other organisms through a **pathogen profile** (`genosuv/data/pathogens/`):
 choose it in the first step of the page, or pass `--pathogen <id>` (29 viruses, listed by `genosuv pathogens list`, plus `other`) to Nextflow (any `genosuv` command
 also accepts `--pathogen`). A profile sets the segments, expected genome lengths, lineage scheme and QC thresholds, the serotype/subtype variants, the surveillance target region (a sample covering only measles N450 is REGION_ONLY, not failed) and the gene of interest. Its values were checked against NCBI and the Nextclade index (`genosuv pathogens check <id>`). For tiled-amplicon protocols give the scheme's primer BED (`--primer_bed`).
-**Only Lassa has been run on real data.** The other profiles are starting points marked "profile only": validate each on a public
-dataset before relying on results. See Addendum 27 in `docs/research_plan.md`.
+<!-- facts:validation -->
+How far each profile has been checked on real sequencing reads (computed from `genosuv/data/validation_records.json` by the fixed
+criteria in `genosuv/validation.py`; regenerate with `python tools/gen_facts.py --write`):
+
+* **whole genomes recovered from real reads; lineage and negative control not yet checked** (8): Dengue virus (serotypes 1 to 4), Ebola virus (Zaire ebolavirus), Hepatitis C virus, Influenza B virus, Lassa virus, Mumps virus, Rabies virus, Respiratory syncytial virus (A and B)
+* **run on real reads, incomplete result** (9): Crimean-Congo haemorrhagic fever virus, Mpox virus, Nipah virus, Norovirus (genogroup II), Poliovirus (serotypes 1 to 3), Sudan virus (Sudan ebolavirus), West Nile virus, Yellow fever virus, Zika virus
+* **no usable public real-read run yet** (9): Chikungunya virus, Hepatitis B virus, Hepatitis E virus, HIV-1, Influenza A virus, Marburg virus (Marburg marburgvirus), MERS coronavirus, Rift Valley fever virus, Rubella virus
+* **profile only: validate first** (4): Bundibugyo virus (Bundibugyo ebolavirus), Measles virus, Other virus (single segment), SARS-CoV-2
+
+A profile counts as validated only when real reads gave a whole genome, lineage calls agreed with an external tool on at least 5 samples (90%), and a negative control stayed clean. **No profile has met all three yet.**
+<!-- /facts:validation -->
+<!-- facts:ledger -->
+How far each analysis has been checked (from `genosuv/data/validation_ledger.json`; `genosuv validation` prints it, `genosuv validation --check` verifies it):
+
+* **tested on simulated or synthetic data only** (10): Small-count masking (one floor, k >= 3) on every public dashboard pack; Sharing policy, tiers and the tamper-evident release ledger; Reproducibility record and drift check; Container images pinned by content and checked; Readiness drill on a synthetic outbreak; Nanopore read filtering step; Antiviral drug-target site screen; Reproduction number (Cori) model; Monthly forecast scoring against simple baselines; Frozen baseline for 'new since the baseline' comparisons
+<!-- /facts:ledger -->
+Validate any profile on a public dataset before relying on its results (`tools/validate_real.py`). See Addendum 27 and 31 in `docs/research_plan.md`.
 
 ## Quick start (toolkit)
 ```bash
 pip install -e .[test]
-pytest                                       # ~290 fast tests; the end-to-end benchmark on simulated truth runs with `pytest -m slow`
+pytest                                       # <!-- facts:tests -->over 2,800<!-- /facts:tests --> tests; the end-to-end benchmark on simulated truth runs with `pytest -m slow`
 genosuv demo --outdir tests/data --fastq     # synthetic dataset (nothing real)
 
 # real run: validate/repair the SampleSheet, clean metadata, reconcile IDs
@@ -400,7 +419,7 @@ either run `python tools/gen_help.py`. A test fails if `help.json` is stale or a
 docker build -f containers/Dockerfile -t genosuv:0.1.0 .
 # BCL Convert is Illumina-licensed: provide your own image/binary and set --bclconvert_container
 nextflow run workflows/main.nf -profile docker -params-file configs/params_261031.json \
-    --lasv_refs refs/lasv_refs.fasta --assays my_verified_assays.tsv --ref_gpc ref_gpc.faa
+    --refs refs/lasv_refs.fasta --assays my_verified_assays.tsv --ref_protein ref_gpc.faa
 nextflow run workflows/main.nf -profile test,docker      # synthetic smoke test
 ```
 Resulting folders: `00_prepare … 13_exports`, plus `genosuv_report.html`.
@@ -480,10 +499,11 @@ The models are checked against simulated truth, not against real data; each writ
 
 
 ## Status / honesty
-* **The biology has not been validated on real data.** A pilot pipeline run used about 0.3% of the
-  real run's reads (2 tiles): it exercises the plumbing, nothing more. No conclusion in any output
-  of this repository has been confirmed against an orthogonal method.
-* Toolkit: tested (`pytest`, 2,382 tests on synthetic data; the benchmark scores checks against
+* **The biology has not been confirmed by an orthogonal method.** A pilot pipeline run used about 0.3% of the
+  real run's reads (2 tiles): it exercises the plumbing, nothing more. Runs on public real reads (Addendum 31) recovered whole genomes
+  for several pathogens; the list above says which, and that no profile has met every validation criterion. No conclusion in any
+  output of this repository has been confirmed against an orthogonal method.
+* Toolkit: tested (`pytest`, <!-- facts:tests -->over 2,800<!-- /facts:tests --> tests on synthetic data; the benchmark scores checks against
   planted truth). CI (`.github/workflows/tests.yml`) runs the suite on Linux across Python 3.10 and
   3.12, builds a wheel and checks the data folders are really inside it; that workflow is new and has
   not yet been seen to pass anywhere. The WSL-dependent tests - the setup checker, the input plan,

@@ -182,7 +182,7 @@
   /* ---- icons ---- */
   function helpButton(id, cls) {
     var t = byId[id];
-    var b = el('button', { type: 'button', 'class': 'gs-help-btn' + (cls ? ' ' + cls : ''), 'data-help': id, 'aria-haspopup': 'dialog', 'aria-label': 'Help: ' + t.title, title: 'Help: ' + t.title });
+    var b = el('button', { type: 'button', 'class': 'gs-help-btn' + (cls ? ' ' + cls : ''), 'data-help': id, 'aria-haspopup': 'dialog', 'aria-label': 'Help: ' + t.title });
     b.appendChild(qmark());
     return b;
   }
@@ -237,6 +237,7 @@
     else anchor.insertAdjacentElement('afterend', b);
   }
   function attachAll() {
+    convertNotes();
     ATTACH.forEach(function (a) { document.querySelectorAll(a[0]).forEach(function (n) { place(n, a[2], a[1]); }); });
     BY_TEXT.forEach(function (a) { document.querySelectorAll(a[0]).forEach(function (n) { if (a[1].test(n.textContent)) place(n, a[3], a[2]); }); });
     /* the heading of the open pipeline step (or the running-job screen) */
@@ -276,6 +277,94 @@
         if (before) top.insertBefore(hb, before); else top.appendChild(hb);
       }
     }
+    convertNotes();
+  }
+
+  /* ---- hover tooltips: the explanatory notes live here, not on the page. Built with DOM calls only (no HTML strings). ----
+     A ? icon shows its topic (and, on a step page, the step's own "what it does" card). A page note marked class="hnote" becomes the page's own
+     (i) button (class ninfo, data-tip) whose tooltip the page draws; the note is hidden only after its icon exists, so with no help data it stays. */
+  var tipEl = null, tipFor = null, tipExtra = new WeakMap();
+  function ensureTip() {
+    if (!tipEl) tipEl = el('div', { id: 'gs-tip', role: 'tooltip' });
+    var host = document.querySelector('dialog[open]') || document.body;      /* inside an open dialog so it shows above it */
+    if (tipEl.parentNode !== host) host.appendChild(tipEl);
+    return tipEl;
+  }
+  function fillTopicTip(box, t) {
+    el('div', { 'class': 'gt-t' }, box, t.title);
+    el('p', { 'class': 'gt-s' }, box, t.summary);
+    function list(label, items, tag, n) {
+      if (!items.length) return;
+      el('div', { 'class': 'gt-h' }, box, label);
+      var l = el(tag, null, box);
+      items.slice(0, n).forEach(function (s) { rich(el('li', null, l), s); });
+    }
+    list('What you do', t.whatYouDo, 'ol', 4);
+    list('What you need', t.needs, 'ul', 4);
+    list('Watch out for', t.watchOutFor, 'ul', 3);
+    el('div', { 'class': 'gt-f' }, box, 'Click the icon for the full help.');
+  }
+  function hideTip() {
+    if (tipEl) tipEl.removeAttribute('data-open');
+    if (tipFor && tipFor.removeAttribute) tipFor.removeAttribute('aria-describedby');
+    tipFor = null;
+  }
+  function showTip(anchor) {
+    var box = ensureTip(), id = anchor.getAttribute('data-help');
+    while (box.firstChild) box.removeChild(box.firstChild);
+    if (id && byId[id] && tipExtra.has(anchor)) {
+      el('div', { 'class': 'gt-t' }, box, byId[id].title);
+      box.appendChild(tipExtra.get(anchor).cloneNode(true));
+      if (byId[id].watchOutFor.length) {
+        el('div', { 'class': 'gt-h' }, box, 'Watch out for');
+        var wl = el('ul', null, box);
+        byId[id].watchOutFor.slice(0, 3).forEach(function (w) { rich(el('li', null, wl), w); });
+      }
+      el('div', { 'class': 'gt-f' }, box, 'Click the icon for the full help.');
+    }
+    else if (id && byId[id]) fillTopicTip(box, byId[id]);
+    else { hideTip(); return; }
+    tipFor = anchor;
+    anchor.setAttribute('aria-describedby', 'gs-tip');
+    box.setAttribute('data-open', '1');                                       /* shown first so it can be measured */
+    var r = anchor.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+    var left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8));
+    var top = r.bottom + 8;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+    box.style.left = left + 'px'; box.style.top = top + 'px';
+  }
+  function tipAnchor(t) { return t && t.closest ? t.closest('.gs-help-btn') : null; }
+  document.addEventListener('mouseover', function (e) { var a = tipAnchor(e.target); if (a && a !== tipFor) showTip(a); });
+  document.addEventListener('mouseout', function (e) {
+    var a = tipAnchor(e.target);
+    if (a && a === tipFor && !(e.relatedTarget && a.contains(e.relatedTarget))) hideTip();
+  });
+  document.addEventListener('focusin', function (e) { var a = tipAnchor(e.target); if (a) showTip(a); });
+  document.addEventListener('focusout', function (e) { if (tipAnchor(e.target)) hideTip(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideTip(); });
+  window.addEventListener('scroll', hideTip, true);
+  document.addEventListener('click', function () { if (tipFor) hideTip(); });
+  /* Every element marked class="hnote" becomes an (i) icon: beside the field's label, or after the heading just above it, or where it stood.
+     data-tip-drop hides a note whose text is already in the heading's ? tooltip; data-tip-into="selector" puts the note into that ? icon's tooltip. */
+  function convertNotes() {
+    document.querySelectorAll('.hnote:not([data-tipped])').forEach(function (n) {
+      var into = n.getAttribute('data-tip-into'), tgt = into ? document.querySelector(into) : null;
+      if (into && !(tgt && tgt.getAttribute('data-help'))) return;       /* its icon is not there (yet): the note stays visible */
+      n.setAttribute('data-tipped', '1');
+      if (n.hasAttribute('data-tip-drop')) { n.hidden = true; return; }
+      var text = (n.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text) return;
+      if (tgt) {                                                           /* the note joins that ? icon's tooltip */
+        var frag = document.createDocumentFragment();
+        Array.prototype.forEach.call(n.childNodes, function (c) { frag.appendChild(c.cloneNode(true)); });
+        tipExtra.set(tgt, frag); n.hidden = true; return;
+      }
+      var fld = n.closest('.fld'), host = fld ? fld.querySelector('label') : null, p = n.previousElementSibling;
+      if (!host && p && (/^(H[1-6]|LABEL|B|LEGEND)$/.test(p.tagName) || (p.matches && p.matches('.cap, .gh2, .ph, .rgrp')))) host = p;
+      var btn = el('button', { type: 'button', 'class': 'ninfo', 'aria-label': 'More information', 'data-tip': text }, null, '\u24d8');
+      if (host) host.appendChild(btn); else n.parentNode.insertBefore(btn, n);
+      n.hidden = true;
+    });
   }
 
   var pending = false;
@@ -286,7 +375,7 @@
       for (var i = 0; i < list.length; i++) {
         var t = list[i].target;
         var tn = t.nodeType === 1 ? t : t.parentNode;
-        if (tn && tn.closest && tn.closest('#cb, #gs-help-dlg')) continue;      /* console output and the help popup itself */
+        if (tn && tn.closest && tn.closest('#cb, #gs-help-dlg, #gs-tip')) continue;      /* console output and the help popup itself */
         schedule(); return;
       }
     });

@@ -31,6 +31,7 @@ from pathlib import Path
 import numpy as np
 
 from . import export
+from .core.dates import iso_date
 
 PLACEHOLDER_NOTE = ("PLACEHOLDER default, not an estimate for any disease. Set it from your own epidemiology (serial interval from "
                     "contact tracing or the literature for your pathogen).")
@@ -43,10 +44,7 @@ CAVEAT_COUNTS = "Built from the case-count file you supplied. Its quality (compl
 
 # ---------------------------------------------------------------- dates and series
 def _date(s):
-    try:
-        return dt.date.fromisoformat(str(s).strip()[:10])
-    except (ValueError, TypeError):
-        return None
+    return iso_date(s)
 
 
 def read_case_counts(path) -> list:
@@ -483,10 +481,16 @@ def _svg(path: Path, title: str, xs: list, series: list, ylabel: str = ""):
     return True
 
 
+def _validation_line() -> str:
+    """Status of rt_cori from the validation record (genosuv/data/model_validation.json), written by `genosuv model-check --write`."""
+    from . import modelcheck
+    return "Rt: " + modelcheck.label("rt_cori")
+
+
 def caveats(basis: str, cfg: dict) -> str:
     L = ["GenoSuv case-count models: read this before using any file in this folder.", "",
          "1. " + (CAVEAT_COUNTS if basis == "case_counts" else CAVEAT_SAMPLES),
-         "2. Exploratory. These methods were checked on simulated epidemics with known answers; they were NOT validated on real surveillance data.",
+         "2. " + _validation_line() + " The other parts (nowcast, signals, SEIR) were checked only by unit tests on synthetic data.",
          "3. Rt: sliding-window Gamma posterior (Cori et al. 2013). The serial interval is a setting "
          f"(mean {cfg.get('rt_si_mean')} d, sd {cfg.get('rt_si_sd')} d). {PLACEHOLDER_NOTE} Uncertainty in the serial interval is not carried into the intervals; "
          "run it again with other values to see how much the answer moves. Recent windows are marked provisional because late reports are still arriving.",
@@ -651,5 +655,7 @@ def _seir_outputs(out: Path, c: dict, status: dict):
 
 
 def _finish(out: Path, status: dict, basis: str, c: dict):
+    from . import modelcheck
+    status["validation"] = {"rt_cori": modelcheck.label("rt_cori")}
     (out / "caveats.txt").write_text(caveats(basis, c), encoding="utf-8")
     (out / "epi_models_status.json").write_text(json.dumps(status, indent=1, default=str), encoding="utf-8")

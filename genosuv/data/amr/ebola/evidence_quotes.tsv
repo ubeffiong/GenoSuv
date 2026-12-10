@@ -1,0 +1,4 @@
+marker_id	pmcid	quote
+L:F548S@remdesivir	PMC7604432	In the context of the infectious virus, the F548S substitution recapitulated the reduced susceptibility phenotype to remdesivir, and potentially showed a marginal decrease in viral fitness compared to wild type.
+L:T562A@remdesivir	PMC7604432	Aside from the F548S mutation, one other SNV resulted in a T562A mutation, which is also in the F motif; but it was not detected across all six remdesivir-selected lineages.
+GP:Q508R@ZMapp	PMC10375381	A single mutation (Q508R), also identified in previous studies,28 was sufficient for complete resistance to ZMapp and the two competing individual neutralizing components (2G4 and 4G7).

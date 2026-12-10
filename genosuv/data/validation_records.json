@@ -1,0 +1,114 @@
+{
+ "_about": "Structured real-read results per pathogen, evaluated by genosuv/validation.py. Entries below come from Addendum 31's table only (a category, no per-run numbers); lineage agreement and negative controls were not recorded there, so none can reach 'validated' yet.",
+ "cchfv": {
+  "completeness": "partial",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "chikungunya": {
+  "completeness": "no_run",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "dengue": {
+  "completeness": "pass",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py",
+  "note": "DENV2 and DENV3"
+ },
+ "ebola": {
+  "completeness": "pass",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "hbv": {
+  "completeness": "insufficient_organism",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py",
+  "note": "SRR30889294, probable 5'RACE amplicon"
+ },
+ "hcv": {
+  "completeness": "pass",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "hev": {
+  "completeness": "insufficient_organism",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "hiv-1": {
+  "completeness": "insufficient_organism",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py",
+  "note": "SRR39941485, 0.6% of reads map"
+ },
+ "influenza-a": {
+  "completeness": "no_run",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "influenza-b": {
+  "completeness": "pass",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py",
+  "note": "all 8 segments, B.8"
+ },
+ "lassa": {
+  "completeness": "pass",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py",
+  "note": "S and L; also a pilot sequencing run"
+ },
+ "marburg": {
+  "completeness": "no_run",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "mers-cov": {
+  "completeness": "insufficient_organism",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "mpox": {
+  "completeness": "targeted",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "mumps": {
+  "completeness": "pass",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py",
+  "note": "genotype G"
+ },
+ "nipah": {
+  "completeness": "partial",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "norovirus": {
+  "completeness": "partial",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "poliovirus": {
+  "completeness": "partial",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "rabies": {
+  "completeness": "pass",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py",
+  "note": "one run"
+ },
+ "rsv": {
+  "completeness": "pass",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "rubella": {
+  "completeness": "no_run",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "rvfv": {
+  "completeness": "no_run",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "sudan-ebolavirus": {
+  "completeness": "partial",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "west-nile": {
+  "completeness": "targeted",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "yellow-fever": {
+  "completeness": "targeted",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ },
+ "zika": {
+  "completeness": "partial",
+  "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
+ }
+}

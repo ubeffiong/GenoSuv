@@ -46,3 +46,19 @@ header.top .gs-help-btn,header.top .gs-help-open{color:#d6e0ee;border-color:rgba
 #gs-help-dlg .gh-none{color:var(--mut,#5a6577);padding:12px 0}
 @media (max-width:420px){#gs-help-dlg{width:100vw;max-height:100vh;border-radius:0}#gs-help-dlg .gh-hd,#gs-help-dlg .gh-body,#gs-help-dlg .gh-ft{padding-left:12px;padding-right:12px}}
 @media print{.gs-help-btn,.gs-help-open,#gs-help-dlg{display:none!important}}
+
+/* the hover tooltip for the ? icons (a page's own (i) notes use the page's .ninfo and #ntip) */
+.hnote[hidden]{display:none!important}
+#gs-tip{display:none;position:fixed;z-index:2147483000;max-width:min(380px,92vw);padding:10px 12px;background:var(--card,#fff);color:var(--fg,#1c2330);
+  border:1px solid var(--line,#dde1e8);border-radius:9px;box-shadow:0 8px 28px #0003;font-size:13px;line-height:1.45;font-weight:400;text-align:left;pointer-events:none}
+#gs-tip[data-open]{display:block}
+#gs-tip .gt-t{font-weight:600;margin-bottom:2px}
+#gs-tip .gt-s{margin:0 0 4px}
+#gs-tip .gt-h{margin:8px 0 2px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut,#5a6577)}
+#gs-tip ol,#gs-tip ul{margin:2px 0 2px 18px;padding:0}
+#gs-tip li{margin:1px 0}
+#gs-tip .gt-f{margin-top:8px;font-size:12px;color:var(--mut,#5a6577)}
+#gs-tip code{font:12px ui-monospace,Consolas,monospace;background:var(--bg,#f6f7f9);border:1px solid var(--line,#dde1e8);border-radius:4px;padding:0 3px}
+#gs-tip button{font:inherit;border:0;background:none;color:var(--brand,#14365d);text-decoration:underline;padding:0}
+@media print{#gs-tip{display:none!important}}
+.cols:has(> .hnote[hidden]){grid-template-columns:minmax(0,1fr)}

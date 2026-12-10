@@ -87,11 +87,8 @@ def _f(v):
 
 
 def _read_tsv(p) -> list:
-    p = Path(p)
-    if not p.is_file():
-        return []
-    with open(p, newline="", encoding="utf-8", errors="replace") as fh:
-        return list(csv.DictReader(fh, delimiter="\t"))
+    from .core.tsv import read_rows
+    return read_rows(p, errors="replace")
 
 
 def _json(p):

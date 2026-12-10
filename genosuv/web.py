@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from . import (__version__, basespace, bsapps, bsdoctor, gitops, installer, sessionlog, sessionreport,
                terminal, wizard, workspace)
-from . import paths, proc as proc_mod
+from . import paths, pathguard, proc as proc_mod
 
 MAX_UPLOAD = 200 * 1024 * 1024
 MAX_API_BODY = 4 * 1024 * 1024        # an API call is a small JSON document, never an upload
@@ -677,6 +677,8 @@ def make_handler(root: Path, workdir: str | None = None, use_config: bool = Fals
                     return self.jsend(503, {"error": self.unavailable_msg(), "workspace": WS.describe()})
                 try:
                     return self.api_get(path, parse_qs(u.query))
+                except pathguard.PathBlocked as e:
+                    return self.jsend(403, {"error": str(e), "blocked": True})
                 except Exception as e:  # noqa: BLE001
                     return self.jsend(400, {"error": _err(e)})
             if path.startswith("/job/"):
@@ -834,9 +836,9 @@ only: this server has no login and run folders hold patient-level data.</p>"""
             if path == "/api/env":
                 return self.jsend(200, {"checks": wizard.env_check()})
             if path == "/api/browse":
-                return self.jsend(200, wizard.browse((q.get("path") or [""])[0]))
+                return self.jsend(200, wizard.browse((q.get("path") or [""])[0], self.runs))
             if path == "/api/detect":
-                return self.jsend(200, wizard.detect_run((q.get("path") or [""])[0]))
+                return self.jsend(200, wizard.detect_run(str(pathguard.check((q.get("path") or [""])[0], self.runs))))
             if path == "/api/tree":
                 rel = (q.get("path") or [""])[0].strip("/\\")
                 base = Path(os.path.realpath(self.runs))
@@ -865,9 +867,13 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 return self.jsend(200, {"jobs": jobs[-30:], "job": jid, "run": j["run"] if j else "", "state": j["state"] if j else "",
                                         "text": j["log"][-12000:] if j else "", "step": j.get("step", "") if j else ""})
             if path == "/api/inputs/detect":
-                return self.jsend(200, wizard.detect_files((q.get("path") or [""])[0], (q.get("type") or ["auto"])[0], (q.get("metadata") or [""])[0] or None))
+                src = str(pathguard.check((q.get("path") or [""])[0], self.runs))
+                meta = (q.get("metadata") or [""])[0]
+                return self.jsend(200, wizard.detect_files(src, (q.get("type") or ["auto"])[0], str(pathguard.metadata_ok(meta, self.runs)) if meta else None))
             if path == "/api/inputs/metadata":
-                return self.jsend(200, wizard.metadata_preview((q.get("path") or [""])[0]))
+                return self.jsend(200, wizard.metadata_preview(str(pathguard.metadata_ok((q.get("path") or [""])[0], self.runs))))
+            if path == "/api/browse/roots":
+                return self.jsend(200, {"roots": [str(r) for r in pathguard.user_roots()]})
             if path.startswith("/api/bs/"):
                 return self.jsend(200, self.bs_get(path[len("/api/bs/"):], q))
             if path == "/api/report":
@@ -1587,6 +1593,13 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                 if SLOG:
                     SLOG.event("ncbi_key_" + ("removed" if body.get("clear") else "saved"))      # the event, never the key
                 return self.jsend(200, ncbi.status())
+            if path == "/api/browse/roots":            # let the picker open one more folder (or forget it)
+                if body.get("remove"):
+                    pathguard.remove_root(body["remove"])
+                    return self.jsend(200, {"roots": [str(r) for r in pathguard.user_roots()]})
+                added = pathguard.add_root(body.get("path") or "")
+                SLOG.event("browse_root_added")                # the event only: the path may name a person or site
+                return self.jsend(200, {"added": str(added), "roots": [str(r) for r in pathguard.user_roots()]})
             if path == "/api/defaults":                # remember the user's own defaults (validated; {} resets to built-in)
                 vals = wizard.validate_params(body.get("params"))
                 keep = {k: v for k, v in vals.items() if v != wizard.PARAM_BY_ID[k]["default"] and k not in wizard.NO_SAVE}
@@ -1631,6 +1644,8 @@ only: this server has no login and run folders hold patient-level data.</p>"""
                                                      f"the limit for API calls is {MAX_API_BODY}"})
                 try:
                     return self.api_post(urlparse(self.path).path, self.rfile.read(nbody))
+                except pathguard.PathBlocked as e:
+                    return self.jsend(403, {"error": str(e), "blocked": True})
                 except Exception as e:  # noqa: BLE001
                     payload = {"error": _err(e)}
                     if getattr(e, "findings", None):              # a refused setup: send what was wrong, step by step

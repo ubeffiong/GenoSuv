@@ -193,3 +193,5 @@ EOF
 chmod +x "$TARGET/run.sh"
 echo "GenoSuv installed ($MODE, tools=$TOOLS). Start it with:  $TARGET/run.sh"
 echo "First, check this computer:  $BIN/genosuv doctor"
+echo "Check everything the pipeline needs:  $BIN/genosuv preflight     (fix what is missing: $BIN/genosuv setup;  prove it works: $BIN/genosuv verify)" >&2
+echo "Cluster?  $BIN/genosuv hpc check     Something failed?  $BIN/genosuv diagnose <run folder>" >&2

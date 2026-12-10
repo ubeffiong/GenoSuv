@@ -28,6 +28,7 @@ FORBID_FASTP = r"(^|\s)(-i|-I|-o|-O|-j|-h|-w|--in1|--in2|--out1|--out2|--json|--
 FORBID_MM2 = r"(^|\s)(-o|-t|-a|-x|-d|-I|--secondary|--split-prefix)(\s|=|$)"
 
 FASTP = "fastp (read trimming and filtering)"
+NANOPORE = "Nanopore reads (long-read filter)"
 MINIMAP_HOST = "minimap2 + samtools (host removal)"
 KRAKEN = "Kraken2 (taxonomic screen)"
 MAPPING = "minimap2 + samtools (mapping to the reference)"
@@ -55,6 +56,10 @@ EPIMODELS = "Case-count models (Rt, nowcast, signals, SEIR)"
 DENOVO = "De novo assembly (SPAdes / MEGAHIT)"
 AMRFINDER = "Bacterial resistance elements (AMRFinderPlus)"
 EPITOPE = "Epitope and glycosylation prediction"
+HYPHYTESTS = "HyPhy gene-wide and recombination tests (exploratory)"
+HAPLO = "Minority-variant linkage (exploratory)"
+PANGOLINSET = "Pangolin (SARS-CoV-2 lineages)"
+CLASVSET = "CLASV (Lassa lineages)"
 QCGENOME = "Genome QC and nearest-reference screen"
 BEAST = "BEAST (skygrid phylodynamics)"
 TRANSMISSION = "Transmission trees (TransPhylo / outbreaker2)"
@@ -142,6 +147,15 @@ TOOL_PARAMS: list[dict] = [
     _p("fastp_min_len", FASTP, "Shortest read kept (bases)", "int", 50, "Reads shorter than this after trimming are removed. Short reads map ambiguously.",
        min=15, max=500, presets=[30, 50, 75, 100]),
     _p("fastp_max_n", FASTP, "Most N bases allowed in a read", "int", 5, "Reads with more unknown bases than this are removed.", min=0, max=50, presets=[0, 2, 5, 10]),
+    _p("read_platform", NANOPORE, "Sequencing platform of the reads", "choice", "illumina", "illumina = short paired or single reads (fastp). nanopore = long reads: they are "
+       "filtered by length and mean quality instead, mapped with minimap2 map-ont, and minority variants are not called. Nanopore is written and tested on synthetic reads only; "
+       "it is not validated on real data, and host removal is not available with it.", choices=["illumina", "nanopore"]),
+    _p("nano_min_len", NANOPORE, "Shortest nanopore read kept (bases)", "int", 200, "Used only with the nanopore platform. Shorter reads are removed.",
+       min=1, max=100000, presets=[200, 500, 1000]),
+    _p("nano_max_len", NANOPORE, "Longest nanopore read kept (bases, 0 = no limit)", "int", 0, "Used only with the nanopore platform. 0 keeps every length.",
+       min=0, max=10000000, presets=[0, 5000, 12000]),
+    _p("nano_min_q", NANOPORE, "Lowest mean read quality kept (Phred)", "float", 10.0, "Used only with the nanopore platform. The mean is taken over error "
+       "probabilities, so one very poor stretch is not hidden by good bases.", min=0, max=60, presets=[7, 10, 12]),
     _p("fastp_trim_tail", FASTP, "Trim low-quality bases from the 3' end", "bool", True, "Cuts the end of each read while its bases are poor. Standard for Illumina reads."),
     _p("fastp_cut_right", FASTP, "Sliding-window trimming", "bool", False, "Scans from the 5' end and cuts the rest of the read where the window's mean quality "
        "drops below the threshold. More aggressive than end trimming."),
@@ -191,6 +205,14 @@ TOOL_PARAMS: list[dict] = [
     _p("map_extra", MAPPING, "Extra minimap2 options for reference mapping", "text", "", "For example -k 15 for more sensitivity to divergent lineages. "
        "Letters, digits and - _ . , = : / + only.", pattern=SAFE_ARGS, forbid=FORBID_MM2, presets=["", "-k 15", "-k 15 -w 5"]),
 
+    _p("mark_duplicates", MAPPING, "Mark duplicate reads (samtools fixmate + markdup)", "bool", False, "Off by default. Marks (does not remove) reads with the same start and end. "
+       "Refused when a primer BED is set: amplicon reads share start and end by design. Not run in real Nextflow yet."),
+    _p("mark_duplicates_amplicon_override", MAPPING, "Allow duplicate marking on amplicon data", "bool", False, "Only for someone who has a reason; "
+       "position-based marking flags most amplicon reads and lowers depth."),
+    _p("iupac_min_maf", CALLING, "Minor allele share for an IUPAC code (genosuv consensus-iupac)", "float", 0.2, "Used by the opt-in command, not by the workflow. "
+       "A default, not a validated cutoff; validated on simulation only.", min=0.01, max=0.5, presets=[0.1, 0.2, 0.3]),
+    _p("iupac_min_minor_depth", CALLING, "Reads the minor allele needs for an IUPAC code", "int", 5, "Used by the opt-in command, not by the workflow.", min=1, max=100000, presets=[3, 5, 10, 20]),
+
     # ---------------------------------------------------------------- calling
     _p("min_base_q", CALLING, "Minimum base quality counted", "int", 13, "Bases below this are ignored both when masking low-depth sites and when calling variants, "
        "so the two always agree.", min=0, max=40, presets=[0, 13, 20, 30]),
@@ -230,6 +252,27 @@ TOOL_PARAMS: list[dict] = [
        choices=["fel meme", "fel", "meme"]),
     _p("hyphy_pvalue", HYPHY, "Significance level for sites", "float", 0.1, "HyPhy's own threshold for calling a site. Raw p-values across hundreds of sites over-call; "
        "treat the list as leads, not findings.", min=0.001, max=0.5, presets=[0.01, 0.05, 0.1]),
+
+    _p("run_hyphy_tests", HYPHYTESTS, "Run BUSTED, aBSREL and recombination (GARD) tests", "bool", False, "EXPLORATORY. Tests the gene of interest for episodic selection (BUSTED gene-wide, aBSREL per branch) and for recombination (GARD). "
+       "Short outbreaks inflate omega, and recombination invalidates the selection tests: when GARD finds breakpoints their results are withheld. Needs the gene-of-interest step and several minutes to hours. "
+       "The HyPhy commands have not been checked against a real HyPhy run."),
+    _p("hyphy_tests", HYPHYTESTS, "Tests to run", "choice", "busted absrel gard", "GARD (recombination) gates the others; leaving it out means recombination is not checked.",
+       choices=["busted absrel gard", "busted absrel", "busted gard", "absrel gard", "busted", "absrel", "gard"]),
+
+    # ---------------------------------------------------------------- read-backed linkage of minority variants (default off)
+    _p("run_haplotype_link", HAPLO, "Check which minority variants share reads", "bool", False, "EXPLORATORY. For each pair of within-host variants covered by the same read or read pair, "
+       "reports whether the minority alleles sit on the same reads (linked), never do (exclusive) or cannot be tested. It is not haplotype assembly; two exclusive linked sets are only "
+       "a hypothesis (for example a mixed sample), never a call. Needs the within-host variants step and a reference. Checked on simulated reads only, not on real reads."),
+    _p("haplotype_min_span", HAPLO, "Fewest reads covering both variants", "int", 20, "A pair needs at least this many reads or read pairs that cover both sites before it can be called. "
+       "A default, not a validated cut-off.", min=1, max=100000, presets=[10, 20, 50]),
+    _p("haplotype_min_minor", HAPLO, "Fewest reads carrying each minority allele", "int", 3, "Within those reads, each minority allele must be seen at least this often. "
+       "Fewer is untestable, not exclusive.", min=1, max=1000, presets=[2, 3, 5]),
+
+    # ---------------------------------------------------------------- external lineage callers (default off)
+    _p("run_pangolin", PANGOLINSET, "Run Pangolin lineage assignment", "bool", False, "SARS-CoV-2 only: any other pathogen is refused. Needs Pangolin installed (it is not bundled). "
+       "When Nextclade did not run, Pangolin's lineage becomes the external label compared with the k-mer screen. The command line follows Pangolin's documentation; it has not been run here."),
+    _p("run_clasv", CLASVSET, "Run CLASV lineage prediction", "bool", False, "Lassa only: any other pathogen is refused. Needs CLASV installed (pip install clasv; not bundled). "
+       "CLASV's output table is not documented, so its predictions are published but not read into the sample table. The command line follows CLASV's README; it has not been run here."),
 
     # ---------------------------------------------------------------- phylogeography
     _p("run_phylogeo", PHYLOGEO, "Run phylogeography", "bool", False, "Tests whether sequences from the same place cluster on the tree and estimates "
@@ -444,7 +487,7 @@ for _title, _ids in _SUBS.items():
 # which step each tool group appears on (pipeline_steps.STEPS lists the ids)
 BY_STEP = {
     "pathogen": ["pathogen", "variant", "study", "stages", "skip_stages", "require_tree", "context_fasta", "context_auto", "context_n", "context_strategy", "context_country", "context_window", "context_since", "context_until"],
-    "qc": [p["id"] for p in TOOL_PARAMS if p["tool"] == FASTP],
+    "qc": [p["id"] for p in TOOL_PARAMS if p["tool"] in (FASTP, NANOPORE)],
     "host": ["host_extra"],
     "screen": [p["id"] for p in TOOL_PARAMS if p["tool"] == KRAKEN],
     "consensus": [p["id"] for p in TOOL_PARAMS if p["tool"] in (MAPPING, CALLING, PRIMERS)],
@@ -463,7 +506,11 @@ BY_STEP = {
     "denovo": [p["id"] for p in TOOL_PARAMS if p["tool"] == DENOVO],
     "amrfinder": [p["id"] for p in TOOL_PARAMS if p["tool"] == AMRFINDER],
     "epitope": [p["id"] for p in TOOL_PARAMS if p["tool"] == EPITOPE],
+    "selection_tests": [p["id"] for p in TOOL_PARAMS if p["tool"] == HYPHYTESTS],
+    "haplotype_link": [p["id"] for p in TOOL_PARAMS if p["tool"] == HAPLO],
     "beast": [p["id"] for p in TOOL_PARAMS if p["tool"] == BEAST],
     "transmission": [p["id"] for p in TOOL_PARAMS if p["tool"] == TRANSMISSION],
     "nextclade": ["nextclade_dataset", "nextclade_auto"],
+    "pangolin": ["run_pangolin"],
+    "clasv": ["run_clasv"],
 }

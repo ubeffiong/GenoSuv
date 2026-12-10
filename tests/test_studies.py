@@ -115,7 +115,7 @@ def test_the_plan_follows_the_pathogen_and_the_inputs_given():
     with pytest.raises(studies.PlanError):
         studies.plan_for({"study": "typing", "fasta_dir": "x"}, other)             # no dataset for 'other'
     assert states(studies.plan_for({"study": "full", "fasta_dir": "x", "nextclade_s": "ds"}, other))["nextclade"] == "run"
-    assert states(studies.plan_for({"study": "full", "fasta_dir": "x", "ref_gpc": "p.faa"}, other))["antigen"] == "run"
+    assert states(studies.plan_for({"study": "full", "fasta_dir": "x", "ref_protein": "p.faa"}, other))["antigen"] == "run"
 
 
 def test_the_settings_page_offers_exactly_the_studies_in_the_data_file():

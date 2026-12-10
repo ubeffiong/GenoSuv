@@ -253,7 +253,7 @@ def recommend(info: dict) -> dict:
 def effective_mode(info: dict | None = None) -> str:
     """The run mode in force: the user's saved choice, else the recommendation."""
     saved = workspace.load_config().get("exec_mode")
-    if saved in ("docker", "conda"):
+    if saved in ("docker", "conda", "apptainer", "singularity"):
         return saved
     return recommend(info or detect(fast=True))["mode"]
 

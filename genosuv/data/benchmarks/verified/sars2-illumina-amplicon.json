@@ -1,0 +1,165 @@
+{
+ "id": "sars2-illumina-amplicon",
+ "pathogen": "sars-cov-2",
+ "class": "illumina-amplicon-sars-cov-2",
+ "description": "Illumina MiSeq ARTIC V4.1 amplicon SARS-CoV-2 reads, Virginia DCLS-NGS, BioProject PRJNA625551 (four runs).",
+ "accessions": [
+  "SRR41962030",
+  "SRR41962043",
+  "SRR41962054",
+  "SRR41962064"
+ ],
+ "to_fill": "A human must choose, download and VERIFY public run accessions (target 5 to 20 samples) and list them in 'accessions'. None are listed here because none were checked. Record the primer scheme and version used by the submitter; viralrecon needs it.",
+ "accession_query": {
+  "ena": "result=read_run&query=tax_tree(2697049) AND library_strategy=\"AMPLICON\" AND instrument_platform=\"ILLUMINA\" AND library_layout=\"PAIRED\"&fields=run_accession,sample_accession,read_count,base_count",
+  "ncbi": "\"Severe acute respiratory syndrome coronavirus 2\"[Organism] AND illumina[Platform] AND paired[Layout] AND amplicon[Strategy]"
+ },
+ "reference_pipelines": [
+  {
+   "name": "genosuv",
+   "is_ours": true,
+   "command": [
+    "nextflow run \"$GENOSUV_DIR/workflows/main.nf\" -ansi-log false -work-dir \"{workdir}\" --pathogen {pathogen} --fastq_dir \"{fastq_dir}\" --prepared_dir \"{prepared_dir}\" --refs \"{refs}\" --outdir \"{genosuv_out}\" --skip_image_check true --stages qc --run_dashboard false --min_depth 10 --strict_validation false --primer_bed \"{primer_bed}\""
+   ],
+   "command_verified": true,
+   "note": "RAN 2026-12-10 (WSL2 Ubuntu, Nextflow 26.10.5, no -profile: processes ran on the local PATH, tools from a conda env: fastp 0.23.4, minimap2 2.28, samtools 1.20, bcftools 1.20, mosdepth 0.3.8; no container). --stages qc runs MERGE_LANES, FASTP, MAP_CONSENSUS (with the primer BED), SAMPLE_STATS and GENOME_QC only, NOT the whole workflow. Source: a git-archive snapshot of commit 282e4b7 (the working tree was being edited and did not import), via PYTHONPATH. --prepared_dir is a two-file stub (metadata.clean.tsv, crosswalk.tsv) written by tools/ scripts. The Nextflow process definitions were run unchanged."
+  },
+  {
+   "name": "viralrecon",
+   "command": [
+    "NXF_SYNTAX_PARSER=v1 nextflow run nf-core/viralrecon -r 3.0.0 -profile mamba -work-dir \"{workdir}\" --input \"{samplesheet}\" --outdir \"{viralrecon_out}\" --platform illumina --protocol amplicon --genome MN908947.3 --primer_set artic --primer_set_version 4.1 --variant_caller ivar --consensus_caller bcftools --skip_variants_quast --skip_kraken2 --skip_assembly --skip_pangolin --skip_freyja --skip_snpeff -c limits.config"
+   ],
+   "command_verified": true,
+   "note": "RAN 2026-12-10 with nf-core/viralrecon 3.0.0 on Nextflow 26.10.5 and conda via mamba. Needed: NXF_SYNTAX_PARSER=v1 (3.0.0 includes conf/test_full_sispa.config, which does not exist, and the strict config parser of Nextflow 26.10 refuses that); limits.config = process { resourceLimits = [cpus: 6, memory: '6.GB', time: '24.h'] }; the first run failed at the QUAST step (its conda env got Python 3.13 without distutils), so the run was resumed with --skip_variants_quast, and the QUAST outputs are absent. Other parameters are viralrecon defaults. Kraken2 host removal, de novo assembly, Pangolin, Freyja and snpEff were switched off."
+  },
+  {
+   "name": "insaflu",
+   "command": null,
+   "manual": "Upload the same reads to INSaFLU (web service or local install), run its influenza or SARS-CoV-2 workflow, export the consensus FASTA, VCF and typing table, and fill the manifest. No command is given because it was not verified.",
+   "command_verified": false
+  },
+  {
+   "name": "viralflow",
+   "command": null,
+   "manual": "ViralFlow targets SARS-CoV-2. Follow its current documentation to run it on the same reads, then fill the manifest with its consensus FASTA and VCF. No command is given because it was not verified.",
+   "command_verified": false
+  }
+ ],
+ "criteria": "Reported as concordance between two pipelines, not accuracy. Every disagreement stays listed. Runtime is wall time on stated hardware.",
+ "_note": "COPY of the shipped template with verified accessions and evidence, written 2026-12-10 for the first real comparison. The shipped template is unchanged. Not loaded by `genosuv benchmark-plan --list` (that reads only the folder above this one); pass this file's path as DATASET. The reference_pipelines commands in THIS copy are the ones that were run, with command_verified true only for those; insaflu and viralflow were not run.",
+ "retrieved": "2026-12-10",
+ "evidence": [
+  {
+   "run": "SRR41962030",
+   "bioproject": "PRJNA625551",
+   "biosample": "SAMN65753129",
+   "center": "DCLS-NGS",
+   "platform": "ILLUMINA",
+   "model": "Illumina MiSeq",
+   "layout": "PAIRED",
+   "library_strategy": "AMPLICON",
+   "library_selection": "cDNA",
+   "sra_release_date": "2026-11-24",
+   "spots_in_sra": 391790,
+   "bases_in_sra": 76138457,
+   "read_length_r1_after_download": 96,
+   "pairs_used": 391790,
+   "subsampled": false,
+   "subsample_method": "none (all pairs used)",
+   "mapping_check": {
+    "method": "seqtk sample -s7 of 50,000 pairs, minimap2 -ax sr to the GenoSuv reference panel (primary alignments)",
+    "mapped_pct_of_reads": 100.0,
+    "top_reference": "NC_045512.2|SARS-CoV-2|G",
+    "top_reference_breadth_depth_ge1_pct_in_sample": 94.4,
+    "mean_depth_on_top_reference_in_sample": 324.23
+   }
+  },
+  {
+   "run": "SRR41962043",
+   "bioproject": "PRJNA625551",
+   "biosample": "SAMN65753073",
+   "center": "DCLS-NGS",
+   "platform": "ILLUMINA",
+   "model": "Illumina MiSeq",
+   "layout": "PAIRED",
+   "library_strategy": "AMPLICON",
+   "library_selection": "cDNA",
+   "sra_release_date": "2026-11-24",
+   "spots_in_sra": 473908,
+   "bases_in_sra": 92307908,
+   "read_length_r1_after_download": 100,
+   "pairs_used": 473908,
+   "subsampled": false,
+   "subsample_method": "none (all pairs used)",
+   "mapping_check": {
+    "method": "seqtk sample -s7 of 50,000 pairs, minimap2 -ax sr to the GenoSuv reference panel (primary alignments)",
+    "mapped_pct_of_reads": 100.0,
+    "top_reference": "NC_045512.2|SARS-CoV-2|G",
+    "top_reference_breadth_depth_ge1_pct_in_sample": 99.5,
+    "mean_depth_on_top_reference_in_sample": 324.64
+   }
+  },
+  {
+   "run": "SRR41962054",
+   "bioproject": "PRJNA625551",
+   "biosample": "SAMN65753072",
+   "center": "DCLS-NGS",
+   "platform": "ILLUMINA",
+   "model": "Illumina MiSeq",
+   "layout": "PAIRED",
+   "library_strategy": "AMPLICON",
+   "library_selection": "cDNA",
+   "sra_release_date": "2026-11-24",
+   "spots_in_sra": 409336,
+   "bases_in_sra": 79728502,
+   "read_length_r1_after_download": 98,
+   "pairs_used": 409336,
+   "subsampled": false,
+   "subsample_method": "none (all pairs used)",
+   "mapping_check": {
+    "method": "seqtk sample -s7 of 50,000 pairs, minimap2 -ax sr to the GenoSuv reference panel (primary alignments)",
+    "mapped_pct_of_reads": 100.0,
+    "top_reference": "NC_045512.2|SARS-CoV-2|G",
+    "top_reference_breadth_depth_ge1_pct_in_sample": 99.3,
+    "mean_depth_on_top_reference_in_sample": 324.61
+   }
+  },
+  {
+   "run": "SRR41962064",
+   "bioproject": "PRJNA625551",
+   "biosample": "SAMN65753146",
+   "center": "DCLS-NGS",
+   "platform": "ILLUMINA",
+   "model": "Illumina MiSeq",
+   "layout": "PAIRED",
+   "library_strategy": "AMPLICON",
+   "library_selection": "cDNA",
+   "sra_release_date": "2026-11-24",
+   "spots_in_sra": 393982,
+   "bases_in_sra": 76573086,
+   "read_length_r1_after_download": 92,
+   "pairs_used": 393982,
+   "subsampled": false,
+   "subsample_method": "none (all pairs used)",
+   "mapping_check": {
+    "method": "seqtk sample -s7 of 50,000 pairs, minimap2 -ax sr to the GenoSuv reference panel (primary alignments)",
+    "mapped_pct_of_reads": 100.0,
+    "top_reference": "NC_045512.2|SARS-CoV-2|G",
+    "top_reference_breadth_depth_ge1_pct_in_sample": 96.8,
+    "mean_depth_on_top_reference_in_sample": 324.16
+   }
+  }
+ ],
+ "primer_scheme": {
+  "name": "artic",
+  "version": "4.1",
+  "source": "The submitter's SRA experiment design description (efetch db=sra, DESIGN_DESCRIPTION): 'sequencing protocol description is ARTIC PCR-tiling of viral cDNA (V4.1), sequenced by Illumina MiSeq with DNA Flex library prep-kit. Only reads aligned to SARS-CoV-2 reference (NC_045512.2) retained.' The scheme version is the submitter's statement; no paper was checked. The same text was seen on the other runs of that project that were sampled (3 of 36 candidates)",
+  "bed_used": "https://raw.githubusercontent.com/artic-network/primer-schemes/master/nCoV-2019/V4.1/SARS-CoV-2.primer.bed (contig MN908947.3)"
+ },
+ "reference": {
+  "accession": "NC_045512.2",
+  "note": "identical sequence to MN908947.3 (checked base for base, 29,903 bases)"
+ },
+ "host_reads_note": "The submitter states that only reads aligned to the SARS-CoV-2 reference were retained, so these runs are host-depleted by the submitter; 100% of reads map.",
+ "verification_status": "verified 2026-12-10: SRA metadata read via NCBI E-utilities; reads downloaded with SRA Toolkit 3.4.1 (prefetch, fasterq-dump) from NCBI; mapped to NC_045512.2."
+}

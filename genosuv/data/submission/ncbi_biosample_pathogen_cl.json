@@ -1,0 +1,236 @@
+{
+ "target": "ncbi_biosample_pathogen_cl",
+ "title": "NCBI BioSample package Pathogen.cl.1.0 (clinical or host-associated pathogen)",
+ "package": "Pathogen.cl.1.0",
+ "retrieved": "2026-12-10",
+ "source_pages": [
+  "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+  "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/"
+ ],
+ "notes": [
+  "Seven attributes are mandatory; at least one of strain / isolate (group Organism).",
+  "lat_lon is mandatory on the page; whether an INSDC missing-value term is accepted there was not stated on the page: unverified. GenoSuv never derives coordinates from patient data.",
+  "The package page offers XML and an Excel template (/biosample/docs/templates/packages/Pathogen.cl.1.0.xlsx), not TSV. The portal template also carries columns the package page does not list (e.g. sample name, organism): not encoded, unverified."
+ ],
+ "groups": {
+  "Organism": {
+   "rule": "at least one of",
+   "members": [
+    "strain",
+    "isolate"
+   ]
+  }
+ },
+ "columns": [
+  {
+   "name": "collected by",
+   "harmonized": "collected_by",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "Person or institute that collected the sample."
+  },
+  {
+   "name": "collection date",
+   "harmonized": "collection_date",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "Supports ranges, times (UTC), YYYY-mm-dd and similar."
+  },
+  {
+   "name": "geographic location",
+   "harmonized": "geo_loc_name",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "INSDC vocabulary; 'Country: detail'."
+  },
+  {
+   "name": "host",
+   "harmonized": "host",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "Natural host, full taxonomic name."
+  },
+  {
+   "name": "host disease",
+   "harmonized": "host_disease",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "Disease name; controlled vocabulary (BioPortal or MeSH)."
+  },
+  {
+   "name": "isolation source",
+   "harmonized": "isolation_source",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "Physical, environmental or geographic source of the sample."
+  },
+  {
+   "name": "latitude and longitude",
+   "harmonized": "lat_lon",
+   "requirement": "mandatory",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "Degrees with N/S, E/W, e.g. '38.98 N 77.11 W'."
+  },
+  {
+   "name": "strain",
+   "harmonized": "strain",
+   "requirement": "one_of",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "Microbial or eukaryotic strain name.",
+   "group": "Organism"
+  },
+  {
+   "name": "isolate",
+   "harmonized": "isolate",
+   "requirement": "one_of",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "Identifier of the specific individual sampled.",
+   "group": "Organism"
+  },
+  {
+   "name": "culture collection",
+   "harmonized": "culture_collection",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "genotype",
+   "harmonized": "genotype",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "host age",
+   "harmonized": "host_age",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "host description",
+   "harmonized": "host_description",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "host disease outcome",
+   "harmonized": "host_disease_outcome",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "host disease stage",
+   "harmonized": "host_disease_stage",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "host health state",
+   "harmonized": "host_health_state",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "host sex",
+   "harmonized": "host_sex",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "host subject id",
+   "harmonized": "host_subject_id",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "host tissue sampled",
+   "harmonized": "host_tissue_sampled",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "passage history",
+   "harmonized": "passage_history",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "pathotype",
+   "harmonized": "pathotype",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "serotype",
+   "harmonized": "serotype",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "serovar",
+   "harmonized": "serovar",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "specimen voucher",
+   "harmonized": "specimen_voucher",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "subgroup",
+   "harmonized": "subgroup",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  },
+  {
+   "name": "subtype",
+   "harmonized": "subtype",
+   "requirement": "optional",
+   "doc_url": "https://www.ncbi.nlm.nih.gov/biosample/docs/packages/Pathogen.cl.1.0/",
+   "retrieved": "2026-12-10",
+   "description": "see the package page"
+  }
+ ]
+}

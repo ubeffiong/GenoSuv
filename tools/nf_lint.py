@@ -160,6 +160,8 @@ def lint(root: Path) -> list:
     cmds_in_cli = set(re.findall(r'sp\.add_parser\("([\w-]+)"', Path(cli.__file__).read_text()))
     extra = set(re.findall(r'add\("([\w-]+)"', (root / "genosuv" / "cli_extra.py").read_text()))
     known = cmds_in_cli | extra
+    for f in (root / "genosuv").glob("cli_*.py"):      # the optional-module command files (cli_lineage_tools.py ...) register their own commands
+        known |= set(re.findall(r'(?:sp\.add_parser|add)\("([\w-]+)"', f.read_text(encoding="utf-8")))
     for n in ("processes.nf", "extras.nf"):
         for sub in re.findall(r"genosuv\s+([a-z][\w-]+)", texts[n]):
             if sub not in known:

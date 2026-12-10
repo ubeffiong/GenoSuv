@@ -56,6 +56,18 @@ class ToolArgs {
     static final String FORBID_FASTP = /(^|\s)(-i|-I|-o|-O|-j|-h|-w|--in1|--in2|--out1|--out2|--json|--html|--thread|--report_title|--adapter_sequence|--adapter_sequence_r2)(\s|=|$)/
     static final String FORBID_MM2   = /(^|\s)(-o|-t|-a|-x|-d|-I|--secondary|--split-prefix)(\s|=|$)/
 
+    // ---------------------------------------------------------------- read platform (illumina | nanopore)
+    static String platform(Map p) { pick(p.read_platform, ['illumina', 'nanopore'], 'illumina', 'read_platform') }
+    static boolean isNanopore(Map p) { platform(p) == 'nanopore' }
+    /** minimap2 preset for mapping reads to the references: short reads 'sr', nanopore 'map-ont'. */
+    static String mapPreset(Map p) { isNanopore(p) ? 'map-ont' : 'sr' }
+    static String nanopore(Map p) {
+        int lo = num(p.nano_min_len, 200, 1, 100000, 'nano_min_len')
+        int hi = num(p.nano_max_len, 0, 0, 10000000, 'nano_max_len')
+        if (hi != 0 && hi < lo) throw new IllegalArgumentException("nano_max_len: ${hi} is smaller than nano_min_len ${lo}" as String)
+        "--min-len ${lo} --max-len ${hi} --min-q ${dec(p.nano_min_q, 10.0, 0.0, 60.0, 'nano_min_q').toPlainString()}"
+    }
+
     // ---------------------------------------------------------------- fastp
     static String fastp(Map p, boolean paired) {
         def a = []
@@ -122,6 +134,22 @@ class ToolArgs {
     static int    isnvBaseQ(Map p){ num(p.isnv_min_baseq, 20, 0, 40, 'isnv_min_baseq') }
     static int    minMapq(Map p)  { num(p.min_mapq, 20, 0, 60, 'min_mapq') }
     static int    screenMapq(Map p){ num(p.screen_min_mapq, 0, 0, 60, 'screen_min_mapq') }
+    static int    haplotypeMinSpan(Map p)  { num(p.haplotype_min_span, 20, 1, 100000, 'haplotype_min_span') }
+    static int    haplotypeMinMinor(Map p) { num(p.haplotype_min_minor, 3, 1, 1000, 'haplotype_min_minor') }
+
+    // ---------------------------------------------------------------- duplicate marking and IUPAC calling (both default off)
+    /** True when MAP_CONSENSUS should run samtools fixmate -m + markdup. Refuses amplicon data (a primer BED is set) unless
+     *  mark_duplicates_amplicon_override is true: amplicons share start and end by design, so nearly every read would be marked. */
+    static boolean markDuplicates(Map p) {
+        if (!Params.bool(p.mark_duplicates, false)) return false
+        String bed = p.primer_bed == null ? '' : p.primer_bed.toString().trim()
+        if (bed != '' && bed != 'null' && bed != 'NO_FILE' && !Params.bool(p.mark_duplicates_amplicon_override, false))
+            throw new IllegalArgumentException('mark_duplicates is on but a primer BED is set (amplicon data): amplicons start and end at the same positions by design, so position-based duplicate marking would flag most reads. Turn mark_duplicates off, or set mark_duplicates_amplicon_override=true if you accept that.')
+        true
+    }
+    /** Thresholds for `genosuv consensus-iupac` (not run by the workflow; declared so one settings page covers them). */
+    static BigDecimal iupacMinMaf(Map p)  { dec(p.iupac_min_maf, 0.2, 0.01, 0.5, 'iupac_min_maf') }
+    static int    iupacMinMinorDepth(Map p) { num(p.iupac_min_minor_depth, 5, 1, 100000, 'iupac_min_minor_depth') }
 
     // ---------------------------------------------------------------- MAFFT and IQ-TREE
     static String mafft(Map p) {
@@ -173,6 +201,9 @@ class ToolArgs {
 
     // ---------------------------------------------------------------- HyPhy
     static String hyphyMethods(Map p) { pick(p.hyphy_methods, ['fel meme', 'fel', 'meme'], 'fel meme', 'hyphy_methods') }
+    static String hyphyTests(Map p) {
+        pick(p.hyphy_tests, ['busted absrel gard', 'busted absrel', 'busted gard', 'absrel gard', 'busted', 'absrel', 'gard'], 'busted absrel gard', 'hyphy_tests')
+    }
     static String hyphyP(Map p)       { dec(p.hyphy_pvalue, 0.1, 0.001, 0.5, 'hyphy_pvalue').toPlainString() }
 
     // ---------------------------------------------------------------- genome QC and lineage screen (processes.nf: GENOME_QC)

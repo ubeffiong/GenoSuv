@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
+from ..core.dates import iso_date
 from ..dashboard import common as D
 from .. import distances, genomes, seqio
 from . import builders as B, contract as C
@@ -23,10 +24,7 @@ LIVED = re.compile(r"alive|surviv|recover|discharg|cured", re.I)
 
 
 def _date(s):
-    try:
-        return dt.date.fromisoformat(str(s).strip()[:10])
-    except ValueError:
-        return None
+    return iso_date(s)
 
 
 def _row(**kw):

@@ -1,0 +1,26 @@
+{
+ "_about": "Per analysis: how far it has been checked. simulated = tested on planted truth or synthetic data only; real_read_validated = checked against real sequencing data, with a source; not_validated = no check recorded. Per-pathogen genome recovery on real reads is NOT here: it is computed from validation_records.json by genosuv/validation.py. A row can only claim real_read_validated with a `source`. `evidence` must name a file in the repository. Checked by `genosuv validation --check`.",
+ "schema": 1,
+ "analyses": [
+  {"id": "disclosure_k_masking", "title": "Small-count masking (one floor, k >= 3) on every public dashboard pack", "status": "simulated",
+   "evidence": "tests/test_disclosure_sweep.py", "date": "2026-12-10", "note": "Swept over the shared fixture; real run folders were not read."},
+  {"id": "sharing_policy", "title": "Sharing policy, tiers and the tamper-evident release ledger", "status": "simulated",
+   "evidence": "tests/test_sharing.py", "date": "2026-12-10", "note": "No repository has accepted a file made by it; the policy vocabulary has not been reviewed by a national authority."},
+  {"id": "repro_record", "title": "Reproducibility record and drift check", "status": "simulated",
+   "evidence": "tests/test_repro.py", "date": "2026-12-10", "note": "Hashes and versions only."},
+  {"id": "image_pinning", "title": "Container images pinned by content and checked", "status": "simulated",
+   "evidence": "tests/test_images.py", "date": "2026-12-10", "note": "Tested with a fake Docker; no pin file has been written from a real build yet."},
+  {"id": "drill", "title": "Readiness drill on a synthetic outbreak", "status": "simulated",
+   "evidence": "tests/test_drill.py", "date": "2026-12-10", "note": "Synthetic by construction."},
+  {"id": "nanopore_filter", "title": "Nanopore read filtering step", "status": "simulated",
+   "evidence": "tests/test_nanopore.py", "date": "2026-12-10", "note": "Synthetic reads only; consensus uses the Illumina caller, weak at homopolymer indels."},
+  {"id": "antiviral_target_screen", "title": "Antiviral drug-target site screen", "status": "simulated",
+   "evidence": "tests/test_amr.py", "date": "2026-12-10", "note": "Planted-truth fixtures; no sourced Lassa marker table is shipped."},
+  {"id": "rt_cori", "title": "Reproduction number (Cori) model", "status": "simulated",
+   "evidence": "genosuv/data/model_validation.json", "date": "2026-12-10", "note": "Simulate-and-recover check; not compared with surveillance data."},
+  {"id": "monthly_forecast_scoring", "title": "Monthly forecast scoring against simple baselines", "status": "simulated",
+   "evidence": "tests/test_scoring.py", "date": "2026-12-10", "note": "A forecast that does not beat the baseline is labelled as such."},
+  {"id": "baseline_lock", "title": "Frozen baseline for 'new since the baseline' comparisons", "status": "simulated",
+   "evidence": "tests/test_baseline_lock.py", "date": "2026-12-10", "note": "Planted substitutions on the shared fixture; no pre-vaccine Lassa baseline has been locked from real data."}
+ ]
+}
