@@ -16,7 +16,7 @@ PAGE_LIST = [["index", "Home"], ["situation", "Situation"], ["where", "Where"], 
 # page id -> page script files it needs (casepairs shares the pair generator in clusters.js)
 FILES = {"index": ["methods"], "methods": ["methods"], "casepairs": ["clusters", "planning"], "planning": ["planning", "clusters"]}
 # contract tables a mock panel names before they exist (asks for DAVT's next schema); each is described in the panel's mapping row
-PLANNED = ["GenomicCoverageTrack"]
+PLANNED = []
 
 
 def build():

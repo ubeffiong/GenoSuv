@@ -1023,6 +1023,29 @@ CREATE TABLE genomics.GenomicIntroductionsByLineage (
 CREATE UNIQUE INDEX UX_GenomicIntroductionsByLineage_Key ON genomics.GenomicIntroductionsByLineage ([PayloadId], [RunId], [Segment], [Label], [FromPlace], [ToPlace]);
 CREATE INDEX IX_GenomicIntroductionsByLineage_Current ON genomics.GenomicIntroductionsByLineage (IsCurrent, RunId);
 
+-- GenomicCoverageTrack: segment x 100 bp bin
+CREATE TABLE genomics.GenomicCoverageTrack (
+    RowId                       BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_GenomicCoverageTrack PRIMARY KEY,
+    [PayloadId]                 CHAR(36)       NOT NULL,
+    [RunId]                     NVARCHAR(128)  NOT NULL,
+    [Segment]                   NVARCHAR(128)  NOT NULL,
+    [Reference]                 NVARCHAR(400)  NOT NULL,
+    [BinStart]                  INT            NOT NULL,
+    [BinEnd]                    INT            NOT NULL,
+    [NGenomes]                  INT            NOT NULL,
+    [NCovered10x]               INT            NULL,
+    [MedianDepth]               FLOAT          NULL,
+    [CoveredDepth]              INT            NOT NULL,
+    [Suppressed]                BIT            NOT NULL,
+    [Pooled]                    BIT            NOT NULL,
+    [Caveat]                    NVARCHAR(MAX)  NULL,
+    IngestedAt                  DATETIME2(0)   NOT NULL CONSTRAINT DF_GenomicCoverageTrack_IngestedAt DEFAULT SYSUTCDATETIME(),
+    IsCurrent                   BIT            NOT NULL CONSTRAINT DF_GenomicCoverageTrack_IsCurrent DEFAULT 1,
+    IsDeleted                   BIT            NOT NULL CONSTRAINT DF_GenomicCoverageTrack_IsDeleted DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicCoverageTrack_Key ON genomics.GenomicCoverageTrack ([PayloadId], [RunId], [Segment], [BinStart]);
+CREATE INDEX IX_GenomicCoverageTrack_Current ON genomics.GenomicCoverageTrack (IsCurrent, RunId);
+
 -- GenomicTreeInfo: one row per segment
 CREATE TABLE genomics.GenomicTreeInfo (
     RowId                       BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_GenomicTreeInfo PRIMARY KEY,

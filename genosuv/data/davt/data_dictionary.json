@@ -1,5 +1,5 @@
 {
- "schema_version": "1.5.0",
+ "schema_version": "1.6.0",
  "null_token_in_csv": "\\N",
  "conventions": [
   {
@@ -387,6 +387,14 @@
    "to_column": "Label",
    "kind": "many-to-one",
    "note": "match after the Pooled / 'Other' rows are set aside"
+  },
+  {
+   "from_table": "GenomicCoverageTrack",
+   "from_column": "Segment",
+   "to_table": "GenomicDimSegment",
+   "to_column": "Segment",
+   "kind": "many-to-one",
+   "note": ""
   },
   {
    "from_table": "GenomicTreeInfo",
@@ -6707,6 +6715,141 @@
      "type": "number",
      "nullable": false,
      "description": "Posterior probability needed on both ends of a branch for it to count.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Suppressed",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Pooled",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when this row stands for several small categories pooled together.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Caveat",
+     "type": "string",
+     "nullable": true,
+     "description": "Plain-language limit on how to read this row.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    }
+   ]
+  },
+  {
+   "name": "GenomicCoverageTrack",
+   "tier": "public",
+   "kind": "fact",
+   "version": "1.6.0",
+   "grain": "segment x 100 bp bin",
+   "key": [
+    "RunId",
+    "Segment",
+    "BinStart"
+   ],
+   "description": "Sequencing depth along each genome segment in 100 bp bins, over the genomes mapped to one named reference.",
+   "caveat": "Depth is read depth, not quality. Genomes mapped to another reference of the segment are not counted. Dips can be real deletions or primer or assay dropout.",
+   "minimum_n_rule": "A segment with fewer than k genomes on its reference is not listed; a covered count of 1 to k-1 (or its complement) is null; the median is over at least k genomes.",
+   "sormas_join": {},
+   "columns": [
+    {
+     "name": "PayloadId",
+     "type": "string",
+     "nullable": false,
+     "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "RunId",
+     "type": "string",
+     "nullable": false,
+     "description": "GenoSuv run identifier.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Segment",
+     "type": "string",
+     "nullable": false,
+     "description": "Genome segment.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Reference",
+     "type": "string",
+     "nullable": false,
+     "description": "Reference sequence the bins are counted on (the one most genomes of this segment were mapped to). Positions are on this reference; the accession is a public reference, never a sample.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "BinStart",
+     "type": "integer",
+     "nullable": false,
+     "description": "First position of the bin, 1-based, on the reference.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "BinEnd",
+     "type": "integer",
+     "nullable": false,
+     "description": "Last position of the bin.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "NGenomes",
+     "type": "integer",
+     "nullable": false,
+     "description": "Genomes of this segment mapped to this reference (at least k, otherwise the segment is not listed).",
+     "unit": "genomes",
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "NCovered10x",
+     "type": "integer",
+     "nullable": true,
+     "description": "Of those, genomes with mean depth of at least 10 in this bin; null when it or its complement is 1 to k-1.",
+     "unit": "genomes",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "MedianDepth",
+     "type": "number",
+     "nullable": true,
+     "description": "Median over the genomes of the mean depth in the bin.",
+     "unit": "mean read depth",
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "CoveredDepth",
+     "type": "integer",
+     "nullable": false,
+     "description": "Mean depth at or above which a genome counts as covered in a bin (10).",
      "unit": null,
      "allowed_values": null,
      "null_semantics": "Never NULL."

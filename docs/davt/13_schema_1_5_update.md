@@ -1,6 +1,6 @@
 # GenoSuv to DAVT: update note, schema 1.5.0 (reply to "data for the next analyses")
 
-Written for the DAVT team. Schema **1.5.0** is additive: new tables, new nullable columns, nothing renamed. A 1.4.x receiver that ignores unknown tables and columns keeps working.
+Written for the DAVT team. Schema **1.5.0** is additive (section 5 adds **1.6.0**, the coverage track): new tables, new nullable columns, nothing renamed. A 1.4.x receiver that ignores unknown tables and columns keeps working.
 
 ## 1. Answers to your three questions
 1. **Which of items 1 to 4, from which version.** Items 1, 2 and 3 and the public half of item 4 are in 1.5.0. The restricted per-sample One Health rows are not built: they wait for the ethics approval you named.
@@ -42,7 +42,7 @@ The mock names `GenomicTreeTips` and `GenomicCladeSummary` as planned tables. Ne
 | Tree coloured by place | **Possible** | `GenomicTreeNodes.Place` on tips. Tips of places under k are collapsed into their parent and are not coloured; `NCollapsedTips` is null when that count is 1 to k-1 |
 | Tree with outcome | **Possible only with the restricted mapping** | Join restricted `GenomicCaseResults.TreeTipId` to `GenomicTreeNodes.NodeId`, then `CaseKey` (EPID number) to the SORMAS outcome, on the secure side. Needs your approval of `TreeTipId` (section 1, answer 3). Without it, use the public `GenomicOutcomeByLineage` |
 | Tree with link status | **Possible only with the restricted mapping** | Same join; use `Joinable` and `CaseKeyKind` from `GenomicCaseResults` |
-| Genome coverage track | **Still not built** | `GenomicCoverageTrack` does not exist in the contract. GenoSuv has not yet confirmed a per-position depth source for it, and only publishes `GenomicDepthBands` today. Tell us if you want a public table (depth by position bin, with a minimum genome count per bin); we will check the pipeline output and plan it for a later minor version |
+| Genome coverage track | **Added in schema 1.6.0** | Public `GenomicCoverageTrack`: segment x 100 bp bin on one named reference, `NGenomes`, `NCovered10x` (genomes with mean depth of at least 10), `MedianDepth`. Positions are on `Reference`; genomes mapped to another reference of the segment are not counted. A segment with fewer than k genomes is not listed; `NCovered10x` is null when it or its complement is 1 to k-1. There is no Ct-band split. Needs runs made with the updated mapping step (it writes `04_consensus/<sample>.coverage_windows.bed.gz`) |
 | Per-laboratory panels | **Possible** | `GenomicLabPerformance` (month x laboratory) is the laboratory column you lacked. It has no place column, so it is national only |
 | State-scoped users: cluster, quality and link panels are national-only | **Not changed** | 1.5.0 adds no state column to `GenomicClusterSummary`, the quality tables or any link table. `GenomicTreeNodes.Place` is state level, so tree panels can be scoped by state. Tell us which tables need a state column; each is a new nullable column (minor version) and each adds small cells that must be pooled |
 

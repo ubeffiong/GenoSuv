@@ -1,0 +1,86 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicCoverageTrack.json",
+ "title": "GenomicCoverageTrack",
+ "description": "Sequencing depth along each genome segment in 100 bp bins, over the genomes mapped to one named reference.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Segment": {
+   "type": "string",
+   "description": "Genome segment."
+  },
+  "Reference": {
+   "type": "string",
+   "description": "Reference sequence the bins are counted on (the one most genomes of this segment were mapped to). Positions are on this reference; the accession is a public reference, never a sample."
+  },
+  "BinStart": {
+   "type": "integer",
+   "description": "First position of the bin, 1-based, on the reference."
+  },
+  "BinEnd": {
+   "type": "integer",
+   "description": "Last position of the bin."
+  },
+  "NGenomes": {
+   "type": "integer",
+   "description": "Genomes of this segment mapped to this reference (at least k, otherwise the segment is not listed)."
+  },
+  "NCovered10x": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Of those, genomes with mean depth of at least 10 in this bin; null when it or its complement is 1 to k-1."
+  },
+  "MedianDepth": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Median over the genomes of the mean depth in the bin."
+  },
+  "CoveredDepth": {
+   "type": "integer",
+   "description": "Mean depth at or above which a genome counts as covered in a bin (10)."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Segment",
+  "Reference",
+  "BinStart",
+  "BinEnd",
+  "NGenomes",
+  "NCovered10x",
+  "MedianDepth",
+  "CoveredDepth",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

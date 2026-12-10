@@ -1,4 +1,4 @@
-# DAVT data dictionary (schema 1.5.0)
+# DAVT data dictionary (schema 1.6.0)
 
 Generated from `genosuv/davt/contract.py` by `genosuv davt-dictionary`. Do not edit by hand; the machine-readable copy is `genosuv/data/davt/data_dictionary.json` (and `DATA_DICTIONARY.json` inside every archived payload).
 
@@ -62,6 +62,7 @@ erDiagram
     GenomicLineageTmrca }o--|| GenomicDimLineage : "Label = Label"
     GenomicIntroductionsByLineage }o--|| GenomicDimSegment : "Segment = Segment"
     GenomicIntroductionsByLineage }o--|| GenomicDimLineage : "Label = Label"
+    GenomicCoverageTrack }o--|| GenomicDimSegment : "Segment = Segment"
     GenomicTreeInfo }o--|| GenomicDimSegment : "Segment = Segment"
     GenomicTreeNodes }o--|| GenomicDimSegment : "Segment = Segment"
     GenomicTreeNodes }o--|| GenomicDimLineage : "Label = Label"
@@ -1138,6 +1139,30 @@ Inferred introductions into each place, by lineage and place of origin, from the
 | NSingletons | integer | yes | introductions |  | Of those, how many contain a single genome of the place (no local spread seen). |
 | Method | string | no |  |  | Method and settings (provenance). |
 | MinPosterior | number | no |  |  | Posterior probability needed on both ends of a branch for it to count. |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicCoverageTrack
+
+Sequencing depth along each genome segment in 100 bp bins, over the genomes mapped to one named reference.
+
+- Tier: **public**; version 1.6.0; grain: segment x 100 bp bin; key: `RunId, Segment, BinStart`
+- Minimum-n rule: A segment with fewer than k genomes on its reference is not listed; a covered count of 1 to k-1 (or its complement) is null; the median is over at least k genomes.
+- Reading note: Depth is read depth, not quality. Genomes mapped to another reference of the segment are not counted. Dips can be real deletions or primer or assay dropout.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Segment | string | no |  |  | Genome segment. |
+| Reference | string | no |  |  | Reference sequence the bins are counted on (the one most genomes of this segment were mapped to). Positions are on this reference; the accession is a public reference, never a sample. |
+| BinStart | integer | no |  |  | First position of the bin, 1-based, on the reference. |
+| BinEnd | integer | no |  |  | Last position of the bin. |
+| NGenomes | integer | no | genomes |  | Genomes of this segment mapped to this reference (at least k, otherwise the segment is not listed). |
+| NCovered10x | integer | yes | genomes |  | Of those, genomes with mean depth of at least 10 in this bin; null when it or its complement is 1 to k-1. |
+| MedianDepth | number | yes | mean read depth |  | Median over the genomes of the mean depth in the bin. |
+| CoveredDepth | integer | no |  |  | Mean depth at or above which a genome counts as covered in a bin (10). |
 | Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
 | Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
 | Caveat | string | yes |  |  | Plain-language limit on how to read this row. |

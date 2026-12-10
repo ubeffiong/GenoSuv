@@ -1079,6 +1079,29 @@ CREATE TABLE GenomicIntroductionsByLineage (
 CREATE UNIQUE INDEX UX_GenomicIntroductionsByLineage_Key ON GenomicIntroductionsByLineage (PayloadId, RunId, Segment, Label, FromPlace, ToPlace);
 CREATE INDEX IX_GenomicIntroductionsByLineage_Current ON GenomicIntroductionsByLineage (IsCurrent, RunId);
 
+-- GenomicCoverageTrack: segment x 100 bp bin
+CREATE TABLE GenomicCoverageTrack (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Segment                     TEXT           NOT NULL,
+    Reference                   TEXT           NOT NULL,
+    BinStart                    INTEGER        NOT NULL,
+    BinEnd                      INTEGER        NOT NULL,
+    NGenomes                    INTEGER        NOT NULL,
+    NCovered10x                 INTEGER        NULL,
+    MedianDepth                 REAL           NULL,
+    CoveredDepth                INTEGER        NOT NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicCoverageTrack_Key ON GenomicCoverageTrack (PayloadId, RunId, Segment, BinStart);
+CREATE INDEX IX_GenomicCoverageTrack_Current ON GenomicCoverageTrack (IsCurrent, RunId);
+
 -- GenomicTreeInfo: one row per segment
 CREATE TABLE GenomicTreeInfo (
     RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,

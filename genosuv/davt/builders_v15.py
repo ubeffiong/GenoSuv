@@ -492,5 +492,64 @@ def one_health_lineage(c):
     return rows
 
 
+# ---------------------------------------------------------------- 5. schema 1.6.0: coverage track
+def _bin_depths(path) -> dict:
+    """{reference: {bin start (0-based): (mean depth, bin end)}} from one genome's 100 bp window file (mosdepth regions)."""
+    import gzip
+    out: dict = defaultdict(dict)
+    try:
+        with gzip.open(path, "rt", encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                f = line.strip().split(chr(9))
+                if len(f) >= 4:
+                    d = D.num(f[3])
+                    if d is not None:
+                        out[f[0]][int(f[1])] = (d, int(f[2]))
+    except (OSError, ValueError, EOFError):
+        return {}
+    return out
+
+
+def coverage_track(c):
+    folder = c.R.path("04_consensus")
+    files = sorted(folder.glob("*.coverage_windows.bed.gz")) if folder and folder.is_dir() else []
+    if not files:
+        return c.skip("GenomicCoverageTrack", "no 04_consensus/<sample>.coverage_windows.bed.gz (written by the mapping step of this version of the pipeline)")
+    ids = {r["sample_id"] for r in c.sequenced() if r.get("sample_id")}
+    per: dict = defaultdict(dict)                          # segment -> {reference: {sample: {bin: depth}}}
+    for f in files:
+        sid = f.name[: -len(".coverage_windows.bed.gz")]
+        if sid not in ids:
+            continue
+        for ref, bins in _bin_depths(f).items():
+            parts = ref.split("|")
+            seg = parts[2].strip().upper() if len(parts) >= 3 else ""
+            if seg and bins:
+                per[seg].setdefault(ref, {})[sid] = bins
+    rows = []
+    for seg in sorted(per):
+        ref = max(per[seg], key=lambda r: (len(per[seg][r]), r))
+        genomes = per[seg][ref]
+        n = len(genomes)
+        if n < c.k:
+            c.skip("GenomicCoverageTrack", f"segment {seg}: fewer than k genomes on one reference")
+            continue
+        starts = sorted({b for g in genomes.values() for b in g})
+        for b in starts:
+            got = [g[b] for g in genomes.values() if b in g]
+            vals = [x[0] for x in got]
+            if len(vals) < c.k:
+                continue
+            cov = sum(1 for v in vals if v >= 10)
+            hide = _hidden(cov, len(vals), c.k)
+            end = max(x[1] for x in got)
+            rows.append(_row(Segment=seg, Reference=ref, BinStart=b + 1, BinEnd=end, NGenomes=n, NCovered10x=None if hide else cov,
+                             MedianDepth=round(statistics.median(vals), 1), CoveredDepth=10, Suppressed=False, Pooled=False,
+                             Caveat="Covered count withheld: it or its complement was 1 to k-1." if hide else None))
+            if hide:
+                c.withheld("GenomicCoverageTrack")
+    return rows or c.skip("GenomicCoverageTrack", "no segment with at least k genomes mapped to one reference")
+
+
 BUILDERS = [("GenomicLabPerformance", lab_performance), ("GenomicLineageTmrca", lineage_tmrca), ("GenomicIntroductionsByLineage", introductions_by_lineage),
-            ("GenomicTreeInfo", tree_info), ("GenomicTreeNodes", tree_nodes), ("GenomicOneHealthSamples", one_health_samples), ("GenomicOneHealthLineage", one_health_lineage)]
+            ("GenomicTreeInfo", tree_info), ("GenomicTreeNodes", tree_nodes), ("GenomicOneHealthSamples", one_health_samples), ("GenomicOneHealthLineage", one_health_lineage), ("GenomicCoverageTrack", coverage_track)]

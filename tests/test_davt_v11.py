@@ -48,7 +48,7 @@ def _setup(tmp):
 
 
 def test_schema_is_1_1_and_the_new_tables_are_marked_1_1(tmp_path):
-    assert C.SCHEMA_VERSION == "1.5.0"
+    assert C.SCHEMA_VERSION == "1.6.0"
     assert C.TABLES["GenomicVariantByLineage"].version == "1.1.0" and C.TABLES["GenomicResistanceMarkerSummary"].version == "1.1.0"
     assert C.TABLES["GenomicRunSummary"].version == "1.0.0"
 

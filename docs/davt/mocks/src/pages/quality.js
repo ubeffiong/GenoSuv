@@ -4,7 +4,7 @@ PAGES.push({id:'quality',title:'Quality',
  map:[['Funnel','GenomicSampleFunnel','First step is from SORMAS.'],
   ['QC reasons','GenomicQcFailureReasons','Reasons grouped; small groups pooled.'],
   ['Laboratories and turnaround','GenomicTurnaroundStages','Median and spread per laboratory and month.'],
-  ['Genome coverage track','GenomicCoverageTrack','Planned public table: median depth per 100 nt window, by segment and Ct band. Not in schema 1.4.0.'],
+  ['Genome coverage track','GenomicCoverageTrack','Public table (schema 1.6.0): median depth and genomes covered per 100 nt bin, by segment. The Ct-band split drawn here is not in the table.'],
   ['Ct against completeness','GenomicCtBandByLineage + GenomicCaseResults','Band summary is public; one dot per sample needs the restricted CtGpc and completeness columns.'],
   ['Provenance','GenomicPipelineVersions','Software and reference behind the release.']],
  render(){

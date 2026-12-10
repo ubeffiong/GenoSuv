@@ -19,7 +19,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-SCHEMA_VERSION = "1.5.0"
+SCHEMA_VERSION = "1.6.0"
 SCHEMA_MAJOR = SCHEMA_VERSION.split(".")[0]
 NULL_TOKEN = "\\N"                       # the explicit NULL in the CSV files (an empty cell is an empty string, never NULL)
 PUBLIC, RESTRICTED = "public", "restricted"
@@ -546,6 +546,16 @@ _add(_t("GenomicIntroductionsByLineage", PUBLIC, ["RunId", "Segment", "Label", "
     _c("Method", "string", "Method and settings (provenance)."),
     _c("MinPosterior", "number", "Posterior probability needed on both ends of a branch for it to count.")] + SUPPRESS + [CAVEAT],
     "Counts depend on who was sampled; a singleton is also what a sampling gap looks like. Not a count of people who moved.", "1.5.0"))
+_add(_t("GenomicCoverageTrack", PUBLIC, ["RunId", "Segment", "BinStart"], "Sequencing depth along each genome segment in 100 bp bins, over the genomes mapped to one named reference.", [
+    _c("Segment", "string", "Genome segment."),
+    _c("Reference", "string", "Reference sequence the bins are counted on (the one most genomes of this segment were mapped to). Positions are on this reference; the accession is a public reference, never a sample."),
+    _c("BinStart", "integer", "First position of the bin, 1-based, on the reference."),
+    _c("BinEnd", "integer", "Last position of the bin."),
+    _c("NGenomes", "integer", "Genomes of this segment mapped to this reference (at least k, otherwise the segment is not listed)."),
+    _c("NCovered10x", "integer", "Of those, genomes with mean depth of at least 10 in this bin; null when it or its complement is 1 to k-1.", True),
+    _c("MedianDepth", "number", "Median over the genomes of the mean depth in the bin.", True),
+    _c("CoveredDepth", "integer", "Mean depth at or above which a genome counts as covered in a bin (10).")] + SUPPRESS + [CAVEAT],
+    "Depth is read depth, not quality. Genomes mapped to another reference of the segment are not counted. Dips can be real deletions or primer or assay dropout.", "1.6.0"))
 _add(_t("GenomicTreeInfo", PUBLIC, ["RunId", "Segment"], "How the tree in GenomicTreeNodes was built, and how many tips were shown or collapsed.", [
     _c("Segment", "string", "Genome segment."),
     _c("Method", "string", "Alignment and tree method with settings."),
@@ -605,7 +615,7 @@ GRAIN = {
     "GenomicClusterConcordanceSummary": "segment x SNP threshold x stratum (reserved)", "GenomicContactLinkConcordance": "genome pair",
     "GenomicCaseResults": "one row per sequenced sample",
     "GenomicLabPerformance": "month x sequencing laboratory", "GenomicLineageTmrca": "segment x label", "GenomicIntroductionsByLineage": "segment x label x from-place x to-place",
-    "GenomicTreeInfo": "one row per segment", "GenomicTreeNodes": "segment x tree node", "GenomicOneHealthSamples": "month x place x host group", "GenomicOneHealthLineage": "place x host group x label"}
+    "GenomicCoverageTrack": "segment x 100 bp bin", "GenomicTreeInfo": "one row per segment", "GenomicTreeNodes": "segment x tree node", "GenomicOneHealthSamples": "month x place x host group", "GenomicOneHealthLineage": "place x host group x label"}
 JOIN = {  # table column -> the SORMAS column(s) it is designed to be joined with (on DAVT's side)
     "GenomicLineageByPeriod": {"Period": ["DateOfOnset (month)", "DateSampleCollected (month)", "DateOfReport (month)"], "Place": ["ResponsibleRegion", "ResponsibleDistrict"]},
     "GenomicLineageByWeekPlace": {"IsoWeek": ["DateOfOnset", "DateSampleCollected", "DateOfReport (via GenomicDimDate)"], "Place": ["ResponsibleRegion", "ResponsibleDistrict"]},
@@ -648,11 +658,12 @@ MIN_N = {
     "GenomicLabPerformance": _K_RULE + " Laboratories below k results in a month are pooled into Other laboratories (topped up); NUsable and NFail are both null when either number is between 1 and k-1; the median turnaround and Ct are given only for at least k samples.",
     "GenomicLineageTmrca": "A label with fewer than k genomes on the tree is not listed. Model estimates; no counts of people.",
     "GenomicIntroductionsByLineage": _K_RULE + " Places with fewer than k genomes are pooled as Other places before the reconstruction. A count between 1 and k-1 is null.",
+    "GenomicCoverageTrack": "A segment with fewer than k genomes on its reference is not listed; a covered count of 1 to k-1 (or its complement) is null; the median is over at least k genomes.",
     "GenomicTreeInfo": "No counts of people; NTips is given only when at least k genomes are on the tree.",
     "GenomicTreeNodes": "Tips of places with fewer than k genomes are collapsed into their parent. The month of a tip is withheld when its place and month held fewer than k genomes. Tip ids are opaque; the mapping to a case is in the restricted GenomicCaseResults only.",
     "GenomicOneHealthSamples": _K_RULE + " Places below k tested samples in a month and host group are pooled; positive and sequenced counts are withheld when the with or without number is between 1 and k-1.",
     "GenomicOneHealthLineage": _K_RULE + " A place and host group with fewer than k genomes is pooled or withheld."}
-UNITS = {"NWithEpid": "samples", "NResults": "samples", "NUsable": "samples", "MedianTurnaroundMonths": "months", "MedianCtGpc": "Ct", "ClockRate": "substitutions per site per year", "NIntroductions": "introductions", "NSingletons": "introductions", "BranchLength": "substitutions per site", "NTipsBelow": "genomes", "NCollapsedTips": "genomes", "NTips": "genomes", "NTipsShown": "genomes", "MonthsWithheld": "genomes", "NPositive": "samples", "NWithLabNumber": "samples", "NPairsTested": "pairs", "NRuledOut": "pairs", "NSupported": "pairs", "NUninformative": "pairs", "NCloserThanClock": "pairs", "RatePerSitePerYear": "substitutions per site per year", "SlackDays": "days", "MedianPairSnps": "SNPs", "ComparedSites": "sites", "ExpectedSnps": "SNPs", "ShareOfPairsThisClose": "proportion (0-1)", "NLibraries": "libraries", "CtGpc": "Ct", "CtL": "Ct", "MedianSnp": "SNPs", "Q25Snp": "SNPs", "Q75Snp": "SNPs", "NGenomesA": "genomes", "NGenomesB": "genomes", "NReadable": "genomes", "ShareLo95": "proportion (0-1)", "ShareHi95": "proportion (0-1)", "UpperBoundIfNone": "proportion (0-1)", "NGenomes": "genomes", "NSamples": "samples", "NSequenced": "samples", "NPassQc": "samples", "NPass": "samples", "NPartial": "samples", "NFail": "samples", "NNotSequenced": "samples",
+UNITS = {"NCovered10x": "genomes", "MedianDepth": "mean read depth", "NWithEpid": "samples", "NResults": "samples", "NUsable": "samples", "MedianTurnaroundMonths": "months", "MedianCtGpc": "Ct", "ClockRate": "substitutions per site per year", "NIntroductions": "introductions", "NSingletons": "introductions", "BranchLength": "substitutions per site", "NTipsBelow": "genomes", "NCollapsedTips": "genomes", "NTips": "genomes", "NTipsShown": "genomes", "MonthsWithheld": "genomes", "NPositive": "samples", "NWithLabNumber": "samples", "NPairsTested": "pairs", "NRuledOut": "pairs", "NSupported": "pairs", "NUninformative": "pairs", "NCloserThanClock": "pairs", "RatePerSitePerYear": "substitutions per site per year", "SlackDays": "days", "MedianPairSnps": "SNPs", "ComparedSites": "sites", "ExpectedSnps": "SNPs", "ShareOfPairsThisClose": "proportion (0-1)", "NLibraries": "libraries", "CtGpc": "Ct", "CtL": "Ct", "MedianSnp": "SNPs", "Q25Snp": "SNPs", "Q75Snp": "SNPs", "NGenomesA": "genomes", "NGenomesB": "genomes", "NReadable": "genomes", "ShareLo95": "proportion (0-1)", "ShareHi95": "proportion (0-1)", "UpperBoundIfNone": "proportion (0-1)", "NGenomes": "genomes", "NSamples": "samples", "NSequenced": "samples", "NPassQc": "samples", "NPass": "samples", "NPartial": "samples", "NFail": "samples", "NNotSequenced": "samples",
          "NClusters": "clusters", "NCarriers": "genomes", "NPairs": "genome pairs", "NTested": "samples or genomes", "NResult": "samples or genomes", "NRecords": "records", "NCellsPooled": "cells",
          "NCellsSuppressed": "cells", "NWithMismatch": "genomes", "NWith3PrimeMismatch": "genomes", "NPeriods": "months", "MinN": "genomes", "CasesReported": "cases", "Observed": "cases or samples",
          "MedianCompleteness": "proportion (0-1)", "ShareComplete": "proportion (0-1)", "ShareFilled": "proportion (0-1)", "OutcomeUnknownShare": "proportion (0-1)", "CompleteCutoff": "proportion (0-1)",

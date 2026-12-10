@@ -2,6 +2,11 @@
 
 Versions follow semver. The endpoint path carries the major version (`/v1/payloads`).
 
+## 1.6.0 (2026-12-10) - additive: coverage track
+- `GenomicCoverageTrack` (public, segment x 100 bp bin): median depth and number of genomes with mean depth of at least 10, over the genomes mapped to one named reference per segment. A segment with fewer than k genomes on its reference is not listed; a covered count that is 1 to k-1, or whose complement is, is null.
+- Needs a pipeline that writes `04_consensus/<sample>.coverage_windows.bed.gz` (the mapping step now does). Runs made before this have no such file and the table is skipped with the reason.
+- No existing table or column changed.
+
 ## 1.5.0 (2026-12-10) - additive: lab performance, lineage dating, introductions, public tree, One Health
 - `GenomicCaseResults` (restricted, `TableVersion` 1.5.0) gains nullable `SequencingLab`, `ReferralLab`, `ExtractionBatch`, `SequencingRun` (batch and run are opaque hashes) and `TreeTipId` (the tip of this case in `GenomicTreeNodes`).
 - `GenomicLabPerformance` (public, month x laboratory): results, usable genomes, failures, median turnaround in whole months, median Ct. Laboratories under k are pooled as "Other laboratories"; a count of 1 to k-1 is null.
