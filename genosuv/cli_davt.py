@@ -28,6 +28,8 @@ def cmd_export(a):
         print(f"  {n}: {c} rows")
     for s in r["skipped"]:
         print(f"  not built: {s['table']}: {s['reason']}")
+    for al in r.get("alerts", []):
+        print(f"ALERT (the export is complete and was not stopped): {al}")
     print("Nothing was sent. To send: genosuv davt-push <folder> --send (endpoint and token come from environment variables).")
     return 0
 

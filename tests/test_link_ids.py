@@ -96,3 +96,18 @@ def test_the_link_identifiers_never_reach_a_public_payload(tmp_path):
     assert leaked == []                    # a boolean, never the text: a failing assertion must not print 400 KB
     env = json.loads(files[0].read_text(encoding="utf-8"))
     assert "GenomicCaseResults" not in env["Tables"]
+
+
+def test_missing_link_ids_alert_but_never_stop_the_export(tmp_path):
+    r = export.export(_results(tmp_path, with_ids=False), tmp_path / "o")               # no EPID or lab number anywhere
+    assert r["tables"] and r["alerts"] and "needed for genomic surveillance" in r["alerts"][0] and "0 of" in r["alerts"][0]
+    full = export.export(_results(tmp_path / "x", with_ids=True), tmp_path / "x" / "o")
+    assert "needed for genomic surveillance" in (full["alerts"] or [""])[0]               # a third of the rows still lack them: still only an alert
+    r2 = export.export(_results(tmp_path / "y", with_ids=False), tmp_path / "y" / "o", tier="restricted", confirm_restricted=True)
+    assert r2["tables"]["GenomicCaseResults"] == 60 and r2["alerts"]                     # the restricted export is built, rows anonymous
+
+
+def test_prepare_with_a_sheet_lacking_the_columns_exits_cleanly(tmp_path):
+    recs, _ = metadata.load(_csv(tmp_path, [{k: v for k, v in dict(BASE, **{"Specimen ID": f"L/{i}/24"}).items() if k not in ("EPID Number", "Lab Number")} for i in range(3)]))
+    rep = metadata.link_id_report(recs, [{"sample_id": r["lab_id"], "lab_id": r["lab_id"], "is_primary_library": 1} for r in recs])
+    assert rep["n_epid_ok"] == 0 and "needed for genomic surveillance" in metadata.LINK_IDS_WHY

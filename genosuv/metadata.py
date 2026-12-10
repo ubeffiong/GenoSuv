@@ -387,6 +387,11 @@ def link_id_warnings(recs: list) -> list:
     return out
 
 
+LINK_IDS_WHY = ("The EPID number and the lab number are not needed to run the analysis, and nothing here is stopped or removed without them. "
+                "They are needed for genomic surveillance: they link each genome to its SORMAS case and specimen, so that genomic results can be read "
+                "next to the case record. Without them the genomes still count in every aggregate result, but cannot be linked case by case.")
+
+
 def link_id_report(recs: list, cw_rows: list) -> dict:
     """What the restricted tier needs: for every sequenced library that matched a metadata row, does the sheet give a usable EPID number and a lab number?
     {rows, n, n_epid_ok, n_lab_ok, sheet_has_columns}. Only the primary library of a case counts as a case; the others are listed, not counted."""

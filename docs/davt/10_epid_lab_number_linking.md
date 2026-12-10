@@ -15,6 +15,7 @@ For the DAVT team (what you receive and how to join it) and for the laboratory (
 The existing `Specimen ID` column (GenoSuv's sample id) stays as it is and is not replaced by either. Tip for the sheet: format both columns as **text**, so a spreadsheet cannot turn an EPID number into a date or drop leading zeros.
 
 ## 3. How GenoSuv validates it (`genosuv prepare`)
+**Missing or invalid values never stop the analysis or the export.** They raise an alert, nothing more: `prepare` prints `ALERT (analysis continues)` and the report shows a warning, `davt-export` prints an alert and still builds every table, and no row is dropped. The alert says why the values matter: they are needed for genomic surveillance, to link each genome to its SORMAS case and specimen; without them the genomes still count in every aggregate result but cannot be linked case by case.
 Per row (file `metadata_qc.tsv`, and the "Metadata consistency problems" section of `prepare_report.html`):
 - `epid_number_missing` for a POSITIVE specimen without one; `epid_number_invalid: <reason>` for spaces, odd characters, a bad length, or a value that looks like a date.
 - `lab_number_missing` for a POSITIVE specimen without one.

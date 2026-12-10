@@ -523,6 +523,20 @@ def catalog_rows(c: Ctx):
     return rows
 
 
+def link_id_alerts(c: Ctx) -> list:
+    """Alert text (never an error) when sequenced samples lack an EPID number or lab number. Counts only; the export carries on either way."""
+    from .. import metadata
+    seq = c.sequenced()
+    if not seq:
+        return []
+    n = len(seq)
+    n_e = sum(1 for r in seq if str(r.get("epid_number", "")).strip() or str(r.get("sormas_key", "")).strip())
+    n_l = sum(1 for r in seq if str(r.get("lab_number", "")).strip())
+    if n_e == n and n_l == n:
+        return []
+    return [f"{n_e} of {n} sequenced samples have an EPID number and {n_l} of {n} a lab number. " + metadata.LINK_IDS_WHY]
+
+
 def case_results(c: Ctx):
     """RESTRICTED tier. Keyed to the EPID number (sample-table column `epid_number`, from the laboratory's sheet; else the older `sormas_key`) when present; otherwise to the anonymous sample label. LabNumber travels beside it."""
     seq = c.sequenced()

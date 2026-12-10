@@ -30,4 +30,4 @@ def export(results, out, tier: str = C.PUBLIC, confirm_restricted: bool = False,
     folder = envelope.archive(env, out, notes=c.skipped)
     return {"payload_id": env["PayloadId"], "batch_id": env["BatchId"], "supersedes": env["Supersedes"], "folder": str(folder), "tier": tier,
             "kind": env["PayloadKind"], "schema_version": env["SchemaVersion"], "k": c.k, "geo_level": c.geo,
-            "tables": {n: len(t["Rows"]) for n, t in env["Tables"].items()}, "skipped": c.skipped, "data_cutoff": env["DataCutoff"]}
+            "tables": {n: len(t["Rows"]) for n, t in env["Tables"].items()}, "skipped": c.skipped, "alerts": builders.link_id_alerts(c), "data_cutoff": env["DataCutoff"]}

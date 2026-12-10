@@ -96,10 +96,9 @@ def cmd_prepare(a):
     sec.append(("Link identifiers (EPID number and lab number)",
                 report.callout("ok" if lk["n"] and lk["n_epid_ok"] == lk["n"] and lk["n_lab_ok"] == lk["n"] else "warn",
                                (f"{lk['n_epid_ok']} of {lk['n']} sequenced cases have a usable EPID number and {lk['n_lab_ok']} have a lab number. "
-                                "Rows without an EPID number cannot be linked to SORMAS in the restricted tier (they travel as anonymous sample labels)."
                                 if lk["sheet_has_columns"] else
-                                "The metadata sheet has no EPID number or lab number column. The laboratory should add them (see docs/davt/10_epid_lab_number_linking.md); "
-                                "until then the restricted tier cannot be linked to SORMAS."))
+                                "The metadata sheet has no EPID number or lab number column. The laboratory should add them (see docs/davt/10_epid_lab_number_linking.md). ")
+                               + metadata.LINK_IDS_WHY)
                 + report.table([x for x in lk["rows"] if x["epid_status"] != "ok" or x["lab_number_status"] != "ok"][:200])))
     sec.append(("Metadata completeness",
                 report.table([{"field": c, "filled": f, "total": n, "pct": round(100 * f / n, 1)} for c, f, n in comp])))
@@ -110,7 +109,11 @@ def cmd_prepare(a):
     n_rep = sum(1 for i in issues if i.level == "REPAIRED")
     print(f"samplesheet: {len(errs)} errors{f' ({n_rep} repaired automatically)' if n_rep else ''}, {len(issues)} findings; metadata {len(meta)} rows; "
           f"crosswalk unmatched sheet={len(cw['unmatched_sheet'])} meta={len(cw['unmatched_meta'])}")
-    print(f"link ids: {lk['n_epid_ok']}/{lk['n']} sequenced cases have a usable EPID number, {lk['n_lab_ok']}/{lk['n']} a lab number" if lk["sheet_has_columns"] else "link ids: the metadata sheet has no EPID number / lab number column (restricted-tier rows will not be linkable to SORMAS)")
+    if not lk["n"] or lk["n_epid_ok"] < lk["n"] or lk["n_lab_ok"] < lk["n"]:
+        print((f"ALERT (analysis continues): {lk['n_epid_ok']}/{lk['n']} sequenced cases have a usable EPID number, {lk['n_lab_ok']}/{lk['n']} a lab number. "
+               if lk["sheet_has_columns"] else "ALERT (analysis continues): the metadata sheet has no EPID number / lab number column. ") + metadata.LINK_IDS_WHY)
+    else:
+        print(f"link ids: all {lk['n']} sequenced cases have an EPID number and a lab number")
     print(f"wrote {out}")
     return 1 if errs and a.strict else 0
 
