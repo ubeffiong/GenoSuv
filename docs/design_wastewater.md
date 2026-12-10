@@ -105,3 +105,25 @@ of a few 0.001 (the error-rate estimate is noisy and the correction clips at zer
 calibration worse, so it was not the right fix. Status stays `failed`; the three records are in the validation record (current + `history`).
 Nothing was tuned afterwards. A further attempt would need a new stated revision (for example a bias-aware interval, or reverting to the site bootstrap
 widened by a stated variance inflation) and a new seed.
+
+**Revision 3: development / hold-out protocol (written before any run).** Revision 2 was worse than revision 1 (0.667 against 0.893): the point estimate keeps
+a small bias that a read-noise-only interval is too narrow to cover, and the error-rate estimate it needs is noisy. To fix this without tuning to the test:
+(1) five interval methods are compared ONLY on development seeds 100-199 (base seed 100, 100 replicates; `genosuv wastewater-check --develop`, which writes
+`genosuv/data/wastewater_development.json`): the site bootstrap (revision 1), the error-corrected parametric bootstrap (revision 2), a two-stage bootstrap
+(resample sites, then redraw reads within each site), and basic (reflected) bootstrap intervals of the site and two-stage kinds, which correct the
+bootstrap's own bias. (2) The rule, fixed in advance: among the methods meeting C1, C3, C4, C5, C6 and C7 on the development run, take the highest
+development coverage (ties within 0.005 go to the earlier method listed); if none qualifies, the highest coverage. (3) The chosen method is run ONCE
+on the fresh hold-out base seed 31337 with C1-C7 unchanged and the result recorded whatever it is; there is no second hold-out run. (4) Earlier
+failed records stay in `history`. The novel-lineage limitation is unchanged.
+
+**Result of revision 3 (hold-out base seed 31337, run once, method `two_stage`): PASSED, status `validated_on_simulation`.** Development (seeds 100-199, 100
+replicates) pooled coverage: site_bootstrap 0.890, parametric_corrected 0.647, two_stage 0.973, site_basic 0.888, two_stage_basic 0.977; the rule picked
+two_stage (two_stage_basic was within the 0.005 tie band, and the earlier method wins). Hold-out, 231 gated replicates, every criterion with its number:
+C1 bias A -0.0016, B -0.0003, C +0.0001, D +0.0003 (limit 0.01), E +0.0005 (limit 0.005): met. C2 coverage 0.975 (needs 0.90): met. C3 false-positive
+rate for the absent lineage F 0.026 (limit 0.05): met. C4 sensitivity for the 1% lineage 0.996 (needs 0.80): met. C5 every replicate below the gates
+insufficient: met. C6 reported values below their detection limit 0: met. C7 unassigned bias -0.0009 (limit 0.02): met. The earlier failed runs (seeds 2026, 4242, 777)
+are in the record's `history`. **This is simulation-only validation**: the interval is conservative (0.975 against a nominal 0.95, because the two-stage
+bootstrap counts read noise twice), the sequencing-error model is symmetric and is the simulator's own, and real wastewater (amplicon dropout, degraded
+RNA, primer-site mutations, overdispersion, shedding) is not modelled. **The novel-lineage limitation is unchanged and serious**: a novel lineage that
+carries signature alleles is absorbed by the nearest signature lineage; in the hold-out's non-gated scenario it produced false positives for absent
+lineages in 64% of replicates and A's intervals covered the truth in 0-3% of replicates.

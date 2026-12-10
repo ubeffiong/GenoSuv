@@ -1,0 +1,102 @@
+{
+ "seeds": "100-199 (base seed 100, 100 replicates)",
+ "selected": "two_stage",
+ "methods": {
+  "site_bootstrap": {
+   "measures": {
+    "pooled_bias": {
+     "A": -0.0016181690227554388,
+     "B": -0.00031870711840759704,
+     "C": 0.00025163092460816626,
+     "D": 0.00037934476891435595,
+     "E": 0.00046195663197835964
+    },
+    "coverage": 0.8903381642512077,
+    "false_positive_rate_F": 0.007246376811594203,
+    "sensitivity_E": 0.9951690821256038,
+    "unassigned_bias_novel_basal": -0.001029356591165855,
+    "gated_replicates": 414
+   },
+   "passed_all": false,
+   "why_failed": [
+    "C2: coverage 0.890 < 0.9"
+   ]
+  },
+  "parametric_corrected": {
+   "measures": {
+    "pooled_bias": {
+     "A": 0.004011010634290489,
+     "B": 0.0004417258562108434,
+     "C": -0.0013758897018632812,
+     "D": -0.002179812228290037,
+     "E": -0.0025996244247663146
+    },
+    "coverage": 0.6473429951690821,
+    "false_positive_rate_F": 0.0,
+    "sensitivity_E": 0.9106280193236715,
+    "unassigned_bias_novel_basal": 0.0016109350959594337,
+    "gated_replicates": 414
+   },
+   "passed_all": false,
+   "why_failed": [
+    "C2: coverage 0.647 < 0.9"
+   ]
+  },
+  "two_stage": {
+   "measures": {
+    "pooled_bias": {
+     "A": -0.0016181690227554388,
+     "B": -0.00031870711840759704,
+     "C": 0.00025163092460816626,
+     "D": 0.00037934476891435595,
+     "E": 0.00046195663197835964
+    },
+    "coverage": 0.9734299516908212,
+    "false_positive_rate_F": 0.007246376811594203,
+    "sensitivity_E": 0.9951690821256038,
+    "unassigned_bias_novel_basal": -0.001029356591165855,
+    "gated_replicates": 414
+   },
+   "passed_all": true,
+   "why_failed": []
+  },
+  "site_basic": {
+   "measures": {
+    "pooled_bias": {
+     "A": -0.0016181690227554388,
+     "B": -0.00031870711840759704,
+     "C": 0.00025163092460816626,
+     "D": 0.00037934476891435595,
+     "E": 0.00046195663197835964
+    },
+    "coverage": 0.8884057971014493,
+    "false_positive_rate_F": 0.007246376811594203,
+    "sensitivity_E": 0.9951690821256038,
+    "unassigned_bias_novel_basal": -0.001029356591165855,
+    "gated_replicates": 414
+   },
+   "passed_all": false,
+   "why_failed": [
+    "C2: coverage 0.888 < 0.9"
+   ]
+  },
+  "two_stage_basic": {
+   "measures": {
+    "pooled_bias": {
+     "A": -0.0016181690227554388,
+     "B": -0.00031870711840759704,
+     "C": 0.00025163092460816626,
+     "D": 0.00037934476891435595,
+     "E": 0.00046195663197835964
+    },
+    "coverage": 0.9768115942028985,
+    "false_positive_rate_F": 0.007246376811594203,
+    "sensitivity_E": 0.9951690821256038,
+    "unassigned_bias_novel_basal": -0.001029356591165855,
+    "gated_replicates": 414
+   },
+   "passed_all": true,
+   "why_failed": []
+  }
+ }
+}

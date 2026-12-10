@@ -95,6 +95,26 @@
   "completeness": "no_run",
   "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"
  },
+ "sars-cov-2": {
+  "completeness": "pass",
+  "source": "tools/validate_real.py logic, 2026-12-10, runs SRR41962014, SRR41962030, SRR41962039, SRR41962043, SRR41962054, SRR41962064, SRR41962087",
+  "note": "lineage: 7 sample(s) paired, 0 without both labels (not counted); label source {'pangolin': 7}; exact match 6/7 (gated), parent/child-compatible 7/7 (reported only); a different naming scheme counts as disagreement; negative control is external (another lab), not a same-run no-template control",
+  "lineage": {
+   "n": 7,
+   "agree": 6,
+   "agree_parent_child": 7,
+   "definition": "agree = exact lower-cased match (gated); agree_parent_child = exact or dotted-prefix ancestor/descendant (reported only)",
+   "label_source": {
+    "pangolin": 7
+   }
+  },
+  "negative_control": {
+   "clean": true,
+   "run": "SRR11903413",
+   "external": true,
+   "origin": "PRJNA636446 (ARTIC no-template control, another lab; not from the same sequencing run as the samples)"
+  }
+ },
  "sudan-ebolavirus": {
   "completeness": "partial",
   "source": "Addendum 31 (docs/research_plan.md, 2026-11-14): real public reads, tools/validate_real.py"

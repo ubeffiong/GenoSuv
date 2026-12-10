@@ -33,10 +33,10 @@ also accepts `--pathogen`). A profile sets the segments, expected genome lengths
 How far each profile has been checked on real sequencing reads (computed from `genosuv/data/validation_records.json` by the fixed
 criteria in `genosuv/validation.py`; regenerate with `python tools/gen_facts.py --write`):
 
-* **whole genomes recovered from real reads; lineage and negative control not yet checked** (8): Dengue virus (serotypes 1 to 4), Ebola virus (Zaire ebolavirus), Hepatitis C virus, Influenza B virus, Lassa virus, Mumps virus, Rabies virus, Respiratory syncytial virus (A and B)
+* **whole genomes recovered from real reads; lineage and negative control not yet checked** (9): Dengue virus (serotypes 1 to 4), Ebola virus (Zaire ebolavirus), Hepatitis C virus, Influenza B virus, Lassa virus, Mumps virus, Rabies virus, Respiratory syncytial virus (A and B), SARS-CoV-2
 * **run on real reads, incomplete result** (9): Crimean-Congo haemorrhagic fever virus, Mpox virus, Nipah virus, Norovirus (genogroup II), Poliovirus (serotypes 1 to 3), Sudan virus (Sudan ebolavirus), West Nile virus, Yellow fever virus, Zika virus
 * **no usable public real-read run yet** (9): Chikungunya virus, Hepatitis B virus, Hepatitis E virus, HIV-1, Influenza A virus, Marburg virus (Marburg marburgvirus), MERS coronavirus, Rift Valley fever virus, Rubella virus
-* **profile only: validate first** (4): Bundibugyo virus (Bundibugyo ebolavirus), Measles virus, Other virus (single segment), SARS-CoV-2
+* **profile only: validate first** (3): Bundibugyo virus (Bundibugyo ebolavirus), Measles virus, Other virus (single segment)
 
 A profile counts as validated only when real reads gave a whole genome, lineage calls agreed with an external tool on at least 5 samples (90%), and a negative control stayed clean. **No profile has met all three yet.**
 <!-- /facts:validation -->

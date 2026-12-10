@@ -89,7 +89,7 @@ CLI_ONLY = {
     "epi-seir": WRAPPED + " (`epi-models`)",
     **{c: ANALYSIS_ONLY for c in (
         "bdsky bdsky-prepare bdsky-summarise codetect cohort ct-mismatch epitope-summary federated-summary fhir-export haplotype-check "
-        "lineage-concordance lineage-regions serial-interval submission-table training-table variant-outcome vaccine-match partial-genome").split()},
+        "lineage-concordance lineage-regions serial-interval submission-table training-table variant-outcome vaccine-match partial-genome cluster-kmer cluster-link epi-completeness epi-importation epi-sampling-plan epi-signal-lag transmission-superspread").split()},
 }
 
 

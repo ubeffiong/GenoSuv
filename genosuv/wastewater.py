@@ -13,7 +13,7 @@ returns status "insufficient" with a sentence saying what to add. A lineage with
 its nearest other lineage is "not_estimable". An estimate under that lineage's detection limit is never reported as a number
 ("below_detection_limit"). The detection limit is a function of depth and of the number of informative sites:
     DL = max(floor, z * sqrt(e (1 - e) / (depth * n_sites)))        (see `detection_limit`)
-with e the assumed sequencing-error rate. Intervals are a seeded parametric bootstrap over reads (see "Interval revision").
+with e the assumed sequencing-error rate. Intervals are a seeded bootstrap whose method (`INTERVAL_METHOD`) is chosen as described under "REVISION 3" below.
 
 Gate revision, made AFTER a failed validation. The first validation (seed 2026, recorded in the "history" of the record) failed criterion C3:
 absent signature lineages were reported in 5.4% of gated replicates (limit 5%). The failure analysis showed the false positives tracked total
@@ -21,6 +21,17 @@ informative reads (mean depth x usable sites), not depth or sites alone: 0.12-0.
 0.02-0.03 at 100,000 (2000 x 50) and 0.00 at 100,000 (500 x 200). The existing gates (50 reads, 10 sites) admitted those thin cells, so a third
 gate, `min_reads` = 100,000 (a round number at the point where the false positives vanish, not searched for), was added. Criteria C1-C7 are
 unchanged, and the validation was re-run with a new base seed.
+
+REVISION 3 (development / hold-out protocol; reasoning written before anything was run). Revision 2 (error-corrected parametric bootstrap, seed 777) was
+worse (0.667): the point estimate keeps a small bias that a read-noise-only interval is too narrow to cover (A 0.10-0.30 and E 0.22-0.40 at 200 sites x
+2000 reads), and the error-rate estimate it relies on is noisy. Revision 1 (site bootstrap, 0.893) was closest. The plan: develop and compare five interval
+methods ONLY on development seeds 100-199 (base seed 100, 100 replicates), where the methods are `site_bootstrap` (revision 1), `parametric_corrected`
+(revision 2), `two_stage` (resample sites, then redraw the reads within each resampled site, adding the read-level noise that a site bootstrap sees only
+once), `site_basic` and `two_stage_basic` (the same, as basic/reflected bootstrap intervals, which correct the bootstrap's own bias around the point
+estimate). Selection rule, fixed in advance: among the methods whose development run meets C1, C3, C4, C5, C6 and C7, take the highest pooled development
+coverage (ties within 0.005: the earlier in the list above); if none meets them, the highest coverage regardless. The chosen method is then run ONCE on the
+fresh hold-out base seed 31337 (never used before and not in the development range) with C1-C7 unchanged, and whatever comes out is recorded; there is no
+second hold-out run. The earlier failed records stay in `history`. The development numbers are stored in the new record under "development".
 
 Interval revision, made AFTER a second failed validation (stated here before the re-run). With the gates revised, the re-run (seed 4242) met every
 criterion except C2: pooled coverage 0.893 against 0.90, with the dominant lineage A the worst (0.68-0.89 at 200 sites). Two reasons, both from the
@@ -59,6 +70,8 @@ ERROR_RATE = 0.005        # assumed per-base error rate used only in the detecti
 Z = 3.0
 FLOOR = 0.005             # no lineage is reported below 0.5% abundance whatever the depth
 N_BOOT = 200
+INTERVAL_METHODS = ("site_bootstrap", "parametric_corrected", "two_stage", "site_basic", "two_stage_basic")
+INTERVAL_METHOD = "two_stage"   # chosen by the pre-stated rule on development seeds 100-199 (coverage 0.973; two_stage_basic 0.977 was within the 0.005 tie band)
 POOR_FIT_DISPERSION = 3.0
 UNASSIGNED = "unassigned"
 LANGUAGE_NOTE = ("Values are estimated abundance of each lineage in the sequenced sample. They are not prevalence, not an infection rate "
@@ -360,12 +373,12 @@ def _fit_corrected(x_full: np.ndarray, alt: np.ndarray, dep: np.ndarray, e: floa
 
 
 def deconvolve(counts: dict, signature: dict, min_depth: int = MIN_DEPTH, min_sites: int = MIN_SITES, min_reads: int = MIN_READS,
-               min_lineage_sites: int = MIN_LINEAGE_SITES, n_boot: int = N_BOOT, seed: int = 1, error_rate: float = ERROR_RATE,
+               min_lineage_sites: int = MIN_LINEAGE_SITES, n_boot: int = N_BOOT, interval_method: str | None = None, seed: int = 1, error_rate: float = ERROR_RATE,
                z: float = Z, floor: float = FLOOR, ci: float = 0.95) -> dict:
     """Estimate lineage abundances. Returns {status, what_to_add, rows, raw, diagnostics, params}. `rows` is what may be reported (each
     with status estimated / below_detection_limit / not_estimable); `raw` holds the unthresholded estimates for validation only."""
     lineages = list(signature["lineages"])
-    params = {"min_depth": min_depth, "min_sites": min_sites, "min_reads": min_reads, "min_lineage_sites": min_lineage_sites, "n_boot": n_boot, "seed": seed,
+    params = {"min_depth": min_depth, "min_sites": min_sites, "min_reads": min_reads, "min_lineage_sites": min_lineage_sites, "n_boot": n_boot, "interval_method": interval_method or INTERVAL_METHOD, "seed": seed,
               "error_rate": error_rate, "z": z, "floor": floor, "ci": ci}
     n_sig = len(signature["pos"])
     keep, ref_mismatch, no_data, shallow = [], 0, 0, 0
@@ -419,9 +432,12 @@ def deconvolve(counts: dict, signature: dict, min_depth: int = MIN_DEPTH, min_si
     x_full = np.hstack([xs, np.zeros((s_use, 1))])          # last column: unassigned (reference-like at every signature site)
     names = lineages + [UNASSIGNED]
     n_inf, d_inf = _nearest(x_full, dep)
+    method = interval_method or INTERVAL_METHOD
+    if method not in INTERVAL_METHODS:
+        raise ValueError(f"interval_method must be one of {INTERVAL_METHODS}")
     e_hat = _estimate_error(x_full, alt, dep)
     out["diagnostics"]["estimated_error_rate"] = round(e_hat, 5)
-    p_hat = _fit_corrected(x_full, alt, dep, e_hat)
+    p_hat = _fit_corrected(x_full, alt, dep, e_hat) if method == "parametric_corrected" else _fit(x_full, alt, dep)
     estimable = [(n_inf[l] >= min_lineage_sites) for l in range(len(lineages))]
     if not any(estimable):
         out["what_to_add"] = (f"No lineage has at least {min_lineage_sites} usable sites separating it from its nearest other lineage. Add "
@@ -430,13 +446,23 @@ def deconvolve(counts: dict, signature: dict, min_depth: int = MIN_DEPTH, min_si
         return out
     rng = np.random.default_rng(seed)
     boots = np.zeros((n_boot, len(names)))
-    f_hat = x_full @ p_hat
-    p_obs = np.clip(f_hat * (1 - e_hat) + (1 - f_hat) * e_hat, 0.0, 1.0)
     dep_i = dep.astype(np.int64)
-    for b in range(n_boot):
-        boots[b] = _fit_corrected(x_full, rng.binomial(dep_i, p_obs).astype(float), dep, e_hat)
+    if method == "parametric_corrected":
+        f_hat = x_full @ p_hat
+        p_obs = np.clip(f_hat * (1 - e_hat) + (1 - f_hat) * e_hat, 0.0, 1.0)
+        for b in range(n_boot):
+            boots[b] = _fit_corrected(x_full, rng.binomial(dep_i, p_obs).astype(float), dep, e_hat)
+    else:
+        y_obs = alt / dep
+        two_stage = method.startswith("two_stage")
+        for b in range(n_boot):
+            idx = rng.integers(0, s_use, s_use)
+            a_b = rng.binomial(dep_i[idx], y_obs[idx]).astype(float) if two_stage else alt[idx]
+            boots[b] = _fit(x_full[idx], a_b, dep[idx])
     lo_q, hi_q = (1 - ci) / 2 * 100, (1 + ci) / 2 * 100
     lo, hi = (np.percentile(boots, lo_q, axis=0), np.percentile(boots, hi_q, axis=0)) if n_boot > 0 else (p_hat, p_hat)
+    if method.endswith("_basic") and n_boot > 0:            # basic (reflected) bootstrap interval: corrects the bootstrap's own bias
+        lo, hi = np.clip(2 * p_hat - hi, 0.0, 1.0), np.clip(2 * p_hat - lo, 0.0, 1.0)
     mean_depth = float(dep.mean())
     rows = []
     for l, name in enumerate(names):

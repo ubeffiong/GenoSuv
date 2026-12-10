@@ -2136,8 +2136,9 @@ simulate-and-recover validation of the wastewater deconvolution; --write records
 |---|---|---|---|
 | `--reps` | int | `60` | - |
 | `--boot` | int | `100` | - |
-| `--seed` | int | `777` | - |
+| `--seed` | int | `31337` | - |
 | `--write` | flag |  | - |
+| `--develop` | flag |  | compare interval methods on the development seeds 100-199 only (writes nothing) |
 | `--record` | text |  | - |
 
 <details><summary>Usage and exit codes</summary>

@@ -47,13 +47,13 @@ def test_incomplete_and_absent_results_never_count():
 def test_addendum_31_results_are_carried_over_as_recorded():
     t = {p: pathogens.load(p).validation["tier"] for p in ("lassa", "dengue", "nipah", "mpox", "hbv", "marburg", "sars-cov-2")}
     assert t == {"lassa": "reads_pass", "dengue": "reads_pass", "nipah": "partial", "mpox": "partial",
-                 "hbv": "not_assessable", "marburg": "not_assessable", "sars-cov-2": "profile_only"}
+                 "hbv": "not_assessable", "marburg": "not_assessable", "sars-cov-2": "reads_pass"}
 
 
 def test_record_from_run_and_merge(tmp_path):
     rows = [{"run": "SRR1", "qc": ["S:PASS:0.97", "L:PASS:0.95"]}, {"run": "SRR2", "qc": ["S:PARTIAL:0.5"]}]
     rec = V.record_from_run("x", rows, "unit test", lineage_pairs=[("a", "a"), ("b", "c")], negative_control={"clean": True})
-    assert rec["completeness"] == "pass" and rec["lineage"] == {"n": 2, "agree": 1} and rec["negative_control"]["clean"]
+    assert rec["completeness"] == "pass" and (rec["lineage"]["n"], rec["lineage"]["agree"]) == (2, 1) and rec["negative_control"]["clean"]
     assert V.record_from_run("x", rows[1:], "t")["completeness"] == "partial"
     f = tmp_path / "r.json"
     f.write_text(json.dumps({"_about": "x"}), encoding="utf-8")
@@ -100,7 +100,7 @@ def test_pairs_flow_into_the_record_and_the_tier():
     rows = [_row(f"S{i}", ["S:PASS:0.99"], ["IV"], ("IV", "good")) for i in range(5)]
     pairs = V.lineage_pairs(rows, True)["pairs"]
     rec = V.record_from_run("x", rows, "t", negative_control={"clean": True, "run": "NTC"}, lineage_pairs=pairs, note="n")
-    assert rec["lineage"] == {"n": 5, "agree": 5} and rec["negative_control"] == {"clean": True, "run": "NTC"} and rec["note"] == "n"
+    assert (rec["lineage"]["n"], rec["lineage"]["agree"]) == (5, 5) and rec["negative_control"] == {"clean": True, "run": "NTC"} and rec["note"] == "n"
     assert V.evaluate(rec)["tier"] == "validated"
     rec2 = V.record_from_run("x", rows, "t", negative_control={"clean": True}, lineage_pairs=pairs[:4])
     assert V.evaluate(rec2)["tier"] == "reads_pass"            # four samples are too few to count
@@ -125,3 +125,48 @@ def test_a_dirty_control_blocks_validated():
     nc = V.negative_control_result([_row("NTC", ["S:PASS:0.95"])], 0.5, "NTC")
     rec = V.record_from_run("x", rows, "t", negative_control=nc, lineage_pairs=V.lineage_pairs(rows, True)["pairs"])
     assert V.evaluate(rec)["tier"] == "reads_pass"
+
+
+def test_tool_label_beats_the_group_label_and_the_source_is_reported():
+    base = {"run": "A", "qc": ["G:PASS:0.99"], "screen": ["SARS-CoV-2"], "nextclade": ("26F", "good")}
+    # no tool ran: the group label is used and named as such; it cannot agree with a lineage call
+    out = V.lineage_pairs([dict(base)], True)
+    assert out["pairs"] == [("sars-cov-2", "26f")] and out["label_sources"] == {"screen_group_label": 1}
+    # Pangolin ran: its lineage is used, compared with Nextclade's Pango column (not its clade)
+    r = dict(base, tool="pangolin", tool_label="PJ.2.1", nextclade_pango="PJ.2.1")
+    out = V.lineage_pairs([r], True)
+    assert out["pairs"] == [("pj.2.1", "pj.2.1")] and out["label_sources"] == {"pangolin": 1} and "label source" in out["note"]
+    # Pangolin label but no Nextclade Pango column: unpaired, never compared with a clade
+    assert V.lineage_pairs([dict(base, tool="pangolin", tool_label="PJ.2.1")], True)["pairs"] == []
+    # curated still wins over a tool
+    assert V.lineage_pairs([dict(r, curated="BA.2")], True)["label_sources"] == {"curated": 1}
+    # CLASV: compared with the Nextclade clade
+    out = V.lineage_pairs([dict(base, tool="clasv", tool_label="IV", nextclade=("IV", "good"))], True)
+    assert out["pairs"] == [("iv", "iv")] and out["label_sources"] == {"clasv": 1}
+
+
+def test_exact_is_gated_and_parent_child_is_only_reported():
+    assert V.parent_child("pj.2", "pj.2.1") and V.parent_child("pj.2.1", "pj.2") and not V.parent_child("pj.2", "pj.20")
+    rows = [{"run": f"S{i}", "qc": ["G:PASS:0.99"], "tool": "pangolin", "tool_label": lab, "nextclade_pango": ext}
+            for i, (lab, ext) in enumerate([("PJ.2", "PJ.2.1"), ("A", "A"), ("B", "B"), ("C", "C"), ("D", "D"), ("E", "E"), ("F", "F")])]
+    lp = V.lineage_pairs(rows, True)
+    assert lp["agree_exact"] == 6 and lp["agree_parent_child"] == 7
+    rec = V.record_from_run("x", rows, "t", negative_control={"clean": True}, lineage_pairs=lp["pairs"], lineage_info=lp)
+    assert rec["lineage"]["agree"] == 6 and rec["lineage"]["agree_parent_child"] == 7 and rec["lineage"]["label_source"] == {"pangolin": 7}
+    assert V.evaluate(rec)["tier"] == "reads_pass"            # 6/7 = 86% exact is below 90%; parent/child (100%) must not rescue it
+
+
+def test_external_negative_control_is_recorded_as_external():
+    nc = V.negative_control_result([_row("NTC", ["G:FAIL:0.0"])], 0.5, "NTC", external=True, origin="another project")
+    assert nc["clean"] and nc["external"] is True and nc["origin"] == "another project"
+    rec = V.record_from_run("x", [_row("A", ["G:PASS:0.99"])], "t", negative_control=nc)
+    assert rec["negative_control"]["external"] is True
+
+
+def test_an_external_negative_control_cannot_make_a_record_validated():
+    rec = {"completeness": "pass", "source": "s", "lineage": {"n": 7, "agree": 7},
+           "negative_control": {"clean": True, "external": True, "origin": "another project"}}
+    out = V.evaluate(rec)
+    assert out["tier"] == "reads_pass" and any("same run" in m for m in out["missing"])
+    rec["negative_control"] = {"clean": True}
+    assert V.evaluate(rec)["tier"] == "validated"      # the same evidence with a same-run control does reach the tier

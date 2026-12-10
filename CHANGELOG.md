@@ -9,6 +9,13 @@ is in the git log and in the sixty-three addenda of `docs/research_plan.md`.
 
 ## Unreleased
 
+### Added — checklist gaps (2026-12-10)
+
+Seven commands, each tested against planted truth and none validated on real outbreaks: `cluster-link` (rule cases in or out against a clock),
+`cluster-kmer` (reference-free split k-mer distance), `transmission-superspread` (offspring dispersion k), `epi-sampling-plan` (adaptive allocation),
+`epi-completeness` (Chao1 and coverage), `epi-importation` (introductions into a place), `epi-signal-lag` (does an outside signal lead). See `docs/COVERAGE.md`,
+which also lists what is out of scope (bacterial typing).
+
 ### Added — sequence to decision (2026-12-10, plan package P3)
 
 - `genosuv/rtadjust.py`: Rt with serial-interval uncertainty and reporting-delay adjustment, written to `rt_adjusted.tsv` only when

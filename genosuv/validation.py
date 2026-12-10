@@ -11,6 +11,14 @@ from a structured record (`genosuv/data/validation_records.json`) by `evaluate()
   not_assessable real reads were looked for and none usable was found (too little of the organism, no suitable run, run failed).
   profile_only   no real-read attempt is recorded; only simulated reads or none.
 
+What "lineage calls agree" means.  The label of ours comes from the first source that has one: row['curated'] (label_source "curated"),
+else the pathogen's lineage tool output (row['tool_label'], label_source = row['tool'], e.g. "pangolin" for SARS-CoV-2, "clasv" for Lassa),
+else a single group label from the built-in screen (label_source "screen_group_label"; for SARS-CoV-2 that is the species group, not a lineage,
+so it cannot agree with a lineage call).  It is compared with the external label (Nextclade's clade; Nextclade's Pango column when the label is Pangolin's) by EXACT match after strip and lower-casing: that is
+the gated measure ("agree").  A second, separately named measure, "agree_parent_child", also counts a label that is a dotted-prefix ancestor or
+descendant of the other (PJ.2 vs PJ.2.1); it does no alias resolution (BA.5 vs B.1.1.529.5 stays a mismatch).  Both are reported, but
+`evaluate` gates on the exact count only; the definition was fixed before the data were scored and is not chosen by which passes.
+
 Records are written by `tools/validate_real.py --record` or by hand from a published result; a record names its source. Nothing here runs a
 pipeline.  A pathogen can only reach `validated` with all the evidence in its record; `reads_pass` is the honest ceiling for a record that
 holds a completeness result alone.
@@ -65,11 +73,14 @@ def evaluate(rec: dict | None, has_lineage_scheme: bool = True) -> dict:
         nc = rec.get("negative_control")
         if nc is None:
             missing.append("negative control not recorded")
+        elif nc.get("clean") and nc.get("external"):
+            # A no-template library from another lab or run shows that such a library gives no genome, not that THIS run was free of contamination.
+            missing.append("a negative control from the same run (the recorded control is external: " + str(nc.get("origin") or "another run") + ")")
         elif nc.get("clean"):
             met.append("negative control produced no pathogen genome")
         else:
             missing.append("negative control produced a pathogen genome (contamination or a mis-call)")
-        if ok and nc and nc.get("clean"):
+        if ok and nc and nc.get("clean") and not nc.get("external"):
             tier = "validated"
     elif comp in ("partial", "targeted"):
         tier = "partial"
@@ -96,8 +107,14 @@ def status_for(pid: str, has_lineage_scheme: bool | None = None) -> dict:
     return out
 
 
+def parent_child(a: str, b: str) -> bool:
+    """True when the two lower-cased lineage labels are equal or one is a dotted-prefix ancestor of the other (pj.2 / pj.2.1)."""
+    return a == b or a.startswith(b + ".") or b.startswith(a + ".")
+
+
 def record_from_run(pathogen: str, samples: list, source: str, negative_control: dict | None = None,
-                    pass_frac: float = 0.9, lineage_pairs: list | None = None, note: str = "") -> dict:
+                    pass_frac: float = 0.9, lineage_pairs: list | None = None, note: str = "",
+                    lineage_info: dict | None = None) -> dict:
     """A record from a validate_real result: `samples` are rows with 'qc' = ['SEG:STATUS:completeness', ...].
 
     Completeness is 'pass' when at least one run has every segment at or above `pass_frac`; otherwise 'partial'.  `lineage_pairs` is
@@ -111,9 +128,13 @@ def record_from_run(pathogen: str, samples: list, source: str, negative_control:
     if note:
         rec["note"] = note
     if lineage_pairs:
-        rec["lineage"] = {"n": len(lineage_pairs), "agree": sum(1 for a, b in lineage_pairs if a == b)}
+        rec["lineage"] = {"n": len(lineage_pairs), "agree": sum(1 for a, b in lineage_pairs if a == b),
+                          "agree_parent_child": sum(1 for a, b in lineage_pairs if parent_child(a, b)),
+                          "definition": "agree = exact lower-cased match (gated); agree_parent_child = exact or dotted-prefix ancestor/descendant (reported only)"}
+        if lineage_info and lineage_info.get("label_sources"):
+            rec["lineage"]["label_source"] = lineage_info["label_sources"]
     if negative_control is not None:
-        rec["negative_control"] = {k: v for k, v in negative_control.items() if k in ("clean", "run", "reason")}
+        rec["negative_control"] = {k: v for k, v in negative_control.items() if k in ("clean", "run", "reason", "external", "origin")}
         rec["negative_control"]["clean"] = bool(negative_control.get("clean"))
     return rec
 
@@ -131,25 +152,34 @@ def lineage_pairs(rows: list, has_scheme: bool) -> dict:
     disagreement in the off-diagonal list, never as a silent drop, so `note` tells the reader to look at `pairs`."""
     if not has_scheme:
         return {"pairs": [], "unpaired": 0, "note": "the profile has no lineage scheme; lineage agreement was not computed"}
-    pairs, unpaired = [], 0
+    pairs, unpaired, sources = [], 0, {}
     for r in rows:
         if "run" not in r:
             continue
-        ours = r.get("curated")
+        ours, src = r.get("curated"), "curated"
+        if not ours and r.get("tool_label"):
+            ours, src = r["tool_label"], str(r.get("tool") or "lineage_tool")
         if not ours:
             scr = [x for x in (r.get("screen") or []) if x]
-            ours = scr[0] if len(scr) == 1 else None
+            ours, src = (scr[0] if len(scr) == 1 else None), "screen_group_label"
         nc = r.get("nextclade")
         ext = (nc[0] if isinstance(nc, (list, tuple)) and nc else nc) or None
+        if src == "pangolin":                 # a Pango lineage is compared with Nextclade's Pango column, never with its clade (26F vs PJ.2.1)
+            ext = r.get("nextclade_pango") or None
         if not ours or not ext or not isinstance(ext, str):
             unpaired += 1
             continue
         pairs.append((str(ours).strip().lower(), str(ext).strip().lower()))
-    return {"pairs": pairs, "unpaired": unpaired,
-            "note": f"lineage: {len(pairs)} sample(s) paired, {unpaired} without both labels (not counted); exact label match, so a different naming scheme counts as disagreement"}
+        sources[src] = sources.get(src, 0) + 1
+    exact = sum(1 for a, b in pairs if a == b)
+    pc = sum(1 for a, b in pairs if parent_child(a, b))
+    return {"pairs": pairs, "unpaired": unpaired, "label_sources": sources, "agree_exact": exact, "agree_parent_child": pc,
+            "note": f"lineage: {len(pairs)} sample(s) paired, {unpaired} without both labels (not counted); label source {sources or 'none'}; "
+                    f"exact match {exact}/{len(pairs)} (gated), parent/child-compatible {pc}/{len(pairs)} (reported only); "
+                    "a different naming scheme counts as disagreement"}
 
 
-def negative_control_result(rows: list, partial_frac: float, run: str = "") -> dict:
+def negative_control_result(rows: list, partial_frac: float, run: str = "", external: bool = False, origin: str = "") -> dict:
     """{'clean': bool, 'run': ..} for a negative control processed like a sample.
 
     Clean when no sample of the control has any segment at or above the profile's partial fraction (a genome the pipeline would have
@@ -159,6 +189,10 @@ def negative_control_result(rows: list, partial_frac: float, run: str = "") -> d
         return {"clean": False, "run": run, "reason": "no result rows for the control"}
     hit = [r.get("run", "") for r in rows if any(f >= partial_frac for f in _seg_fracs(r))]
     out = {"clean": not hit, "run": run}
+    if external:
+        out["external"] = True            # a control from another lab/project, not a no-template control of the same sequencing run
+        if origin:
+            out["origin"] = origin
     if hit:
         out["reason"] = f"genome at or above {partial_frac:.2f} in: {', '.join(hit)}"
     return out

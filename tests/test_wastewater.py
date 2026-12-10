@@ -222,3 +222,43 @@ def test_interval_revision_error_estimate_and_history():
     ent = modelcheck.load_record()["models"].get(C.KEY)
     if ent:                                          # earlier failed records are never deleted
         assert len(ent.get("history", [])) >= 2 and all(h["status"] == "failed" for h in ent["history"])
+
+
+def test_committed_record_matches_code_defaults():
+    from genosuv import modelcheck
+    ent = modelcheck.load_record()["models"][C.KEY]
+    assert ent["parameters"]["base_seed"] == C.HOLDOUT_SEED == cli_wastewater.HOLDOUT_DEFAULT
+    assert ent["parameters"]["interval_method"] == W.INTERVAL_METHOD == "two_stage"
+    assert ent["status"] == "validated_on_simulation" and not ent["failure_reasons"]
+    assert [h["status"] for h in ent["history"]] == ["failed"] * 3 and [h["parameters"]["base_seed"] for h in ent["history"]] == [2026, 4242, 777]
+    assert ent["development"]["selected"] == W.INTERVAL_METHOD
+    # the hold-out seed is outside the development range and not any earlier seed
+    assert C.HOLDOUT_SEED not in (2026, 4242, 777) and not 100 <= C.HOLDOUT_SEED <= 199
+
+
+def test_interval_methods_and_development_range():
+    counts, sig, _ = _scenario(depth=2500, sites=60)
+    wid = {}
+    for m in W.INTERVAL_METHODS:
+        res = W.deconvolve(counts, sig, n_boot=40, seed=3, interval_method=m)
+        assert res["status"] == "ok" and res["params"]["interval_method"] == m
+        row = next(r for r in res["rows"] if r["lineage"] == "A")
+        wid[m] = row["ci_high"] - row["ci_low"]
+    assert wid["two_stage"] > wid["site_bootstrap"]                    # read-level noise is added on top of the site bootstrap
+    try:
+        W.deconvolve(counts, sig, interval_method="nope")
+        raise AssertionError("unknown method accepted")
+    except ValueError:
+        pass
+    import pytest
+    with pytest.raises(ValueError):
+        C.develop(seed=31337)                                          # development may not touch the hold-out seed
+
+
+def test_selection_rule():
+    base = {"coverage": 0.9, "false_positive_rate_F": 0.0, "sensitivity_E": 1.0}
+    dev = {"site_bootstrap": {"measures": dict(base, coverage=0.89), "why_failed": ["C2: coverage"]},
+           "two_stage": {"measures": dict(base, coverage=0.97), "why_failed": []},
+           "two_stage_basic": {"measures": dict(base, coverage=0.975), "why_failed": []},
+           "site_basic": {"measures": dict(base, coverage=0.99), "why_failed": ["C3: fp"]}}
+    assert C.select_method(dev) == "two_stage"                        # tie band 0.005 goes to the earlier; C3-failing method excluded

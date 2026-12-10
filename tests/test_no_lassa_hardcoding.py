@@ -69,6 +69,7 @@ DEMO = "synthetic or demonstration data generated in the shape of the Lassa pilo
 ALIAS = "a deprecated Lassa-named alias (lasv_refs, ref_gpc) kept so old runs and settings still work"
 
 ALLOW = {
+    "genosuv/importation.py": EXAMPLE, "genosuv/rtadjust.py": EXAMPLE, "genosuv/superspread.py": EXAMPLE, "genosuv/validation.py": EXAMPLE,
     "genosuv/amr.py": GENE, "genosuv/assays.py": EXAMPLE, "genosuv/assoc.py": GENE, "genosuv/audit.py": PILOT, "genosuv/basespace.py": EXAMPLE,
     "genosuv/beast.py": EXAMPLE, "genosuv/benchmark.py": DEMO, "genosuv/benchmark_run.py": EXAMPLE, "genosuv/bias.py": EXAMPLE,
     "genosuv/cli.py": GENE, "genosuv/cli_extra.py": GENE, "genosuv/cli_lineage_tools.py": LASSA_ONLY, "genosuv/cli_study.py": ALIAS,

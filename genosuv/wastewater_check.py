@@ -37,6 +37,8 @@ import numpy as np
 from . import modelcheck, wastewater as W
 
 KEY = "wastewater_deconvolution"
+HOLDOUT_SEED = 31337                 # revision 3 hold-out: never used before the one recorded run; development used base seed 100 (seeds 100-199)
+DEV_SEED, DEV_REPS = 100, 100
 LINEAGES = ["A", "B", "C", "D", "E", "F"]
 DEPTHS = (30, 100, 500, 2000)
 SITES = (8, 20, 50, 200)
@@ -89,7 +91,7 @@ def _signature(x_sig: np.ndarray) -> dict:
     return {"lineages": list(LINEAGES), "pos": list(range(1, s + 1)), "ref": ["A"] * s, "alt": ["C"] * s, "X": x_sig}
 
 
-def run_cell(scenario: str, depth: float, sites: int, reps: int, seed: int, n_boot: int) -> dict:
+def run_cell(scenario: str, depth: float, sites: int, reps: int, seed: int, n_boot: int, interval_method: str | None = None) -> dict:
     sc = SCENARIOS[scenario]
     truth = dict(sc["truth"])
     acc = {l: [] for l in LINEAGES + [W.UNASSIGNED]}
@@ -101,7 +103,7 @@ def run_cell(scenario: str, depth: float, sites: int, reps: int, seed: int, n_bo
         rng = np.random.default_rng([seed, int(depth), sites, r, 0 if scenario == "clean" else 1 if scenario == "novel_basal" else 2])
         x = simulate_signature(sites, rng)
         counts = simulate_counts(x, truth, sc["novel"], sc.get("novel_kind", ""), depth, rng)
-        res = W.deconvolve(counts, _signature(x), n_boot=n_boot, seed=seed + r)
+        res = W.deconvolve(counts, _signature(x), n_boot=n_boot, seed=seed + r, interval_method=interval_method)
         if res["status"] != "ok":
             n_insuff += 1
             continue
@@ -181,14 +183,14 @@ def evaluate(cells: list) -> dict:
     return {"measures": m, "gates_all_insufficient": gate_ok, "reported_below_limit": below, "passed": not why, "why_failed": why}
 
 
-def run_checks(reps: int = 60, seed: int = 777, n_boot: int = 100, depths=DEPTHS, sites=SITES, scenarios=None) -> dict:
+def run_checks(reps: int = 60, seed: int = HOLDOUT_SEED, n_boot: int = 100, depths=DEPTHS, sites=SITES, scenarios=None, interval_method: str | None = None) -> dict:
     cells = []
     for sc in SCENARIOS:
         if scenarios and sc not in scenarios:
             continue
         for d in depths:
             for s in sites:
-                cells.append(run_cell(sc, d, s, reps, seed, n_boot))
+                cells.append(run_cell(sc, d, s, reps, seed, n_boot, interval_method))
     return {"cells": cells, "evaluation": evaluate(cells)}
 
 
@@ -196,7 +198,7 @@ def _public_cell(c: dict) -> dict:
     return {k: v for k, v in c.items() if not k.startswith("_raw")}
 
 
-def build_entry(results: dict, reps: int, seed: int, n_boot: int, today: dt.date | None = None) -> dict:
+def build_entry(results: dict, reps: int, seed: int, n_boot: int, today: dt.date | None = None, interval_method: str | None = None, development: dict | None = None) -> dict:
     ev = results["evaluation"]
     ok = bool(ev["passed"])
     nd = [c for c in results["cells"] if c["scenario"] == "novel_derived" and c["depth"] >= 500 and c["sites"] >= 50]
@@ -213,10 +215,11 @@ def build_entry(results: dict, reps: int, seed: int, n_boot: int, today: dt.date
             "false_positive_rate_absent_lineage_when_novel_lineage_is_derived_from_a_signature_lineage": fp_derived,
             "gates_all_insufficient": ev["gates_all_insufficient"], "reported_below_detection_limit": ev["reported_below_limit"],
             "failure_reasons": ev["why_failed"],
-            "parameters": {"base_seed": seed, "bootstrap_draws": n_boot, "interval_method": "error-corrected parametric bootstrap over reads (second revision; first record used a bootstrap over sites)", "scenarios": {k: v["what"] for k, v in SCENARIOS.items()},
+            "parameters": {"base_seed": seed, "bootstrap_draws": n_boot, "interval_method": interval_method or W.INTERVAL_METHOD, "protocol": "revision 3: methods developed on seeds 100-199, one method chosen by a pre-stated rule, one run on hold-out base seed " + str(seed), "scenarios": {k: v["what"] for k, v in SCENARIOS.items()},
                            "defaults": {"min_depth": W.MIN_DEPTH, "min_sites": W.MIN_SITES, "min_reads": W.MIN_READS, "min_lineage_sites": W.MIN_LINEAGE_SITES,
                                         "assumed_error_rate": W.ERROR_RATE, "z": W.Z, "floor": W.FLOOR}},
             "criteria": CRITERIA,
+            "development": development,
             "cells": [_public_cell(c) for c in results["cells"]],
             "claim": "Lineage abundance deconvolution recovers planted proportions with calibrated-enough intervals when its assumptions hold "
                      "(binomial reads, two-allele sites, signature contains the lineages). A novel lineage that carries signature alleles is absorbed "
@@ -236,3 +239,33 @@ def write_record(entry: dict, path=None) -> dict:
     rec["models"][KEY] = entry
     p.write_text(json.dumps(rec, indent=1, sort_keys=False) + "\n", encoding="utf-8")
     return rec
+
+
+DEV_DEPTHS, DEV_SITES = (30, 500, 2000), (8, 50, 200)
+
+
+def develop(methods=W.INTERVAL_METHODS, seed: int = DEV_SEED, reps: int = DEV_REPS, n_boot: int = 100) -> dict:
+    """Development comparison of interval methods on the development seed range ONLY (base seed 100, replicates 100 -> seeds 100-199).
+    Applies the unchanged criteria to each method and returns {method: evaluation + measures}. Never touches the hold-out seed."""
+    if not (100 <= seed and seed + reps - 1 <= 199):
+        raise ValueError("development must stay inside seeds 100-199")
+    out = {}
+    for m in methods:
+        res = run_checks(reps, seed, n_boot, DEV_DEPTHS, DEV_SITES, ("clean", "novel_basal"), interval_method=m)
+        ev = res["evaluation"]
+        out[m] = {"measures": ev["measures"], "passed_all": ev["passed"], "why_failed": ev["why_failed"]}
+    return out
+
+
+def select_method(dev: dict) -> str:
+    """The pre-stated rule: among methods meeting every criterion except C2 (coverage), the highest pooled coverage (ties within 0.005 go to the
+    earlier method in W.INTERVAL_METHODS); if none qualifies, the highest coverage regardless."""
+    def ok_except_c2(v):
+        return not [w for w in v["why_failed"] if not w.startswith("C2")]
+    pool = {m: v for m, v in dev.items() if ok_except_c2(v)} or dev
+    best = None
+    for m in W.INTERVAL_METHODS:
+        if m in pool and pool[m]["measures"]["coverage"] is not None:
+            if best is None or pool[m]["measures"]["coverage"] > pool[best]["measures"]["coverage"] + 0.005:
+                best = m
+    return best

@@ -183,6 +183,28 @@ def add_negative_control(spec: str, reads: Path, pairs: int) -> str:
     return spec
 
 
+def _tool_labels(res: Path, pid: str) -> tuple:
+    """(tool name, {sample: lineage}) from the pathogen's lineage tool output (06_pangolin, 06_clasv), or ('', {}) when no tool ran."""
+    out = {}
+    p = res / "06_pangolin" / "pangolin_calls.tsv"
+    if p.exists():
+        for x in csv.DictReader(open(p, encoding="utf-8"), delimiter="\t"):
+            lab = (x.get("clade") or x.get("lineage") or "").strip()
+            if lab and lab.lower() not in ("none", "unassigned"):
+                out[(x.get("genome") or x.get("taxon") or x.get("seqName") or "").split("|")[0]] = lab
+        if out:
+            return "pangolin", out
+    for p in (res / "06_clasv").glob("**/all_LASV_lin_pred.csv"):
+        for x in csv.DictReader(open(p, encoding="utf-8")):
+            ident = (x.get("id") or x.get("sequence") or next(iter(x.values()), "")).split("|")
+            lab = (x.get("verdict") or "").strip()
+            if lab and lab.lower() not in ("none", "unassigned", "unknown"):
+                out[ident[0]] = lab
+        if out:
+            return "clasv", out
+    return "", {}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("pathogen")
@@ -194,6 +216,7 @@ def main() -> int:
     ap.add_argument("--skip-run", action="store_true", help="only find and download the data")
     ap.add_argument("--negative-control", default="", help="a run accession (fetched from ENA) or a directory of FASTQ files, processed like a sample")
     ap.add_argument("--control-id", action="append", default=[], help="sample id of a no-template control already among the reads (repeatable)")
+    ap.add_argument("--control-external", default="", metavar="ORIGIN", help="the control comes from another lab/project (name it, e.g. 'PRJNA636446'); recorded as external")
     ap.add_argument("--record", action="store_true", help="write the result into genosuv/data/validation_records.json (replaces that pathogen's record)")
     a = ap.parse_args()
     global CANDIDATES
@@ -282,11 +305,20 @@ def main() -> int:
         if p.exists():
             for x in csv.DictReader(open(p, encoding="utf-8"), delimiter="\t"):
                 nc[x["seqName"].split("|")[0]] = (x["clade"], x["qc.overallStatus"])
+        tool_name, tool_labels = _tool_labels(res, prof.id)
+        ncp = {}
+        for f in (res / "06_nextclade").glob("nextclade_*.tsv"):
+            if f.name != "nextclade_calls.tsv":
+                for x in csv.DictReader(open(f, encoding="utf-8"), delimiter="\t"):
+                    if x.get("Nextclade_pango"):
+                        ncp[x["seqName"].split("|")[0]] = x["Nextclade_pango"]
         for s in samples + [{"run": c, "pairs": 0, "read_length": 0, "probe_mapped_fraction": None, "attrs": {}} for c in control_ids]:
             q = qc.get(s["run"], [])
             rows.append({"run": s["run"], "pairs": s["pairs"], "read_length": s["read_length"], "probe_mapped": s["probe_mapped_fraction"], "submitter_says": s["attrs"],
                          "qc": [f"{x['segment']}:{x['status']}:{float(x['completeness']):.3f}" for x in q],
-                         "screen": sorted({x["ref_group"] for x in lin.get(s["run"], []) if x["ref_group"]}), "nextclade": nc.get(s["run"])})
+                         "screen": sorted({x["ref_group"] for x in lin.get(s["run"], []) if x["ref_group"]}), "nextclade": nc.get(s["run"]),
+                         **({"nextclade_pango": ncp[s["run"]]} if s["run"] in ncp else {}),
+                         **({"tool": tool_name, "tool_label": tool_labels[s["run"]]} if tool_labels.get(s["run"]) else {})})
     except FileNotFoundError as e:
         rows.append({"error": f"the pipeline did not finish: {e}"})
     ctl_rows = [r for r in rows if r.get("run") in control_ids]
@@ -296,10 +328,11 @@ def main() -> int:
     if a.record:
         from genosuv import validation
         lp = validation.lineage_pairs(rows, bool(prof.get("lineage", {}).get("pattern")))
-        ncr = validation.negative_control_result(ctl_rows, prof.partial_frac, ", ".join(control_ids)) if control_ids else None
+        ncr = validation.negative_control_result(ctl_rows, prof.partial_frac, ", ".join(control_ids), external=a.control_external,
+                                                 origin=a.control_external) if control_ids else None
         note = lp["note"] + ("" if ncr else "; no negative control was run")
         rec = validation.record_from_run(prof.id, rows, f"tools/validate_real.py, {time.strftime('%Y-%m-%d')}, runs {', '.join(r_['run'] for r_ in rows if 'run' in r_)}",
-                                         negative_control=ncr, pass_frac=prof.pass_frac, lineage_pairs=lp["pairs"], note=note)
+                                         negative_control=ncr, pass_frac=prof.pass_frac, lineage_pairs=lp["pairs"], note=note, lineage_info=lp)
         print(f"[{prof.id}] recorded in {validation.merge_record(prof.id, rec)}: tier {validation.status_for(prof.id)['tier']} ({note})")
     return 0
 

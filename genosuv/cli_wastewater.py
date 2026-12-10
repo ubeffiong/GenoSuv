@@ -14,6 +14,8 @@ from pathlib import Path
 
 from . import disclosure, modelcheck, wastewater as W
 
+DEV_PATH = Path(__file__).resolve().parent / "data" / "wastewater_development.json"
+HOLDOUT_DEFAULT = 31337             # = wastewater_check.HOLDOUT_SEED (a test keeps them equal)
 MIN_POPULATION_DEFAULT = 10000     # a placeholder for a policy value: catchments below it are withheld
 
 
@@ -94,6 +96,15 @@ def _deconvolve(a) -> int:
 
 def _check(a) -> int:
     from . import wastewater_check as C
+    if a.develop:
+        dev = C.develop()
+        for m, v in dev.items():
+            print(f"{m:22s} coverage {v['measures']['coverage']:.3f}  fp {v['measures']['false_positive_rate_F']:.3f}  "
+                  f"sens {v['measures']['sensitivity_E']}  {'meets all' if v['passed_all'] else '; '.join(v['why_failed'])}")
+        sel = C.select_method(dev)
+        print("selected by the pre-stated rule:", sel)
+        DEV_PATH.write_text(json.dumps({"seeds": "100-199 (base seed 100, 100 replicates)", "selected": sel, "methods": dev}, indent=1) + chr(10), encoding="utf-8")
+        return 0
     res = C.run_checks(a.reps, a.seed, a.boot)
     ev = res["evaluation"]
     m = ev["measures"]
@@ -101,7 +112,8 @@ def _check(a) -> int:
           f"false-positive rate {m['false_positive_rate_F']}; 1% sensitivity {m['sensitivity_E']}; unassigned bias {m['unassigned_bias_novel_basal']}")
     print("PASS" if ev["passed"] else "FAIL: " + "; ".join(ev["why_failed"]))
     if a.write:
-        entry = C.build_entry(res, a.reps, a.seed, a.boot)
+        dev = json.loads(DEV_PATH.read_text(encoding="utf-8")) if DEV_PATH.exists() else None
+        entry = C.build_entry(res, a.reps, a.seed, a.boot, development=dev)
         C.write_record(entry, a.record)
         print(f"recorded {C.KEY} as {entry['status']} in {a.record or modelcheck.RECORD_PATH}")
     print("Validated on simulation is not validated on real wastewater data.")
@@ -133,7 +145,8 @@ def register(sp):
     c.set_defaults(f=_check)
     c.add_argument("--reps", type=int, default=60)
     c.add_argument("--boot", type=int, default=100)
-    c.add_argument("--seed", type=int, default=777)
+    c.add_argument("--seed", type=int, default=HOLDOUT_DEFAULT)
     c.add_argument("--write", action="store_true")
+    c.add_argument("--develop", action="store_true", help="compare interval methods on the development seeds 100-199 only (writes nothing)")
     c.add_argument("--record", default=None)
     return sp

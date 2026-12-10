@@ -1637,3 +1637,13 @@ Addendum 67, second revision (2026-12-10). The interval was changed from a boots
 written before the run). Re-run with new base seed 777, criteria C1-C7 unchanged: coverage 0.667 against 0.90 (FAILED, worse than 0.893), false positives 0.004,
 1% sensitivity 0.924, bias at most 0.004, unassigned bias +0.0014, gates and detection-limit rule met. Status `failed`; all three records are kept (current entry and
 `history`). Not tuned afterwards. The novel-lineage limitation (absorbed by the nearest signature lineage) is unchanged and stays in the status JSON.
+
+Addendum 67, revision 3 (2026-12-10). Protocol written before running: five interval methods compared only on development seeds 100-199, one chosen by a pre-stated rule
+(highest development coverage among those meeting C1, C3-C7), then one run on hold-out base seed 31337 with C1-C7 unchanged; the result is recorded whatever it is and
+the earlier failed records stay in `history`. Reasoning in `genosuv/wastewater.py` and `docs/WASTEWATER.md`.
+
+Addendum 67, revision 3 result (2026-12-10). Development on seeds 100-199 gave coverage site 0.890, error-corrected parametric 0.647, two-stage 0.973, site basic 0.888, two-stage basic 0.977;
+the pre-stated rule chose `two_stage`. One hold-out run on base seed 31337 (231 gated replicates), criteria unchanged: bias at most 0.0016 (E +0.0005), coverage 0.975, false
+positives 0.026, 1% sensitivity 0.996, unassigned bias -0.0009, gates and detection-limit rule met. Status `validated_on_simulation`; the three earlier failed runs are kept in `history`.
+Simulation only: the interval is conservative, the error model is the simulator's, and the novel-lineage limitation (absorbed by the nearest signature lineage; 64% false positives for absent lineages in the
+ungated derived scenario) stands. No real wastewater data.
