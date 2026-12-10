@@ -23,7 +23,7 @@ from pathlib import Path
 from .. import __version__
 from . import contract as C
 
-SECRET_KEYS = re.compile(r"salt|token|secret|password|passwd|credential|api[_-]?key|authorization", re.I)
+SECRET_KEYS = re.compile(r"submitter|salt|token|secret|password|passwd|credential|api[_-]?key|authorization", re.I)
 
 
 # ---------------------------------------------------------------- validator
@@ -89,6 +89,8 @@ def validate_envelope(env: dict) -> list:
     errs = validate(env, load_schema("envelope") if (C.SCHEMA_DIR / "envelope.json").exists() else C.envelope_schema())
     if errs:
         return errs
+    from . import submitter as _sub
+    errs += _sub.validate_block(env.get("Submitter"))
     for name, tab in env["Tables"].items():
         spec = C.TABLES.get(name)
         if spec is None:                       # a table from a later minor version: tolerated and ignored, like unknown columns
@@ -135,7 +137,7 @@ def next_batch(out: Path, run_id: str, kind: str) -> tuple:
 
 
 def make_envelope(*, tier: str, run_id: str, pathogen: str, tables: dict, params: dict, k: int, geo_level: str, data_cutoff, out: Path,
-                  generated_at: str | None = None, payload_id: str | None = None) -> dict:
+                  generated_at: str | None = None, payload_id: str | None = None, submitter: dict | None = None, run_info: dict | None = None) -> dict:
     """`tables` {name: rows}. Adds PayloadId and RunId to every row, orders columns as in the spec, fills the version fields."""
     kind = C.KIND[tier]
     pid = payload_id or str(uuid.uuid4())
@@ -150,10 +152,15 @@ def make_envelope(*, tier: str, run_id: str, pathogen: str, tables: dict, params
             r = dict(r, PayloadId=pid, RunId=run_id)
             full.append({c: r.get(c) for c in spec.colnames})
         body[name] = {"TableVersion": spec.version, "Rows": full}
-    return {"SchemaVersion": C.SCHEMA_VERSION, "PayloadKind": kind, "PayloadId": pid, "BatchId": batch, "Supersedes": sup,
+    env = {"SchemaVersion": C.SCHEMA_VERSION, "PayloadKind": kind, "PayloadId": pid, "BatchId": batch, "Supersedes": sup,
             "GeneratedAt": generated_at or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "DataCutoff": data_cutoff,
             "GenosuvVersion": __version__, "PathogenProfile": pathogen, "RunId": run_id, "ParamsHash": params_hash(params), "KAnonymity": int(k),
             "GeoLevel": geo_level, "Tables": body}
+    if submitter:
+        env["Submitter"] = submitter
+    if run_info:
+        env["RunInfo"] = run_info
+    return env
 
 
 # ---------------------------------------------------------------- files

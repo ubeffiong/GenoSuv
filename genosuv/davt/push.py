@@ -184,7 +184,7 @@ def load_payload(folder) -> tuple:
 
 
 def push(folder, log_dir=None, send: bool = False, environ=None, use_gzip: bool = True, retries: int = 3, backoff: float = 1.0, timeout: float = 30.0,
-         confirm_restricted: bool = False, sleep=time.sleep) -> dict:
+         confirm_restricted: bool = False, sleep=time.sleep, require_submitter: bool = False) -> dict:
     """Returns {outcome: dry_run|sent|duplicate|failed, ...}. Raises PushError for a refusal (missing endpoint or token, bad address, unconfirmed restricted)."""
     env, raw = load_payload(folder)
     tier = C.RESTRICTED if env["PayloadKind"] == C.KIND[C.RESTRICTED] else C.PUBLIC
@@ -194,6 +194,9 @@ def push(folder, log_dir=None, send: bool = False, environ=None, use_gzip: bool 
         problems = fingerprint_problems(env)
         if problems:
             raise PushError("DAVT would refuse this payload without a token (GenoSuv fingerprint): " + "; ".join(problems))
+    if require_submitter and send and not env.get("Submitter"):
+        raise PushError("this payload carries no submitter details (name, email, organisation), which DAVT asks for. Set them with genosuv davt-submitter set "
+                        "(or the web interface), then build the payload again with genosuv davt-export")
     uvar, tvar = VARS[tier]
     ca = _ca_bundle(environ)
     url = target_url(secret(uvar, environ, required=True))

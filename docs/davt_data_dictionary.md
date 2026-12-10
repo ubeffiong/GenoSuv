@@ -1,4 +1,4 @@
-# DAVT data dictionary (schema 1.6.0)
+# DAVT data dictionary (schema 1.7.0)
 
 Generated from `genosuv/davt/contract.py` by `genosuv davt-dictionary`. Do not edit by hand; the machine-readable copy is `genosuv/data/davt/data_dictionary.json` (and `DATA_DICTIONARY.json` inside every archived payload).
 

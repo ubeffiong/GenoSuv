@@ -540,6 +540,9 @@ def _cli(*args):
 
 
 def test_the_commands_work_end_to_end(fx, tmp_path, capsys, monkeypatch, server):
+    monkeypatch.setenv("GENOSUV_SUBMITTER_NAME", "Ada Obi")                 # DAVT asks who sent a payload: davt-push --send refuses one without
+    monkeypatch.setenv("GENOSUV_SUBMITTER_EMAIL", "ada.obi@lab.example.org")
+    monkeypatch.setenv("GENOSUV_SUBMITTER_ORGANISATION", "Example Reference Laboratory")
     assert _cli("davt-export", str(fx["results"]), "--out", str(tmp_path / "o")) == 0
     assert "Nothing was sent" in capsys.readouterr().out
     assert _cli("davt-export", str(fx["results"]), "--out", str(tmp_path / "o"), "--tier", "restricted") == 3

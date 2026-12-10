@@ -1206,7 +1206,13 @@ CREATE TABLE IngestLog (
     Status           TEXT NOT NULL,
     IsNewest         INTEGER,
     NQuarantined     INTEGER NOT NULL DEFAULT 0,
-    Error            TEXT
+    Error            TEXT,
+    SubmitterName         TEXT,
+    SubmitterEmail        TEXT,
+    SubmitterOrganisation TEXT,
+    SubmitterRole         TEXT,
+    SubmitterConsentAt    TEXT,
+    RunInfoJson           TEXT
 );
 CREATE TABLE IngestTableCounts (
     PayloadId        TEXT NOT NULL,

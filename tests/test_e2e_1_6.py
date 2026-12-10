@@ -54,7 +54,7 @@ def test_both_tiers_export_validate_push_and_replay(tmp_path, srv):
     for t in NEW_PUBLIC:
         assert t in pub["tables"], (t, pub["skipped"])
     env = json.loads((Path(pub["folder"]) / "envelope.json").read_text(encoding="utf-8"))
-    assert env["SchemaVersion"] == "1.6.0"
+    assert env["SchemaVersion"] == "1.7.0"
     assert all(len(env["Tables"][t]["Rows"]) for t in NEW_PUBLIC)
     blob = json.dumps(env)
     assert "NIG-BAU" not in blob and "LAB1" not in blob and "EXB-" not in blob and "RUN-" not in blob      # nothing identifying in the public tier

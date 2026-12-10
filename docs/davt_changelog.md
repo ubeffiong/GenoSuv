@@ -2,6 +2,13 @@
 
 Versions follow semver. The endpoint path carries the major version (`/v1/payloads`).
 
+## 1.7.0 (2026-12-10) - additive: who sent the payload, and how it was made
+- Two optional envelope blocks, in both tiers and never inside a table: `Submitter` (Name, Email, Organisation, Role optional, ConsentToShare always true, RecordedAt) and `RunInfo` (Interface: command line, web interface or pipeline; OperatingSystem; PythonVersion; Settings: the few run settings that shape the numbers). A 1.6.x receiver ignores both.
+- The sender types their own contact details; sharing is on by default and can be switched off (then no block is built). The role is optional. They never carry a patient's data, a path or a secret. They are not part of `ParamsHash`.
+- `davt-push --send` refuses a payload that has no `Submitter`. The library call `push.push` does not, unless `require_submitter=True`.
+- The reference receiver answers 422 for a malformed `Submitter` and lists only `HasSubmitter` and `SubmitterOrganisation`, never the email.
+- DAVT side: `IngestLog` gains nullable `SubmitterName`, `SubmitterEmail`, `SubmitterOrganisation`, `SubmitterRole`, `SubmitterConsentAt`, `RunInfoJson`; both load procedures fill them. The generated permissions deny `genomics_analyst` SELECT on the name and email columns.
+
 ## 1.6.0 (2026-12-10) - additive: coverage track
 - `GenomicCoverageTrack` (public, segment x 100 bp bin): median depth and number of genomes with mean depth of at least 10, over the genomes mapped to one named reference per segment. A segment with fewer than k genomes on its reference is not listed; a covered count that is 1 to k-1, or whose complement is, is null.
 - Needs a pipeline that writes `04_consensus/<sample>.coverage_windows.bed.gz` (the mapping step now does). Runs made before this have no such file and the table is skipped with the reason.

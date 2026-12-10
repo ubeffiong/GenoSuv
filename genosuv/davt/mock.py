@@ -22,7 +22,8 @@ MAX_BYTES = 64 * 1024 * 1024
 
 def _meta(e: dict) -> dict:
     return {"BatchId": e["BatchId"], "Kind": e["PayloadKind"], "GeneratedAt": e["GeneratedAt"], "Supersedes": e["Supersedes"], "IsCurrent": True,
-            "Rows": {n: len(t["Rows"]) for n, t in e["Tables"].items()}}
+            "Rows": {n: len(t["Rows"]) for n, t in e["Tables"].items()},
+            "SubmitterOrganisation": (e.get("Submitter") or {}).get("Organisation"), "HasSubmitter": bool(e.get("Submitter"))}      # the contact itself is not listed
 
 
 class Store:

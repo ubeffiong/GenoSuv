@@ -226,8 +226,8 @@ button:active:not(:disabled){transform:translateY(1px)}
 @media (prefers-reduced-motion:reduce){#cst .cspin{animation:pulse 1.2s ease-in-out infinite}}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:8px 0}.tiles>div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card)}.tiles b{display:block;font-size:20px}
 .viewhd{display:flex;align-items:center;gap:12px;margin-bottom:12px}.viewhd h2{margin:0;font-size:24px}.viewhd .sp{flex:1}
-#v_setup .panel,#v_bs .panel,#v_git .panel,#v_rep .panel{margin:0;box-shadow:var(--shadow);border-radius:var(--radius)}
-#v_setup .pmin,#v_setup .pclose,#v_bs .pmin,#v_bs .pclose,#v_git .pmin,#v_git .pclose,#v_rep .pmin{display:none}
+#v_setup .panel,#v_bs .panel,#v_davt .panel,#v_git .panel,#v_rep .panel{margin:0;box-shadow:var(--shadow);border-radius:var(--radius)}
+#v_setup .pmin,#v_setup .pclose,#v_bs .pmin,#v_bs .pclose,#v_davt .pmin,#v_davt .pclose,#v_git .pmin,#v_git .pclose,#v_rep .pmin{display:none}
 #v_rep .pclose{display:inline-block}
 .footnote{margin-top:22px;font-size:12.5px}
 #toast{z-index:80}
@@ -523,6 +523,7 @@ body.g-resizing{cursor:row-resize;user-select:none}
    <button class="navitem" id="nv_dash" data-view="dash"><svg class="ico"><use href="#i-chart"/></svg><span class="nt"><b>Dashboard</b><small id="dash_sum">Analytics of a finished run</small></span></button>
    <button class="navitem" id="sc_open" data-view="setup"><svg class="ico"><use href="#i-tool"/></svg><span class="nt"><b>Set up this computer</b><small id="sc_sum">Checking what is installed…</small></span></button>
    <button class="navitem" id="bc_open" data-view="bs"><svg class="ico"><use href="#i-cloud"/></svg><span class="nt"><b>Illumina BaseSpace</b><small id="bc_sum">Checking…</small></span></button>
+   <button class="navitem" id="dv_open" data-view="davt"><svg class="ico"><use href="#i-cloud"/></svg><span class="nt"><b>Send to DAVT</b><small id="dv_sum">Your details and payloads</small></span></button>
    <button class="navitem" id="gc_open" data-view="git"><svg class="ico"><use href="#i-git"/></svg><span class="nt"><b>Version control</b><small id="gc_sum">Not opened yet</small></span><span class="badge" id="gc_badge" style="display:none" title="Changed files not yet committed"></span></button>
   </div>
   <div class="navgrp" id="pipe">
@@ -598,6 +599,11 @@ body.g-resizing{cursor:row-resize;user-select:none}
   <section class="panel" id="p_bs">
    <div class="ph"><b>Illumina BaseSpace</b><span class="mut" id="pb_sum"></span><span class="sp"></span><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
    <div class="pb"><div class="tabs" id="pb_tabs"></div><div id="pb_body"></div></div></section>
+ </section>
+ <section class="view" id="v_davt" hidden>
+  <section class="panel" id="p_davt">
+   <div class="ph"><b>Send to DAVT</b><span class="mut" id="pdv_sum"></span><span class="sp"></span><button class="sec pmin">Minimise</button><button class="sec pclose">Close</button></div>
+   <div class="pb" id="pdv_body"></div></section>
  </section>
  <section class="view" id="v_git" hidden>
   <section class="panel" id="p_git">
@@ -1498,6 +1504,41 @@ function bsTabs(){$('#pb_tabs').innerHTML=BSTABS.map(([k,l])=>`<button data-bt="
   $('#pb_tabs').querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>{BS.tab=b.dataset.bt;bsTabs();bsRender()})}
 async function bsOpen(){panelOpen('p_bs');bsTabs();try{const j=await api('/api/reports');BS.runs=j.runs.map(r=>r.name);if(!BS.run)BS.run=BS.runs.slice(-1)[0]||''}catch(e){}bsStatus();bsRender()}
 $('#bc_open').onclick=bsOpen;panelInit('p_bs');bsStatus();
+/* ---------- Send to DAVT: who you are, then build and send a payload ---------- */
+const DV={run:'',runs:[],st:null,busy:false};
+async function davtOpen(){panelOpen('p_davt');try{const j=await api('/api/reports');DV.runs=j.runs.filter(r=>r.has_results).map(r=>r.name);if(!DV.run||!DV.runs.includes(DV.run))DV.run=DV.runs.slice(-1)[0]||''}catch(e){}await davtLoad()}
+async function davtLoad(){try{DV.st=await api('/api/davt/state?run='+encodeURIComponent(DV.run))}catch(e){DV.st=null}davtRender()}
+function davtRender(){const b=$('#pdv_body');if(!b)return;const s=DV.st||{profile:{},consent:true,saved:false,payloads:[],env_url:false},p=s.profile||{};
+  $('#pdv_sum').textContent=s.saved?'details saved':'details not saved yet';$('#dv_sum').textContent=s.saved?'Details saved':'Enter your details';
+  const rows=(s.payloads||[]).slice().reverse().map(r=>`<tr><td>${esc(r.GeneratedAt||'')}</td><td>${esc(r.PayloadKind||'')}</td><td>${esc(r.SchemaVersion||'')}</td><td>${esc(r.PayloadId||'')}</td></tr>`).join('');
+  b.innerHTML=`<div class="card"><h3 style="margin-top:0">Who is sending</h3>
+   <p class="mut">DAVT asks who sent each payload so they can ask about it. These are <b>your</b> contact details, never a patient's. They are kept on this computer and added to each payload you build. They are sent with each payload unless you untick the box below.</p>
+   <div style="display:grid;grid-template-columns:140px 1fr;gap:8px;max-width:640px;align-items:center">
+    <label for="dv_name">Name</label><input id="dv_name" autocomplete="name" maxlength="200" value="${esc(p.name||'')}">
+    <label for="dv_email">Email</label><input id="dv_email" type="email" autocomplete="email" maxlength="254" value="${esc(p.email||'')}">
+    <label for="dv_org">Organisation</label><input id="dv_org" autocomplete="organization" maxlength="200" value="${esc(p.organisation||'')}">
+    <label for="dv_role">Role (optional)</label><input id="dv_role" maxlength="100" value="${esc(p.role||'')}"></div>
+   <p><label><input type="checkbox" id="dv_consent" ${s.consent?'checked':''}> Send these details to DAVT with every payload I send.</label></p>
+   <p><button id="dv_save" type="button">Save my details</button> <button class="sec" id="dv_clear" type="button">Remove saved details</button> <span id="dv_msg" class="mut" role="status"></span></p></div>
+  <div class="card" style="margin-top:14px"><h3 style="margin-top:0">Payload for a run</h3>
+   <p class="mut">The payload holds aggregates only, with small counts pooled or withheld. Building it also records how the run was made (this interface, your operating system, the settings that shape the numbers). Where it is sent, and the access token, come from the environment variables <code>GENOSUV_DAVT_URL</code> and <code>GENOSUV_DAVT_TOKEN</code>${s.env_url?' (an address is set)':' (no address is set yet)'}; they are never stored here.</p>
+   <p><label>Run <select id="dv_run">${DV.runs.map(r=>`<option ${r===DV.run?'selected':''}>${esc(r)}</option>`).join('')||'<option value="">(no finished runs)</option>'}</select></label></p>
+   <p><button id="dv_build" type="button" ${DV.run&&s.saved?'':'disabled'}>Build payload</button> <button class="sec" id="dv_dry" type="button" ${DV.run&&s.saved?'':'disabled'}>Check without sending</button> <button class="sec" id="dv_send" type="button" ${DV.run&&s.saved&&s.env_url?'':'disabled'}>Send to DAVT</button> <span id="dv_jmsg" class="mut" role="status"></span></p>
+   ${s.saved?'':'<p class="mut">Save your details first: DAVT does not accept a payload without them.</p>'}
+   ${rows?`<div class="tabtable"><table><thead><tr><th>Built</th><th>Kind</th><th>Schema</th><th>Payload id</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="mut">No payload built for this run yet.</p>'}</div>`;
+  $('#dv_run').onchange=e=>{DV.run=e.target.value;davtLoad()};
+  $('#dv_save').onclick=async()=>{const m=$('#dv_msg');m.className='mut';m.textContent='Saving…';
+    try{await post('/api/davt/submitter',{name:$('#dv_name').value,email:$('#dv_email').value,organisation:$('#dv_org').value,role:$('#dv_role').value,consent:$('#dv_consent').checked});await davtLoad();$('#dv_msg').className='ok';$('#dv_msg').textContent='Saved on this computer.'}catch(e){m.className='err';m.textContent=e.message}};
+  $('#dv_clear').onclick=async()=>{try{await post('/api/davt/submitter',{clear:true});await davtLoad()}catch(e){$('#dv_msg').className='err';$('#dv_msg').textContent=e.message}};
+  const job=(url,body,what)=>async()=>{if(DV.busy)return;const m=$('#dv_jmsg');DV.busy=true;m.className='mut';m.textContent='Starting…';
+    let j;try{j=await post(url,{run:DV.run,...body})}catch(e){DV.busy=false;m.className='err';m.textContent=e.message;return}
+    watchJob(j.id,x=>{const l=String(x.log||'').trim().split('\n').filter(Boolean);m.textContent=l.length?l[l.length-1]:what+'…'},x=>{DV.busy=false;
+      if(x.state==='done'){m.className='ok';m.textContent=(String(x.log||'').trim().split('\n').filter(Boolean).pop()||'Done.');davtLoad()}
+      else{m.className='err';m.textContent=(String(x.log||'').split('\n').filter(l=>/refused|ERROR|Error|stopped|davt-/.test(l)).pop()||'It did not finish.')}})};
+  $('#dv_build').onclick=job('/api/davt/export',{},'Building');$('#dv_dry').onclick=job('/api/davt/push',{send:false},'Checking');
+  $('#dv_send').onclick=()=>{if(confirm('Send this payload to DAVT now? It holds aggregates only and carries the contact details you saved.'))job('/api/davt/push',{send:true},'Sending')()}}
+$('#dv_open').onclick=davtOpen;panelInit('p_davt');
+
 const bsRunSel=()=>`<label>Run</label><select id="bs_run" style="width:100%;padding:6px">${BS.runs.map(r=>`<option ${r===BS.run?'selected':''}>${esc(r)}</option>`).join('')||'<option value="">(no runs yet: start one in the setup window)</option>'}</select>`;
 function bsRender(){const b=$('#pb_body');
   if(BS.tab==='check')return bsCheck(b);if(BS.tab==='run')return bsRun(b);if(BS.tab==='apps')return bsApps(b);return bsAcct(b)}
@@ -1701,7 +1742,7 @@ function subtitle(st,state,iss){
 /* ---------- document tabs: commits, changed files, tracked files and reports open as tabs next to the page you are on ---------- */
 /* The first tab, Overview, is the workflow itself (data, steps, run progress) and cannot be closed. Every other page (runs, set-up, BaseSpace, ...) and every document opens as a tab beside it. */
 const MT={tabs:[],active:'page',last:'pipeline'};
-const PAGE_TABS={dash:['Dashboard','#i-chart'],runs:['Runs & results','#i-list'],setup:['Set up this computer','#i-tool'],bs:['Illumina BaseSpace','#i-cloud'],git:['Version control','#i-git'],rep:['Run report','#i-doc']};
+const PAGE_TABS={dash:['Dashboard','#i-chart'],runs:['Runs & results','#i-list'],setup:['Set up this computer','#i-tool'],bs:['Illumina BaseSpace','#i-cloud'],davt:['Send to DAVT','#i-cloud'],git:['Version control','#i-git'],rep:['Run report','#i-doc']};
 try{const j=JSON.parse(sessionStorage.getItem('gs_tabs')||'[]');if(Array.isArray(j))MT.tabs=j.filter(t=>t&&t.id&&(['commit','diff','file','report'].includes(t.kind)||(t.kind==='page'&&PAGE_TABS[t.view]))).slice(0,20)}catch(e){}
 if(!MT.tabs.some(t=>t.id==='page|dash'))MT.tabs.unshift({kind:'page',view:'dash',id:'page|dash'});      /* the Dashboard tab is always there, next to Overview */
 function mtSave(){try{sessionStorage.setItem('gs_tabs',JSON.stringify(MT.tabs))}catch(e){}}
@@ -1806,7 +1847,7 @@ async function renderDoc(t){
     box.querySelectorAll('[data-cfi]').forEach(li=>li.onclick=()=>{const d=$('#cfi_'+li.dataset.cfi);if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})}});
   }catch(e){box.innerHTML=`<div class="wdr bad"><b>${esc(e.message)}</b></div>`}}
 
-const VIEWS=['overview','dash','pipeline','runs','setup','bs','git','rep','doc'];
+const VIEWS=['overview','dash','pipeline','runs','setup','bs','davt','git','rep','doc'];
 function showView(v){S.view=v;if(v!=='doc'){MT.last=v;
     if(v==='overview')MT.active='page';
     else if(v==='pipeline'){const t=(S.showMon&&S.job)?{kind:'monitor'}:{kind:'step',step:S.step};mtEnsure(t);MT.active=t.id}
@@ -1820,7 +1861,7 @@ $('#scrim').onclick=closeDrawer;
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.body.classList.contains('rp-open'))closeReports();else closeDrawer()}});
 addEventListener('resize',()=>{if(innerWidth>980)closeDrawer()});
 function panelOpen(id){if(id==='p_git'){dwOpen('git');return}
-  const v={p_setup:'setup',p_bs:'bs',p_git:'git',p_rep:'rep'}[id]||'pipeline';const p=$('#'+id);if(p){p.hidden=false;p.classList.remove('min')}showView(v);mainTop()}
+  const v={p_setup:'setup',p_bs:'bs',p_davt:'davt',p_git:'git',p_rep:'rep'}[id]||'pipeline';const p=$('#'+id);if(p){p.hidden=false;p.classList.remove('min')}showView(v);mainTop()}
 /* ===================== workspace drawer: study folder | run | git ===================== */
 const DW={tab:'folder',home:{},from:null};
 function dwMove(node,to){if(!node||!to)return;if(!DW.home[node.id])DW.home[node.id]=node.parentElement;to.appendChild(node)}

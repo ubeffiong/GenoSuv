@@ -19,7 +19,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-SCHEMA_VERSION = "1.6.0"
+SCHEMA_VERSION = "1.7.0"
 SCHEMA_MAJOR = SCHEMA_VERSION.split(".")[0]
 NULL_TOKEN = "\\N"                       # the explicit NULL in the CSV files (an empty cell is an empty string, never NULL)
 PUBLIC, RESTRICTED = "public", "restricted"
@@ -691,6 +691,12 @@ ENVELOPE_FIELDS = [
     ("PathogenProfile", "string", "Pathogen profile id."), ("RunId", "string", "Run id."), ("ParamsHash", "string", "sha256 of the run settings without secrets."),
     ("KAnonymity", "integer", "Smallest group shown."), ("GeoLevel", "string", "state or lga."), ("Tables", "object", "Table name to {TableVersion, Rows}.")]
 
+# Optional envelope blocks (1.7.0). Absent in older payloads; a receiver must accept a payload without them.
+ENVELOPE_OPTIONAL = [
+    ("Submitter", "object|null", "Who sent this payload: Name, Email, Organisation, Role (optional), ConsentToShare (always true when present) and RecordedAt. Contact details of the sender, never of a patient; "
+                                 "used to ask about a payload."),
+    ("RunInfo", "object|null", "How the payload was made: Interface (command line, web interface or pipeline), OperatingSystem, PythonVersion and the Settings that shape the numbers.")]
+
 
 # ---------------------------------------------------------------- JSON Schema export
 def _col_schema(c: Col) -> dict:
@@ -737,6 +743,14 @@ def envelope_schema() -> dict:
             if base in PATTERNS:
                 s["pattern"] = PATTERNS[base]
             props[n] = s
+    props["Submitter"] = {"type": ["object", "null"], "description": ENVELOPE_OPTIONAL[0][2],
+                          "properties": {"Name": {"type": "string", "minLength": 2, "maxLength": 200}, "Email": {"type": "string", "maxLength": 254, "pattern": r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$"},
+                                         "Organisation": {"type": "string", "minLength": 1, "maxLength": 200}, "Role": {"type": ["string", "null"], "maxLength": 100},
+                                         "ConsentToShare": {"const": True}, "RecordedAt": {"type": "string"}},
+                          "required": ["Name", "Email", "Organisation", "ConsentToShare"], "additionalProperties": True}
+    props["RunInfo"] = {"type": ["object", "null"], "description": ENVELOPE_OPTIONAL[1][2],
+                        "properties": {"Interface": {"type": "string"}, "OperatingSystem": {"type": "string"}, "PythonVersion": {"type": "string"}, "Settings": {"type": "object"}},
+                        "additionalProperties": True}
     return {"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": f"https://example.invalid/genosuv/davt/v{SCHEMA_MAJOR}/envelope.json",
             "title": "GenoSuv DAVT payload envelope", "type": "object", "properties": props,
             "required": [n for n, _, _ in ENVELOPE_FIELDS], "additionalProperties": True}

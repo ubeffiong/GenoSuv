@@ -16,6 +16,7 @@ GRANT SELECT, INSERT, UPDATE ON SCHEMA::genomics TO genomics_loader;
 GRANT SELECT, INSERT, UPDATE ON SCHEMA::genomics_restricted TO genomics_loader;
 GRANT SELECT ON SCHEMA::genomics TO genomics_analyst;
 DENY  SELECT ON genomics.IngestQuarantine TO genomics_analyst;
+DENY  SELECT (SubmitterName, SubmitterEmail) ON genomics.IngestLog TO genomics_analyst;       -- contact details of the sender: data engineers only
 DENY  SELECT ON SCHEMA::genomics_restricted TO genomics_analyst;
 DENY  SELECT ON SCHEMA::genomics TO genomics_public_reader;       -- the public layer sees only the published views below
 DENY  SELECT ON SCHEMA::genomics_restricted TO genomics_public_reader;

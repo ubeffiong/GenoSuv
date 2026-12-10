@@ -5570,6 +5570,72 @@
     }
    },
    "additionalProperties": true
+  },
+  "Submitter": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "Who sent this payload: Name, Email, Organisation, Role (optional), ConsentToShare (always true when present) and RecordedAt. Contact details of the sender, never of a patient; used to ask about a payload.",
+   "properties": {
+    "Name": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 200
+    },
+    "Email": {
+     "type": "string",
+     "maxLength": 254,
+     "pattern": "^[^@\\s]+@[^@\\s]+\\.[A-Za-z]{2,}$"
+    },
+    "Organisation": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "Role": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 100
+    },
+    "ConsentToShare": {
+     "const": true
+    },
+    "RecordedAt": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "Name",
+    "Email",
+    "Organisation",
+    "ConsentToShare"
+   ],
+   "additionalProperties": true
+  },
+  "RunInfo": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "description": "How the payload was made: Interface (command line, web interface or pipeline), OperatingSystem, PythonVersion and the Settings that shape the numbers.",
+   "properties": {
+    "Interface": {
+     "type": "string"
+    },
+    "OperatingSystem": {
+     "type": "string"
+    },
+    "PythonVersion": {
+     "type": "string"
+    },
+    "Settings": {
+     "type": "object"
+    }
+   },
+   "additionalProperties": true
   }
  },
  "required": [

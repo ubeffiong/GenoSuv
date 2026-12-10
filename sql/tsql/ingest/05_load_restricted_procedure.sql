@@ -32,9 +32,12 @@ BEGIN
                                               WHERE RunId = @RunId AND PayloadKind = @Kind AND Status = N'loaded' AND GeneratedAt > @GeneratedAt) THEN 0 ELSE 1 END;
     DECLARE @NQ INT = 0, @n INT;
     BEGIN TRANSACTION;
-        INSERT INTO genomics.IngestLog (PayloadId, PayloadKind, SchemaVersion, BatchId, RunId, Supersedes, GeneratedAt, DataCutoff, GenosuvVersion, ParamsHash, KAnonymity, Status, IsNewest)
+        INSERT INTO genomics.IngestLog (PayloadId, PayloadKind, SchemaVersion, BatchId, RunId, Supersedes, GeneratedAt, DataCutoff, GenosuvVersion, ParamsHash, KAnonymity, Status, IsNewest,
+                SubmitterName, SubmitterEmail, SubmitterOrganisation, SubmitterRole, SubmitterConsentAt, RunInfoJson)
         VALUES (@PayloadId, @Kind, @SchemaVersion, JSON_VALUE(@Json, '$.BatchId'), @RunId, JSON_VALUE(@Json, '$.Supersedes'), @GeneratedAt, JSON_VALUE(@Json, '$.DataCutoff'),
-                JSON_VALUE(@Json, '$.GenosuvVersion'), JSON_VALUE(@Json, '$.ParamsHash'), @K, N'loaded', @IsNewest);
+                JSON_VALUE(@Json, '$.GenosuvVersion'), JSON_VALUE(@Json, '$.ParamsHash'), @K, N'loaded', @IsNewest,
+                JSON_VALUE(@Json, '$.Submitter.Name'), JSON_VALUE(@Json, '$.Submitter.Email'), JSON_VALUE(@Json, '$.Submitter.Organisation'), JSON_VALUE(@Json, '$.Submitter.Role'),
+                TRY_CONVERT(DATETIME2(0), JSON_VALUE(@Json, '$.Submitter.RecordedAt'), 127), JSON_QUERY(@Json, '$.RunInfo'));
 
         -- GenomicContactLinkConcordance
         IF JSON_QUERY(@Json, '$.Tables.GenomicContactLinkConcordance.Rows') IS NOT NULL

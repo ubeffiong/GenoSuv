@@ -49,7 +49,7 @@ def _setup(tmp, tiny=3, k=5, one_health=False):
 
 
 def test_new_tables_and_columns_are_marked_1_5():
-    assert C.SCHEMA_VERSION == "1.6.0"
+    assert C.SCHEMA_VERSION == "1.7.0"
     for n in ("GenomicLabPerformance", "GenomicLineageTmrca", "GenomicIntroductionsByLineage", "GenomicTreeInfo", "GenomicTreeNodes", "GenomicOneHealthSamples", "GenomicOneHealthLineage"):
         assert C.TABLES[n].tier == C.PUBLIC and C.TABLES[n].version == "1.5.0"
     cr = C.TABLES["GenomicCaseResults"]
@@ -211,4 +211,4 @@ def test_one_health_is_a_separate_table_and_never_enters_human_tables(tmp_path):
 def test_envelopes_still_validate_and_stay_additive(tmp_path):
     res, _ = _setup(tmp_path)
     r = export.export(res, tmp_path / "o")
-    assert r["schema_version"] == "1.6.0" and "GenomicTreeNodes" in r["tables"] and "GenomicLabPerformance" in r["tables"]
+    assert r["schema_version"] == "1.7.0" and "GenomicTreeNodes" in r["tables"] and "GenomicLabPerformance" in r["tables"]

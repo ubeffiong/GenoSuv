@@ -24,8 +24,9 @@ def test_new_tables_load_and_count_on_sql_server(tmp_path):
         for f in ("01_ingest_tables", "02_payload_tables", "03_restricted_tables", "04_load_procedure", "05_load_restricted_procedure", "00_permissions"):
             _run(db, file=REPO / "sql" / "tsql" / "ingest" / f"{f}.sql")
         res = _make_run(tmp_path)
-        pub = export.export(res, tmp_path / "o")
-        rst = export.export(res, tmp_path / "r", tier="restricted", confirm_restricted=True)
+        sub = {"name": "Ada Obi", "email": "ada.obi@lab.example.org", "organisation": "Example Reference Laboratory", "consent": True}
+        pub = export.export(res, tmp_path / "o", submitter=sub, interface="web interface")
+        rst = export.export(res, tmp_path / "r", tier="restricted", confirm_restricted=True, submitter=sub)
         for r, proc in ((pub, "genomics.usp_LoadPayload"), (rst, "genomics_restricted.usp_LoadRestrictedPayload")):
             j = (Path(r["folder"]) / "envelope.json").read_text(encoding="utf-8")
             pid = json.loads(j)["PayloadId"]
@@ -38,6 +39,8 @@ def test_new_tables_load_and_count_on_sql_server(tmp_path):
         for t in ("GenomicCoverageTrack", "GenomicTreeNodes", "GenomicLabPerformance", "GenomicTreeInfo"):
             n = int(_table(_run(db, f"SELECT COUNT(*) AS n FROM genomics.{t}"))[0]["n"])
             assert n == len(env["Tables"][t]["Rows"]) > 0, t
+        who = _table(_run(db, "SELECT SubmitterName, SubmitterOrganisation, RunInfoJson FROM genomics.IngestLog WHERE PayloadKind = N'PublicAggregate'"))[0]
+        assert who["SubmitterName"] == "Ada Obi" and who["SubmitterOrganisation"] == "Example Reference Laboratory" and "web interface" in who["RunInfoJson"]
         n = int(_table(_run(db, "SELECT COUNT(*) AS n FROM genomics_restricted.GenomicCaseResults WHERE TreeTipId IS NOT NULL AND SequencingLab IS NOT NULL"))[0]["n"])
         assert n > 0
     finally:
