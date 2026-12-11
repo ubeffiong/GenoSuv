@@ -29,7 +29,7 @@ def _env(r):
 
 
 def test_schema_is_1_7_and_the_blocks_are_optional_in_the_schema():
-    assert C.SCHEMA_VERSION == "1.7.0"
+    assert C.SCHEMA_VERSION == "1.8.0"
     sch = C.envelope_schema()
     assert "Submitter" in sch["properties"] and "RunInfo" in sch["properties"] and "Submitter" not in sch["required"] and "RunInfo" not in sch["required"]
 
@@ -79,7 +79,7 @@ def test_export_carries_submitter_and_run_info_and_the_hash_does_not_depend_on_t
     assert "Submitter" not in _env(plain) and any("No submitter details" in a for a in plain["alerts"]) and plain["submitter"] is None
     r = export.export(res, tmp_path / "b", submitter=GOOD, interface="web interface")
     env = _env(r)
-    assert env["SchemaVersion"] == "1.7.0" and env["Submitter"]["Email"] == GOOD["email"] and env["RunInfo"]["Interface"] == "web interface"
+    assert env["SchemaVersion"] == "1.8.0" and env["Submitter"]["Email"] == GOOD["email"] and env["RunInfo"]["Interface"] == "web interface"
     assert envelope.validate_envelope(env) == [] and not any("No submitter" in a for a in r["alerts"])
     assert env["ParamsHash"] == _env(plain)["ParamsHash"]
     assert "Submitter" not in json.dumps(env["Tables"])                                  # never inside a table

@@ -1046,6 +1046,51 @@ CREATE TABLE genomics.GenomicCoverageTrack (
 CREATE UNIQUE INDEX UX_GenomicCoverageTrack_Key ON genomics.GenomicCoverageTrack ([PayloadId], [RunId], [Segment], [BinStart]);
 CREATE INDEX IX_GenomicCoverageTrack_Current ON genomics.GenomicCoverageTrack (IsCurrent, RunId);
 
+-- GenomicDiseaseMap: profile x DAVT disease name
+CREATE TABLE genomics.GenomicDiseaseMap (
+    RowId                       BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_GenomicDiseaseMap PRIMARY KEY,
+    [PayloadId]                 CHAR(36)       NOT NULL,
+    [RunId]                     NVARCHAR(128)  NOT NULL,
+    [PathogenProfile]           NVARCHAR(128)  NOT NULL,
+    [ProfileName]               NVARCHAR(400)  NOT NULL,
+    [IsRunProfile]              BIT            NOT NULL,
+    [SormasDisease]             NVARCHAR(128)  NOT NULL,
+    [IndicatorCode]             NVARCHAR(400)  NULL,
+    [DisplayName]               NVARCHAR(400)  NULL,
+    [MatchStatus]               NVARCHAR(400)  NOT NULL,
+    [MatchScore]                INT            NULL,
+    [MatchRule]                 NVARCHAR(MAX)  NOT NULL,
+    [Suppressed]                BIT            NOT NULL,
+    [Pooled]                    BIT            NOT NULL,
+    [Caveat]                    NVARCHAR(MAX)  NULL,
+    IngestedAt                  DATETIME2(0)   NOT NULL CONSTRAINT DF_GenomicDiseaseMap_IngestedAt DEFAULT SYSUTCDATETIME(),
+    IsCurrent                   BIT            NOT NULL CONSTRAINT DF_GenomicDiseaseMap_IsCurrent DEFAULT 1,
+    IsDeleted                   BIT            NOT NULL CONSTRAINT DF_GenomicDiseaseMap_IsDeleted DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicDiseaseMap_Key ON genomics.GenomicDiseaseMap ([PayloadId], [RunId], [PathogenProfile], [SormasDisease]);
+CREATE INDEX IX_GenomicDiseaseMap_Current ON genomics.GenomicDiseaseMap (IsCurrent, RunId);
+
+-- GenomicGeoValidation: state, lga or ward
+CREATE TABLE genomics.GenomicGeoValidation (
+    RowId                       BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_GenomicGeoValidation PRIMARY KEY,
+    [PayloadId]                 CHAR(36)       NOT NULL,
+    [RunId]                     NVARCHAR(128)  NOT NULL,
+    [Field]                     NVARCHAR(128)  NOT NULL,
+    [NChecked]                  INT            NOT NULL,
+    [NExact]                    INT            NULL,
+    [NFuzzy]                    INT            NULL,
+    [NUnknown]                  INT            NULL,
+    [NMissing]                  INT            NULL,
+    [Suppressed]                BIT            NOT NULL,
+    [Pooled]                    BIT            NOT NULL,
+    [Caveat]                    NVARCHAR(MAX)  NULL,
+    IngestedAt                  DATETIME2(0)   NOT NULL CONSTRAINT DF_GenomicGeoValidation_IngestedAt DEFAULT SYSUTCDATETIME(),
+    IsCurrent                   BIT            NOT NULL CONSTRAINT DF_GenomicGeoValidation_IsCurrent DEFAULT 1,
+    IsDeleted                   BIT            NOT NULL CONSTRAINT DF_GenomicGeoValidation_IsDeleted DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicGeoValidation_Key ON genomics.GenomicGeoValidation ([PayloadId], [RunId], [Field]);
+CREATE INDEX IX_GenomicGeoValidation_Current ON genomics.GenomicGeoValidation (IsCurrent, RunId);
+
 -- GenomicTreeInfo: one row per segment
 CREATE TABLE genomics.GenomicTreeInfo (
     RowId                       BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_GenomicTreeInfo PRIMARY KEY,

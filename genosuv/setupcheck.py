@@ -385,8 +385,11 @@ def _metadata(cfg: dict, itype: str, mode: str, sheet_ids: list, out: _Findings)
     if not recs:
         out.err("sheet", "metadata_empty", "The metadata file has no rows.", field="metadata")
         return []
-    for w in (warns or [])[:5]:
-        out.warn("sheet", "metadata_warning", str(w), field="metadata")
+    place_notes = [str(w) for w in (warns or []) if str(w).startswith("place names: ")]
+    for w in [str(w) for w in (warns or []) if not str(w).startswith("place names: ")][:5]:
+        out.warn("sheet", "metadata_warning", w, field="metadata")
+    for w in place_notes[:12]:                                   # Nigerian state, LGA and ward names against the SORMAS lists: tell the user, never stop
+        out.warn("sheet", "place_names", w[len("place names: "):], "Correct the name in the sheet, or leave it blank. Blank is allowed.", field="metadata")
     if sheet_ids:
         cw = crosswalk.build(sheet_ids, recs)
         matched = sum(1 for r in cw["rows"] if r.get("lab_id"))

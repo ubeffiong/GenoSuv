@@ -31,7 +31,7 @@ def _windows(res, rows, n_genomes, dip_from=2, covered_in_dip=2):
 
 def test_table_is_public_and_marked_1_6():
     t = C.TABLES["GenomicCoverageTrack"]
-    assert t.tier == C.PUBLIC and t.version == "1.6.0" and C.SCHEMA_VERSION == "1.7.0"
+    assert t.tier == C.PUBLIC and t.version == "1.6.0" and C.SCHEMA_VERSION == "1.8.0"
 
 
 def test_track_has_bins_median_and_withholds_small_covered_counts(tmp_path):

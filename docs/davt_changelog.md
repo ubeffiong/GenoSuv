@@ -2,6 +2,15 @@
 
 Versions follow semver. The endpoint path carries the major version (`/v1/payloads`).
 
+## 1.8.0 (2026-12-11) - additive: place-name check against SORMAS, disease map
+- `GenomicDiseaseMap` (public, run x profile x SORMAS disease): which DAVT disease name(s) the run's pathogen profile maps to, with indicator code, display name and how it matched (exact, alias, fuzzy at 80 percent or more, none; none is `NOT LISTED`).
+- `GenomicGeoValidation` (public, run x field): for state, LGA and ward, how many Nigerian rows were checked and how many matched exactly, matched by fuzzy match (80 percent), were unknown or were blank. Counts of 1 to k-1 are null.
+- `GenomicDimPlace` in LGA mode now matches against the SORMAS LGA list.
+- Sample sheets: state, LGA and ward are checked against SORMAS (37 states, 796 LGAs, 9283 wards) for Nigerian rows only; other countries are ignored; blank is allowed. `genosuv check-places SHEET` lists what to correct.
+- Reference lists extracted read-only from `SecureNigeria` by `tools/extract_davt_reference.py` (connection string from env `GENOSUV_DAVT_DB`, never stored).
+- Client: the reply is read in camelCase or PascalCase; tables the receiver does not store are reported, not counted as failures.
+- Receiver finding: DAVT stores fewer rows than sent for tables that hold withheld (NULL) cells or `Suppressed` rows, and does not yet store the two new tables.
+
 ## 1.7.0 (2026-12-10) - additive: who sent the payload, and how it was made
 - Two optional envelope blocks, in both tiers and never inside a table: `Submitter` (Name, Email, Organisation, Role optional, ConsentToShare always true, RecordedAt) and `RunInfo` (Interface: command line, web interface or pipeline; OperatingSystem; PythonVersion; Settings: the few run settings that shape the numbers). A 1.6.x receiver ignores both.
 - The sender types their own contact details; sharing is on by default and can be switched off (then no block is built). The role is optional. They never carry a patient's data, a path or a secret. They are not part of `ParamsHash`.

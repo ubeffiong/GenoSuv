@@ -1,4 +1,4 @@
-# DAVT data dictionary (schema 1.7.0)
+# DAVT data dictionary (schema 1.8.0)
 
 Generated from `genosuv/davt/contract.py` by `genosuv davt-dictionary`. Do not edit by hand; the machine-readable copy is `genosuv/data/davt/data_dictionary.json` (and `DATA_DICTIONARY.json` inside every archived payload).
 
@@ -1163,6 +1163,53 @@ Sequencing depth along each genome segment in 100 bp bins, over the genomes mapp
 | NCovered10x | integer | yes | genomes |  | Of those, genomes with mean depth of at least 10 in this bin; null when it or its complement is 1 to k-1. |
 | MedianDepth | number | yes | mean read depth |  | Median over the genomes of the mean depth in the bin. |
 | CoveredDepth | integer | no |  |  | Mean depth at or above which a genome counts as covered in a bin (10). |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicDiseaseMap
+
+Which of DAVT's (SORMAS) disease names belongs to each GenoSuv isolate profile, so a genomic result can be joined to the disease of a case.
+
+- Tier: **public**; version 1.8.0; grain: profile x DAVT disease name; key: `RunId, PathogenProfile, SormasDisease`
+- Minimum-n rule: Reference data: no counts.
+- Reading note: Reference data, not a count. An alias is a wider reporting name (polio under AFP): the profile is one cause within it. NOT LISTED means DAVT has no name: do not guess one.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| PathogenProfile | string | no |  |  | GenoSuv isolate profile id (the PathogenProfile of the envelope for the profile of this run). |
+| ProfileName | string | no |  |  | Name of the profile. |
+| IsRunProfile | boolean | no |  |  | True for the profile this payload was made with. |
+| SormasDisease | string | no |  |  | A SORMAS disease name from DAVT's list, or NOT LISTED when DAVT has none for this profile. |
+| IndicatorCode | string | yes |  |  | DAVT reporting indicator of that disease. |
+| DisplayName | string | yes |  |  | DAVT display name of the indicator. |
+| MatchStatus | string | no |  | exact, alias, fuzzy, none | How the profile was matched to the disease name. |
+| MatchScore | integer | yes |  |  | Similarity in percent (100 for exact and alias). |
+| MatchRule | string | no |  |  | Plain-language reason for the match, or why there is none. |
+| Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
+| Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
+| Caveat | string | yes |  |  | Plain-language limit on how to read this row. |
+
+### GenomicGeoValidation
+
+How the Nigerian rows of the sample sheet matched the SORMAS lists of states, LGAs and wards (80 percent fuzzy match). Counts only.
+
+- Tier: **public**; version 1.8.0; grain: state, lga or ward; key: `RunId, Field`
+- Minimum-n rule: A count of 1 to k-1 (and any value that would reveal it by subtraction) is null; a field with fewer than k Nigerian rows is not listed.
+- Reading note: A name that matches is not proof that the place is right, only that DAVT can join on it. Blank is allowed.
+
+| Column | Type | Null? | Unit | Allowed values | Description |
+|---|---|---|---|---|---|
+| PayloadId | string | no |  |  | The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent. |
+| RunId | string | no |  |  | GenoSuv run identifier. |
+| Field | string | no |  | state, lga, ward | state, lga or ward. |
+| NChecked | integer | no |  |  | Nigerian rows checked (other countries are ignored). |
+| NExact | integer | yes |  |  | Values equal to a SORMAS name. |
+| NFuzzy | integer | yes |  |  | Values matched to a SORMAS name at 80 percent or more but spelt differently. |
+| NUnknown | integer | yes |  |  | Values that match no SORMAS name; the sender was asked to correct them. |
+| NMissing | integer | yes |  |  | Blank values (allowed). |
 | Suppressed | boolean | no |  |  | True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number. |
 | Pooled | boolean | no |  |  | True when this row stands for several small categories pooled together. |
 | Caveat | string | yes |  |  | Plain-language limit on how to read this row. |

@@ -66,6 +66,16 @@ def dim_place(c: B.Ctx):
     for p in sorted(kept):
         if c.geo == "lga":
             parent = D.canon_state(state_of.get(p, ""))
+            from .. import geoval
+            ref = geoval.reference()
+            sormas_state = next((s for s in ref if geoval.norm(s) == geoval.norm(parent)), None) if parent else None
+            hit = next((l for l in ref.get(sormas_state, {}) if geoval.norm(l) == geoval.norm(p)), None) if sormas_state else None
+            if ref:
+                rows.append({"PlaceKey": p, "PlaceLevel": "lga", "ParentState": parent, "GeopoliticalZone": D.zone_of(parent) if parent else None,
+                             "SormasName": hit, "MatchStatus": "matched" if hit else "unmatched",
+                             "MatchRule": "LGA name equals a SORMAS district of its state (list read from DAVT's SecureNigeria)." if hit
+                             else "Not a SORMAS district of this state: correct it in the sample sheet, or map it by hand."})
+                continue
             rows.append({"PlaceKey": p, "PlaceLevel": "lga", "ParentState": parent, "GeopoliticalZone": D.zone_of(parent) if parent else None,
                          "SormasName": p if p != "Unknown" else None, "MatchStatus": "matched" if parent and p != "Unknown" else "unmatched",
                          "MatchRule": "District name compared case-insensitively with SORMAS ResponsibleDistrict after trimming; GenoSuv holds no SORMAS district list, so DAVT must confirm the match."})

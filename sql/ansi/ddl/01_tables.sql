@@ -1102,6 +1102,51 @@ CREATE TABLE GenomicCoverageTrack (
 CREATE UNIQUE INDEX UX_GenomicCoverageTrack_Key ON GenomicCoverageTrack (PayloadId, RunId, Segment, BinStart);
 CREATE INDEX IX_GenomicCoverageTrack_Current ON GenomicCoverageTrack (IsCurrent, RunId);
 
+-- GenomicDiseaseMap: profile x DAVT disease name
+CREATE TABLE GenomicDiseaseMap (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    PathogenProfile             TEXT           NOT NULL,
+    ProfileName                 TEXT           NOT NULL,
+    IsRunProfile                INTEGER        NOT NULL,
+    SormasDisease               TEXT           NOT NULL,
+    IndicatorCode               TEXT           NULL,
+    DisplayName                 TEXT           NULL,
+    MatchStatus                 TEXT           NOT NULL,
+    MatchScore                  INTEGER        NULL,
+    MatchRule                   TEXT           NOT NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicDiseaseMap_Key ON GenomicDiseaseMap (PayloadId, RunId, PathogenProfile, SormasDisease);
+CREATE INDEX IX_GenomicDiseaseMap_Current ON GenomicDiseaseMap (IsCurrent, RunId);
+
+-- GenomicGeoValidation: state, lga or ward
+CREATE TABLE GenomicGeoValidation (
+    RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    PayloadId                   TEXT           NOT NULL,
+    RunId                       TEXT           NOT NULL,
+    Field                       TEXT           NOT NULL,
+    NChecked                    INTEGER        NOT NULL,
+    NExact                      INTEGER        NULL,
+    NFuzzy                      INTEGER        NULL,
+    NUnknown                    INTEGER        NULL,
+    NMissing                    INTEGER        NULL,
+    Suppressed                  INTEGER        NOT NULL,
+    Pooled                      INTEGER        NOT NULL,
+    Caveat                      TEXT           NULL,
+    IngestedAt                  TEXT NOT NULL DEFAULT (datetime('now')),
+    IsCurrent                   INTEGER NOT NULL DEFAULT 1,
+    IsDeleted                   INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX UX_GenomicGeoValidation_Key ON GenomicGeoValidation (PayloadId, RunId, Field);
+CREATE INDEX IX_GenomicGeoValidation_Current ON GenomicGeoValidation (IsCurrent, RunId);
+
 -- GenomicTreeInfo: one row per segment
 CREATE TABLE GenomicTreeInfo (
     RowId                       INTEGER PRIMARY KEY AUTOINCREMENT,

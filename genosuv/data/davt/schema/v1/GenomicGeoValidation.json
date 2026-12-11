@@ -1,0 +1,87 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicGeoValidation.json",
+ "title": "GenomicGeoValidation",
+ "description": "How the Nigerian rows of the sample sheet matched the SORMAS lists of states, LGAs and wards (80 percent fuzzy match). Counts only.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "Field": {
+   "type": "string",
+   "description": "state, lga or ward.",
+   "enum": [
+    "state",
+    "lga",
+    "ward"
+   ]
+  },
+  "NChecked": {
+   "type": "integer",
+   "description": "Nigerian rows checked (other countries are ignored)."
+  },
+  "NExact": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Values equal to a SORMAS name."
+  },
+  "NFuzzy": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Values matched to a SORMAS name at 80 percent or more but spelt differently."
+  },
+  "NUnknown": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Values that match no SORMAS name; the sender was asked to correct them."
+  },
+  "NMissing": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Blank values (allowed)."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "Field",
+  "NChecked",
+  "NExact",
+  "NFuzzy",
+  "NUnknown",
+  "NMissing",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}

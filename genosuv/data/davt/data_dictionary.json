@@ -1,5 +1,5 @@
 {
- "schema_version": "1.7.0",
+ "schema_version": "1.8.0",
  "null_token_in_csv": "\\N",
  "conventions": [
   {
@@ -6853,6 +6853,275 @@
      "unit": null,
      "allowed_values": null,
      "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Suppressed",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Pooled",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when this row stands for several small categories pooled together.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Caveat",
+     "type": "string",
+     "nullable": true,
+     "description": "Plain-language limit on how to read this row.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    }
+   ]
+  },
+  {
+   "name": "GenomicDiseaseMap",
+   "tier": "public",
+   "kind": "fact",
+   "version": "1.8.0",
+   "grain": "profile x DAVT disease name",
+   "key": [
+    "RunId",
+    "PathogenProfile",
+    "SormasDisease"
+   ],
+   "description": "Which of DAVT's (SORMAS) disease names belongs to each GenoSuv isolate profile, so a genomic result can be joined to the disease of a case.",
+   "caveat": "Reference data, not a count. An alias is a wider reporting name (polio under AFP): the profile is one cause within it. NOT LISTED means DAVT has no name: do not guess one.",
+   "minimum_n_rule": "Reference data: no counts.",
+   "sormas_join": {},
+   "columns": [
+    {
+     "name": "PayloadId",
+     "type": "string",
+     "nullable": false,
+     "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "RunId",
+     "type": "string",
+     "nullable": false,
+     "description": "GenoSuv run identifier.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "PathogenProfile",
+     "type": "string",
+     "nullable": false,
+     "description": "GenoSuv isolate profile id (the PathogenProfile of the envelope for the profile of this run).",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "ProfileName",
+     "type": "string",
+     "nullable": false,
+     "description": "Name of the profile.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "IsRunProfile",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True for the profile this payload was made with.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "SormasDisease",
+     "type": "string",
+     "nullable": false,
+     "description": "A SORMAS disease name from DAVT's list, or NOT LISTED when DAVT has none for this profile.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "IndicatorCode",
+     "type": "string",
+     "nullable": true,
+     "description": "DAVT reporting indicator of that disease.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "DisplayName",
+     "type": "string",
+     "nullable": true,
+     "description": "DAVT display name of the indicator.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "MatchStatus",
+     "type": "string",
+     "nullable": false,
+     "description": "How the profile was matched to the disease name.",
+     "unit": null,
+     "allowed_values": [
+      "exact",
+      "alias",
+      "fuzzy",
+      "none"
+     ],
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "MatchScore",
+     "type": "integer",
+     "nullable": true,
+     "description": "Similarity in percent (100 for exact and alias).",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "MatchRule",
+     "type": "string",
+     "nullable": false,
+     "description": "Plain-language reason for the match, or why there is none.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Suppressed",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Pooled",
+     "type": "boolean",
+     "nullable": false,
+     "description": "True when this row stands for several small categories pooled together.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Caveat",
+     "type": "string",
+     "nullable": true,
+     "description": "Plain-language limit on how to read this row.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    }
+   ]
+  },
+  {
+   "name": "GenomicGeoValidation",
+   "tier": "public",
+   "kind": "fact",
+   "version": "1.8.0",
+   "grain": "state, lga or ward",
+   "key": [
+    "RunId",
+    "Field"
+   ],
+   "description": "How the Nigerian rows of the sample sheet matched the SORMAS lists of states, LGAs and wards (80 percent fuzzy match). Counts only.",
+   "caveat": "A name that matches is not proof that the place is right, only that DAVT can join on it. Blank is allowed.",
+   "minimum_n_rule": "A count of 1 to k-1 (and any value that would reveal it by subtraction) is null; a field with fewer than k Nigerian rows is not listed.",
+   "sormas_join": {},
+   "columns": [
+    {
+     "name": "PayloadId",
+     "type": "string",
+     "nullable": false,
+     "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "RunId",
+     "type": "string",
+     "nullable": false,
+     "description": "GenoSuv run identifier.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "Field",
+     "type": "string",
+     "nullable": false,
+     "description": "state, lga or ward.",
+     "unit": null,
+     "allowed_values": [
+      "state",
+      "lga",
+      "ward"
+     ],
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "NChecked",
+     "type": "integer",
+     "nullable": false,
+     "description": "Nigerian rows checked (other countries are ignored).",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "Never NULL."
+    },
+    {
+     "name": "NExact",
+     "type": "integer",
+     "nullable": true,
+     "description": "Values equal to a SORMAS name.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "NFuzzy",
+     "type": "integer",
+     "nullable": true,
+     "description": "Values matched to a SORMAS name at 80 percent or more but spelt differently.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "NUnknown",
+     "type": "integer",
+     "nullable": true,
+     "description": "Values that match no SORMAS name; the sender was asked to correct them.",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
+    },
+    {
+     "name": "NMissing",
+     "type": "integer",
+     "nullable": true,
+     "description": "Blank values (allowed).",
+     "unit": null,
+     "allowed_values": null,
+     "null_semantics": "NULL = not applicable or not available. NULL together with Suppressed = true = withheld by disclosure control: the two cases are different and must not be read as zero."
     },
     {
      "name": "Suppressed",

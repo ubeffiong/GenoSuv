@@ -42,7 +42,7 @@ def _setup(tmp, link=True, ids=True):
 
 
 def test_new_tables_are_marked_1_4(tmp_path):
-    assert C.SCHEMA_VERSION == "1.7.0"
+    assert C.SCHEMA_VERSION == "1.8.0"
     for n in ("GenomicLinkCoverage", "GenomicClusterRuleSummary"):
         assert C.TABLES[n].version == "1.4.0"
     assert "GenomicCasePairs" not in C.TABLES                      # DAVT accepts only two restricted tables

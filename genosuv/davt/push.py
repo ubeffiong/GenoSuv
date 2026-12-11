@@ -238,6 +238,10 @@ def push(folder, log_dir=None, send: bool = False, environ=None, use_gzip: bool 
                 resp = json.loads(detail)
             except ValueError:
                 resp = {}
+            if isinstance(resp, dict):                                  # a receiver may write the reply in camelCase (payloadId, status, rowCounts): read both
+                resp = {(k[:1].upper() + k[1:]) if isinstance(k, str) else k: v for k, v in resp.items()}
+            else:
+                resp = {}
             if resp.get("PayloadId") != env["PayloadId"] or resp.get("Status") not in ("accepted", "duplicate"):
                 rep.update(outcome="failed", message="DAVT answered, but the reply did not confirm this payload (unexpected PayloadId or Status). "
                                                       "Treat it as NOT delivered and check with DAVT.")
@@ -245,16 +249,23 @@ def push(folder, log_dir=None, send: bool = False, environ=None, use_gzip: bool 
             quarantined = int(resp.get("Quarantined") or 0)
             got = resp.get("RowCounts")
             if got:
-                short = sum(rep["rows"].values()) - sum(int(got.get(n, 0)) for n in rep["rows"])
-                same = all(int(got.get(n, -1)) == v for n, v in rep["rows"].items())
-                if not same and not (quarantined and short == quarantined and all(int(got.get(n, 0)) <= v for n, v in rep["rows"].items())):
-                    rep.update(outcome="failed", message="DAVT's row counts differ from what was sent and the difference is not the quarantined rows. "
-                                                          "Treat it as NOT delivered and check with DAVT.")
+                unknown = sorted(n for n in rep["rows"] if n not in got)          # a table the receiver does not know yet (a later minor version): ignored by design, not a failure
+                known = {n: v for n, v in rep["rows"].items() if n in got}
+                rep["not_stored_by_receiver"] = unknown
+                short = sum(known.values()) - sum(int(got.get(n, 0)) for n in known)
+                same = all(int(got.get(n, -1)) == v for n, v in known.items())
+                if not same and not (quarantined and short == quarantined and all(int(got.get(n, 0)) <= v for n, v in known.items())):
+                    diff = [f"{n} sent {v} stored {int(got.get(n, 0))}" for n, v in known.items() if int(got.get(n, -1)) != v]
+                    rep["row_differences"] = diff
+                    rep.update(outcome="failed", message="DAVT's row counts differ from what was sent and the difference is not the quarantined rows ("
+                                                          + "; ".join(diff[:6]) + (" ..." if len(diff) > 6 else "") + "). Treat it as NOT delivered and check with DAVT.")
                     return rep
             rep["quarantined"] = quarantined
+            note_unknown = (f" The receiver did not list {len(rep.get('not_stored_by_receiver') or [])} table(s) it does not know yet: {', '.join((rep.get('not_stored_by_receiver') or [])[:6])}."
+                            if rep.get("not_stored_by_receiver") else "")
             dup = resp["Status"] == "duplicate"
             rep.update(outcome="duplicate" if dup else "sent",
-                       message="DAVT already had this payload (same PayloadId): nothing was applied twice." if dup else f"Delivered: payload {env['PayloadId']} was accepted by DAVT.")
+                       message="DAVT already had this payload (same PayloadId): nothing was applied twice." if dup else f"Delivered: payload {env['PayloadId']} was accepted by DAVT." + note_unknown)
             if tier == C.RESTRICTED and not dup:
                 rep["message"] += (f" Send the approval reference that covers these case-level results to the DAVT administrator: DAVT records it next to PayloadId {env['PayloadId']} "
                                    "and keeps the rows 365 days from approval (from receipt if never approved).")

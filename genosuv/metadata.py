@@ -25,6 +25,7 @@ COLUMN_MAP = {
     "sequencing_run": [r"sequenc\w*[ _-]?run", r"^run[ _-]?(id|no\.?|number|name)?$", r"flow ?cell"],
     "age": [r"^age", r"\bage\b"],
     "sex": [r"^gender$", r"^sex$"],
+    "country": [r"^country$", r"country of (origin|sample|collection|residence)", r"^nation"],
     "state": [r"^state$", r"^province$", r"^region$", r"^admin ?1$"],
     "lga": [r"^lga$"],
     "onset_date": [r"onset"],
@@ -360,6 +361,9 @@ def _normalise(raw: list, cmap: dict) -> tuple[list, list]:
         if len(v) > 1:
             warnings.append(f"duplicate lab_id {k} ({len(v)} rows)")
     warnings.extend(link_id_warnings(recs))
+    from . import geoval
+    recs, _geo, geo_notes = geoval.apply(recs)             # Nigerian rows only: names are matched to the SORMAS lists (80 percent fuzzy); never stops anything
+    warnings.extend("place names: " + n for n in geo_notes)
     return recs, warnings
 
 

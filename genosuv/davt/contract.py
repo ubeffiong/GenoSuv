@@ -19,7 +19,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-SCHEMA_VERSION = "1.7.0"
+SCHEMA_VERSION = "1.8.0"
 SCHEMA_MAJOR = SCHEMA_VERSION.split(".")[0]
 NULL_TOKEN = "\\N"                       # the explicit NULL in the CSV files (an empty cell is an empty string, never NULL)
 PUBLIC, RESTRICTED = "public", "restricted"
@@ -556,6 +556,25 @@ _add(_t("GenomicCoverageTrack", PUBLIC, ["RunId", "Segment", "BinStart"], "Seque
     _c("MedianDepth", "number", "Median over the genomes of the mean depth in the bin.", True),
     _c("CoveredDepth", "integer", "Mean depth at or above which a genome counts as covered in a bin (10).")] + SUPPRESS + [CAVEAT],
     "Depth is read depth, not quality. Genomes mapped to another reference of the segment are not counted. Dips can be real deletions or primer or assay dropout.", "1.6.0"))
+_add(_t("GenomicDiseaseMap", PUBLIC, ["RunId", "PathogenProfile", "SormasDisease"], "Which of DAVT's (SORMAS) disease names belongs to each GenoSuv isolate profile, so a genomic result can be joined to the disease of a case.", [
+    _c("PathogenProfile", "string", "GenoSuv isolate profile id (the PathogenProfile of the envelope for the profile of this run)."),
+    _c("ProfileName", "string", "Name of the profile."),
+    _c("IsRunProfile", "boolean", "True for the profile this payload was made with."),
+    _c("SormasDisease", "string", "A SORMAS disease name from DAVT's list, or NOT LISTED when DAVT has none for this profile."),
+    _c("IndicatorCode", "string", "DAVT reporting indicator of that disease.", True),
+    _c("DisplayName", "string", "DAVT display name of the indicator.", True),
+    _c("MatchStatus", "string", "How the profile was matched to the disease name.", False, ("exact", "alias", "fuzzy", "none")),
+    _c("MatchScore", "integer", "Similarity in percent (100 for exact and alias).", True),
+    _c("MatchRule", "string", "Plain-language reason for the match, or why there is none.")] + SUPPRESS + [CAVEAT],
+    "Reference data, not a count. An alias is a wider reporting name (polio under AFP): the profile is one cause within it. NOT LISTED means DAVT has no name: do not guess one.", "1.8.0"))
+_add(_t("GenomicGeoValidation", PUBLIC, ["RunId", "Field"], "How the Nigerian rows of the sample sheet matched the SORMAS lists of states, LGAs and wards (80 percent fuzzy match). Counts only.", [
+    _c("Field", "string", "state, lga or ward.", False, ("state", "lga", "ward")),
+    _c("NChecked", "integer", "Nigerian rows checked (other countries are ignored)."),
+    _c("NExact", "integer", "Values equal to a SORMAS name.", True),
+    _c("NFuzzy", "integer", "Values matched to a SORMAS name at 80 percent or more but spelt differently.", True),
+    _c("NUnknown", "integer", "Values that match no SORMAS name; the sender was asked to correct them.", True),
+    _c("NMissing", "integer", "Blank values (allowed).", True)] + SUPPRESS + [CAVEAT],
+    "A name that matches is not proof that the place is right, only that DAVT can join on it. Blank is allowed.", "1.8.0"))
 _add(_t("GenomicTreeInfo", PUBLIC, ["RunId", "Segment"], "How the tree in GenomicTreeNodes was built, and how many tips were shown or collapsed.", [
     _c("Segment", "string", "Genome segment."),
     _c("Method", "string", "Alignment and tree method with settings."),
@@ -615,7 +634,7 @@ GRAIN = {
     "GenomicClusterConcordanceSummary": "segment x SNP threshold x stratum (reserved)", "GenomicContactLinkConcordance": "genome pair",
     "GenomicCaseResults": "one row per sequenced sample",
     "GenomicLabPerformance": "month x sequencing laboratory", "GenomicLineageTmrca": "segment x label", "GenomicIntroductionsByLineage": "segment x label x from-place x to-place",
-    "GenomicCoverageTrack": "segment x 100 bp bin", "GenomicTreeInfo": "one row per segment", "GenomicTreeNodes": "segment x tree node", "GenomicOneHealthSamples": "month x place x host group", "GenomicOneHealthLineage": "place x host group x label"}
+    "GenomicCoverageTrack": "segment x 100 bp bin", "GenomicDiseaseMap": "profile x DAVT disease name", "GenomicGeoValidation": "state, lga or ward", "GenomicTreeInfo": "one row per segment", "GenomicTreeNodes": "segment x tree node", "GenomicOneHealthSamples": "month x place x host group", "GenomicOneHealthLineage": "place x host group x label"}
 JOIN = {  # table column -> the SORMAS column(s) it is designed to be joined with (on DAVT's side)
     "GenomicLineageByPeriod": {"Period": ["DateOfOnset (month)", "DateSampleCollected (month)", "DateOfReport (month)"], "Place": ["ResponsibleRegion", "ResponsibleDistrict"]},
     "GenomicLineageByWeekPlace": {"IsoWeek": ["DateOfOnset", "DateSampleCollected", "DateOfReport (via GenomicDimDate)"], "Place": ["ResponsibleRegion", "ResponsibleDistrict"]},
@@ -659,6 +678,8 @@ MIN_N = {
     "GenomicLineageTmrca": "A label with fewer than k genomes on the tree is not listed. Model estimates; no counts of people.",
     "GenomicIntroductionsByLineage": _K_RULE + " Places with fewer than k genomes are pooled as Other places before the reconstruction. A count between 1 and k-1 is null.",
     "GenomicCoverageTrack": "A segment with fewer than k genomes on its reference is not listed; a covered count of 1 to k-1 (or its complement) is null; the median is over at least k genomes.",
+    "GenomicDiseaseMap": "Reference data: no counts.",
+    "GenomicGeoValidation": "A count of 1 to k-1 (and any value that would reveal it by subtraction) is null; a field with fewer than k Nigerian rows is not listed.",
     "GenomicTreeInfo": "No counts of people; NTips is given only when at least k genomes are on the tree.",
     "GenomicTreeNodes": "Tips of places with fewer than k genomes are collapsed into their parent. The month of a tip is withheld when its place and month held fewer than k genomes. Tip ids are opaque; the mapping to a case is in the restricted GenomicCaseResults only.",
     "GenomicOneHealthSamples": _K_RULE + " Places below k tested samples in a month and host group are pooled; positive and sequenced counts are withheld when the with or without number is between 1 and k-1.",

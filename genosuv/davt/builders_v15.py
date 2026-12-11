@@ -551,5 +551,32 @@ def coverage_track(c):
     return rows or c.skip("GenomicCoverageTrack", "no segment with at least k genomes mapped to one reference")
 
 
+# ---------------------------------------------------------------- 6. schema 1.8.0: disease map and place validation
+def disease_map(c):
+    from . import diseases
+    rows = diseases.rows(str(c.R.params.get("pathogen") or "lassa"))
+    return rows or c.skip("GenomicDiseaseMap", "DAVT's disease list is not installed (data/davt/davt_diseases.tsv; run tools/extract_davt_reference.py)")
+
+
+def geo_validation(c):
+    from .. import geoval
+    if not geoval.reference():
+        return c.skip("GenomicGeoValidation", "the SORMAS place lists are not installed (data/geo/ng_admin.tsv; run tools/extract_davt_reference.py)")
+    n, cnt = geoval.counts(c.all_rows)
+    if n < c.k:
+        return c.skip("GenomicGeoValidation", "fewer than k Nigerian rows")
+    rows = []
+    for f in geoval.FIELDS:
+        vals = {"exact": cnt[f]["exact"], "fuzzy": cnt[f]["fuzzy"], "unknown": cnt[f]["unknown"], "missing": cnt[f]["missing"]}
+        hidden = B._hide(vals, c.k)
+        rows.append(_row(Field=f, NChecked=n, NExact=None if "exact" in hidden else vals["exact"], NFuzzy=None if "fuzzy" in hidden else vals["fuzzy"],
+                         NUnknown=None if "unknown" in hidden else vals["unknown"], NMissing=None if "missing" in hidden else vals["missing"], Suppressed=bool(hidden),
+                         Caveat="Small counts withheld." if hidden else None))
+        if hidden:
+            c.withheld("GenomicGeoValidation")
+    return rows
+
+
 BUILDERS = [("GenomicLabPerformance", lab_performance), ("GenomicLineageTmrca", lineage_tmrca), ("GenomicIntroductionsByLineage", introductions_by_lineage),
-            ("GenomicTreeInfo", tree_info), ("GenomicTreeNodes", tree_nodes), ("GenomicOneHealthSamples", one_health_samples), ("GenomicOneHealthLineage", one_health_lineage), ("GenomicCoverageTrack", coverage_track)]
+            ("GenomicTreeInfo", tree_info), ("GenomicTreeNodes", tree_nodes), ("GenomicOneHealthSamples", one_health_samples), ("GenomicOneHealthLineage", one_health_lineage), ("GenomicCoverageTrack", coverage_track),
+            ("GenomicDiseaseMap", disease_map), ("GenomicGeoValidation", geo_validation)]

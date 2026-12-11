@@ -40,7 +40,7 @@ include-package-data = true
 include = ["genosuv", "genosuv.*"]
 
 [tool.setuptools.package-data]
-genosuv = ["data/*", "data/pathogens/*.json", "data/r/*", "data/dashboard/*", "data/davt/*", "data/davt/schema/v1/*",
+genosuv = ["data/*", "data/pathogens/*.json", "data/r/*", "data/dashboard/*", "data/davt/*", "data/davt/schema/v1/*", "data/geo/*",
            # The fetched drug-target catalogues. Without this line a non-editable install ships the
            # code that reads them and none of the rows, so every pathogen silently drops to tier C.
            "data/amr/*/*",

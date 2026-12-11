@@ -1,0 +1,100 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://example.invalid/genosuv/davt/v1/GenomicDiseaseMap.json",
+ "title": "GenomicDiseaseMap",
+ "description": "Which of DAVT's (SORMAS) disease names belongs to each GenoSuv isolate profile, so a genomic result can be joined to the disease of a case.",
+ "type": "object",
+ "properties": {
+  "PayloadId": {
+   "type": "string",
+   "description": "The payload this row arrived in (uuid4). Recommended DAVT column; also see IsCurrent."
+  },
+  "RunId": {
+   "type": "string",
+   "description": "GenoSuv run identifier."
+  },
+  "PathogenProfile": {
+   "type": "string",
+   "description": "GenoSuv isolate profile id (the PathogenProfile of the envelope for the profile of this run)."
+  },
+  "ProfileName": {
+   "type": "string",
+   "description": "Name of the profile."
+  },
+  "IsRunProfile": {
+   "type": "boolean",
+   "description": "True for the profile this payload was made with."
+  },
+  "SormasDisease": {
+   "type": "string",
+   "description": "A SORMAS disease name from DAVT's list, or NOT LISTED when DAVT has none for this profile."
+  },
+  "IndicatorCode": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "DAVT reporting indicator of that disease."
+  },
+  "DisplayName": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "DAVT display name of the indicator."
+  },
+  "MatchStatus": {
+   "type": "string",
+   "description": "How the profile was matched to the disease name.",
+   "enum": [
+    "exact",
+    "alias",
+    "fuzzy",
+    "none"
+   ]
+  },
+  "MatchScore": {
+   "type": [
+    "integer",
+    "null"
+   ],
+   "description": "Similarity in percent (100 for exact and alias)."
+  },
+  "MatchRule": {
+   "type": "string",
+   "description": "Plain-language reason for the match, or why there is none."
+  },
+  "Suppressed": {
+   "type": "boolean",
+   "description": "True when one or more values in this row were withheld (small cell). Withheld counts are null; a withheld cell is never a small number."
+  },
+  "Pooled": {
+   "type": "boolean",
+   "description": "True when this row stands for several small categories pooled together."
+  },
+  "Caveat": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "Plain-language limit on how to read this row."
+  }
+ },
+ "required": [
+  "PayloadId",
+  "RunId",
+  "PathogenProfile",
+  "ProfileName",
+  "IsRunProfile",
+  "SormasDisease",
+  "IndicatorCode",
+  "DisplayName",
+  "MatchStatus",
+  "MatchScore",
+  "MatchRule",
+  "Suppressed",
+  "Pooled",
+  "Caveat"
+ ],
+ "additionalProperties": true
+}
